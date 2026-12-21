@@ -31,7 +31,7 @@ private:
     TArray<UStaticMeshComponent*> Stars,Wires,Bulbs,Drones;
     TArray<class UPointLightComponent*> Lamps;
     UStaticMeshComponent* Leader=nullptr;
-    UInstancedStaticMeshComponent *Needles=nullptr,*Wood=nullptr;
+    TArray<UInstancedStaticMeshComponent*> Needles,Wood;
     UMaterialInstanceDynamic* Tint(const TCHAR* Hex);
     UStaticMeshComponent* Part(int Shape,const TCHAR* Hex,Yule::V P,Yule::V Size);
     void Scene();

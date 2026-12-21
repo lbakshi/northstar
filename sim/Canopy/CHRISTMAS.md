@@ -44,4 +44,7 @@ The Unreal check projects the known geometry into pixels. This verifies input ro
 
 The controller gets simulated range on a click, assists pickup, and preserves lateral aiming error for placement. It does not infer depth from RGB. The vehicle is a hover proxy with a compliant pickup point. The arm, propeller aerodynamics and motor control are outside this mission.
 
-The tree uses tapered geometry, a spring leader, cantilever modes and individual damped needle tips. The string uses constrained particles. The star must pass its socket over the leader and settle under gravity. These are estimates for testing interaction. No live tree, material, vehicle or camera measurements have been fitted.
+The tree has 111 flexible boughs and 244,053 individually simulated needle tips. Contact bends nearby blades and boughs. An expanding wake approximates airflow below hovering vehicles. Physics runs at 120 Hz of simulated time with a broad-phase check to skip distant foliage. The lights use constrained particles with unequal bulb and cord mobility, clips, gravity and separation between turns. The star rests on a central spool inside the bucket. The star must pass its socket over the leader and settle under gravity. These are estimates for testing interaction. No live tree, material, vehicle or camera measurements have been fitted.
+
+
+The blades are tapered proxies with a single bending mode. Twigs share their bough response. Rotor wash is an estimate, without a fluid solver. Collision uses simplified contact volumes. The socket has a finite capture radius and compliant support, and the topper uses a reduced tilt model. The lights can move and collide but cannot be manipulated independently yet.

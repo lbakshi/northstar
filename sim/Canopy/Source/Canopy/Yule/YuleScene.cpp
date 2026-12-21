@@ -163,7 +163,10 @@ void AYuleMode::Scene(){
             piece->SetWorldRotation(FRotator(0,FMath::RadiansToDegrees(a),0));
         }
     }
-    Part(1,TEXT("213633"),bucket+up*.145,{.506,.506,.29});
+    Part(1,TEXT("213633"),bucket+up*.006,{.506,.506,.012});
+    Part(1,TEXT("513829"),bucket+up*.145,{.136,.136,.29});
+    for(int i=0;i<StringLights::count;i++)if(StringLights::clipped(i))
+        Part(2,TEXT("BE9659"),StringLights::clip(i),{.052,.052,.043});
     Stars.Add(Part(5,TEXT("FFC129"),M.star,{.331,.331,.331}));
     for(int i=0;i<20;i++)Stars.Add(Part(0,TEXT("E6A328"),{}, {.006,.016,.099}));
     for(int i=0;i<StringLights::count;i++){
@@ -188,33 +191,30 @@ void AYuleMode::Foliage(bool init){
         group->RegisterComponent();
         return group;
     };
-    if(init){
-        Needles=instances(3,TEXT("347541"));
-        Wood=instances(4,TEXT("614532"));
-    }
     TArray<FTransform> foliage,branches;
-    bool changed=false;
+    int index=-1;
     for(auto& b:Pine.limbs){
+        ++index;
         if(!init && !b.dirty)continue;
-        changed=true;b.dirty=false;
-        if(init){b.firstNeedle=foliage.Num();b.firstWood=branches.Num();}
-        else{foliage.Reset();branches.Reset();}
+        b.dirty=false;
+        foliage.Reset();branches.Reset();
         for(auto& n:b.needles){
             auto base=n.base+b.bend*n.fraction;
             foliage.Add(StickPose(base,base+n.axis+n.offset,.00134));
         }
         for(auto& branch:b.wood)
             branches.Add(StickPose(branch.a+b.bend*branch.f0,branch.b+b.bend*branch.f1,branch.radius));
-        if(!init){
-            Needles->BatchUpdateInstancesTransforms(b.firstNeedle,foliage,false,false,true);
-            Wood->BatchUpdateInstancesTransforms(b.firstWood,branches,false,false,true);
+        if(init){
+            const TCHAR* shades[]={TEXT("24623D"),TEXT("306F41"),TEXT("347541"),TEXT("428151")};
+            auto* leaves=instances(3,shades[(index/13+index%2)%4]);
+            auto* twigs=instances(4,TEXT("614532"));
+            leaves->AddInstances(foliage,false,false,false);
+            twigs->AddInstances(branches,false,false,false);
+            Needles.Add(leaves);Wood.Add(twigs);
+        }else{
+            Needles[index]->BatchUpdateInstancesTransforms(0,foliage,false,true,true);
+            Wood[index]->BatchUpdateInstancesTransforms(0,branches,false,true,true);
         }
-    }
-    if(init){
-        Needles->AddInstances(foliage,false,false,false);
-        Wood->AddInstances(branches,false,false,false);
-    }else if(changed){
-        Needles->MarkRenderStateDirty();Wood->MarkRenderStateDirty();
     }
 }
 

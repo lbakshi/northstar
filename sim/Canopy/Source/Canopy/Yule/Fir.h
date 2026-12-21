@@ -18,7 +18,7 @@ struct Bough {
     std::vector<Needle> needles;
     V bend{},speed{};
     bool awake=false,dirty=true;
-    int firstNeedle=0,firstWood=0;
+
 };
 struct Fir {
     std::vector<Bough> limbs;
@@ -86,6 +86,20 @@ struct Fir {
     }
     // Reaction is returned to the contacting body. Only a coarse bounding
     // sphere is tested for sleeping, untouched branches.
+    // A short expanding wake transfers distributed drag to the foliage.
+    // Drag is perpendicular to the blade and falls off with rotor distance.
+    static V wash(V point,V axis,const Flyer& craft){
+        V d=point-craft.p;
+        double height=-d.z;
+        if(height<0 || height>.90)return {};
+        double radius=craft.spec.radius*1.18+.21*height;
+        double fraction=1-d.flat().dot(d.flat())/(radius*radius);
+        if(fraction<=0)return {};
+        double speed=(craft.spec.tool?8.:4.)*fraction*(1-height/.90);
+        V air=(d.flat()*(.28/radius)-up).unit();
+        V normal=air-axis*air.dot(axis);
+        return normal*(.5*1.20*speed*speed*.000041*normal.len());
+    }
     V step(Mission& m){
         V starForce{};
         touches=0;
@@ -100,7 +114,14 @@ struct Fir {
                 auto& probe=probes[i];
                 if((probe.p-b.center).len()<b.bound+probe.r)neighbors[near++]=i;
             }
-            if(!near && !b.awake)continue;
+            int wake[13],blowing=0;
+            for(const auto& d:m.fleet){
+                V delta=d.p-b.center;
+                if(delta.z>=-b.bound && delta.z<=.90+b.bound &&
+                   delta.flat().len()<b.bound+d.spec.radius*1.18+.19)
+                    wake[blowing++]=d.id;
+            }
+            if(!near && !blowing && !b.awake)continue;
             V force{};
             auto transfer=[&](const Probe& obj,V reaction,double f){
                 force+=reaction*(-f);
@@ -120,6 +141,11 @@ struct Fir {
             for(auto& n:b.needles){
                 V base=n.base+b.bend*n.fraction;
                 V contact{};
+                for(int j=0;j<blowing;j++){
+                    V drag=wash(base+n.axis*.5,n.axis.unit(),m.fleet[wake[j]]);
+                    contact+=drag;
+                    force+=drag*n.fraction;
+                }
                 for(int j=0;j<near;++j){
                     auto& obj=probes[neighbors[j]];
                     V d=obj.p-nearest(base,base+n.axis+n.offset,obj.p);
@@ -133,11 +159,14 @@ struct Fir {
                 }
                 n.speed+=(contact*11500-n.offset*1600-n.speed*41)*dt;
                 n.offset=(n.offset+n.speed*dt).limit(n.axis.len()*.75);
+                // The blade bends without stretching along its long axis.
+                n.offset=(n.axis+n.offset).unit()*n.axis.len()-n.axis;
                 moving|=n.offset.len()>.00008;
             }
             double compliance=.012+.039*b.length;
             b.speed+=((force.limit(4)*compliance-b.bend)*120-b.speed*8)*dt;
             b.bend=(b.bend+b.speed*dt).limit(.13);
+            b.dirty|=b.awake;
             b.awake=moving || b.bend.len()>.0001 || b.speed.len()>.001;
             b.dirty|=b.awake;
         }

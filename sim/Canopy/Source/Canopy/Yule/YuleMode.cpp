@@ -60,11 +60,6 @@ void AYuleMode::Log(const TCHAR* event){
 void AYuleMode::Reset(){
     M=Yule::Mission{};
     Pine=Yule::Fir{};
-    // Reuse the instance buffers. The seed and branch ordering are fixed.
-    int n=0,w=0;
-    for(auto& b:Pine.limbs){
-        b.firstNeedle=n;b.firstWood=w;n+=int(b.needles.size());w+=int(b.wood.size());
-    }
     Remaining=NoticeUntil=0;
     Log(TEXT("reset"));
 }

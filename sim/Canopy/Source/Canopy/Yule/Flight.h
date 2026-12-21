@@ -45,44 +45,59 @@ struct Motion {V axes{}; double yaw=0,pitch=0; bool fine=false;};
 // Insulated stranded cable. Position-based distance constraints, damped
 // Verlet, a compliant bend constraint and contacts with bucket and topper.
 struct StringLights {
-    static constexpr int count=104;
-    static constexpr double spacing=.041,wall=.255;
+    static constexpr int count=128;
+    static constexpr double spacing=.041,wall=.255,core=.068;
     V p[count],old[count];
+    static bool clipped(int i){return i<=56 && i%8==0;}
+    static V clip(int i){return bucket+heading(i*pi/32)*.246+up*.355;}
+    static double bead(int i){return i%4==0?.016:.0032;}
+    static double mobility(int i){return clipped(i)?0:(i%4==0?.32:1.);}
     StringLights(){
         for(int i=0;i<count;i++){
-            double a=i*.211;
-            p[i]=old[i]=bucket+heading(a)*(.194+.018*std::sin(a*3))+up*(.15+.0019*i+.024*std::cos(2*a));
+            double a=i*pi/32.;
+            V q=clip(i)-up*(.095*std::abs(std::sin(i*pi/8.)));
+            if(i>56){
+                a=56*pi/32.+(i-56)*.212;
+                q=bucket+heading(a)*(.184+.018*std::sin(a*3))+up*std::max(.04,.35-(i-56)*.012);
+            }
+            p[i]=old[i]=clipped(i)?clip(i):q;
         }
+    }
+    void pair(int i,int j,double length,double strength){
+        V d=p[i]-p[j];
+        double a=mobility(i),b=mobility(j);
+        if(a+b==0)return;
+        V c=d.unit()*((d.len()-length)*strength/(a+b));
+        p[i]+=c*(-a);
+        p[j]+=c*b;
     }
     void step(V star){
         for(int i=0;i<count;i++){
-            V v=(p[i]-old[i])*.988;
+            V v=(p[i]-old[i])*.986;
             old[i]=p[i];
-            p[i]+=v-up*(gravity*dt*dt);
+            if(!clipped(i))p[i]+=v-up*(gravity*dt*dt);
         }
-        for(int k=0;k<7;k++){
+        for(int k=0;k<9;k++){
             for(int i=1;i<count;i++){
-                V d=p[i]-p[i-1];
-                V c=d.unit()*((d.len()-spacing)*.5);
-                p[i]+=c*(-1);
-                p[i-1]+=c;
-                if(i>=2){
-                    V chord=p[i]-p[i-2];
-                    if(chord.len()<spacing*1.7){
-                        V bend=chord.unit()*(.06*(spacing*1.7-chord.len()));
-                        p[i]+=bend;p[i-2]+=bend*(-1);
-                    }
-                }
+                pair(i,i-1,spacing,1);
+                if(i>=2 && (p[i]-p[i-2]).len()<spacing*1.7)pair(i,i-2,spacing*1.7,.12);
+            }
+            // Separate strands and bulb housings across turns.
+            if(k==2 || k==7)for(int i=2;i<count;i++)for(int j=0;j<i-1;j++){
+                V d=p[i]-p[j];
+                double r=bead(i)+bead(j);
+                if(d.dot(d)<r*r)pair(i,j,r,1);
             }
             for(int i=0;i<count;i++){
+                if(clipped(i))continue;
                 auto& q=p[i];
-                double r=i%4==0?.016:.004;
+                double r=bead(i);
                 V d=q-star;
                 if(d.len()<.13+r)q=star+d.unit()*(.13+r);
                 V radial=(q-bucket).flat();
-                if(q.z<.36 && radial.len()>wall-r)q=bucket+radial.unit()*(wall-r)+up*q.z;
-                // A bed of coiled cord supports the loose upper turns.
-                if(q.z<.29+r){q.z=.29+r;old[i]=old[i]+(q-old[i])*.35;}
+                if(radial.len()>wall-r)q=bucket+radial.unit()*(wall-r)+up*q.z;
+                if(q.z<.29+r && radial.len()<core+r)q=bucket+radial.unit()*(core+r)+up*q.z;
+                if(q.z<.012+r){q.z=.012+r;old[i]+=(q-old[i])*.35;}
             }
         }
     }
@@ -220,14 +235,26 @@ struct Mission {
         tilt=(tilt+swing*dt).limit(.55);
         velocity+=accel*dt;
         star+=velocity*dt;
-        if(!held && !threaded && before.z>=tip().z && mouth().z<=tip().z &&
+        if(!threaded && before.z>=tip().z && mouth().z<=tip().z &&
            (mouth()-tip()).flat().len()<opening-.006 && tilt.len()<.32)threaded=true;
         if(threaded && (mouth().z>tip().z+.01 || (mouth()-tip()).flat().len()>opening*1.6))threaded=false;
-        if(threaded && velocity.len()<.035 && mouth().z<tip().z-.06)stable+=dt;
+        if(threaded && !held && velocity.len()<.035 && mouth().z<tip().z-.06)stable+=dt;
         else stable=0;
         if(stable>.8)state=Seated;
         if(!threaded && state==Seated)state=Released;
-        double floor=(star-bucket).flat().len()<.235?.495:socket;
+        // Cylindrical spool supports the socket, independently of the cord.
+        V radial=(star-bucket).flat();
+        double r=radial.len();
+        double floor=r<StringLights::core+.034?.29+socket:socket;
+        if(r<.25)floor=std::max(floor,socket+.012);
+        if(r>.20 && r<.32 && mouth().z<.36){
+            if(before.z>=.36)floor=.36+socket;
+            else{
+                V n=radial.unit();
+                star+=n*((r<.26?.20:.32)-r);
+                velocity+=n*(-velocity.dot(n));
+            }
+        }
         if(star.z<floor){
             star.z=floor;
             if(velocity.z<0)velocity.z*=-.18;

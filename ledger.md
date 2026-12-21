@@ -94,3 +94,7 @@ Added independent SI flight, topper socket, spring leader, cable and fir models 
 ### 2026-12-21 · Codex · Christmas flight
 
 Added Christmas.command with onboard camera controls, WASD, vertical and fine motion, and up to twelve selectable Whoosh cameras. UE 5.8 build and YuleTest passed via projected screen clicks with three scouts. Reviewed the bucket, approach, alignment and seated views after adjusting the lighting and cameras. Next verify actual computer-use inputs and refine material contacts.
+
+### 2026-12-21 · Codex · Christmas flight
+
+Added strand separation, weighted bulbs, rim clips, spool and expanding wake drag. Partitioned rendering by bough so disturbances update only affected instances. UE build and projected-click test passed with all three scouts. Both C++ tests passed, including 2.93 mm simulated peak deflection in the selected hover case and the socket miss check. CANOPY_WIDTH and CANOPY_HEIGHT optionally size the game window. Next run the visual pilot brief without test projections.

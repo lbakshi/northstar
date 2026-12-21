@@ -18,6 +18,13 @@ int main(){
         assert(m.fleet[id].p.z>initial.z+.2);
         advance(m,100);
     }
+    for(int i=0;i<StringLights::count;i++){
+        auto p=m.lights.p[i];
+        if(StringLights::clipped(i))assert((p-StringLights::clip(i)).len()<1e-9);
+        assert(p.z>.011 && (p-bucket).flat().len()<.26);
+        if(i)assert((p-m.lights.p[i-1]).len()<StringLights::spacing*1.14);
+    }
+    assert(m.lights.p[StringLights::count-1].z<.15);
     assert(m.select(0) && m.grab(m.star));
     advance(m,1100);
     assert(m.held && m.state==Mission::Carry);

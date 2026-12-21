@@ -18,6 +18,20 @@ int main(){
     m.fleet[0].p={0,0,2};
     for(int i=0;i<480;i++)treeModel.step(m);
     assert(b.bend.len()<.001 && needle.offset.len()<.001);
+    // Approach above the leader without any direct geometric contact.
+    m.fleet[0].p=tree+up*2.35;
+    double response=0;
+    for(int i=0;i<40;i++){
+        treeModel.step(m);
+        assert(!treeModel.touches);
+    }
+    for(auto& limb:treeModel.limbs)for(auto& n:limb.needles){
+        response=std::max(response,n.offset.len());
+        assert(std::abs((n.offset+n.axis).len()-n.axis.len())<1e-7);
+    }
+    printf("peak wake deflection %.3f mm\n",response*1000);
+    assert(response>.0001);
+    m=Mission{};
     assert(m.grab(m.star));
     for(int i=0;i<3000;i++){
         m.flight({});
