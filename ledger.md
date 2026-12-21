@@ -9,7 +9,6 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
-| Follower 01 setup | Codex (main) | Preparing offline tooling and base checklist | Operator to verify servo labels and IDs |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
