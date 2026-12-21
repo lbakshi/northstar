@@ -26,7 +26,7 @@ private:
     friend class ACanopyHUD;
     bool Bench=false,BenchTest=false;
     FBenchPolicy Policy;
-    float ArmFov=90,ArmBack=5,ArmUp=15,ArmPitch=-63;
+    float ArmFov=90,ArmBack=5,ArmUp=15,ArmPitch=-56;
     int BenchTarget(FVector2D Pixel) const;
     UPROPERTY(Transient)
     TObjectPtr<class UTextureRenderTarget2D> SideView;

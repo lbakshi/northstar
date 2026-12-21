@@ -5,7 +5,8 @@ struct FBenchPolicy {
     enum Stage { Ready, Approach, Lower, Close, Lift, Retract, Hold };
     struct Pose { double Radius, Height, Pan, Jaw; };
     Stage State=Ready;
-    Pose Tool{18,17,0,.68};
+    static constexpr Pose Folded{12,9.5,0,-.15};
+    Pose Tool=Folded;
     Pose Start=Tool;
     double Radius=0,Pan=0,Elapsed=0;
 
@@ -24,7 +25,7 @@ struct FBenchPolicy {
         case Lower: Goal={Radius,3.5,Pan,.68}; Duration=.55; break;
         case Close: Goal={Radius,3.5,Pan,.20}; Duration=.35; break;
         case Lift: Goal={Radius,14,Pan,.20}; Duration=.65; break;
-        case Retract: Goal={18,17,0,.20}; Duration=.95; break;
+        case Retract: Goal=Folded; Goal.Jaw=.20; Duration=.95; break;
         default: return;
         }
         Elapsed+=Seconds;

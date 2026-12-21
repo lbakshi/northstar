@@ -136,7 +136,12 @@ void AForestMode::CheckBench(float DT){
         PC->GetViewportSize(W,H);
         if(PC->ProjectWorldLocationToScreen(Pins[I],Pixel) && Pixel.X>0 && Pixel.X<W && Pixel.Y>0 && Pixel.Y<H)BenchClick(Pixel);
     };
+    auto Folded=[&](){
+        return Policy.State==FBenchPolicy::Ready && Hand.Equals({12,0,9.5},.1)
+            && FMath::IsNearlyEqual(Joints[4],-.15);
+    };
     if(Phase==0 && TestTime>2){
+        if(!Folded())return;
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("BenchReady.png"),true,false);
         BenchClick({10,10});
         if(Candidate!=INDEX_NONE || Flash<=0)return;
@@ -154,12 +159,12 @@ void AForestMode::CheckBench(float DT){
         Phase=3;
         Countdown=.6;
     }else if(Phase==3){
-        if(Candidate!=Score || !Hand.Equals({18,0,17},.5) || !Pods[Score]->GetComponentLocation().Equals(Hand,.01))return;
+        if(Candidate!=Score || !Hand.Equals({12,0,9.5},.1) || !FMath::IsNearlyEqual(Joints[4],.20) || !Pods[Score]->GetComponentLocation().Equals(Hand,.01))return;
         int W,H;
         PC->GetViewportSize(W,H);
         float S=FMath::Min(W/1280.f,H/800.f);
         BenchClick({W-90*S,50*S});
-        if(Candidate!=INDEX_NONE || !Pods[Score]->GetComponentLocation().Equals(Pins[Score],.01))return;
+        if(!Folded() || Candidate!=INDEX_NONE || !Pods[Score]->GetComponentLocation().Equals(Pins[Score],.01))return;
         if(++Score==3){
             UE_LOG(LogTemp,Display,TEXT("BenchTest PASS 3 holds and resets"));
             Phase=4;

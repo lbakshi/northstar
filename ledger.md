@@ -12,7 +12,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
-| Collapsed start | Codex (main) | Fold bench arm on launch and reset | Verify target visibility and reach |
+| Collapsed start | Codex (main) | Folded launch, reset and hold verified | Evaluate payload sensing separately |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -61,3 +61,9 @@ Native window check showed the first click focused the app. A second click on th
 ### 2026-12-21 · Codex · Wrist view inset
 
 Added a fixed third-person capture of the same simulated rig to the upper-left of the wrist view. UE 5.8 build and BenchTest passed all three pickups and resets. Compared ready, closing and holding screenshots. The modified SO-101 geometry and kinematic assumptions are unchanged. Physical joint agreement remains untested.
+
+### 2026-12-21 · Codex · Collapsed default
+
+Use one folded pose for start, reset and loaded hold. The simulated grasp center is 12 cm forward and 9.5 cm above the table. Only jaw aperture differs. Changed virtual pitch to −56° to keep targets visible. Standalone tests, UE build and all three bench pickups and resets passed with pose assertions. Reviewed folded ready and loaded screenshots.
+
+Proposal for later testing with operator approval: compare shoulder and elbow current at a settled extended pose against empty-arm baselines and known masses. Accuracy and hardware telemetry remain unverified. The bench simulation does not estimate payload mass.
