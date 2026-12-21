@@ -6,19 +6,25 @@ A standalone Unreal Engine 5.8 forest flight game for macOS. Open **Canopy.comma
 
 Open **Bench.command** or run `./Canopy.command -Bench`. This mode accepts ordinary mouse clicks. Skydive needs a view of the game window and a left-click action. No model or external service runs inside Canopy.
 
-Every launch and reset starts with the arm folded and the empty jaws closed. The jaws open during the reach. After lifting, the arm returns to the same folded pose with the jaws around the ball. The wrist camera moves with the gripper. The upper-left inset shows the same arm live from a fixed side camera. Aim in the main view. Press **C** for the wide diagnostic camera or start with `./Canopy.command -Bench -Wide`. The view can change mid-grasp without changing the selected target.
+The arm starts folded beneath a fixed plate. Click in the wrist view. The inset shows the same motion from the side. **C** toggles a wide view. **R** or **Reset** restores the starting scene.
 
-1. Wait for READY. Choose the center of one orange ball in the current image. Mint brackets confirm aim on hover. Click once.
-2. Watch the status as the arm reaches, lowers, closes, lifts and draws inward. Additional target clicks are ignored. An empty click leaves the arm ready for another try.
-3. Confirm HOLDING and check that the ball moved with the claw and its stand is empty. RESET restores the whole scene at any time. R does the same.
+1. Click a ball for a centered attempt. Click a nearby table point to try an off-center grasp or nudge a ball. Unreachable targets are rejected.
+2. Watch the aperture, contact force and compression. The controller checks the path, opens, descends, squeezes under force feedback, lifts and folds. During motion it ignores other targets.
+3. Once holding, click to release. After a miss or slip, aim again. Dropped objects can bounce, push neighbors and settle in new locations.
 
-### Virtual camera v1
+| Sample | Mass | Contact stiffness | Pad friction | Expected centered trial |
+| --- | ---: | ---: | ---: | --- |
+| Orange foam | 35 g | 135 N/m | 0.85 | Substantial compression, slow recovery |
+| Red rubber | 65 g | 1,400 N/m | 0.82 | Firm grip, higher rebound |
+| Silver slick | 95 g | 2,600 N/m | 0.065 | Slides out as pads lift |
 
-The defaults are illustrative. They do not represent measured UC-346 optics or the unprinted Standard mount. Try `./Canopy.command -Bench -ArmBack=5 -ArmUp=15 -ArmPitch=-56 -ArmFov=90`. Back and up are centimetres from the grasp center in a frame that follows pan with Z up. Pitch is degrees from horizontal, negative down. Fov is horizontal degrees. These settings affect the image and aiming ray only. No physical camera is opened.
+### Contact model and limits
 
-The simulator intersects the camera ray with three known spheres. It supplies their depth. The independent policy in `Source/Canopy/BenchPolicy.h` interpolates tool poses in centimetres and radians. The Unreal adapter solves joint angles for an upright version of the existing arm with a simulated pan axis and placeholder base. The table is Z=0, +X is forward at zero pan, +Y is right. A grasp requires the tool center to come within 5 mm of the target at closure. The ball then follows the tool to (12, 0, 9.5) cm. This is a kinematic approximation without collision, force, slip or hardware control.
+[ContactBench.h](Source/Canopy/ContactBench.h) is independent of Unreal. It steps at 1 ms in metres, with +Z up, +X forward at zero pan and +Y right. The origin is on the table below the shoulder. The shoulder hangs 28 cm above the table. The empty and loaded fold aim 11 cm forward and 8 cm high. The planner samples the inverse kinematics path and commands a fixed tool pitch. The simulator supplies depth from a sphere or table ray intersection. No learned model, vision reconstruction or real device runs here.
 
-Run `./Canopy.command -BenchTest` and check for `BenchTest PASS` in run.log. It projects the targets to pixels, exercises the click handler, and saves ready and held views under Saved. For the standalone policy test, run `clang++ -std=c++17 tests/canopy/bench.cpp -o /tmp/canopy-test && /tmp/canopy-test` from the repository root.
+Each pad uses spring and damping forces with a friction limit. The display shows the weaker of the two pad loads for the strongest pinch and the greatest current compression. The grip limit is an illustrative 1.25 N target. The ball positions evolve under gravity and impulses. Contact compression changes the grip aperture and the rendered shape. These are illustrative parameters and simplified translational proxies. There is no volumetric soft-body mesh, ball spin, full-link collision, joint torque simulation or hardware calibration. The virtual camera defaults are adjustable with `-ArmBack=-1.5 -ArmUp=20 -ArmPitch=-76 -ArmFov=94` in centimetres and degrees.
+
+Run `./Canopy.command -BenchTest` and check for `BenchTest PASS` in run.log. It projects each target to pixels, exercises the click handler, verifies four lifts and releases plus one slip, and saves frames under Saved. From the repository root run `clang++ -std=c++17 tests/canopy/contact.cpp -o /tmp/canopy-contact && /tmp/canopy-contact` for contact, aim, material and collision tests.
 
 ## Fly
 

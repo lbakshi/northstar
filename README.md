@@ -24,7 +24,7 @@ Keep geometry, mass, joints, sensors and available actions in versioned embodime
 
 ## Stationary SO-101
 
-Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball once and watch the arm close, lift and hold it near the base. Reset restores all three balls. This runs entirely in simulation.
+Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball to attempt a pickup with the suspended arm. Click again to release a held object. Reset restores all five samples. This runs entirely in simulation.
 
 ## Run the current simulator
 

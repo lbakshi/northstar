@@ -16,8 +16,8 @@ void AForestMode::CreateSideView(){
     Capture->FOVAngle=43;
     Capture->bCaptureEveryFrame=true;
     Capture->ShowFlags.SetMotionBlur(false);
-    FVector Eye(37,74,43);
-    Capture->SetWorldLocationAndRotation(Eye,(FVector(14,0,12)-Eye).Rotation());
+    FVector Eye=Hanging?FVector(30,82,32):FVector(37,74,43);
+    Capture->SetWorldLocationAndRotation(Eye,(FVector(14,0,Hanging?17:12)-Eye).Rotation());
     Capture->RegisterComponent();
 }
 

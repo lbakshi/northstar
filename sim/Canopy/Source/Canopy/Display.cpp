@@ -32,9 +32,45 @@ void ACanopyHUD::DrawHUD(){
         float Left=G->Overhead?24*S:404*S;
         DrawRect(Dark,Left,24*S,355*S,52*S);
         text(G->Overhead?TEXT("ASTRA   /   WIDE"):TEXT("ASTRA   /   WRIST"),Left+18*S,39*S,1.15,White);
-        text(States[G->Policy.State],Left+191*S,39*S,1.15,Mint);
+        const TCHAR* Motion[]={TEXT("READY"),TEXT("REACHING"),TEXT("LOWERING"),TEXT("SQUEEZING"),TEXT("LIFTING"),TEXT("FOLDING"),TEXT("HOLDING"),TEXT("RELEASING"),TEXT("MISSED")};
+        text(G->Hanging?Motion[G->Contact.state]:States[G->Policy.State],Left+191*S,39*S,1.15,Mint);
         DrawRect(Dark,W-164*S,24*S,140*S,52*S);
         text(TEXT("RESET"),W-94*S,39*S,1.15,White,true);
+        if(G->Hanging){
+            using Model=ContactBench::World;
+            const auto& M=G->Contact;
+            FString Info=TEXT("Click a ball to grasp   /   Click the table to reach");
+            int I=M.selected;
+            if(M.state==Model::Ready || M.state==Model::Miss){
+                float X,Y;
+                FVector Point;
+                I=INDEX_NONE;
+                if(PlayerOwner->GetMousePosition(X,Y))I=G->HangingRay({X,Y},Point);
+                if(M.state==Model::Miss)Info=M.peak>.005?TEXT("Lost grip   /   Aim again"):TEXT("Empty grasp   /   Aim again");
+                if(I>=0){
+                    FVector2D XY;
+                    if(PlayerOwner->ProjectWorldLocationToScreen(Point,XY)){
+                        for(int A:{-1,1})for(int B:{-1,1}){
+                            float U=XY.X+A*55*S,V=XY.Y+B*55*S;
+                            DrawLine(U,V,U-A*13*S,V,Mint,3*S);
+                            DrawLine(U,V,U,V-B*13*S,Mint,3*S);
+                        }
+                    }
+                    Info=FString::Printf(TEXT("%s   /   Click to grasp"),UTF8_TO_TCHAR(M.balls[I].mat.name));
+                }
+            }else if(M.state==Model::Hold)Info=TEXT("Holding   /   Click to release");
+            else if(I>=0)Info=FString::Printf(TEXT("%s   /   %.0f mm aperture"),UTF8_TO_TCHAR(M.balls[I].mat.name),M.tool.gap*1000);
+            else Info=TEXT("Reaching table point");
+            DrawRect(Dark,W/2-272*S,H-76*S,544*S,52*S);
+            text(G->Flash>0?G->Hint:Info,W/2,H-61*S,1.12,G->Flash>0?Amber:White,true);
+            DrawRect(Dark,W-256*S,H-105*S,232*S,81*S);
+            text(FString::Printf(TEXT("Grip      %.2f N"),M.force),W-238*S,H-92*S,1.12,Mint);
+            double Compression=0;
+            for(const auto& Ball:M.balls)Compression=FMath::Max(Compression,Ball.squeeze);
+            text(FString::Printf(TEXT("Compression   %.0f%%"),100*Compression),W-238*S,H-59*S,1.05,White);
+            text(TEXT("C   /   Switch view"),28*S,H-60*S,1,White);
+            return;
+        }
         FString Prompt=G->Policy.State==FBenchPolicy::Ready?TEXT("Click an orange ball to pick it up"):
             G->Policy.State==FBenchPolicy::Hold?TEXT("Holding close   /   Reset to try again"):TEXT("Pickup in progress");
         float MX,MY;

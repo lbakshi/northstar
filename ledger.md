@@ -13,7 +13,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
 | Collapsed start | Codex (main) | Folded launch, reset and hold verified | Evaluate payload sensing separately |
-| Hanging contact bench | Codex main (main) | New Hanging.cpp and contact solver, preserve side agent Arducam path | Side agent owns current camera edits, integrate after their checkpoint |
+| Hanging contact bench | Codex main (main) | Default bench contact trials passed | Calibrate contact and arm parameters independently |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -72,3 +72,9 @@ Proposal for later testing with operator approval: compare shoulder and elbow cu
 ### 2026-12-21 · Codex main · Suspended contact model
 
 New engine-independent ContactBench.h uses fixed 1 ms steps, SI units, kinematic jaw pads, spring damping and friction. Material values are illustrative. Standalone tests passed for inverse kinematics, different compression, slip, release, off-center touch, collisions and misses. A friction-only change restored grip on the slick sample. Next integrate with the default bench while preserving the parallel Arducam view.
+
+### 2026-12-21 · Codex main · Hanging bench
+
+Bench.command now starts folded under a plate. A wrist or wide camera click supplies a sample center or table point to the controller. It checks reachability and joint limits, then uses pad force feedback while closing. The hanging mode never attaches a sample to the claw. The optical mount preview remains a separate path.
+
+UE 5.8 build and five projected-click trials passed. Both foam samples compressed 37% and both rubber samples 4%. All four lifted and dropped on release. The slick sample slipped at 2.2% peak compression. Reviewed ready, contact and return images. Hardware, Skydive and physical material parameters remain unverified. Model limits are in sim/Canopy/README.md.

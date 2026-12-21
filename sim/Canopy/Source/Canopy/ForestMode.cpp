@@ -23,6 +23,7 @@ void AForestMode::BeginPlay(){
     Smoke=FParse::Param(FCommandLine::Get(),TEXT("FlightTest"));
     BenchTest=FParse::Param(FCommandLine::Get(),TEXT("BenchTest"));
     Bench=BenchTest || FParse::Param(FCommandLine::Get(),TEXT("Bench"));
+    Hanging=Bench && !FParse::Param(FCommandLine::Get(),TEXT("Arducam"));
     Forest();
     Camera=GetWorld()->SpawnActor<ACameraActor>();
     Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
@@ -36,11 +37,12 @@ void AForestMode::BeginPlay(){
     if(Bench){
         PC->ConsoleCommand(TEXT("r.SetNearClipPlane 1"));
         Overhead=FParse::Param(FCommandLine::Get(),TEXT("Wide"));
+        if(Hanging){ArmBack=-1.5;ArmUp=20;ArmPitch=-76;ArmFov=94;}
         FParse::Value(FCommandLine::Get(),TEXT("ArmFov="),ArmFov);
         FParse::Value(FCommandLine::Get(),TEXT("ArmBack="),ArmBack);
         FParse::Value(FCommandLine::Get(),TEXT("ArmUp="),ArmUp);
         FParse::Value(FCommandLine::Get(),TEXT("ArmPitch="),ArmPitch);
-        BenchReset();
+        if(Hanging)HangingReset();else BenchReset();
         CreateSideView();
     }else ResetRun();
 }
@@ -200,6 +202,7 @@ void AForestMode::Rig(float DT,bool Render){
 void AForestMode::Tick(float Delta){
     Super::Tick(Delta);
     if(!Camera)return;
+    if(Hanging){HangingTick(FMath::Min(Delta,.05f));return;}
     if(Bench){BenchTick(FMath::Min(Delta,.05f));return;}
     auto* PC=GetWorld()->GetFirstPlayerController();
     if(PC->WasInputKeyJustPressed(EKeys::R)) ResetRun();

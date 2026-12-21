@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "Balance.h"
+#include "ContactBench.h"
 #include "BenchPolicy.h"
 #include "ForestMode.generated.h"
 
@@ -39,6 +40,14 @@ private:
     void CheckBench(float DT);
     void Forest();
     void BuildForest();
+    bool Hanging=false;
+    ContactBench::World Contact;
+    void HangingTick(float DT);
+    void HangingClick(FVector2D Pixel);
+    int HangingRay(FVector2D Pixel,FVector& Point) const;
+    void HangingReset();
+    void HangingRig();
+    void CheckHanging(float DT);
     void ResetRun();
     void Fly(FVector Input,float Turn,float DT);
     void Reach(FVector2D Pixel);

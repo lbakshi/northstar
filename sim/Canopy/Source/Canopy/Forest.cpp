@@ -92,10 +92,10 @@ void AForestMode::Forest()
     auto* Sun=W->SpawnActor<ADirectionalLight>();
     auto* Light=CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
     Light->SetMobility(EComponentMobility::Movable);
-    Sun->SetActorRotation(FRotator(-28,214,0));
+    Sun->SetActorRotation(FRotator(Hanging?-64:-28,214,0));
     Light->SetAtmosphereSunLight(true);
     Light->SetIntensity(10);
-    Light->SetDynamicShadowDistanceMovableLight(3900);
+    Light->SetDynamicShadowDistanceMovableLight(Hanging?240:3900);
     Light->SetDynamicShadowCascades(3);
     Light->SetVolumetricScatteringIntensity(2.2);
     Light->SetLightColor(Bench?FLinearColor(.82,.92,1):FLinearColor(1,.79,.5));
@@ -131,7 +131,21 @@ void AForestMode::Forest()
         RigParts.Add(C);
         Links.Add(Link);
     };
-    if(Bench){
+    if(Hanging){
+        auto Place=[&](int Shape,const TCHAR* Color,FVector Center,FVector Size){
+            auto* C=Part(Shape,Color);
+            C->SetWorldTransform(FTransform(FQuat::Identity,Center,Size/100.));
+        };
+        Place(0,TEXT("242B2D"),{15,0,-2},{300,300,4});
+        Place(0,TEXT("151A1E"),{-5,0,36},{34,34,2.7});
+        Place(0,TEXT("A1A29E"),{-5,0,34.6},{34,34,.45});
+        Place(1,TEXT("151A1E"),{0,0,33.8},{12,12,1.3});
+        for(int i=0;i<Contact.count;i++){
+            const auto& Mat=Contact.balls[i].mat;
+            const TCHAR* Color=Mat.stiffness<200?TEXT("FF8815"):Mat.friction<.1?TEXT("A1A29E"):TEXT("D53715");
+            Pods.Add(Part(2,Color));
+        }
+    }else if(Bench){
         auto Place=[&](int Shape,const TCHAR* Color,FVector Center,FVector Size){
             auto* C=Part(Shape,Color);
             C->SetWorldTransform(FTransform(FQuat::Identity,Center,Size/100.));
