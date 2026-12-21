@@ -26,3 +26,7 @@ Append dated entries with author, decision or change, reason, verification and n
 ### 2026-12-21 · Codex
 
 Initialized the project layout and equipment list. Proposed separating mission logic from vehicle descriptions so changing an airframe or camera does not require rewriting Astra's task. No hardware or simulation behavior verified yet.
+
+### 2026-12-21 · Codex
+
+Pushed the initial layout in a1cb185 and added shared Git and ledger instructions in AGENTS.md. Verified the staged files with Git's whitespace check. No executable targets in the initial scaffold.
