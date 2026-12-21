@@ -14,6 +14,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
 | Collapsed start | Codex (main) | Folded launch, reset and hold verified | Evaluate payload sensing separately |
 | Hanging contact bench | Codex main (main) | Default bench contact trials passed | Calibrate contact and arm parameters independently |
+| Wrist-only trials | Codex (main) | Toggle external camera access and review realism | Verify view isolation and grasp trials |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
