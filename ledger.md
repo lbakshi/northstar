@@ -68,3 +68,7 @@ Added a fixed third-person capture of the same simulated rig to the upper-left o
 Use one folded pose for start, reset and loaded hold. The simulated grasp center is 12 cm forward and 9.5 cm above the table. Only jaw aperture differs. Changed virtual pitch to −56° to keep targets visible. Standalone tests, UE build and all three bench pickups and resets passed with pose assertions. Reviewed folded ready and loaded screenshots.
 
 Proposal for later testing with operator approval: compare shoulder and elbow current at a settled extended pose against empty-arm baselines and known masses. Accuracy and hardware telemetry remain unverified. The bench simulation does not estimate payload mass.
+
+### 2026-12-21 · Codex main · Suspended contact model
+
+New engine-independent ContactBench.h uses fixed 1 ms steps, SI units, kinematic jaw pads, spring damping and friction. Material values are illustrative. Standalone tests passed for inverse kinematics, different compression, slip, release, off-center touch, collisions and misses. A friction-only change restored grip on the slick sample. Next integrate with the default bench while preserving the parallel Arducam view.
