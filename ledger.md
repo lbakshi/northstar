@@ -11,6 +11,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
+| Wrist view inset | Codex (main) | Live side camera | Verify articulation during pickup |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
