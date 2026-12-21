@@ -9,7 +9,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
-| Unreal migration | Codex | Locating source | Verify destination before source removal |
+| Unreal migration | Codex | Validating Canopy | Verify build and flight check |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -30,3 +30,7 @@ Initialized the project layout and equipment list. Proposed separating mission l
 ### 2026-12-21 · Codex
 
 Pushed the initial layout in a1cb185 and added shared Git and ledger instructions in AGENTS.md. Verified the staged files with Git's whitespace check. No executable targets in the initial scaffold.
+
+### 2026-12-21 · Codex
+
+Imported Canopy from the untracked Dragun skyarm-forest experiment with its SO-101 geometry dependencies. The original Skyarm experiments remain independent. Treat the simulated mount and inertia as estimates pending bench measurements.

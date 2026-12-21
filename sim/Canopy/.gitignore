@@ -1,0 +1,8 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.log
+*.xcworkspace/
+*.xcodeproj/
+__pycache__/

@@ -1,0 +1,4 @@
+{
+ "FileVersion":3,"EngineAssociation":"5.8","Category":"Games","Plugins":[{"Name":"AndroidFileServer","Enabled":false},{"Name":"PythonScriptPlugin","Enabled":true}],
+ "Modules":[{"Name":"Canopy","Type":"Runtime","LoadingPhase":"Default"}]
+}

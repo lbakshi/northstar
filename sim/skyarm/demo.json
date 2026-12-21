@@ -1,0 +1,31 @@
+{
+  "span_mm": 900,
+  "prop_mm": 381,
+  "deck_radius_mm": 125,
+  "deck_thickness_mm": 40,
+  "bolt_square_mm": 66,
+  "hole_mm": 4.5,
+  "plate_mm": 5,
+  "airframe_kg": 4.5,
+  "airframe_com_mm": [
+    0,
+    0,
+    0
+  ],
+  "inertia_kg_m2": [
+    0.19,
+    0.19,
+    0.34
+  ],
+  "lift_servo_cap_kg": 0.065,
+  "mount_kg": 0.05,
+  "motor_limit_N": 18,
+  "reaction_m": 0.018,
+  "cube_kg": 0.085,
+  "motor_ms": 35,
+  "sensor_delay_ms": 8,
+  "noise_scale": 1,
+  "wind_mps": 0,
+  "estimated_cube_g": 85,
+  "seed": 101
+}

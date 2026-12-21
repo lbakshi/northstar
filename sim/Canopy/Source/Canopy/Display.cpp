@@ -1,0 +1,64 @@
+#include "ForestMode.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Engine/Font.h"
+
+void ACanopyHUD::DrawHUD(){
+    Super::DrawHUD();
+    auto* G=GetWorld()->GetAuthGameMode<AForestMode>();
+    if(!G || !Canvas || !G->Camera)return;
+    float W=Canvas->SizeX,H=Canvas->SizeY;
+    float S=FMath::Min(W/1280.f,H/800.f);
+    auto White=FLinearColor(.97,.98,.93),Amber=FLinearColor(1,.52,.08),Mint=FLinearColor(.32,1,.74);
+    auto Dark=FLinearColor(.006,.017,.018,.8);
+    auto text=[&](FString T,float X,float Y,float K,FLinearColor C,bool Center=false){
+        float A,B;
+        auto* Font=GEngine->GetMediumFont();
+        GetTextSize(T,A,B,Font,S*K);
+        if(Center)X-=A*.5f;
+        DrawText(T,FLinearColor::Black,X+1,Y+1,Font,S*K);
+        DrawText(T,C,X,Y,Font,S*K);
+    };
+    DrawRect(Dark,23*S,23*S,258*S,77*S);
+    DrawRect(Amber,23*S,23*S,4*S,77*S);
+    text(TEXT("CANOPY     /     X6"),42*S,32*S,1.16,White);
+    text(TEXT("COLLECT AMBER PODS"),42*S,60*S,.84,Amber);
+    for(int j=0;j<G->Pods.Num();j++)DrawRect(j<G->Score?Mint:FLinearColor(.85,.88,.8,.35),42*S+31*S*j,83*S,26*S,5*S);
+    DrawRect(Dark,W-228*S,23*S,205*S,77*S);
+    text(FString::Printf(TEXT("%02d:%02d    %d / %d"),int(G->Time)/60,int(G->Time)%60,G->Score,G->Pods.Num()),W-211*S,31*S,1.25,White);
+    text(FString::Printf(TEXT("%d  IMPACTS     %d  TRIES"),G->Hits,G->Attempts),W-211*S,68*S,.86,White);
+    const auto& B=G->Balance;
+    DrawRect(Dark,W/2-183*S,23*S,366*S,48*S);
+    const auto Angles=G->Attitude.Rotator();
+    text(FString::Printf(TEXT("PITCH %+.1f°     ROLL %+.1f°     CG %+.1f mm"),Angles.Pitch,Angles.Roll,B.Com.X*1000.),W/2,32*S,.95,White,true);
+    for(int m=0;m<6;m++){
+        const float X=W/2+(m-3)*55*S;
+        DrawRect(FLinearColor(.1,.19,.18),X,56*S,48*S,5*S);
+        DrawRect(Mint,X,56*S,48*S*B.Thrust[m]/18.,5*S);
+    }
+    int Next=-1;
+    for(int j=0;j<G->Pods.Num();j++)if(G->Pods[j]->IsVisible()){Next=j;break;}
+    if(Next>=0){
+        FVector P=G->Pins[Next];
+        FVector2D XY;
+        bool Ahead=PlayerOwner->ProjectWorldLocationToScreen(P,XY);
+        if(Ahead && XY.X>22*S && XY.X<W-22*S && XY.Y>90*S && XY.Y<H-65*S){
+            float X=XY.X,Y=XY.Y-36*S;
+            DrawLine(X-6*S,Y-6*S,X,Y,Amber,3*S);
+            DrawLine(X,Y,X+6*S,Y-6*S,Amber,3*S);
+        }else{
+            double Side=(P-G->Pos).Dot(G->Side);
+            text(Side>0?TEXT("POD  >"):TEXT("<  POD"),Side>0?W-60*S:60*S,H*.46,1.2,Amber,true);
+        }
+    }
+    if(G->Warning>0)DrawRect(FLinearColor(.7,.05,.005,.23*G->Warning),0,0,W,H);
+    if(G->Flash>0)text(G->Hint,W/2,H*.76,1.25,Mint,true);
+    DrawRect(Dark,(W-1040*S)*.5,H-61*S,1040*S,39*S);
+    text(TEXT("WASD  fly     SPACE / CTRL  up / down     Q / E  yaw     SHIFT  slow     C  view     CLICK  reach     P  pause     R  restart"),W/2,H-51*S,.97,White,true);
+    if(G->Won || G->Paused){
+        DrawRect(Dark,W/2-216*S,H/2-68*S,432*S,136*S);
+        text(G->Won?TEXT("RUN COMPLETE"):TEXT("PAUSED"),W/2,H/2-40*S,1.75,Mint,true);
+        text(G->Won?TEXT("R   /   Fly again"):TEXT("P   /   Resume"),W/2,H/2+13*S,1.1,White,true);
+    }
+}

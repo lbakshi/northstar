@@ -21,3 +21,9 @@ Read the [shared ledger](ledger.md) before picking up work. Track equipment in t
 Give each vehicle a stable ID. Have Astra request views from three scouts, identify which view shows a target ornament, and direct the mothership to approach it. Record which vehicle produced each observation and whether each command completed. Repeat after changing one camera mount without editing the mission.
 
 Keep geometry, mass, joints, sensors and available actions in versioned embodiment descriptions. Record the selected versions with each run. Start with placeholders and replace them as measurements arrive. Keep the scout count configurable. Hardware execution stays disabled by default.
+
+## Run the current simulator
+
+[Canopy](sim/Canopy/README.md) is the single-vehicle Unreal 5.8 baseline. On macOS with Xcode and UE 5.8 installed, run `./sim/Canopy/Canopy.command`. The forest pickup course uses an X6 and a modified SO-101. Scouts, tree assembly and Astra control are still planned.
+
+For optional geometry regeneration, install `sim/skyarm/requirements.txt` in a Python environment. The adjacent skyarm directory contains only the model inputs and helpers needed by Canopy. Keep the original SO-101 license with derivatives.
