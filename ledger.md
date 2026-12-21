@@ -86,3 +86,7 @@ UE 5.8 build and five projected-click trials passed. Both foam samples compresse
 Default bench starts without a side capture. V or the HUD button toggles external views. The wrist-only launch flag blocks both side and wide views. This isolates cameras only. Runtime depth, material and force still come from the model. The C++ aim sweep held 64/64 at 5 mm XY perturbation, 50/64 at 10 mm, 43/64 at 15 mm and 26/64 at 20 mm including three rejections. These are deterministic trials on the four liftable samples. Prioritize wrist-based target estimates, tracking during motion and scoring against the intended object.
 
 UE 5.8 built successfully. Normal and locked BenchTest runs each passed four releases and one slip. Verified capture removal and reviewed HUD frames. Locked run included conflicting Wide and SideCam flags.
+
+### 2026-12-21 · Codex · Christmas flight
+
+Added independent SI flight, topper socket, spring leader, cable and fir models under Source/Canopy/Yule. clang++ tests yule.cpp and fir.cpp passed three scout controls, carrier pickup, centered seating, 9 cm miss, needle and bough deflection and recovery. The procedural tree has 111 boughs and 244,053 needles. Material values and collision proxies are estimates. Next integrate the visible mission and test screen controls.
