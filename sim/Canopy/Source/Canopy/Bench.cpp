@@ -4,6 +4,22 @@
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "UnrealClient.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+
+void AForestMode::CreateSideView(){
+    SideView=NewObject<UTextureRenderTarget2D>(this);
+    SideView->InitCustomFormat(720,500,PF_B8G8R8A8,false);
+    auto* Capture=NewObject<USceneCaptureComponent2D>(this);
+    Capture->TextureTarget=SideView;
+    Capture->CaptureSource=SCS_FinalColorLDR;
+    Capture->FOVAngle=43;
+    Capture->bCaptureEveryFrame=true;
+    Capture->ShowFlags.SetMotionBlur(false);
+    FVector Eye(37,74,43);
+    Capture->SetWorldLocationAndRotation(Eye,(FVector(14,0,12)-Eye).Rotation());
+    Capture->RegisterComponent();
+}
 
 void AForestMode::BenchReset(){
     Policy=FBenchPolicy{};
@@ -39,6 +55,12 @@ int AForestMode::BenchTarget(FVector2D Pixel) const{
     FVector Origin,Ray;
     auto* PC=GetWorld()->GetFirstPlayerController();
     if(!PC->DeprojectScreenPositionToWorld(Pixel.X,Pixel.Y,Origin,Ray))return INDEX_NONE;
+    if(!Overhead){
+        int W,H;
+        PC->GetViewportSize(W,H);
+        float S=FMath::Min(W/1280.f,H/800.f);
+        if(FBox2D({24*S,24*S},{388*S,278*S}).IsInside(Pixel))return INDEX_NONE;
+    }
     for(int i=0;i<Pins.Num();++i){
         double Along=(Pins[i]-Origin).Dot(Ray);
         if(Along>0 && FVector::Dist(Origin+Ray*Along,Pins[i])<=1.7)return i;
@@ -125,6 +147,8 @@ void AForestMode::CheckBench(float DT){
         Click(Score);
         Click((Score+1)%3);
         if(Candidate==Score)Phase=2;
+    }else if(Phase==2 && Policy.State==FBenchPolicy::Close && Policy.Elapsed==0){
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("BenchClose%d.png"),Score),true,false);
     }else if(Phase==2 && Policy.State==FBenchPolicy::Hold){
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("BenchHold%d.png"),Score),true,false);
         Phase=3;

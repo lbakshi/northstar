@@ -28,6 +28,9 @@ private:
     FBenchPolicy Policy;
     float ArmFov=90,ArmBack=5,ArmUp=15,ArmPitch=-63;
     int BenchTarget(FVector2D Pixel) const;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTextureRenderTarget2D> SideView;
+    void CreateSideView();
     void BenchTick(float DT);
     void BenchClick(FVector2D Pixel);
     void BenchReset();

@@ -11,7 +11,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
-| Wrist view inset | Codex (main) | Live side camera | Verify articulation during pickup |
+| Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -56,3 +56,7 @@ Per operator direction the bench now opens in wrist view. C retains the wide vie
 UE build and wrist BenchTest passed for all three targets. Reviewed ready and holding frames after adjusting pitch and near clipping. The shared rig also passed the flight regression before this bench-only camera change with seven pickups and no impacts. Skydive integration and physical camera calibration remain open.
 
 Native window check showed the first click focused the app. A second click on the center ball produced DRAWING IN with the ball between the jaws and the center stand empty.
+
+### 2026-12-21 · Codex · Wrist view inset
+
+Added a fixed third-person capture of the same simulated rig to the upper-left of the wrist view. UE 5.8 build and BenchTest passed all three pickups and resets. Compared ready, closing and holding screenshots. The modified SO-101 geometry and kinematic assumptions are unchanged. Physical joint agreement remains untested.

@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Engine/Font.h"
+#include "Engine/TextureRenderTarget2D.h"
 
 void ACanopyHUD::DrawHUD(){
     Super::DrawHUD();
@@ -22,9 +23,16 @@ void ACanopyHUD::DrawHUD(){
     };
     if(G->Bench){
         const TCHAR* States[]={TEXT("READY"),TEXT("REACHING"),TEXT("LOWERING"),TEXT("CLOSING"),TEXT("LIFTING"),TEXT("DRAWING IN"),TEXT("HOLDING")};
-        DrawRect(Dark,24*S,24*S,355*S,52*S);
-        text(G->Overhead?TEXT("ASTRA   /   WIDE"):TEXT("ASTRA   /   WRIST"),42*S,39*S,1.15,White);
-        text(States[G->Policy.State],215*S,39*S,1.15,Mint);
+        if(!G->Overhead && G->SideView){
+            DrawRect(Dark,24*S,24*S,364*S,254*S);
+            DrawTexture(G->SideView,26*S,26*S,360*S,250*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            DrawRect(Dark,26*S,26*S,99*S,29*S);
+            text(TEXT("SIDE CAM"),36*S,32*S,.94,Mint);
+        }
+        float Left=G->Overhead?24*S:404*S;
+        DrawRect(Dark,Left,24*S,355*S,52*S);
+        text(G->Overhead?TEXT("ASTRA   /   WIDE"):TEXT("ASTRA   /   WRIST"),Left+18*S,39*S,1.15,White);
+        text(States[G->Policy.State],Left+191*S,39*S,1.15,Mint);
         DrawRect(Dark,W-164*S,24*S,140*S,52*S);
         text(TEXT("RESET"),W-94*S,39*S,1.15,White,true);
         FString Prompt=G->Policy.State==FBenchPolicy::Ready?TEXT("Click an orange ball to pick it up"):

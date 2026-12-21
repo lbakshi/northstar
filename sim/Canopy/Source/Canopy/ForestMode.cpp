@@ -41,6 +41,7 @@ void AForestMode::BeginPlay(){
         FParse::Value(FCommandLine::Get(),TEXT("ArmUp="),ArmUp);
         FParse::Value(FCommandLine::Get(),TEXT("ArmPitch="),ArmPitch);
         BenchReset();
+        CreateSideView();
     }else ResetRun();
 }
 void AForestMode::ResetBalance(){

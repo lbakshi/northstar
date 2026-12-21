@@ -6,7 +6,7 @@ A standalone Unreal Engine 5.8 forest flight game for macOS. Open **Canopy.comma
 
 Open **Bench.command** or run `./Canopy.command -Bench`. This mode accepts ordinary mouse clicks. Skydive needs a view of the game window and a left-click action. No model or external service runs inside Canopy.
 
-The wrist camera moves with the gripper. Press **C** for the wide diagnostic camera or start with `./Canopy.command -Bench -Wide`. The view can change mid-grasp without changing the selected target.
+The wrist camera moves with the gripper. The upper-left inset shows the same arm live from a fixed side camera. Aim in the main view. Press **C** for the wide diagnostic camera or start with `./Canopy.command -Bench -Wide`. The view can change mid-grasp without changing the selected target.
 
 1. Wait for READY. Choose the center of one orange ball in the current image. Mint brackets confirm aim on hover. Click once.
 2. Watch the status as the arm reaches, lowers, closes, lifts and draws inward. Additional target clicks are ignored. An empty click leaves the arm ready for another try.
