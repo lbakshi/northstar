@@ -22,12 +22,16 @@ Give each vehicle a stable ID. Have Astra request views from three scouts, ident
 
 Keep geometry, mass, joints, sensors and available actions in versioned embodiment descriptions. Record the selected versions with each run. Start with placeholders and replace them as measurements arrive. Keep the scout count configurable. Hardware execution stays disabled by default.
 
+## Christmas flight
+
+Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deploy Whoosh cameras and seat the star on the fir. See the [screen-only pilot brief and controls](sim/Canopy/CHRISTMAS.md).
+
 ## Stationary SO-101
 
 Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball to attempt a pickup with the suspended arm. Click again to release a held object. Reset restores all five samples. This runs entirely in simulation.
 
 ## Run the current simulator
 
-[Canopy](sim/Canopy/README.md) is the single-vehicle Unreal 5.8 baseline. On macOS with Xcode and UE 5.8 installed, run `./sim/Canopy/Canopy.command`. The forest pickup course uses an X6 and a modified SO-101. Scouts, tree assembly and Astra control are still planned.
+[Canopy](sim/Canopy/README.md) is the single-vehicle Unreal 5.8 baseline. On macOS with Xcode and UE 5.8 installed, run `./sim/Canopy/Canopy.command`. The forest pickup course uses an X6 and a modified SO-101. The separate Christmas mode adds scout views and the topper task.
 
 For optional geometry regeneration, install `sim/skyarm/requirements.txt` in a Python environment. The adjacent skyarm directory contains only the model inputs and helpers needed by Canopy. Keep the original SO-101 license with derivatives.

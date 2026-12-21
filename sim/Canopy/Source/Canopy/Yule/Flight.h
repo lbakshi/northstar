@@ -28,7 +28,7 @@ struct Flyer {
     int id;
     BodyV1 spec;
     V p,velocity{};
-    double yaw=0,pitch=-.063;
+    double yaw=0,pitch=-.105;
     bool down=false;
     V forward()const{return heading(yaw);}
     V right()const{return heading(yaw+pi/2);}
@@ -91,7 +91,7 @@ struct StringLights {
 struct Mission {
     enum Phase {Free,AboveBucket,Descend,Extract,Carry,Climb,Traverse,Lower,Aligned,Released,Seated};
     Phase state=Free;
-    std::vector<Flyer> fleet{{0,carrier,{-.82,0,1.08}}};
+    std::vector<Flyer> fleet{{0,carrier,{-1.24,.08,1.08}}};
     int active=0;
     double time=0,stable=0;
     static constexpr double stem=2.05, socket=.205, depth=.092, opening=.046;
@@ -107,9 +107,9 @@ struct Mission {
     bool launch(){
         int id=int(fleet.size());
         if(id>12)return false;
-        double a=pi*.5+(id-1)*2.39996;
+        double a=pi*.795+(id-1)*2.39996;
         V p=tree+heading(a)*1.88+up*(id%3==1?2.28:id%3==2?1.25:2.96);
-        fleet.push_back({id,whoosh,p,{},a+pi,-.29});
+        fleet.push_back({id,whoosh,p,{},a+pi,id%3==0?-.58:-.20});
         active=id;
         return true;
     }

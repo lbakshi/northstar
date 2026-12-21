@@ -90,3 +90,7 @@ UE 5.8 built successfully. Normal and locked BenchTest runs each passed four rel
 ### 2026-12-21 · Codex · Christmas flight
 
 Added independent SI flight, topper socket, spring leader, cable and fir models under Source/Canopy/Yule. clang++ tests yule.cpp and fir.cpp passed three scout controls, carrier pickup, centered seating, 9 cm miss, needle and bough deflection and recovery. The procedural tree has 111 boughs and 244,053 needles. Material values and collision proxies are estimates. Next integrate the visible mission and test screen controls.
+
+### 2026-12-21 · Codex · Christmas flight
+
+Added Christmas.command with onboard camera controls, WASD, vertical and fine motion, and up to twelve selectable Whoosh cameras. UE 5.8 build and YuleTest passed via projected screen clicks with three scouts. Reviewed the bucket, approach, alignment and seated views after adjusting the lighting and cameras. Next verify actual computer-use inputs and refine material contacts.
