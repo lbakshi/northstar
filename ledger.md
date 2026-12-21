@@ -1,0 +1,28 @@
+# Northstar shared ledger
+
+## Current direction
+
+Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and at least three Whoosh scouts that provide extra views. The shared mission is to set up a Christmas tree. Start in Unreal and keep the same coordination interfaces for later physical trials.
+
+## Work board
+
+| Work | Owner | State | Next handoff |
+| --- | --- | --- | --- |
+| SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
+| Unreal migration | Codex | Locating source | Verify destination before source removal |
+| Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
+| Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
+
+## Open decisions
+
+- What counts as a successful first tree setup task?
+- Which parts of the scene and vehicle models already exist in Unreal?
+- What supervision and stop controls must be demonstrated before hardware trials?
+
+## Change log
+
+Append dated entries with author, decision or change, reason, verification and next owner. Link commits or PRs when available.
+
+### 2026-12-21 · Codex
+
+Initialized the project layout and equipment list. Proposed separating mission logic from vehicle descriptions so changing an airframe or camera does not require rewriting Astra's task. No hardware or simulation behavior verified yet.

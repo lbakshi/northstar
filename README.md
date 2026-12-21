@@ -1,2 +1,23 @@
-# northstar
-Drone w arms
+# Northstar
+
+Can Astra coordinate a drone swarm to set up a Christmas tree? We're starting with four bodies in simulation and building the SO-101 arm on the bench.
+
+Read the [shared ledger](ledger.md) before picking up work. Track equipment in the [bill of materials](BoM/README.md).
+
+## Where work belongs
+
+| Path | Responsibility |
+| --- | --- |
+| coordination/ | Astra's shared view of the mission and task assignments |
+| interfaces/ | Commands and observations shared across simulation and hardware |
+| adapters/ | Translate those messages for Unreal or physical devices |
+| sim/ | Unreal project, replaceable embodiment descriptions and task scenarios |
+| embedded/ | Device-specific firmware for the arm and airframes |
+| databases/ | Versioned schemas and migrations for mission records |
+| tests/ | Interface checks and repeatable simulation runs |
+
+## First proposed simulation check
+
+Give each vehicle a stable ID. Have Astra request views from three scouts, identify which view shows a target ornament, and direct the mothership to approach it. Record which vehicle produced each observation and whether each command completed. Repeat after changing one camera mount without editing the mission.
+
+Keep geometry, mass, joints, sensors and available actions in versioned embodiment descriptions. Record the selected versions with each run. Start with placeholders and replace them as measurements arrive. Keep the scout count configurable. Hardware execution stays disabled by default.

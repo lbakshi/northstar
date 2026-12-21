@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+__pycache__/
+.vs/
+**/Intermediate/
+**/DerivedDataCache/
+**/Saved/
