@@ -29,11 +29,14 @@ void ACanopyHUD::DrawHUD(){
             DrawRect(Dark,26*S,26*S,99*S,29*S);
             text(TEXT("SIDE CAM"),36*S,32*S,.94,Mint);
         }
-        float Left=G->Overhead?24*S:404*S;
+        float Left=G->SideView?404*S:24*S;
         DrawRect(Dark,Left,24*S,355*S,52*S);
         text(G->Overhead?TEXT("ASTRA   /   WIDE"):TEXT("ASTRA   /   WRIST"),Left+18*S,39*S,1.15,White);
         const TCHAR* Motion[]={TEXT("READY"),TEXT("REACHING"),TEXT("LOWERING"),TEXT("SQUEEZING"),TEXT("LIFTING"),TEXT("FOLDING"),TEXT("HOLDING"),TEXT("RELEASING"),TEXT("MISSED")};
         text(G->Hanging?Motion[G->Contact.state]:States[G->Policy.State],Left+191*S,39*S,1.15,Mint);
+        DrawRect(Dark,W-393*S,24*S,217*S,52*S);
+        const TCHAR* ViewLabel=G->WristLocked?TEXT("WRIST ONLY"):G->External?TEXT("V   /   WRIST ONLY"):TEXT("V   /   ADD SIDE CAM");
+        text(ViewLabel,W-284*S,39*S,1.06,G->External?Mint:White,true);
         DrawRect(Dark,W-164*S,24*S,140*S,52*S);
         text(TEXT("RESET"),W-94*S,39*S,1.15,White,true);
         if(G->Hanging){
@@ -68,7 +71,7 @@ void ACanopyHUD::DrawHUD(){
             double Compression=0;
             for(const auto& Ball:M.balls)Compression=FMath::Max(Compression,Ball.squeeze);
             text(FString::Printf(TEXT("Compression   %.0f%%"),100*Compression),W-238*S,H-59*S,1.05,White);
-            text(TEXT("C   /   Switch view"),28*S,H-60*S,1,White);
+            if(G->External)text(TEXT("C   /   Switch view"),28*S,H-60*S,1,White);
             return;
         }
         FString Prompt=G->Policy.State==FBenchPolicy::Ready?TEXT("Click an orange ball to pick it up"):
@@ -86,7 +89,7 @@ void ACanopyHUD::DrawHUD(){
                 }
             }
         }
-        text(TEXT("C   /   Switch view"),28*S,H-60*S,1,White);
+        if(G->External)text(TEXT("C   /   Switch view"),28*S,H-60*S,1,White);
         DrawRect(Dark,W/2-220*S,H-76*S,440*S,52*S);
         text(G->Flash>0?G->Hint:Prompt,W/2,H-61*S,1.15,G->Flash>0?Amber:White,true);
         return;

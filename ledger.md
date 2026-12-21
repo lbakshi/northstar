@@ -14,7 +14,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
 | Collapsed start | Codex (main) | Folded launch, reset and hold verified | Evaluate payload sensing separately |
 | Hanging contact bench | Codex main (main) | Default bench contact trials passed | Calibrate contact and arm parameters independently |
-| Wrist-only trials | Codex (main) | Toggle external camera access and review realism | Verify view isolation and grasp trials |
+| Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -79,3 +79,9 @@ New engine-independent ContactBench.h uses fixed 1 ms steps, SI units, kinematic
 Bench.command now starts folded under a plate. A wrist or wide camera click supplies a sample center or table point to the controller. It checks reachability and joint limits, then uses pad force feedback while closing. The hanging mode never attaches a sample to the claw. The optical mount preview remains a separate path.
 
 UE 5.8 build and five projected-click trials passed. Both foam samples compressed 37% and both rubber samples 4%. All four lifted and dropped on release. The slick sample slipped at 2.2% peak compression. Reviewed ready, contact and return images. Hardware, Skydive and physical material parameters remain unverified. Model limits are in sim/Canopy/README.md.
+
+### 2026-12-21 · Codex · Wrist-only controls
+
+Default bench starts without a side capture. V or the HUD button toggles external views. The wrist-only launch flag blocks both side and wide views. This isolates cameras only. Runtime depth, material and force still come from the model. The C++ aim sweep held 64/64 at 5 mm XY perturbation, 50/64 at 10 mm, 43/64 at 15 mm and 26/64 at 20 mm including three rejections. These are deterministic trials on the four liftable samples. Prioritize wrist-based target estimates, tracking during motion and scoring against the intended object.
+
+UE 5.8 built successfully. Normal and locked BenchTest runs each passed four releases and one slip. Verified capture removal and reviewed HUD frames. Locked run included conflicting Wide and SideCam flags.

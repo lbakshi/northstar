@@ -43,7 +43,9 @@ void AForestMode::BeginPlay(){
         FParse::Value(FCommandLine::Get(),TEXT("ArmUp="),ArmUp);
         FParse::Value(FCommandLine::Get(),TEXT("ArmPitch="),ArmPitch);
         if(Hanging)HangingReset();else BenchReset();
-        CreateSideView();
+        WristLocked=FParse::Param(FCommandLine::Get(),TEXT("WristOnly"));
+        SetBenchViews(Overhead || FParse::Param(FCommandLine::Get(),TEXT("SideCam")),Overhead);
+        if(Hanging)HangingRig();else BenchRig();
     }else ResetRun();
 }
 void AForestMode::ResetBalance(){
@@ -202,6 +204,11 @@ void AForestMode::Rig(float DT,bool Render){
 void AForestMode::Tick(float Delta){
     Super::Tick(Delta);
     if(!Camera)return;
+    if(Bench){
+        auto* Pilot=GetWorld()->GetFirstPlayerController();
+        if(Pilot->WasInputKeyJustPressed(EKeys::V))SetBenchViews(!External,false);
+        if(External && Pilot->WasInputKeyJustPressed(EKeys::C))SetBenchViews(true,!Overhead);
+    }
     if(Hanging){HangingTick(FMath::Min(Delta,.05f));return;}
     if(Bench){BenchTick(FMath::Min(Delta,.05f));return;}
     auto* PC=GetWorld()->GetFirstPlayerController();

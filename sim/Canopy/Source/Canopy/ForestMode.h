@@ -31,6 +31,11 @@ private:
     int BenchTarget(FVector2D Pixel) const;
     UPROPERTY(Transient)
     TObjectPtr<class UTextureRenderTarget2D> SideView;
+    UPROPERTY(Transient)
+    TObjectPtr<class USceneCaptureComponent2D> SideCapture;
+    bool External=false,WristLocked=false;
+    void SetBenchViews(bool Enabled,bool Wide);
+    bool ViewButton(FVector2D Pixel);
     void CreateSideView();
     void BenchTick(float DT);
     void BenchClick(FVector2D Pixel);

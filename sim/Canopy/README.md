@@ -6,7 +6,9 @@ A standalone Unreal Engine 5.8 forest flight game for macOS. Open **Canopy.comma
 
 Open **Bench.command** or run `./Canopy.command -Bench`. This mode accepts ordinary mouse clicks. Skydive needs a view of the game window and a left-click action. No model or external service runs inside Canopy.
 
-The arm starts folded beneath a fixed plate. Click in the wrist view. The inset shows the same motion from the side. **C** toggles a wide view. **R** or **Reset** restores the starting scene.
+The arm starts folded beneath a fixed plate. The default view is wrist-only. **V** or the top-right camera button adds or removes the side camera. With external views enabled, **C** switches between the wide view and the wrist view with its inset. Disabling external views returns to the wrist camera and destroys the side capture. Reset preserves the current view.
+
+Use `./Canopy.command -Bench -WristOnly` to prevent enabling either external view during a trial. This takes precedence over `-SideCam` and `-Wide`, which start with the inset or wide view respectively. The lock restricts camera access only. Aim assistance, exact object centers, material labels and simulated grip readings remain available. **R** or **Reset** restores the starting scene.
 
 1. Click a ball for a centered attempt. Click a nearby table point to try an off-center grasp or nudge a ball. Unreachable targets are rejected.
 2. Watch the aperture, contact force and compression. The controller checks the path, opens, descends, squeezes under force feedback, lifts and folds. During motion it ignores other targets.
@@ -25,6 +27,12 @@ The arm starts folded beneath a fixed plate. Click in the wrist view. The inset 
 Each pad uses spring and damping forces with a friction limit. The display shows the weaker of the two pad loads for the strongest pinch and the greatest current compression. The grip limit is an illustrative 1.25 N target. The ball positions evolve under gravity and impulses. Contact compression changes the grip aperture and the rendered shape. These are illustrative parameters and simplified translational proxies. There is no volumetric soft-body mesh, ball spin, full-link collision, joint torque simulation or hardware calibration. The virtual camera defaults are adjustable with `-ArmBack=-1.5 -ArmUp=20 -ArmPitch=-76 -ArmFov=94` in centimetres and degrees.
 
 Run `./Canopy.command -BenchTest` and check for `BenchTest PASS` in run.log. It projects each target to pixels, exercises the click handler, verifies four lifts and releases plus one slip, and saves frames under Saved. From the repository root run `clang++ -std=c++17 tests/canopy/contact.cpp -o /tmp/canopy-contact && /tmp/canopy-contact` for contact, aim, material and collision tests.
+
+### How much does accurate aim matter?
+
+Run `clang++ -O2 -std=c++17 tests/canopy/aim_sweep.cpp -o /tmp/aim-sweep && /tmp/aim-sweep` from the repository root. The sweep offsets the commanded XY point after projection, using 16 equally spaced directions per nonzero radius for each of four liftable samples. It leaves the physical objects in place. Success requires HOLD and the intended object's center above 7 cm at five simulated seconds. The slick sample already slips on a centered attempt.
+
+These deterministic trials isolate targeting sensitivity. They do not estimate camera accuracy or real grasp success. The next useful comparison is between exact target centers and estimates from wrist images with the same initial scenes. Score using simulator truth kept separate from controller inputs.
 
 ## Fly
 

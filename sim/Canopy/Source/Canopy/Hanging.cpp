@@ -43,7 +43,8 @@ void AForestMode::HangingClick(FVector2D Pixel){
     GetWorld()->GetFirstPlayerController()->GetViewportSize(W,H);
     float S=FMath::Min(W/1280.f,H/800.f);
     if(FBox2D({W-164*S,24*S},{W-24*S,76*S}).IsInside(Pixel)){HangingReset();return;}
-    if(!Overhead && FBox2D({24*S,24*S},{388*S,278*S}).IsInside(Pixel))return;
+    if(ViewButton(Pixel))return;
+    if(SideCapture && FBox2D({24*S,24*S},{388*S,278*S}).IsInside(Pixel))return;
     using Model=ContactBench::World;
     if(Contact.state==Model::Hold){Contact.release();return;}
     if(Contact.state!=Model::Ready && Contact.state!=Model::Miss)return;
@@ -89,7 +90,6 @@ void AForestMode::HangingRig(){
 void AForestMode::HangingTick(float DT){
     auto* PC=GetWorld()->GetFirstPlayerController();
     Flash=FMath::Max(0.f,Flash-DT);
-    if(PC->WasInputKeyJustPressed(EKeys::C))Overhead=!Overhead;
     if(PC->WasInputKeyJustPressed(EKeys::R))HangingReset();
     float X,Y;
     if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(X,Y))HangingClick({X,Y});
@@ -118,7 +118,33 @@ void AForestMode::CheckHanging(float DT){
     };
     auto& B=Contact.balls[Score];
     switch(Phase){
-    case 0:
+    case 0:{
+        if(External || Overhead || SideCapture || SideView)return;
+        Shot(TEXT("Wrist"));
+        Phase=10;
+        Countdown=.25;
+        break;
+    }
+    case 10:{
+        int W,H;
+        PC->GetViewportSize(W,H);
+        float S=FMath::Min(W/1280.f,H/800.f);
+        HangingClick({W-284*S,50*S});
+        if(Contact.state!=Model::Ready || External==WristLocked || bool(SideCapture)!=External)return;
+        Phase=11;
+        Countdown=.35;
+        break;
+    }
+    case 11:
+        Shot(TEXT("CameraCheck"));
+        Phase=12;
+        Countdown=.25;
+        break;
+    case 12:
+        SetBenchViews(true,true);
+        if(Overhead==WristLocked || SideCapture || SideView)return;
+        SetBenchViews(false,false);
+        if(Overhead || External || SideCapture || SideView)return;
         Shot(TEXT("Ready"));
         Phase=1;
         Countdown=.3;

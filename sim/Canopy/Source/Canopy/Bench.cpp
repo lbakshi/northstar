@@ -7,10 +7,32 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 
+void AForestMode::SetBenchViews(bool Enabled,bool Wide){
+    External=Enabled && !WristLocked;
+    Overhead=External && Wide;
+    if(External && !Overhead){
+        if(!SideCapture)CreateSideView();
+    }else if(SideCapture){
+        SideCapture->DestroyComponent();
+        SideCapture=nullptr;
+        SideView=nullptr;
+    }
+}
+
+bool AForestMode::ViewButton(FVector2D Pixel){
+    int W,H;
+    GetWorld()->GetFirstPlayerController()->GetViewportSize(W,H);
+    float S=FMath::Min(W/1280.f,H/800.f);
+    if(!FBox2D({W-393*S,24*S},{W-176*S,76*S}).IsInside(Pixel))return false;
+    SetBenchViews(!External,false);
+    return true;
+}
+
 void AForestMode::CreateSideView(){
     SideView=NewObject<UTextureRenderTarget2D>(this);
     SideView->InitCustomFormat(720,500,PF_B8G8R8A8,false);
     auto* Capture=NewObject<USceneCaptureComponent2D>(this);
+    SideCapture=Capture;
     Capture->TextureTarget=SideView;
     Capture->CaptureSource=SCS_FinalColorLDR;
     Capture->FOVAngle=43;
@@ -30,6 +52,7 @@ void AForestMode::BenchReset(){
 }
 
 void AForestMode::BenchClick(FVector2D Pixel){
+    if(ViewButton(Pixel))return;
     auto* PC=GetWorld()->GetFirstPlayerController();
     int W,H;
     PC->GetViewportSize(W,H);
@@ -55,7 +78,7 @@ int AForestMode::BenchTarget(FVector2D Pixel) const{
     FVector Origin,Ray;
     auto* PC=GetWorld()->GetFirstPlayerController();
     if(!PC->DeprojectScreenPositionToWorld(Pixel.X,Pixel.Y,Origin,Ray))return INDEX_NONE;
-    if(!Overhead){
+    if(SideCapture){
         int W,H;
         PC->GetViewportSize(W,H);
         float S=FMath::Min(W/1280.f,H/800.f);
@@ -111,7 +134,6 @@ void AForestMode::BenchRig(){
 void AForestMode::BenchTick(float DT){
     auto* PC=GetWorld()->GetFirstPlayerController();
     Flash=FMath::Max(0.f,Flash-DT);
-    if(PC->WasInputKeyJustPressed(EKeys::C))Overhead=!Overhead;
     if(PC->WasInputKeyJustPressed(EKeys::R))BenchReset();
     float X,Y;
     if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(X,Y))BenchClick({X,Y});
