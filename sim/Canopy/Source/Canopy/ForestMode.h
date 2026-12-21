@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "Balance.h"
+#include "BenchPolicy.h"
 #include "ForestMode.generated.h"
 
 UCLASS()
@@ -23,7 +24,16 @@ public:
     void Tick(float DT) override;
 private:
     friend class ACanopyHUD;
+    bool Bench=false,BenchTest=false;
+    FBenchPolicy Policy;
+    void BenchTick(float DT);
+    void BenchClick(FVector2D Pixel);
+    void BenchReset();
+    void BenchRig();
+    void ArmChain(FTransform* Chain,const double* Aim,double DT);
+    void CheckBench(float DT);
     void Forest();
+    void BuildForest();
     void ResetRun();
     void Fly(FVector Input,float Turn,float DT);
     void Reach(FVector2D Pixel);

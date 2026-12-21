@@ -20,6 +20,19 @@ void ACanopyHUD::DrawHUD(){
         DrawText(T,FLinearColor::Black,X+1,Y+1,Font,S*K);
         DrawText(T,C,X,Y,Font,S*K);
     };
+    if(G->Bench){
+        const TCHAR* States[]={TEXT("READY"),TEXT("REACHING"),TEXT("LOWERING"),TEXT("CLOSING"),TEXT("LIFTING"),TEXT("DRAWING IN"),TEXT("HOLDING")};
+        DrawRect(Dark,24*S,24*S,355*S,52*S);
+        text(TEXT("ASTRA   /   ARM 01"),42*S,39*S,1.15,White);
+        text(States[G->Policy.State],215*S,39*S,1.15,Mint);
+        DrawRect(Dark,W-164*S,24*S,140*S,52*S);
+        text(TEXT("RESET"),W-94*S,39*S,1.15,White,true);
+        FString Prompt=G->Policy.State==FBenchPolicy::Ready?TEXT("Click an orange ball to pick it up"):
+            G->Policy.State==FBenchPolicy::Hold?TEXT("Holding close   /   Reset to try again"):TEXT("Pickup in progress");
+        DrawRect(Dark,W/2-220*S,H-76*S,440*S,52*S);
+        text(G->Flash>0?G->Hint:Prompt,W/2,H-61*S,1.15,G->Flash>0?Amber:White,true);
+        return;
+    }
     DrawRect(Dark,23*S,23*S,258*S,77*S);
     DrawRect(Amber,23*S,23*S,4*S,77*S);
     text(TEXT("CANOPY     /     X6"),42*S,32*S,1.16,White);

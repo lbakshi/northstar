@@ -22,6 +22,10 @@ Give each vehicle a stable ID. Have Astra request views from three scouts, ident
 
 Keep geometry, mass, joints, sensors and available actions in versioned embodiment descriptions. Record the selected versions with each run. Start with placeholders and replace them as measurements arrive. Keep the scout count configurable. Hardware execution stays disabled by default.
 
+## Stationary SO-101
+
+Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball once and watch the arm close, lift and hold it near the base. Reset restores all three balls. This runs entirely in simulation.
+
 ## Run the current simulator
 
 [Canopy](sim/Canopy/README.md) is the single-vehicle Unreal 5.8 baseline. On macOS with Xcode and UE 5.8 installed, run `./sim/Canopy/Canopy.command`. The forest pickup course uses an X6 and a modified SO-101. Scouts, tree assembly and Astra control are still planned.

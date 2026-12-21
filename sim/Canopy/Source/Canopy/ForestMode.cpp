@@ -21,6 +21,8 @@ void AForestMode::BeginPlay(){
     SetActorHiddenInGame(false);
     GEngine->SetMaxFPS(60);
     Smoke=FParse::Param(FCommandLine::Get(),TEXT("FlightTest"));
+    BenchTest=FParse::Param(FCommandLine::Get(),TEXT("BenchTest"));
+    Bench=BenchTest || FParse::Param(FCommandLine::Get(),TEXT("Bench"));
     Forest();
     Camera=GetWorld()->SpawnActor<ACameraActor>();
     Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
@@ -31,7 +33,12 @@ void AForestMode::BeginPlay(){
     PC->DefaultMouseCursor=EMouseCursor::Crosshairs;
     PC->bShowMouseCursor=true;
     PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
-    ResetRun();
+    if(Bench){
+        Camera->GetCameraComponent()->SetFieldOfView(61);
+        FVector Eye(66,55,59);
+        Camera->SetActorLocationAndRotation(Eye,(FVector(17,0,9)-Eye).Rotation());
+        BenchReset();
+    }else ResetRun();
 }
 void AForestMode::ResetBalance(){
     Balance=FCanopyBalance{};
@@ -124,6 +131,18 @@ void AForestMode::Reach(FVector2D Pixel){
     ReachTime=.001;
     Flash=0;
 }
+void AForestMode::ArmChain(FTransform* Chain,const double* Aim,double DT){
+    const FVector Shoulder(0,-1.82778,-9.26);
+    const FVector Pivot[]={Shoulder,{2.8,-1.82778,-20.517},{16.29,-1.82778,-21.037},
+        {22.4,-.01778,-21.037},{24.74,1.7617,-23.146}};
+    const FVector Axis[]={{0,-1,0},{0,-1,0},{0,-1,0},{1,0,0},{0,.99882,-.04866}};
+    Chain[0]=FTransform::Identity;
+    for(int j=0;j<5;j++){
+        Joints[j]=Bench?Aim[j]:FMath::FInterpConstantTo(Joints[j],Aim[j],double(DT),4.5);
+        FQuat Q(Axis[j].GetSafeNormal(),Joints[j]);
+        Chain[j+1]=FTransform(Q,Pivot[j]-Q.RotateVector(Pivot[j]))*Chain[j];
+    }
+}
 void AForestMode::Rig(float DT,bool Render){
     // All hinges use the pan-free SO-101's neutral mesh frame. Yaw turns
     // the hexacopter, not an imaginary servo under the adapter.
@@ -131,9 +150,6 @@ void AForestMode::Rig(float DT,bool Render){
     ArmYaw=FMath::FixedTurn(float(ArmYaw),Out?float(GoalYaw):Yaw,DT*270.f);
     const FTransform Prior(Attitude,Pos);
     const FVector Shoulder(0,-1.82778,-9.26);
-    const FVector Pivot[]={Shoulder,{2.8,-1.82778,-20.517},{16.29,-1.82778,-21.037},
-        {22.4,-.01778,-21.037},{24.74,1.7617,-23.146}};
-    const FVector Axis[]={{0,-1,0},{0,-1,0},{0,-1,0},{1,0,0},{0,.99882,-.04866}};
     double Aim[]={-.48,-1.05,-.1,0,.72};
     if(Out){
         FVector P=Prior.InverseTransformPosition(Target)-Shoulder;
@@ -148,12 +164,7 @@ void AForestMode::Rig(float DT,bool Render){
         Aim[4]=ReachTime>.74?.23:1.32;
     }
     FTransform Chain[6];
-    Chain[0]=FTransform::Identity;
-    for(int j=0;j<5;j++){
-        Joints[j]=FMath::FInterpConstantTo(Joints[j],Aim[j],double(DT),4.5);
-        FQuat Q(Axis[j].GetSafeNormal(),Joints[j]);
-        Chain[j+1]=FTransform(Q,Pivot[j]-Q.RotateVector(Pivot[j]))*Chain[j];
-    }
+    ArmChain(Chain,Aim,DT);
     Balance.Advance(Chain,ArmYaw,Desired,Pos,Vel,Attitude);
     const FTransform Body(Attitude,Pos);
     Hand=Body.TransformPosition(Chain[4].TransformPosition({30.8,0,-21.1}));
@@ -185,6 +196,7 @@ void AForestMode::Rig(float DT,bool Render){
 void AForestMode::Tick(float Delta){
     Super::Tick(Delta);
     if(!Camera)return;
+    if(Bench){BenchTick(FMath::Min(Delta,.05f));return;}
     auto* PC=GetWorld()->GetFirstPlayerController();
     if(PC->WasInputKeyJustPressed(EKeys::R)) ResetRun();
     if(PC->WasInputKeyJustPressed(EKeys::P))Paused=!Paused;

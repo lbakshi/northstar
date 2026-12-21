@@ -2,6 +2,18 @@
 
 A standalone Unreal Engine 5.8 forest flight game for macOS. Open **Canopy.command** in Finder. It builds the game module if needed, then opens a 1280 × 800 window. The first launch may spend a few minutes compiling shaders. The Mac launcher expects Unreal in `/Users/Shared/Epic Games/UE_5.8` and a working Xcode toolchain. No local servers, network access or inference service are required for gameplay.
 
+## Stationary arm for Astra
+
+Open **Bench.command** or run `./Canopy.command -Bench`. This mode accepts ordinary mouse clicks. Skydive needs a view of the game window and a left-click action. No model or external service runs inside Canopy.
+
+1. Wait for READY. Choose the center of one orange ball in the current image. Click once.
+2. Watch the status as the arm reaches, lowers, closes, lifts and draws inward. Additional target clicks are ignored. An empty click leaves the arm ready for another try.
+3. Confirm HOLDING and check that the ball moved with the claw and its stand is empty. RESET restores the whole scene at any time. R does the same.
+
+The simulator intersects the camera ray with three known spheres. It supplies their depth. The independent policy in `Source/Canopy/BenchPolicy.h` interpolates tool poses in centimetres and radians. The Unreal adapter solves joint angles for an upright version of the existing arm with a simulated pan axis and placeholder base. The table is Z=0, +X is forward at zero pan, +Y is right. A grasp requires the tool center to come within 5 mm of the target at closure. The ball then follows the tool to (18, 0, 17) cm. This is a kinematic approximation without collision, force, slip or hardware control.
+
+Run `./Canopy.command -BenchTest` and check for `BenchTest PASS` in run.log. It projects the targets to pixels, exercises the click handler, and saves ready and held views under Saved. For the standalone policy test, run `clang++ -std=c++17 tests/canopy/bench.cpp -o /tmp/canopy-test && /tmp/canopy-test` from the repository root.
+
 ## Fly
 
 Collect seven amber sample pods. The small amber chevron points to the next one. You can pick them up in any order. The first is within reach at spawn. Each catch saves a checkpoint. Impacts send you back to that checkpoint. The clock starts when you move or reach.

@@ -10,7 +10,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | --- | --- | --- | --- |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
-| Canopy stationary arm | Codex (main) | Screen-click pickup and stow simulation | Astra operator to test Skydive clicks |
+| Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -41,3 +41,9 @@ Imported Canopy from the untracked Dragun skyarm-forest experiment with its SO-1
 Verified all 69 Canopy files against the original and confirmed cb0c610 on origin/main. Moved the untracked skyarm-forest directory out of Dragun into ignored local-archive/ for its logs and development history. No tracked Dragun files changed.
 
 Built CanopyEditor on macOS with UE 5.8. The automated flight check passed hover, reach, trim, recovery, one deliberate miss and seven pickups with zero impacts. This covers the single simulated mothership only. Next owner can claim the four-vehicle observation test above.
+
+### 2026-12-21 · Codex · Stationary SO-101
+
+Added [Bench.command](sim/Canopy/Bench.command) for a single-click Astra trial without flight. Interpreted close as closing the jaws before lifting. The policy draws the ball in and holds until reset. Canopy supplies target depth and a virtual pan axis. Retention is kinematic. No new hardware measurements or actuation.
+
+UE 5.8 build and standalone policy tests passed at three time steps. BenchTest passed an empty click, ignored retargeting, three holds and three resets through the screen handler. Widened the view after reviewing screenshots to clear the elbow and bottom target. Next owner is the Astra operator for an end-to-end Skydive trial.

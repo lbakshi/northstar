@@ -98,7 +98,7 @@ void AForestMode::Forest()
     Light->SetDynamicShadowDistanceMovableLight(3900);
     Light->SetDynamicShadowCascades(3);
     Light->SetVolumetricScatteringIntensity(2.2);
-    Light->SetLightColor(FLinearColor(1,.79,.5));
+    Light->SetLightColor(Bench?FLinearColor(.82,.92,1):FLinearColor(1,.79,.5));
     NewObject<USkyAtmosphereComponent>(this)->RegisterComponent();
     auto* Sky=W->SpawnActor<ASkyLight>()->GetLightComponent();
     Sky->SetMobility(EComponentMobility::Movable);
@@ -118,6 +118,46 @@ void AForestMode::Forest()
     Shapes[2]=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     Shapes[3]=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
     auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    for(auto Color:{TEXT("151A1E"),TEXT("242B2D"),TEXT("A1A29E"),TEXT("D53715"),TEXT("EEE7DA"),TEXT("FF8815")}){
+        auto* M=UMaterialInstanceDynamic::Create(Base,this);
+        M->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Color)));
+        Paint.Add(Color,M);
+    }
+    auto add=[&](FString Name,int Link){
+        FString Key=Name.EndsWith(TEXT("White"))?TEXT("EEE7DA"):Name==TEXT("Red")?TEXT("D53715"):
+            Name==TEXT("Alloy")?TEXT("A1A29E"):Name==TEXT("Carbon")?TEXT("242B2D"):TEXT("151A1E");
+        auto* C=Part(0,*Key);
+        C->SetStaticMesh(ReadGeo(Name,Paint[Key]));
+        RigParts.Add(C);
+        Links.Add(Link);
+    };
+    if(Bench){
+        auto Place=[&](int Shape,const TCHAR* Color,FVector Center,FVector Size){
+            auto* C=Part(Shape,Color);
+            C->SetWorldTransform(FTransform(FQuat::Identity,Center,Size/100.));
+            return C;
+        };
+        Place(0,TEXT("242B2D"),{15,0,-2},{200,200,4});
+        Place(1,TEXT("151A1E"),{0,0,1.75},{13,13,3.5});
+        Place(1,TEXT("A1A29E"),{0,0,3.35},{12,12,.3});
+        Pins={{23,-15,3.5},{31,0,3.5},{23,15,3.5}};
+        for(auto Pin:Pins){
+            Place(1,TEXT("151A1E"),{Pin.X,Pin.Y,.8},{8,8,1.6});
+            Place(1,TEXT("A1A29E"),{Pin.X,Pin.Y,1.7},{7,7,.2});
+            Pods.Add(Place(2,TEXT("FF8815"),Pin,{3.4,3.4,3.4}));
+        }
+    }else{
+        BuildForest();
+        for(auto N:{TEXT("Carbon"),TEXT("Red"),TEXT("Alloy"),TEXT("Black"),TEXT("White")})add(N,0);
+    }
+    for(int j=3;j<=8;j++){
+        add(FString::Printf(TEXT("Arm%dWhite"),j),j-3);
+        if(j<8)add(FString::Printf(TEXT("Arm%dBlack"),j),j-3);
+    }
+    if(!Bench)for(int j=0;j<6;j++)RigParts.Add(Part(0,TEXT("151A1E")));
+}
+
+void AForestMode::BuildForest(){
     auto* Opaque=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Forest.Forest"));
     auto* Cutout=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Foliage.Foliage"));
     TMap<FString,UInstancedStaticMeshComponent*> Groups;
@@ -203,11 +243,6 @@ void AForestMode::Forest()
             Stone->AddInstance(FTransform(FRotator(0,r(0,360),0),FVector(x,y,-3),FVector(.15*s)));
         }
     }
-    for(auto Color:{TEXT("151A1E"),TEXT("242B2D"),TEXT("A1A29E"),TEXT("D53715"),TEXT("EEE7DA"),TEXT("FF8815")}){
-        auto* M=UMaterialInstanceDynamic::Create(Base,this);
-        M->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Color)));
-        Paint.Add(Color,M);
-    }
     for(FVector Pin:Pins){
         double H=Pin.Z-8;
         Log->AddInstance(FTransform(FQuat::Identity,FVector(Pin.X,Pin.Y,-4),FVector(.72,.72,H/144)));
@@ -234,18 +269,4 @@ void AForestMode::Forest()
         Lamp->RegisterComponent();
         Lamp->AttachToComponent(Pod,FAttachmentTransformRules::KeepWorldTransform);
     }
-    auto add=[&](FString Name,int Link){
-        FString Key=Name.EndsWith(TEXT("White"))?TEXT("EEE7DA"):Name==TEXT("Red")?TEXT("D53715"):
-            Name==TEXT("Alloy")?TEXT("A1A29E"):Name==TEXT("Carbon")?TEXT("242B2D"):TEXT("151A1E");
-        auto* C=Part(0,*Key);
-        C->SetStaticMesh(ReadGeo(Name,Paint[Key]));
-        RigParts.Add(C);
-        Links.Add(Link);
-    };
-    for(auto N:{TEXT("Carbon"),TEXT("Red"),TEXT("Alloy"),TEXT("Black"),TEXT("White")})add(N,0);
-    for(int j=3;j<=8;j++){
-        add(FString::Printf(TEXT("Arm%dWhite"),j),j-3);
-        if(j<8)add(FString::Printf(TEXT("Arm%dBlack"),j),j-3);
-    }
-    for(int j=0;j<6;j++)RigParts.Add(Part(0,TEXT("151A1E")));
 }
