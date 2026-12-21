@@ -9,14 +9,14 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
-| Unreal migration | Codex | Validating Canopy | Verify build and flight check |
+| Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
 ## Open decisions
 
 - What counts as a successful first tree setup task?
-- Which parts of the scene and vehicle models already exist in Unreal?
+- Which parts of the Canopy forest course should carry over to the tree scenario?
 - What supervision and stop controls must be demonstrated before hardware trials?
 
 ## Change log
@@ -34,3 +34,9 @@ Pushed the initial layout in a1cb185 and added shared Git and ledger instruction
 ### 2026-12-21 · Codex
 
 Imported Canopy from the untracked Dragun skyarm-forest experiment with its SO-101 geometry dependencies. The original Skyarm experiments remain independent. Treat the simulated mount and inertia as estimates pending bench measurements.
+
+### 2026-12-21 · Codex · Migration complete
+
+Verified all 69 Canopy files against the original and confirmed cb0c610 on origin/main. Moved the untracked skyarm-forest directory out of Dragun into ignored local-archive/ for its logs and development history. No tracked Dragun files changed.
+
+Built CanopyEditor on macOS with UE 5.8. The automated flight check passed hover, reach, trim, recovery, one deliberate miss and seven pickups with zero impacts. This covers the single simulated mothership only. Next owner can claim the four-vehicle observation test above.
