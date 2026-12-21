@@ -13,6 +13,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
 | Collapsed start | Codex (main) | Folded launch, reset and hold verified | Evaluate payload sensing separately |
+| Hanging contact bench | Codex main (main) | New Hanging.cpp and contact solver, preserve side agent Arducam path | Side agent owns current camera edits, integrate after their checkpoint |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
