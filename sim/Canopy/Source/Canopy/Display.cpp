@@ -23,12 +23,26 @@ void ACanopyHUD::DrawHUD(){
     if(G->Bench){
         const TCHAR* States[]={TEXT("READY"),TEXT("REACHING"),TEXT("LOWERING"),TEXT("CLOSING"),TEXT("LIFTING"),TEXT("DRAWING IN"),TEXT("HOLDING")};
         DrawRect(Dark,24*S,24*S,355*S,52*S);
-        text(TEXT("ASTRA   /   ARM 01"),42*S,39*S,1.15,White);
+        text(G->Overhead?TEXT("ASTRA   /   WIDE"):TEXT("ASTRA   /   WRIST"),42*S,39*S,1.15,White);
         text(States[G->Policy.State],215*S,39*S,1.15,Mint);
         DrawRect(Dark,W-164*S,24*S,140*S,52*S);
         text(TEXT("RESET"),W-94*S,39*S,1.15,White,true);
         FString Prompt=G->Policy.State==FBenchPolicy::Ready?TEXT("Click an orange ball to pick it up"):
             G->Policy.State==FBenchPolicy::Hold?TEXT("Holding close   /   Reset to try again"):TEXT("Pickup in progress");
+        float MX,MY;
+        if(G->Policy.State==FBenchPolicy::Ready && PlayerOwner->GetMousePosition(MX,MY)){
+            int I=G->BenchTarget({MX,MY});
+            FVector2D Center;
+            if(I!=INDEX_NONE && PlayerOwner->ProjectWorldLocationToScreen(G->Pins[I],Center)){
+                Prompt=TEXT("Target acquired   /   Click to grab");
+                for(int X:{-1,1})for(int Y:{-1,1}){
+                    float U=Center.X+X*47*S,V=Center.Y+Y*47*S;
+                    DrawLine(U,V,U-X*14*S,V,Mint,3*S);
+                    DrawLine(U,V,U,V-Y*14*S,Mint,3*S);
+                }
+            }
+        }
+        text(TEXT("C   /   Switch view"),28*S,H-60*S,1,White);
         DrawRect(Dark,W/2-220*S,H-76*S,440*S,52*S);
         text(G->Flash>0?G->Hint:Prompt,W/2,H-61*S,1.15,G->Flash>0?Amber:White,true);
         return;

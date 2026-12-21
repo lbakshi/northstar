@@ -6,9 +6,15 @@ A standalone Unreal Engine 5.8 forest flight game for macOS. Open **Canopy.comma
 
 Open **Bench.command** or run `./Canopy.command -Bench`. This mode accepts ordinary mouse clicks. Skydive needs a view of the game window and a left-click action. No model or external service runs inside Canopy.
 
-1. Wait for READY. Choose the center of one orange ball in the current image. Click once.
+The wrist camera moves with the gripper. Press **C** for the wide diagnostic camera or start with `./Canopy.command -Bench -Wide`. The view can change mid-grasp without changing the selected target.
+
+1. Wait for READY. Choose the center of one orange ball in the current image. Mint brackets confirm aim on hover. Click once.
 2. Watch the status as the arm reaches, lowers, closes, lifts and draws inward. Additional target clicks are ignored. An empty click leaves the arm ready for another try.
 3. Confirm HOLDING and check that the ball moved with the claw and its stand is empty. RESET restores the whole scene at any time. R does the same.
+
+### Virtual camera v1
+
+The defaults are illustrative. They do not represent measured UC-346 optics or the unprinted Standard mount. Try `./Canopy.command -Bench -ArmBack=5 -ArmUp=15 -ArmPitch=-63 -ArmFov=90`. Back and up are centimetres from the grasp center in a frame that follows pan with Z up. Pitch is degrees from horizontal, negative down. Fov is horizontal degrees. These settings affect the image and aiming ray only. No physical camera is opened.
 
 The simulator intersects the camera ray with three known spheres. It supplies their depth. The independent policy in `Source/Canopy/BenchPolicy.h` interpolates tool poses in centimetres and radians. The Unreal adapter solves joint angles for an upright version of the existing arm with a simulated pan axis and placeholder base. The table is Z=0, +X is forward at zero pan, +Y is right. A grasp requires the tool center to come within 5 mm of the target at closure. The ball then follows the tool to (18, 0, 17) cm. This is a kinematic approximation without collision, force, slip or hardware control.
 

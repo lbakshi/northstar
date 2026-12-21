@@ -47,3 +47,11 @@ Built CanopyEditor on macOS with UE 5.8. The automated flight check passed hover
 Added [Bench.command](sim/Canopy/Bench.command) for a single-click Astra trial without flight. Interpreted close as closing the jaws before lifting. The policy draws the ball in and holds until reset. Canopy supplies target depth and a virtual pan axis. Retention is kinematic. No new hardware measurements or actuation.
 
 UE 5.8 build and standalone policy tests passed at three time steps. BenchTest passed an empty click, ignored retargeting, three holds and three resets through the screen handler. Widened the view after reviewing screenshots to clear the elbow and bottom target. Next owner is the Astra operator for an end-to-end Skydive trial.
+
+### 2026-12-21 · Codex · First-person controls
+
+Per operator direction the bench now opens in wrist view. C retains the wide view from c84ad4d. The operator has a UC-346 and has not printed the Standard mount. Added both to the BoM. The virtual lens and offsets are adjustable estimates pending physical measurements.
+
+UE build and wrist BenchTest passed for all three targets. Reviewed ready and holding frames after adjusting pitch and near clipping. The shared rig also passed the flight regression before this bench-only camera change with seven pickups and no impacts. Skydive integration and physical camera calibration remain open.
+
+Native window check showed the first click focused the app. A second click on the center ball produced DRAWING IN with the ball between the jaws and the center stand empty.

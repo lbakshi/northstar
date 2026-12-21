@@ -34,9 +34,12 @@ void AForestMode::BeginPlay(){
     PC->bShowMouseCursor=true;
     PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
     if(Bench){
-        Camera->GetCameraComponent()->SetFieldOfView(61);
-        FVector Eye(66,55,59);
-        Camera->SetActorLocationAndRotation(Eye,(FVector(17,0,9)-Eye).Rotation());
+        PC->ConsoleCommand(TEXT("r.SetNearClipPlane 1"));
+        Overhead=FParse::Param(FCommandLine::Get(),TEXT("Wide"));
+        FParse::Value(FCommandLine::Get(),TEXT("ArmFov="),ArmFov);
+        FParse::Value(FCommandLine::Get(),TEXT("ArmBack="),ArmBack);
+        FParse::Value(FCommandLine::Get(),TEXT("ArmUp="),ArmUp);
+        FParse::Value(FCommandLine::Get(),TEXT("ArmPitch="),ArmPitch);
         BenchReset();
     }else ResetRun();
 }

@@ -1,5 +1,7 @@
 #include "ForestMode.h"
 #include "Engine/World.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "UnrealClient.h"
 
@@ -21,19 +23,27 @@ void AForestMode::BenchClick(FVector2D Pixel){
         return;
     }
     if(Policy.State!=FBenchPolicy::Ready)return;
-    FVector Origin,Ray;
-    if(!PC->DeprojectScreenPositionToWorld(Pixel.X,Pixel.Y,Origin,Ray))return;
-    for(int i=0;i<Pins.Num();++i){
-        FVector P=Pins[i];
-        double Along=(P-Origin).Dot(Ray);
-        if(Along<=0 || FVector::Dist(Origin+Ray*Along,P)>1.7)continue;
+    int I=BenchTarget(Pixel);
+    if(I!=INDEX_NONE){
+        FVector P=Pins[I];
         if(Policy.Pick(P.Size2D(),FMath::Atan2(P.Y,P.X))){
-            Candidate=i;
+            Candidate=I;
             Flash=0;
             return;
         }
     }
     Message(TEXT("No target  /  Click an orange ball"));
+}
+
+int AForestMode::BenchTarget(FVector2D Pixel) const{
+    FVector Origin,Ray;
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    if(!PC->DeprojectScreenPositionToWorld(Pixel.X,Pixel.Y,Origin,Ray))return INDEX_NONE;
+    for(int i=0;i<Pins.Num();++i){
+        double Along=(Pins[i]-Origin).Dot(Ray);
+        if(Along>0 && FVector::Dist(Origin+Ray*Along,Pins[i])<=1.7)return i;
+    }
+    return INDEX_NONE;
 }
 
 void AForestMode::BenchRig(){
@@ -56,6 +66,16 @@ void AForestMode::BenchRig(){
     FTransform Body(Q,FVector(0,0,10)-Q.RotateVector({0,0,-9.26}));
     for(int i=0;i<Links.Num();++i)RigParts[i]->SetWorldTransform(Chain[Links[i]]*Body);
     Hand=Body.TransformPosition(Chain[4].TransformPosition({30.8,0,-21.1}));
+    // Tool pitch and roll are fixed by this policy. Offsets use the
+    // yaw-aligned frame at the grasp center, with Z up, in cm.
+    Camera->GetCameraComponent()->SetFieldOfView(Overhead?61.f:FMath::Clamp(ArmFov,30.f,130.f));
+    if(Overhead){
+        FVector Eye(66,55,59);
+        Camera->SetActorLocationAndRotation(Eye,(FVector(17,0,9)-Eye).Rotation());
+    }else{
+        FVector Eye=Hand+FQuat(FVector::UpVector,P.Pan).RotateVector({-ArmBack,0,ArmUp});
+        Camera->SetActorLocationAndRotation(Eye,FRotator(ArmPitch,FMath::RadiansToDegrees(P.Pan),0));
+    }
     if(Policy.State>=FBenchPolicy::Lift){
         if(Policy.State==FBenchPolicy::Lift && Policy.Elapsed==0 && FVector::Dist(Hand,Pins[Candidate])>.5){
             BenchReset();
@@ -69,6 +89,7 @@ void AForestMode::BenchRig(){
 void AForestMode::BenchTick(float DT){
     auto* PC=GetWorld()->GetFirstPlayerController();
     Flash=FMath::Max(0.f,Flash-DT);
+    if(PC->WasInputKeyJustPressed(EKeys::C))Overhead=!Overhead;
     if(PC->WasInputKeyJustPressed(EKeys::R))BenchReset();
     float X,Y;
     if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(X,Y))BenchClick({X,Y});
@@ -89,7 +110,9 @@ void AForestMode::CheckBench(float DT){
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto Click=[&](int I){
         FVector2D Pixel;
-        if(PC->ProjectWorldLocationToScreen(Pins[I],Pixel))BenchClick(Pixel);
+        int W,H;
+        PC->GetViewportSize(W,H);
+        if(PC->ProjectWorldLocationToScreen(Pins[I],Pixel) && Pixel.X>0 && Pixel.X<W && Pixel.Y>0 && Pixel.Y<H)BenchClick(Pixel);
     };
     if(Phase==0 && TestTime>2){
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("BenchReady.png"),true,false);
@@ -117,6 +140,6 @@ void AForestMode::CheckBench(float DT){
             UE_LOG(LogTemp,Display,TEXT("BenchTest PASS 3 holds and resets"));
             Phase=4;
             FPlatformMisc::RequestExit(false);
-        }else Phase=1;
+        }else {Phase=1;Countdown=.25;}
     }
 }

@@ -26,6 +26,8 @@ private:
     friend class ACanopyHUD;
     bool Bench=false,BenchTest=false;
     FBenchPolicy Policy;
+    float ArmFov=90,ArmBack=5,ArmUp=15,ArmPitch=-63;
+    int BenchTarget(FVector2D Pixel) const;
     void BenchTick(float DT);
     void BenchClick(FVector2D Pixel);
     void BenchReset();
