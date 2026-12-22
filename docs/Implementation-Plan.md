@@ -10,9 +10,10 @@ Give Astra a supervised SO-101 end-joint step, restrained stop test and measured
 - [x] Fast-forward main to the completed rehearsal. Check the offline reference, bench lessons, Mac handoff and read-only transport.
 - [x] Claim the main work in the ledger and define one exact, bounded Astra request relative to fresh counts.
 - [x] Simulate addressed register traffic, elapsed time, actuator lag and faults. Exercise complete, stopped and failed lessons with local publication tests.
-- [ ] Guard volatile writes, confirm settings and watch every joint. Test stale goals, identity, limits, raw speed, timeouts, lost acknowledgements, cancellation and release.
-- [ ] Run the same controller for offline rehearsal and separately approved supervised sessions. Close before saving paired lessons, including on failure.
-- [ ] Document bench steps and limitations in the hardware guide, Mac handoff, root README, live playbook and ledger.
+- [x] Guard volatile writes, confirm settings and watch every joint. Test stale goals, identity, limits, raw speed, timeouts, lost acknowledgements, cancellation and release.
+- [x] Run the same controller for offline rehearsal and separately approved supervised sessions. Close before saving paired lessons, including on failure.
+- [x] Document bench steps and limitations in the hardware guide, Mac handoff, root README, live playbook and ledger.
+- [ ] Verify a separate Astra pilot can choose an unloaded motion and evaluate its feedback through the offline command interface. Prepare the clean main checkout for the operator.
 - [ ] Run focused tests, hardware and simulation unittest discovery, practice, the rehearsal and coupled Canopy checks. Review staged changes, check whitespace and confirm origin/main.
 
 ## Open questions

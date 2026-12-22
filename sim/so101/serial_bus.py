@@ -86,7 +86,9 @@ class Bus:
 
     def write(self, packet):
         packet = bytes(packet)
-        if self._reply:
+        # A controller can still transmit an emergency disable with unread
+        # input. Preserve that input so the ACK cannot imply a clean release.
+        if self._reply and packet[4:-1] != bytes((3, 40, 0)):
             raise RuntimeError("Previous response was not consumed")
         if (len(packet) < 6 or packet[:2] != b"\xff\xff" or packet[2] not in self.images
                 or packet[3] != len(packet) - 4 or packet[-1] != _checksum(packet[2:-1])):

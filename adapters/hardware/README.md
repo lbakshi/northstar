@@ -1,6 +1,6 @@
 # Observing the Northstar SO-101
 
-Use this with the **same assembled follower** on Joshua's and Lakshya's Macs. The [Mac handoff](../../docs/SO101-Mac-Handoff.md) covers checkout and prior lessons. Run commands from the repository root with Python 3.11. The adapter has no motion, torque, reset, calibration or register-write command. It has been tested offline with synthetic replies. A live board and the second Mac are still unverified.
+Use this with the **same assembled follower** on Joshua's and Lakshya's Macs. The [Mac handoff](../../docs/SO101-Mac-Handoff.md) covers checkout and prior lessons. Run commands from the repository root with Python 3.11. The stationary `so101` adapter has no motion, torque, reset, calibration or register-write command. The separate [supervised movement adapter](../../docs/SO101-Supervised-Movement.md) defaults to simulation. It has been tested offline with synthetic replies. A live board and the second Mac are still unverified.
 
 ## Start offline
 
@@ -10,7 +10,7 @@ python3 -m adapters.hardware.so101 reference
 python3 -m unittest discover -s tests/hardware -v
 ```
 
-The default command is `reference`. It checks the [saved calibration](../../docs/so101/northstar-2026-12-21.reference.json) against the [physical record](so101-northstar-v1.json) without reading a host cache or listing devices. Check for `historical-reference`, six joints, the same calibration and settings hashes on both Macs, and `motion_permitted: false`. Every command leaves motion disabled. An exit status of zero means the requested observation or comparison completed. It cannot establish safety.
+The default command is `reference`. It checks the [saved calibration](../../docs/so101/northstar-2026-12-21.reference.json) against the [physical record](so101-northstar-v1.json) without reading a host cache or listing devices. Check for `historical-reference`, six joints, the same calibration and settings hashes on both Macs, and `motion_permitted: false`. Every `so101` command leaves motion disabled. An exit status of zero means the requested observation or comparison completed. It cannot establish safety.
 
 ### What Astra knows from this arm
 
@@ -54,7 +54,7 @@ The [transport](so101_read.py) sends only addressed [Feetech READ packets](https
 
 ## Automatic training records
 
-Use `train` for every approved Astra session on this arm. It runs the same stationary checks as `observe`. No command here actuates motors. A session begins once the selected port opens. Missing permissions or a failure to open the port cannot establish any physical finding.
+Use `train` for every approved stationary Astra session on this arm. It runs the same stationary checks as `observe`. The separate `so101_motion live` path records its own preflight and supervised outcomes through this same publisher, including cancelled and failed attempts. Raw movement traces stay local. No stationary command actuates motors. A stationary session begins once the selected port opens. Missing permissions or a failure to open the port cannot establish any physical finding.
 
 1. The adapter closes the serial port and saves local evidence. Each training folder also gets a `training.json` containing the capture checksum, checkout revision and derived lesson. Ordinary `observe`, board inventory, simulation and offline analysis never queue lessons.
 2. The [formatter](so101_evidence.py) derives coverage, outcome, signed goal gaps (stored goal minus median position in encoder counts), variation, limits of the evidence and a follow-up check. A stopped or interrupted read retains available coverage and a bounded reason. No raw targets, samples, port paths or exception text go into generated notes.

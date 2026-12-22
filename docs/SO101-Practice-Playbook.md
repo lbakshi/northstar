@@ -48,4 +48,6 @@ For further simulation practice, sample new starting poses near a change of slop
 
 These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.
 
+The separate [supervised controller](SO101-Supervised-Movement.md) also records end-joint attempts here. Its interruption test measures encoder travel after goal updates cease. Verify support, stopping, speed and clearance independently. A simulated outcome never counts as a physical lesson.
+
 Each [stationary training session](../adapters/hardware/README.md#automatic-training-records) appends an entry here and in the ledger. Read the linked evidence and any later corrections together. A complete read means three sequential sweeps. A stopped read can contain fewer samples. A signed goal gap is the stored goal minus the measured median in encoder counts. Verify findings against fresh evidence. The operator and Astra own the next check.

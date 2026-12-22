@@ -515,3 +515,9 @@ Fast-forwarded main to the completed rehearsal at `a19647a` at Joshua’s reques
 ### 2026-12-22 · Codex · End-joint requests and simulated packets
 
 Added single, relative requests in the saved encoder frame and a deterministic STS packet bus. Motion lessons share the paired publisher and keep private trace data local. All 47 hardware tests passed offline, including the six addressed reads, lagged movement, refusal cases and local paired publication checks. The pinned pyserial 3.5 import passed. No device or real lesson publication. Next owner Codex for the feedback loop and live entry point.
+
+### 2026-12-22 · Codex · Supervised SO-101 controller
+
+The new [supervised adapter](docs/SO101-Supervised-Movement.md) accepts one bounded Astra goal, rechecks the original six-servo state after operator confirmation, verifies settings before enabling the unloaded end joint and observes the joint again after requesting release. None of IDs 1–4 can be written. A stored gap over two counts on any ID blocks the trial. If communication fails, the target may remain powered. A host stop cannot replace mechanical support and an independent cutoff.
+
+All 67 hardware tests passed offline. A 144-case synthetic matrix varied joint, signed angle, action, delay and deadband. Injected missing and malformed acknowledgements exposed a bus model that rejected an attempted disable with unread input. The model now accepts that packet and keeps the stale data so the host reports release unconfirmed. The controller checks a 10 ms reply deadline across fragments and records excursion from interruption through release. Tests on a temporary file-only Git remote verified the stop, return, cancellation, failed-open and pending-publication paths. No hardware or camera access, real lessons or profile changes. Next owner Codex for regression and operator handoff.

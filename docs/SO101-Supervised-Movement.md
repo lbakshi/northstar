@@ -1,0 +1,67 @@
+# One supervised SO-101 movement
+
+**Start with an empty gripper, with every link independently supported.** This controller has only run offline. The arm [fell twice after losing torque](../ledger.md#so-101-box-3). If the fixture cannot catch the entire arm on power loss, stay offline. No live try has been approved by a previous session.
+
+## Try it without a device
+
+From the Northstar root with Python 3.11, run the default demonstration. It needs only the standard library.
+
+```sh
+python3 -B -m adapters.hardware.so101_motion
+```
+
+Look for `simulation: true`, two measured endpoints and `release: verified-off`. The [simulated bus](../sim/so101/serial_bus.py) generates all three. Simulation cannot create physical lessons or qualify a later trial. The existing [stationary reader](../adapters/hardware/README.md) stays read-only.
+
+## At the bench
+
+1. Use [main tracking origin/main](SO101-Mac-Handoff.md#use-main-on-both-macs). Check the [reference and latest lessons](SO101-Mac-Handoff.md#start-a-physical-arm-session-offline) first. Confirm the original assembly, secure mount, independent support throughout the sweep, no load, clearance for both possible directions and slack leads. Keep hands clear and an independent power cutoff accessible. The operator must stay present. The firmware, USB link and host scheduler have no verified stop time.
+2. After fresh read approval, [identify the specific port](../adapters/hardware/README.md#optional-board-inventory) and use the current Mac's pinned environment. Close other serial clients. Use a stationary `train` session to review all six positions, stored goals, speeds, limits and faults before the first powered trial. Preserve any mismatch. If a previous target is stale, **stop there**. Never use a torque command, calibration, or a saved pose to force agreement.
+3. For a separately approved restrained interruption test, set `PORT` to the identified device path. The following is a template. Only the bench operator can confirm movement when the fresh readings appear.
+
+```sh
+PY=adapters/hardware/Saved/venv/bin/python
+PORT=/dev/cu.REPLACE_WITH_CONFIRMED_PORT
+"$PY" -B -m adapters.hardware.so101_motion live --port "$PORT" --supported --approve-read \
+  --request '{"op":"stop_test","joint":"gripper","delta_deg":1.5}'
+```
+
+The flags attest to support and permission for this read. Before any write, the terminal shows the proposed action and counts. Enter the displayed one-time code within 30 seconds **only to approve that exact test**. Any other answer cancels. Never automate the answer. The controller repeats the preflight after approval. A positive offset means increasing encoder counts. Opening direction and millimeters of jaw travel still need independent measurement.
+
+**Ctrl-C cancels the request.** The local loop stops sending goals and attempts to disable only the selected end joint. Keep clear. If movement is unexpected, the host stalls or release is unconfirmed, use the independent cutoff with the arm mechanically supported. Assume torque may remain on. Do not reach into the workspace or retry automatically. A program, serial adapter or power failure can prevent software cleanup.
+
+### What to check before a return
+
+The interruption test stops advancing the goal after about a third of the requested displacement. It observes the last small goal under power, then requests torque off. A pass requires measured rest for 200 ms and another 200 ms of checks after release. Review `stop_counts`, `stop_excursion_counts`, `stop_requested_s`, `stop_confirmed_s`, `peak_speed_raw`, `peak_100ms_counts_s`, temperature, current and the private timestamped trace. Confirmation time includes the observation window. Check actual motion and clearance independently. An encoder can miss a moving link, an impact or slip.
+
+A successful interruption alone cannot clear the [bench pause](../ledger.md#so-101-next-checks). Review actual restrained stopping and the unexplained speed readings with the operator first. Investigate unexpected readings or drift. Check the publication receipt and [record additional findings](../adapters/hardware/README.md#save-astras-additional-findings).
+
+Once those checks pass in the same setup, the operator can separately approve **one** relative position and return. Use the same port only after reconfirming it and permission for the new read. Each request gets a fresh terminal challenge.
+
+```sh
+"$PY" -B -m adapters.hardware.so101_motion live --port "$PORT" --supported --approve-read \
+  --request '{"op":"request_position","joint":"gripper","offset_deg":1.5,"return_to_start":true}'
+```
+
+The controller checks for a local, intact successful stop trial on that joint since any failed or cancelled attempt. Repeat commissioning with separate approval after a setup change. The return targets this session's starting count from the measured outbound endpoint. Every session ends with torque off requested, including a successful step without a return. Holding at a position after release is unverified.
+
+## Astra interface
+
+Astra proposes one JSON request. The terminal owns consent. No model runs in the powered loop. Use `demo --request` for a simulation of the same packet path.
+
+```sh
+python3 -B -m adapters.hardware.so101_motion demo \
+  --request '{"op":"request_step","joint":"wrist_roll","delta_deg":-1.5}'
+```
+
+The [request parser](../interfaces/commands/so101.py) accepts the three shapes above, either end joint and a signed 1–2° encoder offset. A position with `return_to_start: false` is a single step. No raw target, port, approval, extra fields or queue belongs in a request. Sign and extent refer to the saved 4,096-count frame, rounded toward zero. A wrist trial requires its own support, cable and stop checks. IDs 1–4 have no write path.
+
+Read the JSON outcome, issues, endpoints, offset from start and release status before proposing any other action. Exit 0 means complete, 1 indicates an incomplete session and 3 means publication is pending even if movement succeeded. Check both outcome and publication. The port closes before the [paired publisher](../adapters/hardware/README.md#automatic-training-records) runs for completed, cancelled and failed sessions. Recover pending publication with `python3 -m adapters.hardware.so101 sync-lessons` without repeating motion. A crash or disk fault can leave only an incomplete capture. Inspect the private `motion-*` folder under ignored `adapters/hardware/Saved/observations/` and reconcile it before further trials.
+
+## Limits of the controller
+
+The [local supervisor](../adapters/hardware/so101_control.py) adapts the [rehearsal](../sim/so101/safety/README.md) to sequential feedback and a single finite request. These are proposed test bounds. They cannot establish the mechanical limits of this arm.
+
+- Three sweeps before and after consent check IDs 1–6, saved configuration, torque off, rest, faults, goal gaps at most two counts and a five-count endpoint margin on the selected joint. The controller checks every addressed reply and requires the expected RAM state. A mismatched goal blocks the trial, even on an idle joint.
+- Only addressed [Feetech WRITE_DATA](https://files.seeedstudio.com/wiki/robotics/Actuator/feetech/Communication_Protocol_Manual.pdf) to [STS RAM registers](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/motors/feetech/tables.py#L35-L87) is used. The controller sets torque limit 80/1000, speed setting 42 and acceleration 1 with readbacks. It requires zero goal time. It enables the selected motor only after these checks. It never preloads a position with torque off, writes EEPROM, broadcasts, restores old goals or retries an uncertain write. The changed RAM settings can persist after the session.
+- The smooth ramp permits up to two counts per goal change and five counts of tracking error. A leg has a 1.4 s ramp deadline and up to 600 ms to settle within two counts. The interruption window is 450 ms with at most two counts of observed excursion. Feedback older than 30 ms, a 10 ms packet timeout, unexpected motion on another axis, raw speed magnitude at least 200, current at least 100 raw, voltage outside 10.5–13 V, temperature outside 5–45 °C or change over 5 °C stop the trial. Thresholds have only been exercised synthetically. Host checks cannot interrupt a blocked operating system call.
+- The bus model covers lag, quantization, packet errors and delays. It has no gravity, contact or payload model. Both [MuJoCo power-loss trials](../sim/so101/safety/README.md#what-happened-after-the-stop) hit the table. A camera-based reach would additionally need measured joint directions, jaw and tool geometry, a fixed camera reference and support for loaded stopping. Never send image pixels, simulator angles or a historical pose as a joint command.
