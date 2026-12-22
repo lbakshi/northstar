@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| README standards for agents | Codex (22a3, main) | Clarifying how personal skills fit Northstar’s standards | Codex to check file placement when a skill suggests a different layout |
+| README standards for agents | Codex (22a3, main) | [Project priority](AGENTS.md#before-each-task) checked against conflicting skill defaults | Agents to use [Where work belongs](README.md#where-work-belongs) when planning and reviewing changes |
 | Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
 | SO-101 lessons on main | Codex (d362, main) | [Paired publication](adapters/hardware/README.md#automatic-training-records) and recovery verified offline | Astra to verify the receipt on the next approved session and the second Mac to pull main |
 | Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
@@ -471,3 +471,9 @@ The carrier and three-scout check passed on the initial update. After the concur
 Northstar already asked agents to read this ledger. The [task instructions](AGENTS.md#before-each-task) now make that review explicit for each new or resumed task. Check current ownership, corrections and the next handoff before repeating work. In blinded evaluations the coordinator handles the review.
 
 With the updated instructions on `cd6247f`, a fresh agent correctly identified the completed SO-101 publication work and the remaining receipt and second-Mac checks without claiming duplicate work. Local Markdown links passed. This checks one handoff. Future agents are responsible for following the instructions.
+
+### 2026-12-22 · Codex · README standards for agents
+
+Northstar’s [README](README.md) takes priority over personal skills and agent defaults. Agents use [Where work belongs](README.md#where-work-belongs) before planning edits or delegating, then check the staged changes against the same standards. The README remains the single source for the directory map.
+
+In a read-only check with the updated instructions on `21cbc8c`, a second agent correctly split a proposed feature across five existing directories and kept the direct-to-main workflow despite a conflicting template. All seven listed directories exist and local links resolve. Each agent applies the guidance on its next task.

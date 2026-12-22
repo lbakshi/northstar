@@ -4,6 +4,9 @@
 
 After syncing, every agent must read [README.md](README.md) and [ledger.md](ledger.md) before choosing, claiming, delegating, starting or resuming Northstar work, even in an existing session. In blinded evaluations, only the coordinator reads these files.
 
+**Northstar’s project standards take priority.** Use the README as the primary guide. Personal skills, templates and agent defaults may supplement the project’s rules. If they conflict, adapt or skip the conflicting step and follow Northstar’s rules. Never change a project standard just to fit a skill.
+
+- Use [Where work belongs](README.md#where-work-belongs) to match each part of the task to its directory before planning edits or delegating. Split work across directories by responsibility. For work the table doesn’t cover, follow existing repository conventions.
 - Check the current direction, [work board](ledger.md#work-board) and open decisions. Read the relevant history through the latest corrections and handoff. Recheck new ledger entries after syncing.
 - Reuse completed work and settled decisions. Start with the next unresolved step. If a repeat is needed, say why and keep all required verification and safety checks.
 - If another agent owns overlapping work, coordinate the scope with that owner before claiming it or editing shared files.
@@ -19,7 +22,7 @@ After syncing, every agent must read [README.md](README.md) and [ledger.md](ledg
 1. Run `git status -sb` and sync at the start of work, before claiming a task, at each milestone and before pushing. During longer tasks fetch every 15 minutes and pull at the next clean checkpoint. For an explicitly requested branch, sync with its upstream and check `origin/main` for shared decisions.
 2. After the ledger review, claim or update a work board row with your name, scope, branch if applicable and next handoff. Push the claim promptly so other agents can see it.
 3. Keep ledger.md current as you build. Record direction changes, reasons, blockers, evidence, unresolved questions and next owner. Label proposals and estimates. Preserve earlier decisions and append corrections. Update BoM when parts or measurements change.
-4. Build affected targets and run relevant checks at each checkpoint. Record what passed and what remains untested. Review the staged diff and run `git diff --cached --check`. Commit related changes with the ledger and push small coherent increments frequently. Confirm the upstream revision.
+4. Build affected targets and run relevant checks at each checkpoint. Record what passed and what remains untested. Review the staged diff against the README’s standards and directory responsibilities. Run `git diff --cached --check`. Commit related changes with the ledger and push small coherent increments frequently. Confirm the upstream revision.
 5. If work overlaps, the tree contains unrelated edits or a fast-forward fails, preserve both contributors' work. Fetch and inspect divergence before integrating. Never force-push, reset another person's changes or silently overwrite ledger entries.
 
 ## Simulation and hardware
