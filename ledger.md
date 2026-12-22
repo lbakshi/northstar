@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 articulation practice | Codex (local worktree) | Setting up an upright MuJoCo session for Astra | Verify independent and coordinated poses with joint feedback, without hardware or cameras |
+| SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
@@ -296,3 +296,9 @@ Expect automatic return to simulation and a `Pi test` line in run.log. Close the
 Added a local command loop for the upright arm from `sim/skyarm/upstream/arm.xml`. The immediate goal is joint articulation with measured feedback. This leaves the suspended Canopy bench and the physical stop checks unchanged. The detached worktree started at `89a2ea2`. Branch selection is pending.
 
 Five session tests passed with Python 3.11 and MuJoCo 3.4.0, covering all six joints, partial moves, relative steps, reset and rejected inputs. An in-range 96° elbow target from neutral caused simulated shoulder and gripper contact. The session reported a missed pose and recovered when commanded back to zero. This model has no tabletop. Next owner Codex to verify a sequence of poses and document replay.
+
+### 2026-12-21 · Codex · SO-101 pose exercises
+
+The [upright practice session](sim/so101/README.md) supports one JSON command and response at a time. MuJoCo 3.4.0 completed all nine exercises in 11.078 simulated seconds. The largest absolute final joint error across poses was 0.037°. The high and low reaches placed the gripper site 436.2 and 115.1 mm above the model origin. The last move returned all six targets to zero. An offscreen replay used sampled joint positions from the same verified motion sequence and stayed outside Git.
+
+In a separate interactive trial, the goal was 320 mm of tool height. A six-joint move gave 308.532 mm. A −2.35° shoulder lift adjustment brought it to 319.945 mm. This used simulated feedback only. Six Python regressions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The README example reproduced the recorded heights. No Unreal launch, external Astra service, camera, physical movement or model training. Next owner is the Astra operator to try a new target from a different starting pose. The [physical restart checks](#so-101-next-checks) remain open.

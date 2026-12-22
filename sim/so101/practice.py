@@ -15,6 +15,19 @@ JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_ro
 RATE_DEG_S = 60
 SETTLE_S = 0.3
 
+# Exercise each actuator in isolation before coordinating all six.
+EXERCISES = [
+    ("Pan", {"shoulder_pan": 25}),
+    ("Lift", {"shoulder_lift": -25}),
+    ("Bend elbow", {"elbow_flex": 40}),
+    ("Flex wrist", {"wrist_flex": -35}),
+    ("Roll wrist", {"wrist_roll": 40}),
+    ("Open gripper", {"gripper": 32}),
+    ("Reach high", dict(zip(JOINTS, [-25, -30, -5, -20, -30, 20], strict=True))),
+    ("Reach low", dict(zip(JOINTS, [-20, 18, -5, 12, -10, 10], strict=True))),
+    ("Return to neutral", dict.fromkeys(JOINTS, 0)),
+]
+
 
 def named(degrees):
     return dict(zip(JOINTS, degrees.round(5).tolist(), strict=True))
@@ -132,8 +145,20 @@ def session(arm):
         print(json.dumps(response, allow_nan=False), flush=True)
 
 
+def demo(arm):
+    for label, degrees in EXERCISES:
+        result = arm.command({"op": "move", "deg": degrees})
+        print(json.dumps({"exercise": label, **result}, allow_nan=False), flush=True)
+        if not result["reached"] or result["contacts"]:
+            sys.exit(f"Stopped at {label}. Inspect measured error and contacts.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["session"])
-    parser.parse_args()
-    session(Arm())
+    parser.add_argument("mode", choices=["session", "demo"],
+                        help="Read JSON lines from stdin or run nine built-in exercises")
+    args = parser.parse_args()
+    if args.mode == "session":
+        session(Arm())
+    else:
+        demo(Arm())

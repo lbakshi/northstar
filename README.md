@@ -28,10 +28,12 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Stationary SO-101
 
+For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/README.md). Run `./sim/so101/practice setup` once, then `./sim/so101/practice demo` for nine motions or `./sim/so101/practice session` for Astra's feedback loop. This runs without Unreal, a connected arm or a model service.
+
 Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball to attempt a pickup with the suspended arm. Click again to release a held object. Reset restores all five samples. This runs entirely in simulation.
 
 ## Run the current simulator
 
 [Canopy](sim/Canopy/README.md) is the single-vehicle Unreal 5.8 baseline. On macOS with Xcode and UE 5.8 installed, run `./sim/Canopy/Canopy.command`. The forest pickup course uses an X6 and a modified SO-101. The separate Christmas mode adds scout views and the topper task.
 
-For optional geometry regeneration, install `sim/skyarm/requirements.txt` in a Python environment. The adjacent skyarm directory contains only the model inputs and helpers needed by Canopy. Keep the original SO-101 license with derivatives.
+For optional geometry regeneration, install `sim/skyarm/requirements.txt` in a separate Python environment. Canopy and the upright practice session share the SO-101 model under `sim/skyarm/upstream`. Keep the original SO-101 license with derivatives.

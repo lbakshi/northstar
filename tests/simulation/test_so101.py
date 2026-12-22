@@ -78,6 +78,32 @@ class PracticeSessionTest(unittest.TestCase):
             self.assertAlmostEqual(readings[index]["actual_deg"][joint], 5, delta=1)
         self.assertNotEqual(readings[0]["tool_mm"], readings[-1]["tool_mm"])
 
+    def test_demo_articulates_each_joint_then_reaches_high_low_and_neutral(self):
+        result = subprocess.run(
+            [sys.executable, str(PRACTICE), "demo"],
+            text=True, capture_output=True, timeout=30, check=True,
+        )
+        readings = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(len(readings), 9)
+        previous = dict.fromkeys(JOINTS, 0)
+        time = 0
+        for reading in readings:
+            self.assert_observation(reading)
+            self.assertTrue(reading["reached"])
+            self.assertFalse(reading["contacts"])
+            self.assertLessEqual(max(map(abs, reading["error_deg"].values())), 0.25)
+            self.assertGreater(reading["time_s"], time)
+            time = reading["time_s"]
+        for joint, reading in zip(JOINTS, readings[:6], strict=True):
+            target = reading["target_deg"]
+            self.assertEqual([j for j in JOINTS if target[j] != previous[j]], [joint])
+            self.assertAlmostEqual(reading["actual_deg"][joint], target[joint], delta=0.25)
+            previous = target
+        high, low, neutral = readings[-3:]
+        self.assertGreater(high["tool_mm"][2] - low["tool_mm"][2], 250)
+        self.assertEqual(neutral["target_deg"], dict.fromkeys(JOINTS, 0))
+        self.assertLess(max(map(abs, neutral["actual_deg"].values())), 0.25)
+
     def test_multiple_joints_relative_steps_observation_and_reset(self):
         initial, move, nudge, observe, reset = session(
             {"op": "observe"},
@@ -88,6 +114,9 @@ class PracticeSessionTest(unittest.TestCase):
         )
         for reading in (initial, move, nudge, observe, reset):
             self.assert_observation(reading)
+        self.assertEqual(initial["time_s"], 0)
+        self.assertNotEqual(initial["tool_mm"], move["tool_mm"])
+        self.assertGreater(nudge["time_s"], move["time_s"])
         for joint, expected in {"shoulder_pan": 10, "elbow_flex": -8, "gripper": 12}.items():
             self.assertAlmostEqual(move["target_deg"][joint], expected, delta=0.01)
         for joint, expected in {"shoulder_pan": 7, "elbow_flex": -8, "wrist_roll": 6, "gripper": 12}.items():
