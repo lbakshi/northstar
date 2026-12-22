@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| README standards for agents | Codex (22a3, main) | Clarifying how personal skills fit Northstar’s standards | Codex to check file placement when a skill suggests a different layout |
 | Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
 | SO-101 lessons on main | Codex (d362, main) | [Paired publication](adapters/hardware/README.md#automatic-training-records) and recovery verified offline | Astra to verify the receipt on the next approved session and the second Mac to pull main |
 | Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
