@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 physical training records | Codex (d362, `codex/so101-training`) | Automating ledger and playbook updates | Codex to verify publication and recovery with disposable repositories |
 | SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Handoff](docs/SO101-Mac-Handoff.md) and [offline checks](#so-101-mac-verification) complete | Joshua and Lakshya can compare offline references now. Await a supported bench and operator approval for stationary reads |
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
@@ -358,3 +359,7 @@ Verified [de6946c](https://github.com/lbakshi/northstar/commit/de6946c3072a72715
 A separate temporary export combined this branch with the twin code and tests from [ff66b2b](https://github.com/lbakshi/northstar/commit/ff66b2b94b7cab21db0b93badf5488ac664536c0). All 59 combined simulation tests and 18 hardware tests passed. The six saved joint profiles and the two trigger-to-rest distances agreed. Neither worktree was merged. Preserve both branches’ README, plan and ledger changes during integration.
 
 Two synthetic devices in separate exports exercised 18 addressed reads each. Both exports independently detected the injected +2 shoulder counts, goal gaps of −110 and −112 counts and speed setting change from 42 to 70. This checks file portability and comparison logic on a single computer. It gives no physical pass. The [Mac handoff](docs/SO101-Mac-Handoff.md) explains which evidence to publish. Next owners are the two operators for offline comparison and, later, a separately approved supported read on each Mac. Keep [powered checks](#so-101-next-checks) paused.
+
+### 2026-12-22 · Codex · Physical lesson sharing claim
+
+Joshua wants Astra’s findings available to both Macs after every physical training session. The current adapter only saves local captures. Add automatic paired entries for approved stationary training, including stops and unexpected measurements. Keep diagnostics local, preserve frozen worker guidance and leave the [restart checks](#so-101-next-checks) open. Next owner is Codex for offline publication and recovery tests.

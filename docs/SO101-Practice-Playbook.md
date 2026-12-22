@@ -1,6 +1,6 @@
 # SO-101 practice playbook
 
-Use this procedure for the simulated upright, fixed-base SO-101. It assumes the [practice interface](../sim/so101/README.md) and XYZ in millimeters from the base. The only evidence here comes from practice cases. Start a new Mac or ordinary session with the [handoff](SO101-Mac-Handoff.md). You can use the lessons immediately without rerunning the curriculum.
+Use this procedure for the simulated upright, fixed-base SO-101. It assumes the [practice interface](../sim/so101/README.md) and XYZ in millimeters from the base. The simulated procedure draws only on practice cases. For the actual arm, read [physical session lessons](#physical-session-lessons) separately. Start a new Mac or ordinary session with the [handoff](SO101-Mac-Handoff.md). You can use the lessons immediately without rerunning the curriculum.
 
 Physical observations belong in the [hardware record](../adapters/hardware/README.md). Keep these simulated angles, correction slopes and tolerances out of physical control.
 
@@ -43,3 +43,7 @@ The [bench restart checks](../ledger.md#so-101-next-checks) remain open. The mod
 - How do timed position changes compare with speed readings, and what clearance and jaw opening can be measured independently?
 
 For further simulation practice, sample new starting poses near a change of slope. Track peak joint excursions and compare first attempts with corrections on fresh cases. Keep unseen goals out of shared lessons.
+
+## Physical session lessons
+
+These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.

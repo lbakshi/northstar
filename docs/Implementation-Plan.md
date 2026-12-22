@@ -8,7 +8,7 @@ Save each Astra physical training session to the ledger and playbook together, t
 
 ## Action items
 - [x] Trace the adapter, synthetic tests, handoff, ledger and playbook. Separate training from diagnostics and blinded workers.
-- [ ] Claim the work in `ledger.md` and add a distinct physical section to `docs/SO101-Practice-Playbook.md`.
+- [x] Claim the work in `ledger.md` and add a distinct physical section to `docs/SO101-Practice-Playbook.md`.
 - [ ] Derive bounded evidence and lessons from completed and stopped physical reads. Support Astra’s reviewed interpretations and next checks.
 - [ ] Save locally before sync, publish only paired entries on the training branch, verify upstream and retry interrupted publication without duplicates.
 - [ ] Connect automatic saving to the training path after serial close. Keep existing approval checks and offline commands intact.
