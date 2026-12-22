@@ -9,6 +9,7 @@ import numpy as np
 from ..practice import JOINTS
 from .profile import PROFILE, ZERO_DEG, audit_archive, bench_model, bounds_deg, estimate_pose
 from .motion import compare_motion
+from .heights import height_study
 from .stops import compare_stops
 from .uncertainty import uncertainty_study
 
@@ -23,6 +24,8 @@ def main():
     pose.add_argument("counts", type=int, nargs=6, metavar="COUNT")
     pose.add_argument("--original", action="store_true", help="apply the old hand-sweep conversion once")
     commands.add_parser("motion", help="compare paths for a fixed-tool wrist rotation")
+    heights = commands.add_parser("heights", help="score encoder-only predictions across matched reaches")
+    heights.add_argument("--seed", type=int, default=101, help="seed for the noise comparisons")
     commands.add_parser("stops", help="compare simulated holds, power cuts and hypothetical catches")
     uncertainty = commands.add_parser("uncertainty", help="measure synthetic sensitivity")
     uncertainty.add_argument("--samples", type=int, default=2048)
@@ -48,6 +51,8 @@ def main():
             payload = estimate_pose(model, args.counts, original=args.original)
         elif args.action == "motion":
             payload = compare_motion(model, limits)
+        elif args.action == "heights":
+            payload = height_study(model, args.seed)
         elif args.action == "stops":
             payload = compare_stops(model)
         elif args.action == "uncertainty":

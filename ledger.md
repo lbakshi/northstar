@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Testing encoder-only estimates under hidden alignment shifts across matched reaching heights | Codex to report position errors separately from reach accuracy. Bench work remains paused |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Encoder-only height study complete](sim/so101/twin/README.md#5-predicting-gripper-position-at-five-heights) | Codex to prioritize shoulder alignment in further simulation. Physical setup remains unverified and paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -325,3 +325,9 @@ All six CLI reports, 24 Python tests, nine practice motions, eight standalone Ca
 ### 2026-12-22 · Codex · Encoder height study claim
 
 Using new synthetic reaches in the offline twin on the practice branch. Keep targets and MuJoCo observations out of the count-only estimator. Vary shoulder and elbow reference angles together, score against simulated tool positions and record the 5 mm results by height. No access to the separate training run, cameras or physical arm.
+
+### 2026-12-22 · Codex · Encoder-only height results
+
+MuJoCo 3.4.0 completed 45 continuous approach and wrist motions at five heights from 100 to 400 mm. With aligned zeros and integer counts, worst at-height prediction error was 0.56 mm. Across 441 assumed shoulder lift and elbow midpoint pairs spanning ±1° each, 598,469 of 833,490 at-height predictions were within 5 mm (71.8%). The share dropped from 76.2% at 100 mm to 64.5% at 400 mm. Reducing the assumed range to ±0.5° gave 99.1% overall, or 96.9% with ±2 ticks of noise. These are repeated observations on a synthetic grid. The static model cannot infer the true zeros from an isolated encoder reading.
+
+[Methods and results](sim/so101/twin/README.md#5-predicting-gripper-position-at-five-heights) separate actual tool tracking from estimation. All 45 nominal wrist paths held the target within 5 mm. Offsets only affect the simulated readings. The full repeat reproduced every prediction statistic with seed 101. All 35 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The original motion report was byte-identical. Practice inputs remain at `2f155ec`. Generated reports stayed local. No training, hardware, camera or BoM changes. Next owner Codex to prioritize shoulder lift alignment at high reaches in simulation.

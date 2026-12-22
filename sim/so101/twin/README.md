@@ -6,7 +6,7 @@ The twin loads a private copy of the [upright arm](../../skyarm/upstream/arm.xml
 
 ## Reproduce the studies
 
-From the Northstar root, run `./sim/so101/practice setup` once if this checkout has no simulation environment. Each command below prints one JSON report. The first five work from tracked files alone.
+From the Northstar root, run `./sim/so101/practice setup` once if this checkout has no simulation environment. Each command below prints one JSON report and works from tracked files alone.
 
 ```sh
 ./sim/so101/run-twin profile
@@ -14,6 +14,7 @@ From the Northstar root, run `./sim/so101/practice setup` once if this checkout 
 ./sim/so101/run-twin uncertainty --samples 4096 --seed 101
 ./sim/so101/run-twin motion
 ./sim/so101/run-twin stops
+./sim/so101/run-twin heights --seed 101
 ```
 
 For the optional local audit, substitute the path to the December 21 archive. The command reads only `northstar.json`, `original-calibration.json` and `manual-travel.csv`. It checks both profiles, timestamp order, integer counts, continuity and both end margins. It never writes to the archive.
@@ -84,4 +85,43 @@ Each strategy runs 54 cases, combining two snapshots, three elbow midpoints, fri
 
 The hypothetical catch disables actuation at time zero. After the delay it applies independent spring and damping torques about each joint's position at engagement. The assumed values are 25 N·m/rad, 2 N·m·s/rad and a 2 N·m cap per joint. At 250 ms, 53 of 54 cases exceeded the excursion limit despite avoiding the table. These experiments do not establish a physical brake design, a safe response time or permission for powered trials.
 
-**Next simulation check** is to vary shoulder and elbow alignment together and measure how often the lower-effort path stays within 5 mm at additional target heights. Keep those cases independent of the training set.
+## 5. Predicting gripper position at five heights
+
+**With both joint zeros varied across ±1°, 71.8% of the at-height predictions were within 5 mm.** The share fell from 76.2% at the lowest targets to 64.5% at the highest. With correct alignment, the largest error at any of these heights was 0.56 mm.
+
+The [estimator](encoder_fk.py) copies the nominal arm geometry at construction. Its only input at prediction time is a batch of six integer encoder counts per observation. It applies the saved calibration and composes the link transforms with NumPy. The tool site is on the fixed gripper body, so opening the jaw alone leaves its position unchanged. The [experiment](heights.py) uses simulated joint states to generate counts and scores predictions against MuJoCo's tool site. The estimator never receives the target, timestamps, hidden offsets or simulated pose. This measures current position using a known arm model. No Astra training or camera input is involved.
+
+### Error by target height
+
+The table uses the full grid of 441 shoulder lift and elbow offset pairs within ±1° each, including count rounding. The first two error columns measure 3D distance. The third isolates absolute vertical error.
+
+| Height | Median | 95th percentile | Vertical 95th | Within 5 mm in 3D |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 mm | 2.97 mm | 7.52 mm | 7.20 mm | 76.2% |
+| 175 mm | 3.01 mm | 7.60 mm | 7.60 mm | 75.7% |
+| 250 mm | 3.14 mm | 7.99 mm | 7.66 mm | 73.3% |
+| 325 mm | 3.37 mm | 8.62 mm | 7.43 mm | 69.4% |
+| 400 mm | 3.69 mm | 9.47 mm | 6.87 mm | 64.5% |
+
+The shoulder accounts for much of the additional error at height. With only shoulder lift varied across ±1°, the 95th percentile rose from 4.35 to 6.59 mm between the lowest and highest targets. With only elbow flex varied, it stayed between 5.05 and 5.08 mm. The combined grid also scored 69.7% within 5 mm during approach and 72.4% at the two settled endpoints.
+
+### How much does alignment matter?
+
+Every row uses 21 equally spaced values per joint including the extremes. The noise columns add independent integer noise from −2 through +2 ticks to each reading with seed 101. Matching conditions reuse the same noise draws. The last column counts offset pairs that stay within 5 mm at every sampled point at all 45 targets under that noise.
+
+| Shoulder and elbow range | Within 5 mm | With noise | All targets with noise |
+| --- | ---: | ---: | ---: |
+| ±0.25° each | 100% | 99.985% | 408/441 |
+| ±0.50° each | 99.1% | 96.9% | 261/441 |
+| ±1.00° each | 71.8% | 70.5% | 130/441 |
+
+For comparison, widening just the elbow to ±5° with shoulder lift at ±1° left 18.4% within 5 mm without added noise. These are fractions of a synthetic grid. Neither the offset distribution nor the noise has been measured on the bench.
+
+**Why alignment cannot be inferred from a single snapshot.** With all six encoders at 2047 the estimator predicts Z = 252.11 mm. Shifting both true joint zeros by −1° gives Z = 262.81 mm. Shifting them by +1° gives Z = 241.36 mm. Both poses are contact-free with identical counts, yet their 3D positions differ by 22.15 mm.
+
+### Reproduction and limits
+
+- Run `./sim/so101/run-twin heights --seed 101`. Each height uses X = 290, 310 and 330 mm crossed with Y = −60, 0 and 60 mm. These are fresh synthetic targets measured from the base.
+- Start at joint angles (0°, 0°, 0°, 0°, 0°, 22°). Approach for 2 s, settle for 0.3 s, then perform the half-corrected wrist motion from section 3 and settle again. Check contacts and joint ranges every 2 ms. The 45 nominal paths all stayed within 5 mm of the target during wrist motion. Peak drift was 4.73 mm. This is target tracking, scored separately from position estimation.
+- For each hidden offset pair, keep the true zeros fixed and convert the same actual joint trajectories to integer counts. This isolates sensing error. It leaves control, gravity and geometry unchanged and excludes backlash and flex. Results cannot establish physical accuracy or closed-loop performance with misaligned actuators.
+- Sample every 50 ms during each move and once after each settle. `approach` contains the first 40 samples. `at_height` includes arrival, 40 wrist samples and the final settled point. `settled` is the two-endpoint subset. Each two-joint grid yields 45 × 42 × 441 = 833,490 at-height estimates from 45 motions. Repeated samples are correlated.

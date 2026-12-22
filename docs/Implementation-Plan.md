@@ -9,12 +9,12 @@ Measure encoder-only SO-101 gripper prediction error across matched reaching hei
 ## Action items
 - [x] Review the README, ledger, offline twin guide, encoder profile, trajectory solver and simulation tests.
 - [x] Claim the height study on the practice branch and keep the training baseline isolated.
-- [ ] Predict tool XYZ from six integer counts and static geometry with no access to target or simulator state.
-- [ ] Generate matched low to high reaches with MuJoCo dynamics and compare aligned, misaligned and noisy encoder feedback.
-- [ ] Measure 3D and vertical error, 5 mm success and target tracking separately. Check invalid counts, contact, limits and matched case coverage.
-- [ ] Test reproducibility and estimator independence. Run the study, Python simulation suite, Canopy checks and coupled X6 check with three scouts.
-- [ ] Update `sim/so101/twin/README.md` and `ledger.md` with results, assumptions and remaining limitations.
-- [ ] Review the staged changes, verify unchanged training inputs, push and confirm the upstream revision.
+- [x] Predict tool XYZ from six integer counts and static geometry with no access to target or simulator state.
+- [x] Generate matched low to high reaches with MuJoCo dynamics and compare aligned, misaligned and noisy encoder feedback.
+- [x] Measure 3D and vertical error, 5 mm success and target tracking separately. Check invalid counts, contact, limits and matched case coverage.
+- [x] Test reproducibility and estimator independence. Run the study, Python simulation suite, Canopy checks and coupled X6 check with three scouts.
+- [x] Update `sim/so101/twin/README.md` and `ledger.md` with results, assumptions and remaining limitations.
+- [x] Review the staged changes, verify unchanged training inputs, push and confirm the upstream revision.
 
 ## Open questions
 - None.

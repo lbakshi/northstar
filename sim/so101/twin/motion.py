@@ -52,9 +52,11 @@ def _progress(t, timing):
     return distance if t < .5 else 1 - distance
 
 
-def _measure(model, path, target, bounds, timing="smoothstep"):
-    data = mj.MjData(model)
-    data.qpos[:] = path[0]
+def _simulate(model, path, target, bounds, timing="smoothstep", *, data=None):
+    """Return metrics and synchronized joint (rad) and tool (m) samples from t=0."""
+    if data is None:
+        data = mj.MjData(model)
+        data.qpos[:] = path[0]
     data.ctrl[:] = path[0]
     mj.mj_forward(model, data)
     dt = model.opt.timestep
@@ -92,7 +94,7 @@ def _measure(model, path, target, bounds, timing="smoothstep"):
     pos = np.asarray(positions)
     joints = np.asarray(joints)
     travel = np.sum(np.abs(np.diff(joints, axis=0)), axis=0)
-    return {
+    metrics = {
         "max_tool_drift_mm": round(float(np.max(np.linalg.norm(pos - target, axis=1))) * 1000, 3),
         "rms_tool_drift_mm": round(float(np.sqrt(np.mean(np.sum((pos - target) ** 2, axis=1)))) * 1000, 3),
         "joint_travel_deg": np.degrees(travel).round(3).tolist(),
@@ -109,15 +111,11 @@ def _measure(model, path, target, bounds, timing="smoothstep"):
         "final_tool_mm": (pos[-1] * 1000).round(3).tolist(),
         "final_joint_deg": np.degrees(data.qpos[:6]).round(3).tolist(),
     }
+    return metrics, joints, pos
 
 
-def compare_motion(model, bounds_deg):
-    """Compare interpolation with Jacobian-corrected paths at shared endpoints.
-
-    Returns measured motion, candidate failures, and an explicitly gated choice.
-    The work metric integrates absolute actuator torque times joint speed; it is
-    a mechanical effort proxy, not electrical energy or hardware validation.
-    """
+def _wrist_paths(model, bounds_deg, target_mm):
+    """Plan the direct and fully corrected joint paths for a fixed tool target."""
     bounds = np.asarray(bounds_deg, dtype=float)
     if bounds.shape != (6, 2) or not np.all(np.isfinite(bounds)) or np.any(bounds[:, 0] >= bounds[:, 1]):
         raise ValueError("bounds_deg must be finite increasing (6,2) limits")
@@ -130,7 +128,7 @@ def compare_motion(model, bounds_deg):
     wrist = np.radians(np.asarray(WRIST_ENDPOINTS_DEG))
     if np.any(wrist < bounds[3:, 0]) or np.any(wrist > bounds[3:, 1]):
         raise ValueError("synthetic wrist endpoints exceed supplied bounds")
-    target = np.asarray(TARGET_MM) / 1000
+    target = np.asarray(target_mm, dtype=float) / 1000
     data = mj.MjData(model)
     starts = (np.zeros(6), np.radians([10, -25, 35, 0, 0, 0]),
               np.radians([-10, 20, -30, 0, 0, 0]))
@@ -144,19 +142,44 @@ def compare_motion(model, bounds_deg):
     a, b = endpoints
     fractions = np.linspace(0, 1, KNOTS)
     direct = np.asarray([a + t * (b - a) for t in fractions])
-    baseline = _measure(model, direct, target, bounds)
-    # Compute the corrected trajectory once, then vary correction and timing.
     corrected = direct.copy()
     for k in range(1, KNOTS - 1):
         solved = _ik(model, data, target, direct[k, 3:], bounds, direct[k])
         if solved is None:
             raise ValueError(f"Tool path infeasible at knot {k}")
         corrected[k] = solved
+    return direct, corrected
+
+
+def reach_and_rotate(model, bounds_deg, target_mm):
+    """Approach from a common pose, then repeat the 50% correction from the first study."""
+    direct, corrected = _wrist_paths(model, bounds_deg, target_mm)
+    start = np.radians([0, 0, 0, 0, 0, 22])
+    data = mj.MjData(model)
+    data.qpos[:] = start
+    target = np.asarray(target_mm) / 1000
+    bounds = np.radians(bounds_deg)
+    approach = _simulate(model, np.array([start, direct[0]]), target, bounds, "trapezoid", data=data)
+    wrist = _simulate(model, direct + .5 * (corrected - direct), target, bounds, "trapezoid", data=data)
+    return approach, wrist
+
+
+def compare_motion(model, bounds_deg):
+    """Compare interpolation with Jacobian-corrected paths at shared endpoints.
+
+    Returns measured motion, candidate failures, and an explicitly gated choice.
+    The work metric integrates absolute actuator torque times joint speed. It is
+    a mechanical effort proxy, not electrical energy or hardware validation.
+    """
+    direct, corrected = _wrist_paths(model, bounds_deg, TARGET_MM)
+    bounds = np.radians(bounds_deg)
+    target = np.asarray(TARGET_MM) / 1000
+    baseline, _, _ = _simulate(model, direct, target, bounds)
     candidates = []
     for timing in ("smoothstep", "trapezoid"):
         for gain in (0.25, 0.5, 0.75, 1.0):
             path = direct + gain * (corrected - direct)
-            metrics = _measure(model, path, target, bounds, timing)
+            metrics, _, _ = _simulate(model, path, target, bounds, timing)
             accepted = (metrics["max_tool_drift_mm"] < baseline["max_tool_drift_mm"]
                         and metrics["total_joint_travel_deg"] <= 1.3 * baseline["total_joint_travel_deg"]
                         and metrics["absolute_actuator_work_j"] <= 1.5 * baseline["absolute_actuator_work_j"]
@@ -178,7 +201,7 @@ def compare_motion(model, bounds_deg):
         economy_path = np.degrees(direct + economical["gain"] * (corrected - direct)).round(6).tolist()
     return {
         "simulation": True, "target_tool_mm": list(TARGET_MM),
-        "endpoint_joint_deg": [np.degrees(q).round(3).tolist() for q in endpoints],
+        "endpoint_joint_deg": np.degrees(direct[[0, -1]]).round(3).tolist(),
         "baseline": baseline, "candidates": candidates,
         "selected": "optimized",
         "selected_gain": choice["gain"], "selected_timing": choice["timing"],
