@@ -5,28 +5,46 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "UnrealClient.h"
+#include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/Layout/SBorder.h"
 
 namespace {
 using namespace Yule;
-FVector ToUE(V v){return {100*v.x,100*v.y,100*v.z};}
-FString PilotName(int id){return id==0?TEXT("ASTRA"):FString::Printf(TEXT("WHOOSH %02d"),id);}
-const TCHAR* PhaseName(Mission::Phase p){
-    const TCHAR* names[]={TEXT("SEARCH"),TEXT("APPROACH"),TEXT("GRAB"),TEXT("LIFT"),TEXT("CARRY"),
-        TEXT("CLIMB"),TEXT("TRANSIT"),TEXT("LOWER"),TEXT("ALIGNED"),TEXT("RELEASED"),TEXT("SEATED")};
-    return names[int(p)];
-}
-float Scale(int w,int h){return FMath::Min(w/1280.f,h/800.f);}
-FBox2D Button(int i,int w,int h){
-    float s=Scale(w,h);
-    if(i<4){
-        float x=w-(4-i)*148*s-13*s;
-        return FBox2D({x,22*s},{x+138*s,68*s});
+FString PilotName(int id){return id?FString::Printf(TEXT("WHOOSH %02d"),id):TEXT("ASTRA");}
+FString PhaseName(Mission::Phase p){
+    switch(p){
+    case Mission::Seated:return TEXT("STAR SEATED");
+    case Mission::Carry:return TEXT("GRIPPED");
+    case Mission::Released:return TEXT("RELEASED");
+    default:return TEXT("OPEN");
     }
-    if(i==4)return FBox2D({w-226*s,h-102*s},{w-24*s,h-46*s});
-    float x=24*s+((i-5)%7)*64*s,y=83*s+((i-5)/7)*40*s;
-    return FBox2D({x,y},{x+58*s,y+34*s});
 }
+struct Board {
+    float s,x,y;
+    Board(int w,int h):s(FMath::Min(w/1280.f,h/800.f)),x((w-1280*s)*.5f),y((h-800*s)*.5f){}
+    FBox2D box(float u,float v,float width,float height)const{
+        return FBox2D({x+u*s,y+v*s},{x+(u+width)*s,y+(v+height)*s});
+    }
+    FBox2D image(int i)const{
+        if(i==0)return box(16,92,704,396);
+        if(i==1)return box(736,92,528,396);
+        return box(16+422*((i-2)%3),534,404,227.25);
+    }
+    FBox2D title(int i)const{
+        auto r=image(i);
+        return FBox2D(r.Min-FVector2D(0,31*s),{r.Max.X,r.Min.Y});
+    }
+    FBox2D button(int i)const{
+        static constexpr int left[]={547,731,877,1000,1112};
+        static constexpr int wide[]={174,136,113,102,152};
+        return box(left[i],10,wide[i],40);
+    }
+};
 }
 AYuleMode::AYuleMode(){
     PrimaryActorTick.bCanEverTick=true;
@@ -35,69 +53,90 @@ AYuleMode::AYuleMode(){
 }
 void AYuleMode::BeginPlay(){
     Super::BeginPlay();
+    SessionStart=FDateTime::UtcNow();
     SetActorHiddenInGame(false);
     GEngine->SetMaxFPS(60);
-    Test=FParse::Param(FCommandLine::Get(),TEXT("YuleTest"));
     Scene();
     Camera=GetWorld()->SpawnActor<ACameraActor>();
-    Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
-    Camera->GetCameraComponent()->SetFieldOfView(89);
-    auto* PC=GetWorld()->GetFirstPlayerController();
-    PC->ConsoleCommand(TEXT("r.SetNearClipPlane 1"));
-    PC->bAutoManageActiveCameraTarget=false;
-    PC->SetViewTarget(Camera);
-    PC->DefaultMouseCursor=EMouseCursor::Crosshairs;
-    PC->bShowMouseCursor=true;
-    PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+    Camera->SetActorLocationAndRotation(FVector(0,0,2000),FRotator(90,0,0));
+    auto* pc=GetWorld()->GetFirstPlayerController();
+    pc->ConsoleCommand(TEXT("r.SetNearClipPlane 1"));
+    pc->bAutoManageActiveCameraTarget=false;
+    pc->SetViewTarget(Camera);
+    pc->DefaultMouseCursor=EMouseCursor::Crosshairs;
+    pc->bShowMouseCursor=true;
+    pc->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+    // Read the actual press in widget space, before a remote pointer can move away.
+    GetWorld()->GetGameViewport()->AddViewportWidgetContent(
+        SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush"))
+        .OnMouseButtonDown_Lambda([weak=TWeakObjectPtr<AYuleMode>(this)](const FGeometry& geo,const FPointerEvent& e){
+            if(!weak.IsValid() || e.GetEffectingButton()!=EKeys::LeftMouseButton)return FReply::Unhandled();
+            int w,h;
+            weak->GetWorld()->GetFirstPlayerController()->GetViewportSize(w,h);
+            FVector2D uv=FVector2D(geo.AbsoluteToLocal(e.GetScreenSpacePosition()))/FVector2D(geo.GetLocalSize());
+            weak->Click(uv*FVector2D(w,h));
+            return FReply::Handled();
+        }));
     Render();
-    Log(TEXT("start"));
+    Log(TEXT("start"),0);
 }
-void AYuleMode::Log(const TCHAR* event){
-    auto& d=M.fleet[M.active];
-    UE_LOG(LogTemp,Display,TEXT("Christmas v1 %.3fs id=%d %s %s position_m=(%.3f,%.3f,%.3f)"),
-        M.time,d.id,event,PhaseName(M.state),d.p.x,d.p.y,d.p.z);
+void AYuleMode::Log(const TCHAR* event,int id){
+    auto& d=M.fleet[id];
+    UE_LOG(LogTemp,Display,TEXT("Christmas v2 %.3fs id=%d %s %s position_m=(%.3f,%.3f,%.3f)"),
+        M.time,id,event,*PhaseName(M.state),d.p.x,d.p.y,d.p.z);
 }
 void AYuleMode::Reset(){
+    SessionStart=FDateTime::UtcNow();
+    PollAt=0;
     M=Yule::Mission{};
     Pine=Yule::Fir{};
     Remaining=NoticeUntil=0;
-    Log(TEXT("reset"));
+    Page=0;
+    for(int i=0;i<14;i++){NextFrame[i]=Stamp[i]=0;Frame[i]=0;}
+    Log(TEXT("reset"),0);
+}
+void AYuleMode::Focus(int id){
+    if(!M.select(id))return;
+    if(id>0)Page=(id-1)/3;
+    NoticeUntil=0;
+    Log(TEXT("focus"),id);
 }
 void AYuleMode::Action(int button){
-    if(button==0)M.fleet[M.active].down=!M.fleet[M.active].down;
-    else if(button==1)M.launch();
-    else if(button==2)M.select(0);
-    else if(button==3)Reset();
-    else if(button==4)M.drop();
-    else M.select(button-5);
     NoticeUntil=0;
-    Log(TEXT("input"));
+    switch(button){
+    case 0:
+        if(M.launch())Focus(M.active);
+        else{Notice=TEXT("12 scout limit");NoticeUntil=M.time+2;}
+        break;
+    case 1:
+        if(M.held)M.drop(M.active);
+        else if(!M.grip(M.active)){
+            Notice=M.active?TEXT("Scout has no tool"):TEXT("Grip out of range");
+            NoticeUntil=M.time+2;
+        }
+        break;
+    case 2:M.brake(M.active);break;
+    case 3:Reset();break;
+    case 4:Focus((M.active+1)%int(M.fleet.size()));break;
+    }
+    Log(TEXT("action"),M.active);
 }
 void AYuleMode::Click(FVector2D pixel){
-    using namespace Yule;
-    auto* pc=GetWorld()->GetFirstPlayerController();
-    int w,h;pc->GetViewportSize(w,h);
-    for(int i=0;i<5+int(M.fleet.size());i++){
-        if(i==4 && (M.active || !M.held))continue;
-        if(i>=5 && M.fleet.size()==1)continue;
-        if(Button(i,w,h).IsInside(pixel)){Action(i);return;}
-    }
-    if(M.active || M.guiding() || M.threaded)return;
-    FVector origin,ray;
-    if(!pc->DeprojectScreenPositionToWorld(pixel.X,pixel.Y,origin,ray))return;
-    V a{origin.X*.01,origin.Y*.01,origin.Z*.01},v{ray.X,ray.Y,ray.Z};
-    // The assisted aiming layer uses simulated range, with lateral pointing
-    // error preserved for the socket. No world coordinates go to the pilot.
-    V aim=M.held?M.tip():M.star;
-    double t=(aim-a).dot(v);
-    V hit=a+v*t;
-    if(t>0 && !M.held && (hit-aim).len()<.16 && M.grab(aim)){
-        Log(TEXT("pickup"));NoticeUntil=0;
-    }else if(t>0 && M.held && (hit-aim).len()<.23 && M.approach(hit)){
-        Log(TEXT("target"));NoticeUntil=0;
-    }else{
-        Notice=M.held?TEXT("Aim at the tip of the central stem"):TEXT("Aim at the gold star");
-        NoticeUntil=M.time+1.6;
+    int w,h;GetWorld()->GetFirstPlayerController()->GetViewportSize(w,h);
+    Board board(w,h);
+    for(int i=0;i<5;i++)if(board.button(i).IsInside(pixel)){Action(i);return;}
+    for(int i=0;i<int(M.fleet.size())+1;i++){
+        if(i>=2 && (i-2)/3!=Page)continue;
+        int id=FMath::Max(0,i-1);
+        if(board.title(i).IsInside(pixel)){Focus(id);return;}
+        auto r=board.image(i);
+        if(!r.IsInside(pixel) || Frame[i]==0)continue;
+        Focus(id);
+        auto uv=(pixel-r.Min)/r.GetSize();
+        if(Yule::point(M,Pine,LastView[i],uv.X,uv.Y,r.GetSize().X/r.GetSize().Y)){
+            Log(*FString::Printf(TEXT("point feed=%d sample_s=%.3f uv=(%.4f,%.4f)"),i,Stamp[i],uv.X,uv.Y),id);
+        }else{Notice=TEXT("No range");NoticeUntil=M.time+1.5;}
+        return;
     }
 }
 void AYuleMode::Tick(float delta){
@@ -107,65 +146,48 @@ void AYuleMode::Tick(float delta){
     auto* pc=GetWorld()->GetFirstPlayerController();
     auto key=[&](FKey k){return pc->IsInputKeyDown(k)?1.:0.;};
     auto press=[&](FKey k){return pc->WasInputKeyJustPressed(k);};
-    if(press(EKeys::C))Action(0);
-    if(press(EKeys::N))Action(1);
-    if(press(EKeys::Tab))Action(5+(M.active+1)%int(M.fleet.size()));
+    if(press(EKeys::N))Action(0);
+    if(press(EKeys::F))Action(1);
+    if(press(EKeys::B))Action(2);
     if(press(EKeys::R))Action(3);
-    if(press(EKeys::F))Action(4);
-    float x,y;
-    if(press(EKeys::LeftMouseButton) && pc->GetMousePosition(x,y))Click({x,y});
-    Motion motion{{key(EKeys::W)-key(EKeys::S),key(EKeys::D)-key(EKeys::A),
-        key(EKeys::SpaceBar)-FMath::Max(key(EKeys::LeftControl),key(EKeys::RightControl))},
+    if(press(EKeys::Tab))Action(4);
+    bool down=key(EKeys::LeftControl)||key(EKeys::RightControl)||key(EKeys::X);
+#if PLATFORM_MAC
+    down=down||key(EKeys::LeftCommand)||key(EKeys::RightCommand);
+#endif
+    Motion motion{{key(EKeys::W)-key(EKeys::S),key(EKeys::D)-key(EKeys::A),key(EKeys::SpaceBar)-int(down)},
         key(EKeys::E)-key(EKeys::Q),key(EKeys::T)-key(EKeys::G),key(EKeys::LeftShift)>0};
-    Remaining+=FMath::Min(.08f,delta);
+    // Optional local pilots. Consume one fresh normalized click per visible feed.
+    static const bool crew=FParse::Param(FCommandLine::Get(),TEXT("YuleCrew"));
+    if(crew && M.time>=PollAt){
+        PollAt=M.time+.05;
+        auto& files=IFileManager::Get();
+        for(int i=0;i<=int(M.fleet.size());++i){
+            if(!Frame[i] || (i>=2 && (i-2)/3!=Page))continue;
+            FString path=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Yule-%d.point"),i);
+            auto size=files.FileSize(*path);
+            if(size<0)continue;
+            FString input;
+            auto stamp=files.GetTimeStamp(*path);
+            if(size>64 || !FFileHelper::LoadFileToString(input,*path))continue;
+            if(!files.Delete(*path,true) || stamp<SessionStart || (FDateTime::UtcNow()-stamp).GetTotalSeconds()>2)continue;
+            FString left,right;
+            double u,v;
+            if(!input.TrimStartAndEnd().Split(TEXT(" "),&left,&right) ||
+                !LexTryParseString(u,*left) || !LexTryParseString(v,*right))continue;
+            if(point(M,Pine,LastView[i],u,v,i==1?4./3:16./9))
+                Log(*FString::Printf(TEXT("crew feed=%d sample_s=%.3f uv=(%.4f,%.4f)"),i,Stamp[i],u,v),LastView[i].id);
+        }
+    }
+    Remaining+=FMath::Min(.10f,delta);
+    auto phase=M.state;
     while(Remaining>=dt){
         M.flight(motion);
         M.ornament(Pine.step(M));
         Remaining-=dt;
     }
-    if(M.state!=Previous){
-        Previous=M.state;
-        Log(TEXT("phase"));
-        if(M.state==Mission::Aligned)M.fleet[0].down=true;
-        if(M.state==Mission::Carry){M.fleet[0].down=false;M.fleet[0].pitch=0;}
-    }
+    if(M.state!=phase)Log(TEXT("phase"),0);
     Render();
-    if(Test)Check();
-}
-void AYuleMode::Check(){
-    using namespace Yule;
-    auto* pc=GetWorld()->GetFirstPlayerController();
-    int w,h;pc->GetViewportSize(w,h);
-    auto shot=[&](const TCHAR* file){
-        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/file,true,false);
-    };
-    auto aim=[&](V point){
-        FVector2D pixel;
-        if(pc->ProjectWorldLocationToScreen(ToUE(point),pixel) && pixel.X>0 && pixel.X<w && pixel.Y>0 && pixel.Y<h)Click(pixel);
-    };
-    if(M.time>40){
-        UE_LOG(LogTemp,Error,TEXT("YuleTest failed stage %d"),TestStage);
-        FPlatformMisc::RequestExit(false);return;
-    }
-    if(M.time<Deadline)return;
-    switch(TestStage){
-    case 0:if(M.time<1.5)return;shot(TEXT("YuleStart.png"));break;
-    case 1:case 2:case 3:Click(Button(1,w,h).GetCenter());if(M.active!=TestStage)return;break;
-    case 4:shot(TEXT("YuleScout.png"));break;
-    case 5:Click(Button(2,w,h).GetCenter());break;
-    case 6:aim(M.star);break;
-    case 7:if(M.state!=Mission::Carry)return;shot(TEXT("YuleTarget.png"));break;
-    case 8:aim(M.tip());break;
-    case 9:if(M.state!=Mission::Aligned)return;shot(TEXT("YuleAlign.png"));break;
-    case 10:Click(Button(4,w,h).GetCenter());break;
-    case 11:if(M.state!=Mission::Seated)return;Click(Button(6,w,h).GetCenter());break;
-    case 12:shot(TEXT("YuleFinish.png"));break;
-    case 13:
-        if(M.state!=Mission::Seated || M.active!=1 || M.fleet.size()!=4)return;
-        UE_LOG(LogTemp,Display,TEXT("YuleTest PASS star seated, three Whoosh scouts"));
-        FPlatformMisc::RequestExit(false);break;
-    }
-    ++TestStage;Deadline=M.time+.45;
 }
 
 void AYuleHUD::DrawHUD(){
@@ -174,40 +196,54 @@ void AYuleHUD::DrawHUD(){
     if(!Canvas || !g || !g->Camera)return;
     using namespace Yule;
     auto& m=g->M;
-    auto& pilot=m.fleet[m.active];
     int w=Canvas->SizeX,h=Canvas->SizeY;
-    float s=Scale(w,h);
-    FLinearColor dark(.008,.025,.03,.91),white(.96,.95,.88),mint(.28,.98,.73),gold(1,.62,.14);
+    Board b(w,h);
+    float s=b.s;
+    FLinearColor black(.004,.009,.014),bar(.012,.026,.036),edge(.032,.057,.07);
+    FLinearColor white(.9,.955,.95),soft(.46,.61,.65),mint(.22,.94,.69),amber(1,.61,.13);
+    auto fill=[&](FBox2D box,FLinearColor color){
+        DrawRect(color,box.Min.X,box.Min.Y,box.GetSize().X,box.GetSize().Y);
+    };
     auto label=[&](FString str,float x,float y,float size,FLinearColor color,bool center=false){
         auto* font=GEngine->GetMediumFont();
         float width,height;
         GetTextSize(str,width,height,font,size*s);
         DrawText(str,color,x-(center?width/2:0),y-height/2,font,size*s);
     };
-    auto button=[&](int i,FString value,bool on=false){
-        auto box=Button(i,w,h);
-        auto c=box.GetCenter();
-        DrawRect(on?mint:dark,box.Min.X,box.Min.Y,box.GetSize().X,box.GetSize().Y);
-        label(value,c.X,c.Y,1.03,on?dark:white,true);
-    };
-    DrawRect(dark,24*s,22*s,405*s,46*s);
-    label(PilotName(pilot.id),40*s,45*s,1.14,mint);
-    label(pilot.down?TEXT("TOOL CAM"):TEXT("FLIGHT CAM"),192*s,45*s,1,white);
-    label(FString::Printf(TEXT("%.2f m"),pilot.p.z),336*s,45*s,1,white);
-    button(0,TEXT("C   CAMERA"));button(1,TEXT("+ WHOOSH"));button(2,TEXT("ASTRA"));button(3,TEXT("RESET"));
-    if(m.fleet.size()>1)for(int i=0;i<int(m.fleet.size());i++)
-        button(5+i,i?FString::Printf(TEXT("W%02d"),i):TEXT("A"),i==m.active);
-    if(!m.active && m.held)button(4,TEXT("F    RELEASE"),true);
-    FString hint=m.active?TEXT("Scout camera   /   Switch to Astra to handle the star"):
-        m.guiding()?TEXT("Assisted flight   /   Move to take control"):
-        m.state==Mission::Aligned?TEXT("Inspect alignment, then release"):
-        m.held?TEXT("Click the tip of the tree to align the socket"):
-        TEXT("Click the gold star in the bucket");
-    if(m.threaded)hint=m.state==Mission::Seated?TEXT("Star seated   /   Tree complete"):TEXT("Checking stability");
-    if(m.time<g->NoticeUntil)hint=g->Notice;
-    DrawRect(dark,24*s,h-102*s,812*s,56*s);
-    label(PhaseName(m.state),44*s,h-74*s,1.12,m.threaded?mint:gold);
-    label(hint,209*s,h-74*s,1.19,white);
-    DrawRect(dark,0,h-34*s,w,34*s);
-    label(TEXT("WASD  Fly       SPACE / CTRL  Up / down       Q / E  Turn       T / G  Look       SHIFT  Fine       TAB  Next feed       N  Add Whoosh"),w/2,h-17*s,.98,white,true);
+    DrawRect(black,0,0,w,h);
+    label(TEXT("CANOPY"),b.x+16*s,b.y+29*s,1.34,white);
+    label(TEXT("STAR LIFT"),b.x+132*s,b.y+29*s,1.1,amber);
+    FString status=g->NoticeUntil>m.time?g->Notice:PhaseName(m.state);
+    label(status,b.x+278*s,b.y+29*s,1.13,m.threaded?mint:white);
+    const TCHAR* buttons[]={TEXT("+  WHOOSH"),m.held?TEXT("F  RELEASE"):TEXT("F  GRIP"),TEXT("B  STOP"),TEXT("RESET"),TEXT("TAB  PILOT")};
+    for(int i=0;i<5;i++){
+        auto box=b.button(i);
+        fill(box,i?edge:mint);
+        label(buttons[i],box.GetCenter().X,box.GetCenter().Y,1.05,i?(i==1 && m.active?soft:white):black,true);
+    }
+    for(int grid=0;grid<5;grid++){
+        int i=grid<2?grid:grid+g->Page*3;
+        int id=FMath::Max(0,i-1);
+        auto image=b.image(i),title=b.title(i);
+        float y=title.GetCenter().Y;
+        if(id>=int(m.fleet.size())){
+            fill(image,bar);
+            label(TEXT("WHOOSH   /   STANDBY"),image.GetCenter().X,image.GetCenter().Y,1,soft,true);
+            continue;
+        }
+        bool focus=m.active==id;
+        fill(title,focus?edge:bar);
+        if(focus)DrawRect(mint,title.Min.X,title.Min.Y,4*s,31*s);
+        auto& d=m.fleet[id];
+        FString name=i==0?TEXT("ASTRA   /   FLIGHT"):i==1?TEXT("ASTRA   /   ARDUCAM"):PilotName(id)+TEXT("   /   FPV");
+        label(name,title.Min.X+12*s,y,1,focus?mint:white);
+        label(FString::Printf(TEXT("%.2f m   %s"),d.p.z,d.moving?TEXT("POINT"):d.velocity.len()>.03?TEXT("FLY"):TEXT("HOVER")),
+            title.Max.X-148*s,y,.95,d.moving?amber:soft);
+        if(g->Frame[i]){
+            UTexture* source=i==1?static_cast<UTexture*>(g->Sensor.Get()):static_cast<UTexture*>(g->Images[i].Get());
+            DrawTexture(source,image.Min.X,image.Min.Y,image.GetSize().X,image.GetSize().Y,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+        }
+    }
+    label(TEXT("Click header to pilot   /   Click image to fly      WASD   Move      SPACE / CTRL or X   Up / down      Q E   Yaw      T G   Pitch      SHIFT   Fine"),
+        w/2,b.y+781*s,1,soft,true);
 }

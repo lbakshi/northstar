@@ -31,13 +31,8 @@ int main(){
     }
     printf("peak wake deflection %.3f mm\n",response*1000);
     assert(response>.0001);
+    // Boughs must recover once the hover source is removed.
     m=Mission{};
-    assert(m.grab(m.star));
-    for(int i=0;i<3000;i++){
-        m.flight({});
-        m.ornament(treeModel.step(m));
-        if(m.state==Mission::Carry)assert(m.approach(m.tip()));
-        if(m.state==Mission::Aligned)assert(m.drop());
-    }
-    assert(m.state==Mission::Seated);
+    for(int i=0;i<600;i++)treeModel.step(m);
+    for(auto& limb:treeModel.limbs)assert(limb.bend.len()<.001);
 }

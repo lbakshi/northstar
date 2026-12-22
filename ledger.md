@@ -16,7 +16,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Hanging contact bench | Codex main (main) | Default bench contact trials passed | Calibrate contact and arm parameters independently |
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
-| Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verify screen-only pilot and scout independence |
+| Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -99,3 +99,7 @@ Added Christmas.command with onboard camera controls, WASD, vertical and fine mo
 ### 2026-12-21 · Codex · Christmas flight
 
 Added strand separation, weighted bulbs, rim clips, spool and expanding wake drag. Partitioned rendering by bough so disturbances update only affected instances. UE build and projected-click test passed with all three scouts. Both C++ tests passed, including 2.93 mm simulated peak deflection in the selected hover case and the socket miss check. CANOPY_WIDTH and CANOPY_HEIGHT optionally size the game window. Next run the visual pilot brief without test projections.
+
+### 2026-12-21 · Codex · Christmas flight
+
+Superseded the scripted flight with per-vehicle manual controls and individual feed points. Computer use and two normalized Flight inputs picked and placed the star. Three scouts observed release, STAR SEATED at 43.658 simulation seconds. Mac synthetic mouse routing was unreliable, use -YuleCrew per-feed inputs. No Skydive service test. UE build and standalone yule, fir and sensor checks passed. Pi OV5647 two 241-frame samples at 640×480 measured 34.4 fps and 19.6 ms median request delay in run two. The reference photo informed estimated softening added after the flight test. No photos committed. Next owner Codex to validate optics with a fixed chart and test native mouse routing.

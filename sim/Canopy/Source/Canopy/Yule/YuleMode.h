@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
-#include "Fir.h"
+#include "Optics.h"
 #include "YuleMode.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -40,11 +40,23 @@ private:
     void Click(FVector2D Pixel);
     void Action(int Button);
     void Reset();
-    void Check();
-    void Log(const TCHAR* Event);
-    bool Test=false;
-    double Remaining=0,Deadline=0;
-    int TestStage=0,Previous=-1;
+    void Log(const TCHAR* Event,int Id);
+    void RefreshFeeds();
+    void Capture(int Feed);
+    void Focus(int Id);
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class USceneCaptureComponent2D>> Feeds;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UTextureRenderTarget2D>> Images;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> Sensor;
+    Yule::View LastView[14]{};
+    double NextFrame[14]{},Stamp[14]{};
+    int Frame[14]{};
+    int Page=0;
+    FDateTime SessionStart;
+    double PollAt=0;
+    double Remaining=0;
     FString Notice;
     double NoticeUntil=0;
 };

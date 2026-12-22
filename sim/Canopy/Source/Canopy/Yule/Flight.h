@@ -29,7 +29,15 @@ struct Flyer {
     BodyV1 spec;
     V p,velocity{};
     double yaw=0,pitch=-.105;
-    bool down=false;
+    // One command slot per vehicle. No waypoint list or mission scheduler.
+    bool moving=false;
+    V destination{};
+    double issued=0;
+    V brakingTarget()const{
+        if(!moving)return {};
+        V e=destination-p;
+        return (e*4.1).limit(std::sqrt(1.55*spec.acceleration*e.len()));
+    }
     V forward()const{return heading(yaw);}
     V right()const{return heading(yaw+pi/2);}
     void drive(V desired){
@@ -104,21 +112,19 @@ struct StringLights {
 };
 
 struct Mission {
-    enum Phase {Free,AboveBucket,Descend,Extract,Carry,Climb,Traverse,Lower,Aligned,Released,Seated};
+    enum Phase {Free,Carry,Released,Seated};
     Phase state=Free;
     std::vector<Flyer> fleet{{0,carrier,{-1.24,.08,1.08}}};
     int active=0;
     double time=0,stable=0;
     static constexpr double stem=2.05, socket=.205, depth=.092, opening=.046;
     static constexpr double hang=.295, mass=.074;
-    V star=bucket+up*.495,velocity{},tilt{},swing{},target{},pickup{};
+    V star=bucket+up*.495,velocity{},tilt{},swing{};
     V tipOffset{},tipSpeed{};
     bool held=false,threaded=false;
     StringLights lights;
     V tip()const{return tree+up*stem+tipOffset;}
     V mouth()const{return star+(tilt-up).unit()*socket;}
-    bool guiding()const{return state==AboveBucket || state==Descend || state==Extract ||
-        state==Climb || state==Traverse || state==Lower;}
     bool launch(){
         int id=int(fleet.size());
         if(id>12)return false;
@@ -133,66 +139,45 @@ struct Mission {
         active=id;
         return true;
     }
-    bool grab(V point){
-        if(!fleet[active].spec.tool || held || threaded || guiding() || (point-star).len()>.16)return false;
-        pickup=point;
-        state=AboveBucket;
+    bool command(int id,V destination){
+        if(id<0 || id>=int(fleet.size()) || !std::isfinite(destination.len()))return false;
+        auto& d=fleet[id];
+        d.destination={std::clamp(destination.x,-2.6,4.95),std::clamp(destination.y,-3.55,3.55),
+            std::clamp(destination.z,d.spec.tool?.47:.12,3.55)};
+        d.issued=time;
+        d.moving=true;
         return true;
     }
-    bool approach(V point){
-        if(!fleet[active].spec.tool || !held || guiding() || (point-tip()).len()>.42)return false;
-        target=point;
-        state=Climb;
+    void brake(int id){
+        if(id>=0 && id<int(fleet.size()))fleet[id].moving=false;
+    }
+    V gripPoint()const{return fleet[0].p-up*hang;}
+    bool grip(int id){
+        if(id!=0 || held || threaded || (gripPoint()-star).len()>.058)return false;
+        held=true;
+        state=Carry;
         return true;
     }
-    bool drop(){
-        if(!fleet[active].spec.tool || !held)return false;
-        state=Released;
+    bool drop(int id){
+        if(id!=0 || !held)return false;
         held=false;
+        state=Released;
         return true;
-    }
-    V guide(){
-        auto& d=fleet[0];
-        V goal=d.p;
-        double speed=1.;
-        switch(state){
-        case AboveBucket: goal=pickup+up*.65;break;
-        case Descend: goal=pickup+up*hang;speed=.32;break;
-        case Extract: goal=pickup.flat()+up*1.62;speed=.65;break;
-        case Climb: goal=d.p.flat()+up*2.96;break;
-        case Traverse: goal=target.flat()+up*2.96;break;
-        case Lower: goal=target+up*(hang+socket+.065);speed=.30;break;
-        default:return {};
-        }
-        V e=goal-d.p;
-        if(e.len()<.008 && d.velocity.len()<.03){
-            switch(state){
-            case AboveBucket:state=Descend;break;
-            case Descend:
-                held=(star-(d.p-up*hang)).len()<.058;
-                state=held?Extract:Free;break;
-            case Extract:state=Carry;break;
-            case Climb:state=Traverse;break;
-            case Traverse:state=Lower;break;
-            case Lower:state=Aligned;break;
-            default:break;
-            }
-        }
-        return (e*4.5).limit(std::min(speed,std::sqrt(3.6*e.len())));
     }
     void flight(Motion input){
         time+=dt;
-        if(active==0 && input.axes.len()>0 && (guiding() || state==Aligned))
-            state=held?Carry:Free;
         for(auto& d:fleet){
-            V desired{};
+            if(d.moving && ((d.destination-d.p).len()<.006 || time-d.issued>15))d.moving=false;
+            V desired=d.brakingTarget();
             if(d.id==active){
                 d.yaw+=input.yaw*dt*1.4;
                 d.pitch=std::clamp(d.pitch+input.pitch*dt,-1.52,1.15);
-                desired=(d.forward()*input.axes.x+d.right()*input.axes.y+up*input.axes.z)
-                    .limit(1)*(d.spec.speed*(input.fine?.18:1.));
+                if(input.axes.len()>0){
+                    brake(d.id);
+                    desired=(d.forward()*input.axes.x+d.right()*input.axes.y+up*input.axes.z)
+                        .limit(1)*(d.spec.speed*(input.fine?.18:1.));
+                }
             }
-            if(d.spec.tool && guiding())desired=guide();
             d.drive(desired);
             V radial=(d.p-tree).flat();
             if(d.p.z<stem && radial.len()<.037+d.spec.radius)
@@ -216,7 +201,7 @@ struct Mission {
             V error=d.p-up*hang-star;
             V grip=(error*520+(d.velocity-velocity)*38+up*gravity).limit(29);
             accel+=grip;
-            if(error.len()>.115)dropFromLoad();
+            if(error.len()>.115)drop(0);
         }
         // A hollow skirt must cross the leader tip from above. The socket
         // bottom then loads the stem axially and the walls restrain sway.
@@ -262,6 +247,6 @@ struct Mission {
         }
         lights.step(star);
     }
-    void dropFromLoad(){held=false;state=Released;}
+
 };
 }

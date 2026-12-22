@@ -235,19 +235,15 @@ void AYuleMode::Render(){
         auto loc=UEPos(M.lights.p[4*i]);
         Bulbs[i]->SetWorldLocation(loc);Lamps[i]->SetWorldLocation(loc);
     }
-    auto& pilot=M.fleet[M.active];
     while(Drones.Num()<int(M.fleet.size())){
         bool main=Drones.IsEmpty();
         Drones.Add(Part(2,main?TEXT("E69333"):TEXT("49D2CE"),{},
             main?V{.23,.23,.117}:V{.134,.134,.073}));
     }
     for(int i=0;i<Drones.Num();i++){
-        bool appear=i<int(M.fleet.size()) && i!=M.active;
+        bool appear=i<int(M.fleet.size());
         Drones[i]->SetVisibility(appear);
         if(appear)Drones[i]->SetWorldLocation(UEPos(M.fleet[i].p));
     }
-    double pitch=pilot.down?-1.57:pilot.pitch;
-    V eye=pilot.p;
-    if(pilot.down){eye+=pilot.forward()*-.29;pitch=-.86;}
-    Camera->SetActorLocationAndRotation(UEPos(eye),FRotator(FMath::RadiansToDegrees(pitch),FMath::RadiansToDegrees(pilot.yaw),0));
+    RefreshFeeds();
 }
