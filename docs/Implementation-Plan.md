@@ -9,7 +9,7 @@ Rehearse one unloaded SO-101 joint at a time with encoder feedback, independent 
 ## Action items
 - [x] Verify the study implementation, tests, results, twin guide, bench lessons, work board and current main.
 - [x] Claim the rehearsal in the ledger, prepare the isolated environment and keep traces under ignored Saved/.
-- [ ] Build an independent monotonic supervisor and test locked startup, fresh authorization, bounded one-joint steps, refusal, latching and recovery.
+- [x] Build an independent monotonic supervisor and test locked startup, fresh authorization, bounded one-joint steps, refusal, latching and recovery.
 - [ ] Connect a private powered twin with delayed count feedback and a scorer checking contacts, ranges and numerical validity every 2 ms.
 - [ ] Exercise the same policy over a nonblocking JSON session and scripted replay, including a stalled client, feedback interruptions and power loss.
 - [ ] Score both wrist directions and paired shoulder and elbow reversals with baseline, backlash, flex, timing and combined conditions. Separate measured completion from link accuracy.

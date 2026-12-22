@@ -360,3 +360,7 @@ All 57 Python tests, eight standalone Canopy checks and the coupled X6 check wit
 ### 2026-12-22 · Codex · SO-101 safety rehearsal claim
 
 Verified the study, tests and results at `466469f66bf839b09abe6ad8db9843ca51994f17`. In bae3, rehearse one unloaded joint per request using an independent watchdog and delayed simulated encoders. Score true link motion separately because the robustness study found large errors hidden by play. Leave the training worktree, practice session, profile, model and [physical pause](#so-101-next-checks) unchanged.
+
+### 2026-12-22 · Codex · SO-101 policy and plant
+
+The supervisor starts locked, validates six-joint packets and accepts a single relative request. The private powered plant reuses the study's hinges and continues falling after simulated power loss. Seven policy and four plant tests passed. Integrated transport, independent scoring and stalled input remain to test. Continuing on the agreed rehearsal branch because it depends on the separate study history. The new main-branch default does not move that history onto main.
