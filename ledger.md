@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | Preserving reviewed guidance and a same-arm calibration reference | Codex to verify a fresh simulation checkout for Lakshya |
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
@@ -331,3 +332,7 @@ Worst reserved error was 0.036° across joint and pose cases, 2.802 mm for XYZ a
 These small, unequal rounds establish performance on this simulator only. No model weights changed. No camera, aircraft, USB or physical arm was used. The other worktree owns the separate twin study. Next owner is the Astra operator for fresh simulation cases near changes in height response and a peak overshoot check. Keep [physical restart checks](#so-101-next-checks) open.
 
 **Parallel worktree check.** All 41 simulation tests passed in a temporary snapshot combining runner `31c3038` with the twin package and tests from `1b33799`. No checkouts were merged. A three-way text check found overlapping edits in this ledger and `docs/Implementation-Plan.md`. Preserve both work board entries, histories and plans during later integration.
+
+### 2026-12-22 · Codex · SO-101 Mac handoff claim
+
+The tested worker playbooks were local to d362. The installed six-joint profile matches the saved values on the twin branch at `1b33799`. I will preserve the reviewed documents and check a clean simulation setup on `codex/so101-training`. The physical controller is absent from this branch and powered retries remain paused.
