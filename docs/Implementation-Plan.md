@@ -1,20 +1,20 @@
 # Plan
 
-Test whether timed encoder traces from the simulated SO-101 can recover hidden shoulder lift and elbow zero offsets to within ±0.25° on both joints.
+Test whether the frozen SO-101 encoder fit keeps both zero errors within ±0.25° when backlash, mechanical flex and timing errors affect the same simulated arms.
 
 ## Scope
-- In: An offline MuJoCo calibration experiment on `codex/so101-practice`, a count-only estimator with explicit model assumptions, independent scoring and repeatable results.
-- Out: The separate training worktree, challenges and scoring, hardware, cameras, real calibration writes and changes to the practice simulator or upstream model.
+- In: Paired MuJoCo experiments on `codex/so101-practice`, explicit synthetic assumptions, integer encoder histories, regression tests and reproducible results.
+- Out: The other training worktree, training inputs, cameras, hardware, saved calibration changes, estimator tuning and upstream model changes.
 
 ## Action items
-- [x] Inspect the README, ledger, saved profile, dynamics, height study and regression tests.
-- [x] Claim the isolated calibration study and preserve the training baseline.
-- [x] Generate contact-free simulated traces from encoder-relative starts with hidden absolute offsets. Retain only integer readings for inference.
-- [x] Fit the two offsets from gravity-driven motion and reject uninformative traces. Demonstrate the ambiguity without a gravity reference.
-- [x] Score both joints jointly on unseen offsets and compare quantization, noise and model mismatch. Check corrected gripper predictions at independent heights.
-- [x] Test separation of observations and truth, reproducibility, input bounds and failure modes. Run the Python simulation suite and the standalone and coupled Canopy checks with three scouts.
-- [x] Document commands, assumptions, results and the limits of encoder-only calibration in the twin guide and ledger.
-- [x] Review the scoped diff, verify training inputs and saved calibration are unchanged, push and confirm the upstream revision.
+- [x] Inspect the README, ledger, twin guide, calibration code and simulation tests.
+- [ ] Claim the isolated robustness study on the work board.
+- [ ] Model timing error, reversible play and load-dependent deflection in the simulator while keeping all hidden states out of the fit.
+- [ ] Add a repeatable twin command comparing each effect and their combination against matched runs of the prior calibration.
+- [ ] Test reversal, flex, sampling, range guards, reproducibility, baseline equivalence and the encoder-only input boundary.
+- [ ] Run two seeded studies, the Python simulation suite and the standalone and coupled Canopy checks with three scouts.
+- [ ] Record the method, pass counts, errors, limitations and next handoff in the twin guide and ledger.
+- [ ] Check the scoped diff and unchanged training and calibration files, push and verify the upstream revision.
 
 ## Open questions
 - None.
