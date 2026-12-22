@@ -2,6 +2,8 @@
 
 Use this procedure for the simulated upright, fixed-base SO-101. It assumes the [practice interface](../sim/so101/README.md) and XYZ in millimeters from the base. The only evidence here comes from practice cases. Start a new Mac or ordinary session with the [handoff](SO101-Mac-Handoff.md). You can use the lessons immediately without rerunning the curriculum.
 
+Physical observations belong in the [hardware record](../adapters/hardware/README.md). Keep these simulated angles, correction slopes and tolerances out of physical control.
+
 The [reviewed v1](so101/practice-v1.md) and [frozen v2](so101/practice-v2.md) preserve exactly what workers received in the second practice round and the assessment. In a new blinded run, the coordinator supplies the [worker brief](../sim/so101/brief.md) and the approved playbook for that phase. Keep this evidence guide out of worker context.
 
 ## Decide whether to move

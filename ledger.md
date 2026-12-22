@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Physical record and read-only adapter](adapters/hardware/README.md) verified offline | Codex to check a fresh export and document the two-Mac comparison |
+| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Handoff](docs/SO101-Mac-Handoff.md) and [offline checks](#so-101-mac-verification) complete | Joshua and Lakshya can compare offline references now. Await a supported bench and operator approval for stationary reads |
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
@@ -348,3 +348,13 @@ Joshua clarified that the same physical arm will move between both Macs. Documen
 The [original calibration and reviewed worker guidance](https://github.com/lbakshi/northstar/commit/c016440a5291206adaa01784f8532a9eba9c27f1) now travel with this branch. Reproduced all six observed travel ranges from the original 2,586 samples per joint over 111.055 s. Checked the six original offsets, identities and configuration bytes against the local archive. The [physical record](adapters/hardware/so101-northstar-v1.json) retains the measured extrema, gripper result and both drops. These are earlier measurements, with no change to the assembly or BoM.
 
 The [adapter](adapters/hardware/README.md) defaults to historical data. It can inventory board candidates separately and requires a specific port, independent support and explicit approval for addressed READ requests. Successful reads save local samples and a reviewable pose. Offline comparisons report historical time separation, goal gaps, spread and changed RAM settings. A failed capture cannot replace another. All 18 hardware tests passed using synthetic inputs. No devices enumerated or opened. USB behavior, live reads, physical alignment, controlled stopping, a second Mac and motion repeatability remain unverified. Keep the arm parked until workspace clearance and independent support have been verified.
+
+<a id="so-101-mac-verification"></a>
+
+### 2026-12-22 · Codex · SO-101 Mac verification
+
+Verified [de6946c](https://github.com/lbakshi/northstar/commit/de6946c3072a72715a3130cb1745e0669bdba2f3) in a clean export on one Mac with Python 3.11.2. Installed the pinned simulation packages and pySerial 3.5 from local caches. All 30 simulation tests and 18 synthetic hardware tests passed. The nine simulated demo replies matched byte for byte, a new session observed six joints at time zero and the standalone Canopy test passed with the carrier and three scouts. The reviewed playbooks, worker brief and model matched the original run hashes. The optional profile comparison handled missing, different and matching copies without writing them.
+
+A separate temporary export combined this branch with the twin code and tests from [ff66b2b](https://github.com/lbakshi/northstar/commit/ff66b2b94b7cab21db0b93badf5488ac664536c0). All 59 combined simulation tests and 18 hardware tests passed. The six saved joint profiles and the two trigger-to-rest distances agreed. Neither worktree was merged. Preserve both branches’ README, plan and ledger changes during integration.
+
+Two synthetic devices in separate exports exercised 18 addressed reads each. Both exports independently detected the injected +2 shoulder counts, goal gaps of −110 and −112 counts and speed setting change from 42 to 70. This checks file portability and comparison logic on a single computer. It gives no physical pass. The [Mac handoff](docs/SO101-Mac-Handoff.md) explains which evidence to publish. Next owners are the two operators for offline comparison and, later, a separately approved supported read on each Mac. Keep [powered checks](#so-101-next-checks) paused.

@@ -14,7 +14,9 @@ Default to simulation. Require explicit operator approval for physical actuation
 
 ## Starting an SO-101 session
 
-- For ordinary SO-101 work, read the [Mac handoff](docs/SO101-Mac-Handoff.md), [practice playbook](docs/SO101-Practice-Playbook.md) and [bench restart checks](ledger.md#so-101-next-checks) first. Start with a fresh observation and use the reviewed procedure without repeating the curriculum.
+- Start ordinary sessions with the [Mac handoff](docs/SO101-Mac-Handoff.md). For simulation, read the [practice playbook](docs/SO101-Practice-Playbook.md) and observe the current simulator state. Use the reviewed procedure without repeating the curriculum.
+- For the same physical follower on either Mac, read the [hardware guide](adapters/hardware/README.md), [bench lessons](ledger.md#so-101-bench-lessons) and [restart checks](ledger.md#so-101-next-checks). Run `python3 -m adapters.hardware.so101 reference` offline. Read linked physical updates. Historical poses and simulation angles are never commands.
+- A live read requires fresh operator confirmation of the original assembly, independent support, workspace clearance, the specific port and permission for the read. Keep raw readings local. Add reviewed, dated summaries under `docs/so101/` and link the evidence, setup, unresolved issues and next owner from the Mac handoff and ledger.
 - In a blinded evaluation the coordinator handles repository work. Isolated workers use only their assigned channel, returned brief, approved phase playbook and current case. Do not preload these handoff documents, other phases or the manifest into a worker.
 - A connected arm does not authorize hardware use. Keep powered retries paused after the two drops. Never replay simulation actions or old targets, install the reference profile automatically or run calibration as a connection check.
 - When practice changes, update the playbook with the evidence, limits and contrary examples in the same change. Preserve frozen versions and record the tested revision, outstanding checks and next owner in the ledger.

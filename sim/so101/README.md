@@ -4,7 +4,7 @@ Use the [upright SO-101](../skyarm/upstream/arm.xml) to practice moving each joi
 
 ## Start here
 
-For a fresh Mac or Astra session, use the [Mac handoff](../../docs/SO101-Mac-Handoff.md) and [reviewed practice lessons](../../docs/SO101-Practice-Playbook.md). There is no hardware mode. A plugged-in arm and a local calibration file have no effect on the simulator.
+For a fresh Mac or Astra session, use the [Mac handoff](../../docs/SO101-Mac-Handoff.md) and [reviewed practice lessons](../../docs/SO101-Practice-Playbook.md). The simulator ignores hardware and local calibration. For physical measurements on the same arm, use the separate [read-only guide](../../adapters/hardware/README.md). Never pass simulator outputs to servos.
 
 From the Northstar root, use Python 3.11 and run setup once per checkout. Setup installs MuJoCo 3.4.0 and NumPy in `sim/so101/Saved/venv` using pip. The remaining commands run offline.
 
