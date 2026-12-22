@@ -1,18 +1,19 @@
 # Plan
 
-Merge the verified SO-101 training branch into Northstar main while preserving concurrent Git workflow changes and both contributors’ records.
+Move approved SO-101 training updates to Northstar’s main branch so both Macs can share lessons after the [training merge](https://github.com/lbakshi/northstar/blob/0d54ff894c3d519ded341feee836e0afb491306c/docs/Implementation-Plan.md).
 
 ## Scope
-- In: The [completed training work](https://github.com/lbakshi/northstar/blob/21a6c4100a258df80d6731a1f80bd99eaa7a22e6/docs/Implementation-Plan.md), the [completed Git workflow](https://github.com/lbakshi/northstar/blob/3aad3fa034b82be2bfa8ded35e2be70136576431/docs/Implementation-Plan.md), shared ledger, checkout instructions and merge verification.
-- Out: Moving or deleting other branches, changing the automatic publisher’s destination, hardware access and new training.
+- In: Retiring the merged training branch, publishing the ledger and playbook together on main, recovery, regression tests and Mac setup.
+- Out: Other branches, physical reads, motion, calibration, simulation changes and publishing synthetic records to GitHub.
 
 ## Action items
-- [x] Check the training and main worktrees, remote heads, contributor instructions, shared ledger and tests.
-- [x] Publish the merge claim on the training branch while the Git workflow worktree finishes on main.
-- [x] Reconcile the active plan and work board and preserve the incoming contributor instructions, README and training evidence.
-- [x] Clarify which checkout receives new lessons in the Mac handoff and verify links. No behavioral test changes are needed for a documentation-only conflict resolution.
-- [x] Run the hardware and simulation suites plus the standalone carrier and three-scout check against the combined tree.
-- [x] Inspect the staged merge, push main without rewriting history and verify both parent revisions upstream.
+- [x] Verify the merge and pending records, remove only the merged training branch and check both local and GitHub refs.
+- [ ] Record the approved change and next owner in the shared ledger.
+- [ ] Require main tracking origin/main in the isolated publisher and keep the repository, path and retry checks.
+- [ ] Pin the destination independently in tests/hardware/test_so101_publish.py and cover a retired branch and incorrect upstream.
+- [ ] Update AGENTS.md, README.md, the Mac handoff and the hardware guide for both new and existing checkouts.
+- [ ] Run the publisher tests, python3 -B -m unittest discover -s tests/hardware, the simulation suite and an offline two-checkout lesson and recovery check. Verify document links.
+- [ ] Review the diff and outgoing history, push to main and verify the remote revision and absence of the feature branch.
 
 ## Open questions
 - None.
