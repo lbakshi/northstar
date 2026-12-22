@@ -13,7 +13,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
 | Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | Peer to verify framing after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
-| SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) verified after power cycle | Operator to approve first unloaded motion |
+| SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Separate operator approval before testing other joints under power |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
@@ -173,6 +173,12 @@ Use profile `northstar` for this [12 V C018 follower](BoM/README.md) only. The M
 The operator moved the joints from gripper to base with torque off. Recorded 2,586 samples per joint over 111 seconds without a read error. Unwrapped each trace across encoder zero, accounted for the previous +85 offset and centered the observed range at 2047. With operator approval, saved limits 34 counts (about 3°) inside each end, or 57 counts (about 5°) for wrist roll to allow cable clearance. Recheck travel after changes to horns, joints or cable routing.
 
 After the operator cycled motor power, all six IDs, offsets and limits matched the saved profile. All other bytes in registers 0–39 matched the backup. Each servo reported its configuration locked, torque off and no fault. The original registers and raw sweep remain local. Next owner Codex with operator approval for an unloaded gripper test. Powered movement and payload handling remain untested.
+
+### 2026-12-21 · Codex · Unloaded gripper test
+
+With the arm supported and the operator's approval for one powered test, commanded only ID 6. Used a volatile torque limit of 80/1000 and a speed setting of 65 counts/s. The empty gripper started at 2090, reached 2129 for a target of 2130 and returned to 2091 for a target of 2090. Outward travel was 39 counts (3.43° at the servo). Both legs settled within 0.9 s. The lowest sampled gripper voltage was 12.7 V.
+
+IDs 1–5 ended at their starting counts. All six reported torque off and no faults at the end. The gripper's low torque and speed settings were left in RAM for this power session. No change to the saved calibration. Powered travel of IDs 1–5 and loaded grasping remain untested. Next owner is the operator for a separately approved, supported joint test.
 
 ## Pi camera handoff
 
