@@ -10,6 +10,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | --- | --- | --- | --- |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
+| Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
@@ -271,6 +272,10 @@ In the short trials, correction reduced the median horizontal aiming error from 
 
 Handoff verification covered the six profile rows, 15,516 manual readings, stop and target differences, and saved experiment tallies. The calibration, empty-jaw test and stopped approach are recorded in `e6e63f6`, `66a3e9d` and `fd8f8b7` respectively.
 
+### 2026-12-22 · Codex · Direct pushes to main
+
+Use `main` by default in Northstar to shorten the time from a change to a shared save. Use a branch or pull request when requested. Verified that `git push origin HEAD:main` from a detached worktree advanced `origin/main` from `89a2ea2` to `5914aea`. Only contributor documentation changed, so no simulator or hardware checks were needed.
+
 ## Pi camera handoff
 
 **Observation only.** Open [ArmOnly.command](sim/Canopy/ArmOnly.command) for stationary SO-101 simulation. Click to reach or grasp, V toggles the side view. P pauses bench input and displays the real camera. P again closes SSH and resumes simulation. Live clicks cannot drive servos or aircraft. Physical actuation requires separate operator approval.
@@ -355,3 +360,7 @@ The [paired MuJoCo study](sim/so101/twin/README.md#7-backlash-mechanical-flex-an
 The same motor readings can correspond to two link angles 1° apart. We added a separate moving-angle check at two new poses from both sides of the gap. With all three effects only 21/40,000 correlated samples passed on both links. These are assumed transmission and sampling properties. No actual backlash or stiffness was measured.
 
 All 57 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Profile and motion reports remained byte-identical. Training inputs, saved calibration, hardware and cameras stayed untouched. Reports remain local. Next owner Codex for a simulation-only test of inferring the engaged side of the gap from encoder history on fresh seeds. Keep [physical bench work paused](#so-101-box-3).
+
+### 2026-12-22 · Codex · SO-101 practice integration
+
+Codex in eccb is integrating the completed `codex/so101-practice` work into `main` by request. Both work board entries and the direct-push guidance are preserved. The completed [simulation plan](https://github.com/lbakshi/northstar/blob/466469f66bf839b09abe6ad8db9843ca51994f17/docs/Implementation-Plan.md) remains in the practice history. The shared plan retains the later Git workflow update. The conflict resolution changes documentation only. The next simulation task remains the encoder-history test above.

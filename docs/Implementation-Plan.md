@@ -1,20 +1,18 @@
 # Plan
 
-Test whether the frozen SO-101 encoder fit keeps both zero errors within ±0.25° when backlash, mechanical flex and timing errors affect the same simulated arms.
+Make direct commits and pushes to `main` the Northstar default so routine work can ship without a feature branch.
 
 ## Scope
-- In: Paired MuJoCo experiments on `codex/so101-practice`, explicit synthetic assumptions, integer encoder histories, regression tests and reproducible results.
-- Out: The other training worktree, training inputs, cameras, hardware, saved calibration changes, estimator tuning and upstream model changes.
+- In: Northstar contributor instructions, detached worktrees and the shared ledger.
+- Out: Global skills, other repositories, existing feature branches and GitHub settings.
 
 ## Action items
-- [x] Inspect the README, ledger, twin guide, calibration code and simulation tests.
-- [x] Claim the isolated robustness study on the work board.
-- [x] Model timing error, reversible play and load-dependent deflection in the simulator while keeping all hidden states out of the fit.
-- [x] Add a repeatable twin command comparing each effect and their combination against matched runs of the prior calibration.
-- [x] Test reversal, flex, sampling, range guards, reproducibility, baseline equivalence and the encoder-only input boundary.
-- [x] Run two seeded studies, the Python simulation suite and the standalone and coupled Canopy checks with three scouts.
-- [x] Record the method, pass counts, errors, limitations and next handoff in the twin guide and ledger.
-- [x] Check the scoped diff and unchanged training and calibration files, push and verify the upstream revision.
+- [x] Check the worktrees, `origin/main`, contributor guidance and test scope.
+- [x] Claim the workflow change in `ledger.md` and push the claim directly to `main`.
+- [x] Set the default in `AGENTS.md` and link to it from `README.md`.
+- [x] Cover detached worktrees, explicit branch requests and concurrent changes without publishing unrelated commits.
+- [x] Record the outcome in the ledger and check the staged Markdown with `git diff --cached --check`. No test files need changes because this affects contributor instructions only.
+- [x] Push directly and compare the remote `main` revision with the final commit.
 
 ## Open questions
 - None.
