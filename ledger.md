@@ -13,7 +13,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
 | Pi bench | Codex (main) | USB live verified | Calibrate after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
-| SO-101 bench assembly | Codex (main) | Assembled per operator, checking six servo IDs with reads only | Verify feedback before calibration or an operator-approved motion test |
+| SO-101 bench assembly | Codex (main) | Six servos responding with torque off | Check joint mapping and travel by hand with operator |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
@@ -148,3 +148,9 @@ ArmOnly.command reuses stationary bench. P swaps to observation only. Verified U
 ### 2026-12-21 · Codex · Free decorations
 
 Four separate Whoosh pilots and one Astra in Mixed. Red loop slipped on climb. Yellow end carried into needles and released. Wrist, fourth scout and low flight view showed bulbs on ground and no confirmed sustained hang. No wrap claimed. Next try a slack loop across a fork.
+
+### 2026-12-21 · Codex · SO-101 follower bench
+
+Operator confirmed assembly, prior ID assignment and 12 V servos with the 12 V / 5 A supply. Used individual Feetech READ requests over USB at 1 Mbit/s. IDs 1–6 each identified as model 777, firmware 3.10. All 72 follow-up reads passed checksum and ID checks. At rest, telemetry showed 12.7–12.8 V, 29–33 °C, stable encoder counts, no faults and torque off. No independent voltage measurement.
+
+All six position limits span 0–4095 encoder counts. Mechanical travel remains unverified. Moving the gripper by hand changed ID 6 from 3826 to 246 (consistent with a 516-count change across zero). Other joints changed by at most 26 counts. No configuration writes or commanded motion. Next owner Codex with operator to check remaining joint mapping and calibration. Powered motion requires explicit operator approval.
