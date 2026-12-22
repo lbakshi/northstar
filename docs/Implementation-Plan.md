@@ -14,8 +14,8 @@ Give Astra a supervised SO-101 end-joint step, restrained stop test and measured
 - [x] Run the same controller for offline rehearsal and separately approved supervised sessions. Close before saving paired lessons, including on failure.
 - [x] Document bench steps and limitations in the hardware guide, Mac handoff, root README, live playbook and ledger.
 - [x] Verify a separate Astra pilot can choose an unloaded motion and evaluate its feedback through the offline command interface. Prepare the clean main checkout for the operator.
-- [ ] Measure a projected jaw and box from supplied pixel coordinates. Test fresh visual corrections on a synthetic wrist only, including adverse responses. Document the limits in the guide and playbook.
-- [ ] Run focused tests, hardware and simulation unittest discovery, practice, the rehearsal and coupled Canopy checks. Review staged changes, check whitespace and confirm origin/main.
+- [x] Measure a projected jaw and box from supplied pixel coordinates. Test fresh visual corrections on a synthetic wrist only, including adverse responses. Document the limits in the guide and playbook.
+- [x] Run focused tests, hardware and simulation unittest discovery, practice, the rehearsal and coupled Canopy checks. Review staged changes, check whitespace and confirm origin/main.
 
 ## Open questions
 - None.

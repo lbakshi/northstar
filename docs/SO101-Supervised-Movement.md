@@ -65,3 +65,21 @@ The [local supervisor](../adapters/hardware/so101_control.py) adapts the [rehear
 - Only addressed [Feetech WRITE_DATA](https://files.seeedstudio.com/wiki/robotics/Actuator/feetech/Communication_Protocol_Manual.pdf) to [STS RAM registers](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/motors/feetech/tables.py#L35-L87) is used. The controller sets torque limit 80/1000, speed setting 42 and acceleration 1 with readbacks. It requires zero goal time. It enables the selected motor only after these checks. It never preloads a position with torque off, writes EEPROM, broadcasts, restores old goals or retries an uncertain write. The changed RAM settings can persist after the session.
 - The smooth ramp permits up to two counts per goal change and five counts of tracking error. A leg has a 1.4 s ramp deadline and up to 600 ms to settle within two counts. The interruption window is 450 ms with at most two counts of observed excursion. Feedback older than 30 ms, a 10 ms packet timeout, unexpected motion on another axis, raw speed magnitude at least 200, current at least 100 raw, voltage outside 10.5–13 V, temperature outside 5–45 °C or change over 5 °C stop the trial. Thresholds have only been exercised synthetically. Host checks cannot interrupt a blocked operating system call.
 - The bus model covers lag, quantization, packet errors and delays. It has no gravity, contact or payload model. Both [MuJoCo power-loss trials](../sim/so101/safety/README.md#what-happened-after-the-stop) hit the table. A camera-based reach would additionally need measured joint directions, jaw and tool geometry, a fixed camera reference and support for loaded stopping. Never send image pixels, simulator angles or a historical pose as a joint command.
+
+## Box alignment without a camera
+
+Run this optional synthetic exercise separately. It accepts no port, video or live input.
+
+```sh
+python3 -B -m sim.so101.box_alignment --angle-deg 3.1
+```
+
+The [scripted loop](../sim/so101/box_alignment.py) projects the two jaw tips and four corners of a centered lid into an ideal overhead view. It assumes wrist roll increases clockwise image angle. It checks whether the tips span the lid along their projected axis, then takes at most two simulated wrist steps on the packet bus. A second step depends on a newer view and a smaller error. A displaced center, repeated view, worsening error or controller fault stops the exercise. No step is attempted for a residual below 1° but above the 0.25° tolerance.
+
+The [landmark reader](../interfaces/observations/so101_box.py) can measure one separate set of coordinates from a future vision client. This example uses invented pixels.
+
+```sh
+printf '%s\n' '{"arm_id":"so101-bench-01","captured_ms":100,"size_px":[640,480],"tips_px":[[245,240],[395,240]],"lid_px":[[265,210],[265,270],[375,270],[375,210]]}' | python3 -B -m interfaces.observations.so101_box
+```
+
+Use capture time in monotonic milliseconds and pixels from the upper left, right and down positive. Trace the lid perimeter in order, placing the intended opposing grip edges first–second and third–fourth. The output gives the signed clockwise angle from the tip axis to the line joining those edge midpoints, modulo 180°. Center error is the mean of the four corner coordinates minus the jaw midpoint. The span test is one-dimensional. The reader does no object detection or actuation. A single view cannot establish depth, clearance, contact, physical opening or a grasp.

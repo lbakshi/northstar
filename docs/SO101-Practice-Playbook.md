@@ -34,6 +34,10 @@ A reproduced B and C's observation from a new start. The first attempts on V01 a
 
 **Tentative observations.** In J06 the jaw rotated 28° while the tool site shifted about 0.33 mm. Check the hinge reading directly. In X01 a small elbow adjustment changed height by about 5.1 mm per degree. Neither example establishes a universal conversion. A combined change cannot isolate the effect of one joint.
 
+## Synthetic overhead alignment
+
+In the [separate image-plane exercise](SO101-Supervised-Movement.md#box-alignment-without-a-camera), use the new landmark measurement after each simulated wrist step. With a one-count deadband, an initial ±3.1° angular error fell in magnitude to 1.254° and then 0.112°. The script stopped after one step on a repeated frame, reversed direction or stalled motor. A displaced lid needs a different approach. The exercise assumes a centered box and a fixed overhead view. It does not test the real camera, joint axes, closure or lift.
+
 ## Before any physical study
 
 The [bench restart checks](../ledger.md#so-101-next-checks) remain open. The model lacks a table, measured backlash, cable routing and real torque-loss behavior. Simulation targets must never be replayed on the bench. A separate operator-approved study would need to establish the following.

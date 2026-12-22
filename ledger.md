@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 supervised movement | Codex (bae3, main) | [Supervised adapter](docs/SO101-Supervised-Movement.md) verified offline | Codex to test projected box alignment in simulation and finish the bench handoff |
+| SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
 | README standards for agents | Codex (22a3, main) | [Project priority](AGENTS.md#before-each-task) checked against conflicting skill defaults | Agents to use [Where work belongs](README.md#where-work-belongs) when planning and reviewing changes |
 | Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
@@ -527,3 +527,9 @@ All 67 hardware tests passed offline. A 144-case synthetic matrix varied joint, 
 On `3255a53`, a separate Astra 6.3 pilot chose a simulated −1.4° gripper interruption and observed one count of post-interruption travel. To reach a −15-count goal, Astra allowed for a one-count shortfall and chose a −1.45° position with return. The independent second simulation measured 2047 → 2032 → 2046. Reproduced both outcomes in Joshua’s clean main checkout using the isolated pyserial 3.5 environment. These numbers are synthetic. No port was listed or opened.
 
 The full 102-test simulation suite passed. Practice and the safety rehearsal matched the prior reports byte for byte. Rebuilt and passed the coupled Canopy check with one carrier and three scouts. Codex is using the remaining offline work to check how a future visual observation could guide simulated wrist corrections. No camera or physical command path from pixels.
+
+### 2026-12-22 · Codex · SO-101 operator handoff and projected alignment
+
+On top of `6c670d8`, the [synthetic alignment exercise](docs/SO101-Supervised-Movement.md#box-alignment-without-a-camera) reduced a projected 3.1° wrist error to 1.254° and then 0.112°. Both directions reached the 0.25° image tolerance with simulated deadbands of zero, one and two counts. A reversed mapping, stalled motor or repeated frame prevented a second step. An early projection error compared coordinates from the jaw midpoint to bounds from the first tip. The corrected calculation uses the first tip for both. No camera was used. This test cannot establish a physical mapping, grasp or lift.
+
+All 109 simulation tests and 67 offline hardware tests passed. On a separate wall-clock run with synthetic packets, SIGINT at goal packet four prevented a fifth and the selected joint reported torque off. A second run completed both legs. Logs stayed local. No physical validation, firmware or BoM changes. Next owner is the bench operator with Astra. Start with independent support, a clear unloaded fixture and separate approval for a stationary read. Stop on stale goals. A restrained gripper interruption requires its own approval, cutoff and review of actual stop travel and speed before a return trial.

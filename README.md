@@ -30,7 +30,7 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 **Sharing the same arm between Macs?** Start with the [SO-101 handoff](docs/SO101-Mac-Handoff.md). Run `python3 -m adapters.hardware.so101 reference` offline to load the measured travel, calibration and bench results. The [read-only adapter](adapters/hardware/README.md) saves observations for comparison after a supervised check. The arm [dropped twice on torque release](ledger.md#so-101-box-3). Powered retries remain paused pending independent support and operator verification.
 
-For **one unloaded gripper or wrist movement**, run `python3 -B -m adapters.hardware.so101_motion` offline. The [supervised movement guide](docs/SO101-Supervised-Movement.md) covers the separate live adapter, restrained interruption test, direct step and measured return. The new controller has only been tested offline.
+For **one unloaded gripper or wrist movement**, run `python3 -B -m adapters.hardware.so101_motion` offline. The [supervised movement guide](docs/SO101-Supervised-Movement.md) covers the separate live adapter, restrained interruption test, direct step and measured return. The new controller has only been tested offline. For the [synthetic box alignment exercise](docs/SO101-Supervised-Movement.md#box-alignment-without-a-camera), run `python3 -B -m sim.so101.box_alignment`.
 
 Astra’s [stationary training workflow](adapters/hardware/README.md#automatic-training-records) publishes findings and stopped reads to the [ledger](ledger.md) and [physical section of the playbook](docs/SO101-Practice-Playbook.md#physical-session-lessons) together on `main`. Use `git pull --ff-only` on `main` on either Mac. Raw readings and ordinary diagnostics stay local.
 
