@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | Preserving reviewed guidance and a same-arm calibration reference | Codex to verify a fresh simulation checkout for Lakshya |
+| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Physical record and read-only adapter](adapters/hardware/README.md) verified offline | Codex to check a fresh export and document the two-Mac comparison |
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
@@ -342,3 +342,9 @@ The tested worker playbooks were local to d362. The installed six-joint profile 
 ### 2026-12-22 · Codex · Same-arm requirement
 
 Joshua clarified that the same physical arm will move between both Macs. Documentation alone cannot establish identical behavior. Extend this handoff to give Astra the original measured travel, a read-only hardware adapter and cross-host observation checks. Leave the separate simulation twin unchanged. No operator confirmation for a live read or powered test has been received. Work offline and keep motion disabled.
+
+### 2026-12-22 · Codex · Physical observations for the same arm
+
+The [original calibration and reviewed worker guidance](https://github.com/lbakshi/northstar/commit/c016440a5291206adaa01784f8532a9eba9c27f1) now travel with this branch. Reproduced all six observed travel ranges from the original 2,586 samples per joint over 111.055 s. Checked the six original offsets, identities and configuration bytes against the local archive. The [physical record](adapters/hardware/so101-northstar-v1.json) retains the measured extrema, gripper result and both drops. These are earlier measurements, with no change to the assembly or BoM.
+
+The [adapter](adapters/hardware/README.md) defaults to historical data. It can inventory board candidates separately and requires a specific port, independent support and explicit approval for addressed READ requests. Successful reads save local samples and a reviewable pose. Offline comparisons report historical time separation, goal gaps, spread and changed RAM settings. A failed capture cannot replace another. All 18 hardware tests passed using synthetic inputs. No devices enumerated or opened. USB behavior, live reads, physical alignment, controlled stopping, a second Mac and motion repeatability remain unverified. Keep the arm parked until workspace clearance and independent support have been verified.

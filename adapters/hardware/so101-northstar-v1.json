@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "arm_id": "so101-bench-01",
+  "assembly": "Northstar 12 V C018 follower, 2026-12-21",
+  "baud": 1000000,
+  "counts_per_turn": 4096,
+  "model_number": 777,
+  "firmware": [3, 10],
+  "operating_mode": 0,
+  "settings_sha256": "92de27ff92340190bb42364ec4d3ab71f21951c38e1ab76b13f57d7a11f1f1ff",
+  "calibration_sha256": "bad3c18e1f377c5f04b0030fca3ce3ee6d9d07fcae4f4ef24078454ffeb68460",
+  "frame": "northstar_saved_encoder_counts_2026-12-21",
+  "manual_sweep": {
+    "csv_sha256": "0252187acd245f8eefc920059076e189ade27725417886bf6767b353b1946dc4",
+    "samples_per_joint": 2586,
+    "duration_s": 111.055,
+    "original_offset_counts": 85,
+    "observed_min_max_counts": {
+      "shoulder_pan": [861, 3233],
+      "shoulder_lift": [864, 3230],
+      "elbow_flex": [939, 3155],
+      "wrist_flex": [864, 3231],
+      "wrist_roll": [110, 3984],
+      "gripper": [1322, 2773]
+    }
+  },
+  "physical_evidence": {
+    "unloaded_gripper": {"observed_counts": [2090, 2129, 2091], "max_endpoint_error_counts": 1},
+    "drops_after_torque_release": [
+      {"joint": "elbow_flex", "trigger_speed_raw": -200, "trigger_to_rest_counts": 423},
+      {"joint": "shoulder_lift", "trigger_speed_raw": 200, "trigger_to_rest_counts": 137}
+    ],
+    "independent_support_verified": false,
+    "controlled_stop_verified": false,
+    "physical_joint_alignment_verified": false,
+    "cross_mac_motion_verified": false
+  }
+}
