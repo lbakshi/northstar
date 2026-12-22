@@ -97,7 +97,7 @@ class Arm:
             goal[i] = angle
         return np.radians(goal)
 
-    def move(self, goal):
+    def move(self, goal, observer=None):
         d = self.data
         start = d.ctrl.copy()
         delta = goal - start
@@ -109,20 +109,34 @@ class Arm:
             t = i / steps
             d.ctrl[:] = start + delta * (t * t * (3 - 2 * t))
             mj.mj_step(self.model, d)
-        mj.mj_step(self.model, d, nstep=math.ceil(SETTLE_S / dt))
+            if observer is not None:
+                observer("ramp")
+        settle_steps = math.ceil(SETTLE_S / dt)
+        if observer is None:
+            mj.mj_step(self.model, d, nstep=settle_steps)
+        else:
+            for _ in range(settle_steps):
+                mj.mj_step(self.model, d)
+                observer("settling")
         # Refresh the site transform at the final integrated joint angles.
         mj.mj_forward(self.model, d)
+        if observer is not None:
+            observer("endpoint")
 
-    def command(self, request):
+    def command(self, request, observer=None):
         if not isinstance(request, dict):
             raise ValueError("Expected a JSON object")
         op = request.get("op")
         if op in ("move", "nudge") and request.keys() == {"op", "deg"}:
-            self.move(self.targets(request["deg"], relative=op == "nudge"))
+            self.move(self.targets(request["deg"], relative=op == "nudge"), observer=observer)
         elif request == {"op": "reset"}:
             self.reset()
+            if observer is not None:
+                observer("reset")
         elif request != {"op": "observe"}:
             raise ValueError("Use observe or reset, or send move or nudge with deg")
+        elif observer is not None:
+            observer("observe")
         result = self.observe()
         if op in ("observe", "reset"):
             result["limits_deg"] = self.limits

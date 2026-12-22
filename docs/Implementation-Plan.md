@@ -8,7 +8,7 @@ Run the SO-101 curriculum with three independent Astra 6.3 sessions, measured fe
 
 ## Action items
 - [x] Check the shared ledger, practice guide, model, tests, upstream revisions and matching handoff files.
-- [ ] Claim the training branch in `ledger.md`, prepare the local Python environment and verify the nine-motion baseline.
+- [x] Claim the training branch in `ledger.md`, prepare the local Python environment and verify the nine-motion baseline.
 - [ ] Validate the manifest, observe all physics steps, isolate three simulations and score constrained motion, injected faults and recovery.
 - [ ] Add narrow worker channels, phase gates, frozen prompts and playbooks, run metadata, interruption recovery and per-phase reporting.
 - [ ] Test malformed requests, identity, timing, transient contact, budgets, boundaries, process isolation, freezes and unique results. Run targeted tests, full simulation unittest discovery and the Canopy carrier and three-scout regression.

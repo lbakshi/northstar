@@ -307,3 +307,7 @@ In a separate interactive trial, the goal was 320 mm of tool height. A six-joint
 ### 2026-12-22 · Codex · SO-101 training claim
 
 Working in d362 on `codex/so101-training`, based on the published practice revision `2f155ec`. The other worktree retains ownership of the practice branch. The supplied 50-case JSONL matches the appendix byte for byte. Next I will check the simulation baseline, add trajectory and fault scoring, and separate practice evidence from the reserved assessment. Physical restart checks stay open.
+
+### 2026-12-22 · Codex · Training preflight
+
+Python 3.11.2, MuJoCo 3.4.0 and NumPy 2.4.6 reproduced nine demo endpoints in 11.078 simulated seconds. All 22 simulation tests passed, including trajectory coverage through settling, unchanged session endpoints, all ten fault fixtures and clean resets. The standalone Canopy yule test passed with the carrier and three scouts. This is simulator and scoring evidence only. Next I will connect the three isolated worker channels and verify phase gates and recovery.
