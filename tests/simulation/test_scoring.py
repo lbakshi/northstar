@@ -93,7 +93,7 @@ class ScoringTest(unittest.TestCase):
 
     def test_forbidden_targets_cannot_be_undone_and_invalid_requests_are_counted(self):
         for key, cmd in [("J01", move(gripper=1)), ("V01", move(wrist_roll=2)),
-                         ("X01", move(gripper=5)), ("J01", move(unknown=1)),
+                         ("X01", move(gripper=0.000001)), ("J01", move(unknown=1)),
                          ("J01", {"op": "reset"}), ("P01", {"op": "move", "deg": {}})]:
             trial = self.begin(key)
             trial.request(cmd)

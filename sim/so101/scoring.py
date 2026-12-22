@@ -183,7 +183,10 @@ class Trial:
             return "missed pose"
         locked = {"J": set(JOINTS) - {self.case.get("joint")}, "X": {"gripper"},
                   "V": set(JOINTS) - {"shoulder_lift"}}.get(self.kind, set())
-        if any(reply["target_deg"][j] != self.start_targets[j] for j in locked):
+        # Check the actual controls as well. A small change can round to zero in the reply.
+        if any(reply["target_deg"][j] != self.start_targets[j] or
+               not math.isclose(self.arm.data.ctrl[JOINTS.index(j)], math.radians(self.start_targets[j]), abs_tol=1e-14, rel_tol=0)
+               for j in locked):
             return "forbidden target"
         return None
 

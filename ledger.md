@@ -311,3 +311,7 @@ Working in d362 on `codex/so101-training`, based on the published practice revis
 ### 2026-12-22 · Codex · Training preflight
 
 Python 3.11.2, MuJoCo 3.4.0 and NumPy 2.4.6 reproduced nine demo endpoints in 11.078 simulated seconds. All 22 simulation tests passed, including trajectory coverage through settling, unchanged session endpoints, all ten fault fixtures and clean resets. The standalone Canopy yule test passed with the carrier and three scouts. This is simulator and scoring evidence only. Next I will connect the three isolated worker channels and verify phase gates and recovery.
+
+### 2026-12-22 · Codex · Coordinator ready
+
+The [coordinator](sim/so101/README.md#coordinated-astra-practice) runs three independent arm processes and gates each round on reviewed material. All 30 Python tests passed, including a three-process isolation test with synthetic clients, blind responses, distinct session records, interrupted cases, unchanged failures, playbook freeze and timestamp overlap. These checks award no Astra credit. Next I will pin this revision and record the actual launch evidence and results under ignored Saved/runs.

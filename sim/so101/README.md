@@ -55,3 +55,38 @@ Run the regression checks from the repository root.
 ```sh
 sim/so101/Saved/venv/bin/python -m unittest discover -s tests/simulation -v
 ```
+
+## Coordinated Astra practice
+
+Use `evaluate.py` with three fresh, independent `gpt-6.3-astra` sessions and a coordinator. This is measured in-context practice. It updates a shared playbook, leaves model weights unchanged and never connects to hardware. The coordinator alone reads the v1 manifest, launches each phase and reviews evidence. Keep workers out of this guide, the source, other channels, scores and future cases. The local client uses separate opaque channels in a trusted checkout. A shared filesystem is not an OS security boundary. Use restricted contexts and flag any prior access to reserved inputs as exposed.
+
+1. Start on a clean simulator revision. Run setup, tests and demo above. Start three fresh sessions with no inherited conversation. Record the launcher-selected model and unique session identifiers from the host, not from worker self-reports. Put records keyed A, B and C in ignored `sim/so101/Saved/sessions.json`. Each value has this shape.
+
+   ```json
+   {"id":"<launcher session ID>","model":"gpt-6.3-astra","verified_by":"<launcher evidence>","settings":"<actual settings>","exposed":false}
+   ```
+
+2. Use a new run name and keep the phase command running. It prints one temporary channel per worker. Give each worker **only** its letter, its own channel and the instruction to run `python3 sim/so101/worker.py CHANNEL '{"op":"next"}'` from the repo root and follow [the returned brief](brief.md). Their first packet includes the identical approved playbook, if any. Each gets a separate Python process with one arm. Wait for all three to finish before sharing any findings.
+
+   ```sh
+   python=sim/so101/Saved/venv/bin/python
+   runner=sim/so101/evaluate.py
+   "$python" "$runner" trial1 init sim/so101/Saved/sessions.json
+   "$python" "$runner" trial1 phase P1
+   ```
+
+3. Review each worker's events and lessons in `sim/so101/Saved/runs/trial1/`. Write a short v1 in `sim/so101/Saved/review1.md`. Assign each promising observation to a different worker to check on a new example. Publish only general procedures, supporting evidence and limitations. Retain contradictory evidence. Promote a lesson only after independent reproduction. Repeat with `review2.md` and freeze v2 before E. Issue the new channels each time. Do not give hints, scores or cross-worker feedback in E.
+
+   ```sh
+   "$python" "$runner" trial1 publish P2 sim/so101/Saved/review1.md
+   "$python" "$runner" trial1 phase P2
+   "$python" "$runner" trial1 publish E sim/so101/Saved/review2.md
+   "$python" "$runner" trial1 phase E
+   "$python" "$runner" trial1 report
+   ```
+
+The 15 + 15 practice and 20 reserved cases measure single-joint and full-pose accuracy (0.25° per joint), tool XYZ (5 mm Euclidean), lift-only height (2 mm) and evidence-backed stops followed by a clean reset. The motion budgets are 3, 4, 12, 8 and 0 respectively. Each case has 20 worker requests and 300 seconds after setup. The scorer checks restrictions throughout, counts rejected requests and samples contact and minimum site height during ramp and settling. Fixture failures and missing coverage cannot pass. A clean path does not establish real-world clearance.
+
+The run folder holds `run.json`, the frozen brief and session records, playbooks, per-worker events and lessons, individual case records, `results.jsonl` and `report.md`. Keep these local. The report uses the longest intersection of three within-case request intervals for overlap. A correction means a requested motion beyond the first in a case. The rounds differ in difficulty. Do not infer a training effect from the counts.
+
+If launch identity is unavailable, record all assignments with `"$python" "$runner" trial2 blocked "specific reason"`. If interrupted, stop the old phase processes before running `report` or resuming the same phase with the same revision and sessions. The coordinator preserves started cases as infrastructure errors and resumes only unstarted IDs on fresh channels. A worker timeout during a case is a failure. Absence before a case leaves it blocked. Never replay a request after losing a response. Use a new run name for further experiments. Keep the [physical restart checks](../../ledger.md#so-101-next-checks) open regardless of results.
