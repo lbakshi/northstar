@@ -10,22 +10,31 @@
 | [Upright model](../sim/skyarm/upstream/arm.xml), simulator, pinned dependencies and tests | A Python environment for this Mac. Raw runs, worker IDs and channels stay local. |
 | [Physical record](../adapters/hardware/so101-northstar-v1.json), [original follower calibration reference](so101/northstar-2026-12-21.reference.json) and [bench observations](../ledger.md#so-101-bench-lessons) | Physical unit identity, device port, current pose, targets, torque and fault state. The file cannot establish any of these. |
 
-## Get the training branch
+## Use main on both Macs
 
-For a separate checkout on the Mac, use a new destination directory. The automatic lesson publisher requires a checkout of `codex/so101-training` that tracks the same branch on origin.
+The ledger and playbook now travel together on `main`. For an existing checkout, run `git status -sb` first. If it shows `main...origin/main`, pull with `git pull --ff-only`. Compare `git rev-parse HEAD` on both Macs when checking the same results.
+
+**Moving from the retired training branch?** Keep the checkout that holds your local observations. Save any unrelated work before switching. In a clean clone, run the following once.
 
 ```sh
-git clone --branch codex/so101-training https://github.com/lbakshi/northstar.git northstar-training
-cd northstar-training
+git fetch origin && git switch main && git pull --ff-only
+git status -sb
 ```
 
-In an existing checkout already on that branch, use `git status -sb` and `git pull --ff-only`. Check `git rev-parse HEAD` on both Macs when comparing results. Merging a snapshot into `main` does not redirect later lessons. Use the training checkout on both Macs to publish and pull the newest records. A session on `main` keeps its publication pending.
+Confirm `main...origin/main`. If another worktree already has `main`, use that worktree for new sessions. Pending records live under `adapters/hardware/Saved/observations` in the original checkout. Keep them there and [retry publication](../adapters/hardware/README.md#recover-a-pending-update) once that checkout is on the updated `main`. Never repeat a read to recover an unpublished lesson.
+
+**New Mac?** Use a new destination directory.
+
+```sh
+git clone --branch main https://github.com/lbakshi/northstar.git northstar-training
+cd northstar-training
+```
 
 ## Pick up the latest training
 
 Read the [physical session lessons](SO101-Practice-Playbook.md#physical-session-lessons) and their linked [ledger](../ledger.md) entries after pulling. Each approved stationary `train` session automatically publishes measurements and a next check together, including stopped attempts. Astra records additional findings through [the same workflow](../adapters/hardware/README.md#automatic-training-records). A verified push makes the update available for the other Mac to pull. Ordinary `observe` diagnostics stay local.
 
-If a session reports `pending`, Astra should run `python3 -m adapters.hardware.so101 sync-lessons` on the originating Mac when Git access returns. It can do this with the arm unplugged. The next training session also retries pending entries. See [recovery](../adapters/hardware/README.md#recover-a-pending-update) for conflicts. No physical session can authorize a later one.
+If a session reports `pending`, Astra should run `python3 -m adapters.hardware.so101 sync-lessons` in the original checkout on `main` when Git access returns. It can do this with the arm unplugged. The next training session also retries pending entries. See [recovery](../adapters/hardware/README.md#recover-a-pending-update) for conflicts. No physical session can authorize a later one.
 
 ## Start a physical arm session offline
 

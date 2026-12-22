@@ -123,6 +123,26 @@ class SessionTests(LocalGit):
         self.assertEqual(self.remote(pub.PLAYBOOK).count("18/18"), 1)
         self.assertEqual(self.open.call_count, 1)
 
+    def test_pending_lesson_follows_checkout_to_main_without_repeating_read(self):
+        pub.git(self.first, "switch", "-c", "codex/so101-training", "--track", "origin/main")
+        update = self.cli("train", *LIVE, status=3)["publication"]
+        self.assertEqual(update["state"], "pending")
+        self.assertIn("origin/main", update["reason"])
+        self.open.side_effect = AssertionError
+        pub.git(self.first, "switch", "--detach", "origin/main")
+        self.assertEqual(self.cli("sync-lessons", status=3)["state"], "pending")
+        self.assertEqual(pub.git(self.origin, "rev-list", "--count", "main"), "1")
+        pub.git(self.first, "switch", "main")
+        ready = self.cli("sync-lessons")
+        self.assertEqual(ready["state"], "published")
+        self.assertEqual(self.cli("sync-lessons")["updates"], 0)
+        pub.git(self.second, "pull", "--ff-only")
+        self.assertEqual(pub.git(self.second, "rev-parse", "main"), ready["commit"])
+        anchor = f'id="so101-physical-{update["session"]}"'
+        for name in (pub.LEDGER, pub.PLAYBOOK):
+            self.assertEqual((self.second / name).read_text().count(anchor), 1)
+        self.assertEqual(self.open.call_count, 1)
+
     def test_lost_confirmation_then_new_session_preserves_both_exactly_once(self):
         original = pub.fetch_head
         with patch.object(pub, "fetch_head", side_effect=[original(self.first), pub.Pending("Interrupted")]):

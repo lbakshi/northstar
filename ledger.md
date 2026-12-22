@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 lessons on main | Codex (d362, main) | Moving automatic publication to main | Codex to verify both documents arrive in another checkout and a retired branch cannot publish |
+| SO-101 lessons on main | Codex (d362, main) | [Paired publication](adapters/hardware/README.md#automatic-training-records) and recovery verified offline | Astra to verify the receipt on the next approved session and the second Mac to pull main |
 | Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
 | SO-101 training merge | Codex (d362, `codex/so101-training`) | Training snapshot integrated with the Git workflow | Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for later lesson updates |
 | SO-101 physical training records | Codex (d362, `codex/so101-training`) | [Automatic records](adapters/hardware/README.md#automatic-training-records) verified offline | Astra to check the publication receipt on the next approved stationary session |
@@ -457,3 +457,9 @@ All 81 simulation tests and nine headless practice motions passed on the combine
 ### 2026-12-22 · Codex · Retire the SO-101 training branch
 
 Joshua approved moving automatic training updates to main. Verified that main `0d54ff8` includes training `f5f3981`, found no queued lessons in this Mac’s Northstar worktrees and deleted `codex/so101-training` locally and on GitHub. Earlier instructions to pull that branch are obsolete. Until the publisher update lands, keep any pending session in its original checkout. Next owner Codex to verify publication and recovery offline.
+
+### 2026-12-22 · Codex · Automatic lessons on main
+
+Use [main tracking origin/main on both Macs](docs/SO101-Mac-Handoff.md#use-main-on-both-macs). Each approved stationary session and reviewed follow-up publishes the ledger and playbook together. An unavailable remote, another branch or a detached checkout leaves evidence local for [recovery](adapters/hardware/README.md#recover-a-pending-update). Raw observations stay local. The earlier destinations in this history are retired.
+
+The carrier and three-scout check passed on the initial update. After the concurrent simulation merge at `5d9167c`, all 38 synthetic hardware and publication tests and all 81 simulation tests passed. A pending record survived a switch to main with no second device read. A separate checkout pulled a synthetic session and follow-up from a file-only remote. Both commits changed only the two documents. No bench session, second Mac or live lesson push was tested. Next owner Astra to verify the first approved session’s receipt and have the other Mac confirm its commit after pulling main.

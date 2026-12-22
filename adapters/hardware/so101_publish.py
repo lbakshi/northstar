@@ -6,7 +6,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-BRANCH = "codex/so101-training"
+BRANCH = "main"
 REF = "refs/heads/" + BRANCH
 TRACKING = "refs/remotes/origin/" + BRANCH
 DESTINATIONS = {
@@ -68,7 +68,7 @@ def append_pair(directory, pair):
         anchor = entry.splitlines()[0]
         if anchor in content:
             if content.count(anchor) != 1 or entry not in content:
-                raise Pending("A previous entry differs. Reconcile the session on the training branch.")
+                raise Pending(f"A previous entry differs. Reconcile the session on {BRANCH}.")
             found.append(True)
             continue
         if filename == PLAYBOOK:

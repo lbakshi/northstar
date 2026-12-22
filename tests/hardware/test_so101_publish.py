@@ -16,6 +16,7 @@ def pair(label):
 
 class LocalGit(TestCase):
     def setUp(self):
+        self.assertEqual(pub.BRANCH, "main")
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.dict(os.environ, {
             "HOME": str(self.base), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
@@ -25,7 +26,7 @@ class LocalGit(TestCase):
         self.first = self.base / "first"
         self.second = self.base / "second"
         self.enterContext(patch.object(pub, "DESTINATIONS", {str(self.origin)}))
-        pub.git(self.base, "init", "--bare", "-b", pub.BRANCH, str(self.origin))
+        pub.git(self.base, "init", "--bare", "-b", "main", str(self.origin))
         pub.git(self.base, "clone", str(self.origin), str(self.first))
         for file, content in ((pub.LEDGER, "# Ledger\n"),
                               (pub.PLAYBOOK, f"# Playbook\n\n{pub.SECTION}\n\n## Later\n\nPreserve me.\n"),
@@ -36,7 +37,7 @@ class LocalGit(TestCase):
         self.configure(self.first)
         pub.git(self.first, "add", "--", pub.LEDGER, pub.PLAYBOOK, "private.txt")
         pub.git(self.first, "commit", "-m", "Initialize shared documents")
-        pub.git(self.first, "push", "-u", "origin", pub.BRANCH)
+        pub.git(self.first, "push", "-u", "origin", "main")
         pub.git(self.base, "clone", str(self.origin), str(self.second))
         self.configure(self.second)
 
@@ -57,6 +58,9 @@ class PublishTests(LocalGit):
         replay = pub.publish(self.first, [pair("one"), pair("two")])
         self.assertEqual(second, replay)
         self.assertEqual(pub.git(self.origin, "rev-list", "--count", "HEAD"), "3")
+        self.assertEqual(pub.git(self.origin, "symbolic-ref", "HEAD"), "refs/heads/main")
+        self.assertEqual(pub.git(self.origin, "for-each-ref", "--format=%(refname)",
+                                 "refs/heads"), "refs/heads/main")
         for filename in (pub.LEDGER, pub.PLAYBOOK):
             content = self.remote(filename)
             self.assertEqual(content.count(pair("one")[filename]), 1)
@@ -81,15 +85,23 @@ class PublishTests(LocalGit):
         self.assertNotIn("draft", self.remote(pub.LEDGER))
         self.assertEqual(pub.git(self.origin, "rev-list", "--count", "HEAD"), "2")
 
-    def test_refuses_other_branch_and_substituted_push_url(self):
-        pub.git(self.first, "checkout", "-b", "other")
+    def test_refuses_retired_branch_wrong_upstream_and_substituted_push_url(self):
+        pub.git(self.first, "checkout", "-b", "codex/so101-training")
         with self.assertRaises(pub.Pending):
             pub.publish(self.first, [pair("other")])
-        pub.git(self.first, "checkout", pub.BRANCH)
+        pub.git(self.first, "checkout", "main")
+        pub.git(self.first, "update-ref", "refs/remotes/origin/other",
+                pub.git(self.first, "rev-parse", "HEAD"))
+        pub.git(self.first, "branch", "--set-upstream-to=origin/other", "main")
+        with self.assertRaises(pub.Pending):
+            pub.publish(self.first, [pair("other")])
+        pub.git(self.first, "branch", "--set-upstream-to=origin/main", "main")
         pub.git(self.first, "remote", "set-url", "--push", "origin", str(self.second))
         with self.assertRaises(pub.Pending):
             pub.publish(self.first, [pair("other")])
         self.assertEqual(pub.git(self.origin, "rev-list", "--count", "HEAD"), "1")
+        self.assertEqual(pub.git(self.origin, "for-each-ref", "--format=%(refname)",
+                                 "refs/heads"), "refs/heads/main")
 
     def test_concurrent_push_rejects_then_rebuilds_from_winner(self):
         original = pub.git
