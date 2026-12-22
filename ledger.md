@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | Building an encoder-only supervisor in simulation | Codex to report independent stops, lost power and hidden link errors. Bench remains paused |
+| SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
@@ -372,3 +372,11 @@ All 18 focused tests passed, including a real client stalled mid-line. The first
 ### 2026-12-22 · Codex · SO-101 startup and idle checks
 
 Additional probes at `0a10f88` found that a single wrong identity during warmup could be cleared by the startup grant, and that a joint drifting at 3.52°/s could leave the controller ready. Both reproduced before the fixes. Startup approval now applies only to a still-locked controller. Idle drift latches, and a 100 ms speed check catches drift obscured by count rounding. Added continuous recording of contact, range and warning events between trials. All 21 focused tests passed. Two full scripted reports matched byte for byte with the original pass criteria. Broad regression and handoff remain with Codex.
+
+### 2026-12-22 · Codex · SO-101 safety rehearsal results
+
+The [headless rehearsal and transcript](sim/so101/safety/README.md) separate model decisions, controller outcomes and MuJoCo link motion. On `0a10f88` and `037f4af`, Astra 6.3 chose +1.5° and −1.5° wrist steps respectively, returned from the measured position and stopped. All four unloaded baseline legs passed. A separate scripted step after stop was refused.
+
+On `037f4af` with seed 101624 the scripted wrist, shoulder and elbow reversals reached measured completion in 30/30 pairs. The links passed 6/6 rigid and 6/6 variable-delay pairs but 0/6 each with backlash, flex or both plus delay. Worst hidden error was 0.7542°. All 12 interruptions latched by their deadlines, with zero unauthorized starts or automatic restarts. Powered braking limited travel to 0.2975°. Both power cuts caused contact 678 ms after loss, with 24.29° excursion and a 223.92 mm drop. These simulated outcomes cannot establish physical stop times or clear the bench pause.
+
+All 78 simulation tests, nine practice motions, eight standalone Canopy programs and the coupled X6 check with three scouts passed on this study-based branch. The original practice files, saved profile and upstream model match `466469f`. Raw traces stayed local. No hardware, cameras, training inputs, reserved cases or BoM changes. Next owner is the bench operator for independent support against torque loss. Fresh six-joint checks, restrained stop verification, investigation of speed readings and separate approval remain required before a powered retry. Codex can continue with the simulated backlash-history study.

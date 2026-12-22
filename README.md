@@ -32,6 +32,8 @@ For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/
 
 For **offline bench simulation**, use the [SO-101 digital twin](sim/so101/twin/README.md). Run `./sim/so101/run-twin profile` to inspect the saved encoder ranges and provisional alignment. The twin compares position error, wrist paths and power loss separately from Astra's practice session.
 
+For the [SO-101 safety rehearsal](sim/so101/safety/README.md), run `./sim/so101/run-safety rehearse` after practice setup. The independent supervisor accepts one simulated joint step at a time. Encoder feedback missed link errors, and both simulated power cuts caused table contact. [Physical retries remain paused](ledger.md#so-101-next-checks).
+
 Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball to attempt a pickup with the suspended arm. Click again to release a held object. Reset restores all five samples. This runs entirely in simulation.
 
 ## Run the current simulator
