@@ -54,16 +54,19 @@ def _entries(record, timestamp, derived, arm, review=None):
     session = record["capture_sha256"][:20]
     key = session if review is None else session + "-" + _digest(review)[:16]
     anchor = f"so101-physical-{key}"
-    title = "Supported read" if review is None else "Astra follow-up"
+    motion = derived.get("kind") == "motion"
+    title = ("Supervised movement" if motion else "Supported read") if review is None else "Astra follow-up"
     heading = (f'<a id="{anchor}"></a>\n\n### {timestamp:%Y-%m-%d %H:%M:%S} UTC · '
                f'{title} · {derived["outcome"]}')
     evidence = derived["evidence"]
     if review is None:
         takeaway = derived["lesson"]
         follow_up = derived["next_check"]
-        detail = "Stationary training with operator-confirmed support. " + evidence
+        detail = ("Physical movement session. " if motion else
+                  "Stationary training with operator-confirmed support. ") + evidence
     else:
-        detail = (f'[Original read](#so101-physical-{session}). '
+        source = "Original session" if motion else "Original read"
+        detail = (f'[{source}](#so101-physical-{session}). '
                   f'**Reported setup** — {review["setup"]} **Finding** — {review["finding"]}')
         takeaway = f'**Interpretation** — {review["finding"]} **Limit** — {review["limitation"]}'
         follow_up = review["next_check"]
@@ -77,7 +80,8 @@ def _entries(record, timestamp, derived, arm, review=None):
                      f"**Next for the bench operator and Astra** — {follow_up} "
                      f"[Playbook lesson](docs/SO101-Practice-Playbook.md#{anchor})"),
         pub.PLAYBOOK: (f"{heading}\n\n{takeaway}\n\n{evidence}\n\n"
-                       f"**Next check** — {follow_up} Historical evidence only. Motion remains paused. "
+                       f"**Next check** — {follow_up} Historical evidence only. "
+                       f"{'Further powered work requires fresh approval. ' if motion else 'Motion remains paused. '}"
                        f"[Session {session}](../ledger.md#{anchor})"),
     }
 

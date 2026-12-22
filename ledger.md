@@ -511,3 +511,7 @@ Brought `857ff3f` from main into the rehearsal branch after [the practice merge]
 ### 2026-12-22 · Codex · Preparing supervised SO-101 movement
 
 Fast-forwarded main to the completed rehearsal at `a19647a` at Joshua’s request. The offline reference matched and a simulated observation returned six joints. Building a separate supervised end-joint adapter on main. The two drops and simulated table strikes rule out relying on torque for support. No port, webcam or bench access. Independent support, a restrained stop test, speed review and fresh operator permission remain bench checks.
+
+### 2026-12-22 · Codex · End-joint requests and simulated packets
+
+Added single, relative requests in the saved encoder frame and a deterministic STS packet bus. Motion lessons share the paired publisher and keep private trace data local. All 47 hardware tests passed offline, including the six addressed reads, lagged movement, refusal cases and local paired publication checks. The pinned pyserial 3.5 import passed. No device or real lesson publication. Next owner Codex for the feedback loop and live entry point.

@@ -27,6 +27,75 @@ ISSUE_FIELDS = {
     "torque_limit_raw": "torque limit changed during read",
 }
 
+MOTION_REASONS = {
+    "settled": "The requested endpoint settled in the recorded feedback",
+    "stop-tested": "The recorded stop test reached its measured endpoint",
+    "cancelled": "The operator cancelled the movement",
+    "preflight": "The initial state failed validation",
+    "feedback": "Feedback was missing or invalid",
+    "tracking": "The measured joint did not track the bounded request",
+    "timeout": "The movement exceeded its time limit",
+    "transport": "The motor exchange failed",
+    "release": "Torque release was not confirmed",
+    "internal": "The session ended with an internal error",
+}
+
+
+def _motion(observation):
+    """Allow only typed facts into paired public lessons, never raw event text."""
+    if observation.get("simulation") is not False or observation.get("kind") != "physical-motion":
+        raise ValueError("Expected a physical movement capture")
+    joint = observation.get("joint")
+    action = observation.get("action")
+    outcome = observation.get("outcome")
+    release = observation.get("release")
+    reason = observation.get("reason")
+    displacement = observation.get("displacement_counts")
+    speed = observation.get("peak_speed_raw")
+    if (type(joint) is not str or type(action) is not str
+            or type(outcome) is not str or type(release) is not str
+            or type(reason) is not str
+            or joint not in ("gripper", "wrist_roll")
+            or action not in ("stop-test", "step", "return")
+            or outcome not in ("complete", "stopped", "failed")
+            or release not in ("verified-off", "unconfirmed", "untouched")
+            or reason not in MOTION_REASONS
+            or type(observation.get("issues")) is not list
+            or any(type(item) is not str for item in observation["issues"])
+            or type(observation.get("trace")) is not list
+            or any(type(item) is not dict for item in observation["trace"])
+            or (displacement is not None and (type(displacement) is not int
+                                              or abs(displacement) > 65534))
+            or (speed is not None and (type(speed) is not int or not 0 <= speed <= 32767))):
+        raise ValueError("Invalid movement capture")
+    if outcome == "complete" and (release != "verified-off" or observation["issues"]
+            or displacement is None or speed is None or not observation["trace"]
+            or reason != ("stop-tested" if action == "stop-test" else "settled")):
+        raise ValueError("Unverified movement completion")
+    if outcome == "stopped" and reason != "cancelled":
+        raise ValueError("Stopped movement requires operator cancellation")
+    if outcome == "failed" and reason in ("settled", "stop-tested", "cancelled"):
+        raise ValueError("Failed movement requires a failure reason")
+    if outcome != "complete" and not observation["issues"]:
+        raise ValueError("Stopped movement requires a local issue")
+    evidence = (f"Requested {action} on {joint}. "
+                f"{MOTION_REASONS[reason]}. ")
+    if displacement is not None:
+        evidence += f"Observed net encoder displacement was {displacement:+d} counts. "
+    if speed is not None:
+        evidence += f"Peak reported raw speed magnitude was {speed}. "
+    evidence += ("Final torque-off feedback was recorded."
+                 if release == "verified-off" else
+                 "Final torque-off state was not confirmed.")
+    lesson = ("The bounded movement completed with recorded endpoint and torque-off feedback."
+              if outcome == "complete" else
+              "The interrupted movement does not establish a completed or controlled stop.")
+    next_check = ("Review the recorded stop behavior under independent support before another powered trial."
+                  if action == "stop-test" else
+                  "Review the local feedback and mechanical support before another powered trial.")
+    return dict(kind="motion", outcome=outcome, evidence=evidence, lesson=lesson,
+                next_check=next_check)
+
 
 def _coverage(observation):
     samples = observation.get("samples")
@@ -64,6 +133,8 @@ def describe(observation, arm):
     if not isinstance(observation, dict):
         raise ValueError("Expected a physical observation")
     so101.check_record(observation, arm)
+    if observation.get("kind") == "physical-motion":
+        return _motion(observation)
     if observation.get("kind") != "physical-observation" or observation.get("simulation") is not None:
         raise ValueError("Expected a physical observation")
     count = _coverage(observation)
