@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Simulated encoder calibration complete](sim/so101/twin/README.md#6-calibrating-shoulder-lift-and-elbow-flex) | Codex to stress-test the frozen fit with play and timing errors. Physical setup remains paused |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Testing backlash, flex and timing against the frozen encoder fit | Codex to report paired ±0.25° results. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -343,3 +343,7 @@ A single pan heading made base tilt hard to separate from shoulder zero. An earl
 Two new seeds, 20261222 and 20261223, gave 200 paired offset draws per condition. The full fit met ±0.25° on both joints in all 200 trials for each of five conditions. Worst shoulder and elbow errors across all conditions were 0.21933° and 0.24954°. In the heavier-gripper comparison, keeping mass fixed passed 116/200. With the full fit, held-out 95th-percentile position error was below 0.60 mm on nominal simulated reaches with rounded counts and no fresh sensor noise.
 
 All 46 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The original profile and motion reports were byte-identical. No physical offsets were measured or written. Training inputs, bench profile, hardware and cameras stayed untouched. Raw reports remain local. Next owner Codex for simulation-only robustness checks under backlash and timing error. Keep [physical bench work paused](#so-101-box-3).
+
+### 2026-12-22 · Codex · SO-101 calibration robustness claim
+
+In eccb on `codex/so101-practice`, compare the existing encoder fit on matched simulated arms with and without backlash, flex and sampling errors. Codex will publish joint errors and both-joint pass counts in the twin guide. The separate training worktree, saved profile, cameras and hardware stay outside this study.

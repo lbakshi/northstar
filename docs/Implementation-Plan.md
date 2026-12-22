@@ -8,7 +8,7 @@ Test whether the frozen SO-101 encoder fit keeps both zero errors within Â±0.25Â
 
 ## Action items
 - [x] Inspect the README, ledger, twin guide, calibration code and simulation tests.
-- [ ] Claim the isolated robustness study on the work board.
+- [x] Claim the isolated robustness study on the work board.
 - [ ] Model timing error, reversible play and load-dependent deflection in the simulator while keeping all hidden states out of the fit.
 - [ ] Add a repeatable twin command comparing each effect and their combination against matched runs of the prior calibration.
 - [ ] Test reversal, flex, sampling, range guards, reproducibility, baseline equivalence and the encoder-only input boundary.
