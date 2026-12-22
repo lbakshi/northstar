@@ -61,6 +61,12 @@ inline Pick range(const Mission& m,const Fir& pine,const View& camera,V dir){
         V q=dir*t-star;
         if(q.len()<=.165)pick.test(t);
     }
+    if(m.lights.floorLayout && m.lights.heldIndex<0){
+        for(int i=0;i<StringLights::count;i++){
+            pick.sphere(m.lights.p[i]-eye,StringLights::bead(i),dir);
+            if(i)pick.segment(m.lights.p[i-1]-eye,m.lights.p[i]-eye,.004,dir);
+        }
+    }
     for(int k=0;k<48;k++){
         auto p=bucket+heading(k*pi/24)*.26-eye;
         pick.segment(p,p+up*.36,.019,dir);

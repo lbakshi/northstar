@@ -45,7 +45,7 @@ struct Flyer {
         p+=velocity*dt;
         p.x=std::clamp(p.x,-2.6,4.95);
         p.y=std::clamp(p.y,-3.55,3.55);
-        p.z=std::clamp(p.z,spec.tool?.47:.12,3.55);
+        p.z=std::clamp(p.z,spec.tool?.295:.12,3.55);
     }
 };
 struct Motion {V axes{}; double yaw=0,pitch=0; bool fine=false;};
@@ -59,7 +59,15 @@ struct StringLights {
     static bool clipped(int i){return i<=56 && i%8==0;}
     static V clip(int i){return bucket+heading(i*pi/32)*.246+up*.355;}
     static double bead(int i){return i%4==0?.016:.0032;}
-    static double mobility(int i){return clipped(i)?0:(i%4==0?.32:1.);}
+    bool floorLayout=false;
+    int heldIndex=-1;
+    void layOut(){
+        floorLayout=true;
+        heldIndex=-1;
+        for(int i=0;i<count;i++)p[i]=old[i]={1.48,-2.60+i*spacing,.016};
+    }
+    bool fixed(int i)const{return floorLayout?i==heldIndex:clipped(i);}
+    double mobility(int i)const{return fixed(i)?0:(i%4==0?.32:1.);}
     StringLights(){
         for(int i=0;i<count;i++){
             double a=i*pi/32.;
@@ -79,11 +87,12 @@ struct StringLights {
         p[i]+=c*(-a);
         p[j]+=c*b;
     }
-    void step(V star){
+    void step(V star,V grip={}){
+        if(heldIndex>=0)p[heldIndex]=old[heldIndex]=grip;
         for(int i=0;i<count;i++){
             V v=(p[i]-old[i])*.986;
             old[i]=p[i];
-            if(!clipped(i))p[i]+=v-up*(gravity*dt*dt);
+            if(!fixed(i))p[i]+=v-up*(gravity*dt*dt);
         }
         for(int k=0;k<9;k++){
             for(int i=1;i<count;i++){
@@ -97,12 +106,19 @@ struct StringLights {
                 if(d.dot(d)<r*r)pair(i,j,r,1);
             }
             for(int i=0;i<count;i++){
-                if(clipped(i))continue;
+                if(fixed(i))continue;
                 auto& q=p[i];
                 double r=bead(i);
                 V d=q-star;
                 if(d.len()<.13+r)q=star+d.unit()*(.13+r);
                 V radial=(q-bucket).flat();
+                if(floorLayout){
+                    if(q.z<.36+r && radial.len()<wall+r)q=bucket+radial.unit()*(wall+r)+up*q.z;
+                    auto trunk=(q-tree).flat();
+                    if(q.z<1.9 && trunk.len()<.04+r)q=tree+trunk.unit()*(.04+r)+up*q.z;
+                    if(q.z<r){q.z=r;old[i]+=(q-old[i])*.35;}
+                    continue;
+                }
                 if(radial.len()>wall-r)q=bucket+radial.unit()*(wall-r)+up*q.z;
                 if(q.z<.29+r && radial.len()<core+r)q=bucket+radial.unit()*(core+r)+up*q.z;
                 if(q.z<.012+r){q.z=.012+r;old[i]+=(q-old[i])*.35;}
@@ -143,7 +159,7 @@ struct Mission {
         if(id<0 || id>=int(fleet.size()) || !std::isfinite(destination.len()))return false;
         auto& d=fleet[id];
         d.destination={std::clamp(destination.x,-2.6,4.95),std::clamp(destination.y,-3.55,3.55),
-            std::clamp(destination.z,d.spec.tool?.47:.12,3.55)};
+            std::clamp(destination.z,d.spec.tool?.295:.12,3.55)};
         d.issued=time;
         d.moving=true;
         return true;
@@ -153,12 +169,22 @@ struct Mission {
     }
     V gripPoint()const{return fleet[0].p-up*hang;}
     bool grip(int id){
-        if(id!=0 || held || threaded || (gripPoint()-star).len()>.058)return false;
+        if(id!=0 || held || lights.heldIndex>=0)return false;
+        if(threaded || (gripPoint()-star).len()>.058){
+            if(!lights.floorLayout)return false;
+            double nearest=.058;
+            for(int i=0;i<StringLights::count;i++){
+                double dist=(gripPoint()-lights.p[i]).len();
+                if(dist<nearest){nearest=dist;lights.heldIndex=i;}
+            }
+            return lights.heldIndex>=0;
+        }
         held=true;
         state=Carry;
         return true;
     }
     bool drop(int id){
+        if(id==0 && lights.heldIndex>=0){lights.heldIndex=-1;return true;}
         if(id!=0 || !held)return false;
         held=false;
         state=Released;
@@ -245,7 +271,7 @@ struct Mission {
             if(velocity.z<0)velocity.z*=-.18;
             velocity=velocity-up*velocity.z*.15-velocity.flat()*.19;
         }
-        lights.step(star);
+        lights.step(star,gripPoint());
     }
 
 };

@@ -66,4 +66,27 @@ int main(){
     assert(miss.drop(0));
     advance(miss,480);
     assert(!miss.threaded && miss.state!=Mission::Seated);
+
+    Mission floor;
+    floor.lights.layOut();
+    advance(floor,120);
+    auto& strand=floor.lights;
+    for(int i=1;i<StringLights::count;i++){
+        assert(strand.p[i].y>strand.p[i-1].y);
+        assert(strand.p[i].z>=StringLights::bead(i)-1e-6);
+    }
+    floor.fleet[0].pitch=-.6;
+    assert(aim(floor,0,strand.p[88]));
+    advance(floor,600);
+    assert(!floor.grip(1) && floor.grip(0));
+    int index=strand.heldIndex;
+    assert(index==88 && !floor.held);
+    advance(floor,105,{{0,0,1}});
+    advance(floor,180);
+    assert((strand.p[index]-floor.gripPoint()).len()<1e-6);
+    assert(strand.p[index-4].z>.55 && strand.p[index+4].z>.55);
+    assert(!floor.drop(1) && floor.drop(0));
+    advance(floor,450);
+    assert(strand.heldIndex==-1 && strand.p[index].z<.15);
+    puts("Floor strand pickup, lift and release passed");
 }

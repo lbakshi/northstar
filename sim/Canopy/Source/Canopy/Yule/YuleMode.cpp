@@ -54,6 +54,7 @@ AYuleMode::AYuleMode(){
 void AYuleMode::BeginPlay(){
     Super::BeginPlay();
     SessionStart=FDateTime::UtcNow();
+    if(FParse::Param(FCommandLine::Get(),TEXT("FloorLights")))M.lights.layOut();
     SetActorHiddenInGame(false);
     GEngine->SetMaxFPS(60);
     Scene();
@@ -89,6 +90,7 @@ void AYuleMode::Reset(){
     SessionStart=FDateTime::UtcNow();
     PollAt=0;
     M=Yule::Mission{};
+    if(FParse::Param(FCommandLine::Get(),TEXT("FloorLights")))M.lights.layOut();
     Pine=Yule::Fir{};
     Remaining=NoticeUntil=0;
     Page=0;
@@ -109,7 +111,7 @@ void AYuleMode::Action(int button){
         else{Notice=TEXT("12 scout limit");NoticeUntil=M.time+2;}
         break;
     case 1:
-        if(M.held)M.drop(M.active);
+        if(M.held || M.lights.heldIndex>=0)M.drop(M.active);
         else if(!M.grip(M.active)){
             Notice=M.active?TEXT("Scout has no tool"):TEXT("Grip out of range");
             NoticeUntil=M.time+2;
@@ -213,9 +215,9 @@ void AYuleHUD::DrawHUD(){
     DrawRect(black,0,0,w,h);
     label(TEXT("CANOPY"),b.x+16*s,b.y+29*s,1.34,white);
     label(TEXT("STAR LIFT"),b.x+132*s,b.y+29*s,1.1,amber);
-    FString status=g->NoticeUntil>m.time?g->Notice:PhaseName(m.state);
+    FString status=g->NoticeUntil>m.time?g->Notice:m.lights.heldIndex>=0?FString(TEXT("LIGHTS HELD")):PhaseName(m.state);
     label(status,b.x+278*s,b.y+29*s,1.13,m.threaded?mint:white);
-    const TCHAR* buttons[]={TEXT("+  WHOOSH"),m.held?TEXT("F  RELEASE"):TEXT("F  GRIP"),TEXT("B  STOP"),TEXT("RESET"),TEXT("TAB  PILOT")};
+    const TCHAR* buttons[]={TEXT("+  WHOOSH"),(m.held || m.lights.heldIndex>=0)?TEXT("F  RELEASE"):TEXT("F  GRIP"),TEXT("B  STOP"),TEXT("RESET"),TEXT("TAB  PILOT")};
     for(int i=0;i<5;i++){
         auto box=b.button(i);
         fill(box,i?edge:mint);
