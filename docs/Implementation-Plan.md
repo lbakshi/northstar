@@ -1,18 +1,18 @@
 # Plan
 
-Preserve this SO-101 follower's measured calibration in the shared ledger so the team can check the arm against its saved profile.
+Turn the SO-101 bench session into a reusable handoff in `ledger.md` by connecting the physical observations, prior experiments and remaining checks.
 
 ## Scope
-- In: Physical joint IDs, signed offsets, travel limits, measurement method and bench verification in `ledger.md`, with a link from the bill of materials.
-- Out: Simulator changes, hardware control code and machine-specific logs.
+- In: A linked bench summary, evidence from the MacBook view and servo feedback, separately labelled historical estimates and future verification criteria.
+- Out: New motion, camera access, simulation runs, calibration changes, control scripts and raw recordings.
 
 ## Action items
-- [x] Compare the local `northstar` profile with the six servo readbacks and the manual sweep.
-- [x] Document encoder wrap, clearance at each endpoint and the limited wrist roll range.
-- [x] Append the six rows and verification evidence to `ledger.md` and update the work board.
-- [x] Link the calibration in `BoM/README.md` and identify outstanding physical measurements.
-- [x] Parse and compare the ledger rows with the JSON profile. Leave simulator tests unchanged because the repository change is documentation only.
-- [x] Review the staged diff, run `git diff --cached --check` and confirm the saved revision on `origin/main`.
+- [x] Review `README.md`, the ledger, the bill of materials and the scope of existing Canopy tests.
+- [ ] Check the saved calibration, recorded feedback, previous camera observations and archived trial counts.
+- [ ] Append the bench lessons and a link from the work board while preserving the original evidence.
+- [ ] Distinguish command limits, actual motion, stale targets, camera uncertainty and model assumptions.
+- [ ] Verify the arithmetic, source links, historical results and unchanged calibration table. Leave test files unchanged because only Markdown changes.
+- [ ] Review the staged diff, run `git diff --cached --check` and verify the push to `origin/main`.
 
 ## Open questions
 - None.
