@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 supervised movement | Codex (bae3, main) | Building the unloaded gripper and wrist roll path offline | Codex to verify stop, feedback, release and lesson handling before a bench handoff |
+| SO-101 supervised movement | Codex (bae3, main) | [Supervised adapter](docs/SO101-Supervised-Movement.md) verified offline | Codex to test projected box alignment in simulation and finish the bench handoff |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
 | README standards for agents | Codex (22a3, main) | [Project priority](AGENTS.md#before-each-task) checked against conflicting skill defaults | Agents to use [Where work belongs](README.md#where-work-belongs) when planning and reviewing changes |
 | Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
@@ -521,3 +521,9 @@ Added single, relative requests in the saved encoder frame and a deterministic S
 The new [supervised adapter](docs/SO101-Supervised-Movement.md) accepts one bounded Astra goal, rechecks the original six-servo state after operator confirmation, verifies settings before enabling the unloaded end joint and observes the joint again after requesting release. None of IDs 1–4 can be written. A stored gap over two counts on any ID blocks the trial. If communication fails, the target may remain powered. A host stop cannot replace mechanical support and an independent cutoff.
 
 All 67 hardware tests passed offline. A 144-case synthetic matrix varied joint, signed angle, action, delay and deadband. Injected missing and malformed acknowledgements exposed a bus model that rejected an attempted disable with unread input. The model now accepts that packet and keeps the stale data so the host reports release unconfirmed. The controller checks a 10 ms reply deadline across fragments and records excursion from interruption through release. Tests on a temporary file-only Git remote verified the stop, return, cancellation, failed-open and pending-publication paths. No hardware or camera access, real lessons or profile changes. Next owner Codex for regression and operator handoff.
+
+### 2026-12-22 · Codex · Astra pilot on the new packet path
+
+On `3255a53`, a separate Astra 6.3 pilot chose a simulated −1.4° gripper interruption and observed one count of post-interruption travel. To reach a −15-count goal, Astra allowed for a one-count shortfall and chose a −1.45° position with return. The independent second simulation measured 2047 → 2032 → 2046. Reproduced both outcomes in Joshua’s clean main checkout using the isolated pyserial 3.5 environment. These numbers are synthetic. No port was listed or opened.
+
+The full 102-test simulation suite passed. Practice and the safety rehearsal matched the prior reports byte for byte. Rebuilt and passed the coupled Canopy check with one carrier and three scouts. Codex is using the remaining offline work to check how a future visual observation could guide simulated wrist corrections. No camera or physical command path from pixels.
