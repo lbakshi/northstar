@@ -1,0 +1,26 @@
+{
+  "version": "northstar-so101-bench-v1",
+  "arm_id": "so101-bench-01",
+  "profile_date": "2026-12-21",
+  "counts_per_turn": 4096,
+  "original_homing_offset": 85,
+  "center_count": 2047,
+  "saved": {
+    "shoulder_pan":  {"id": 1, "drive_mode": 0, "homing_offset": 1671,  "range_min": 895,  "range_max": 3199},
+    "shoulder_lift": {"id": 2, "drive_mode": 0, "homing_offset": -1223, "range_min": 898,  "range_max": 3196},
+    "elbow_flex":    {"id": 3, "drive_mode": 0, "homing_offset": 1472,  "range_min": 973,  "range_max": 3121},
+    "wrist_flex":    {"id": 4, "drive_mode": 0, "homing_offset": -1755, "range_min": 898,  "range_max": 3197},
+    "wrist_roll":    {"id": 5, "drive_mode": 0, "homing_offset": -1491, "range_min": 167,  "range_max": 3927},
+    "gripper":       {"id": 6, "drive_mode": 0, "homing_offset": -1523, "range_min": 1356, "range_max": 2739}
+  },
+  "assumptions": {
+    "positive_count_direction": [1, 1, 1, 1, 1, 1],
+    "model_deg_at_center": [0, 0, -5, 0, 0, 47],
+    "bench_plane_z_m": 0
+  },
+  "recorded_rest_counts": [1778, 1971, 2609, 2735, 978, 2090],
+  "pre_stop_scenarios": [
+    {"label": "elbow", "joint": "elbow_flex", "pre_stop_counts": [1770, 1882, 2315, 2766, 1053, 2091], "trigger_count": 2310, "rest_count": 2733},
+    {"label": "shoulder", "joint": "shoulder_lift", "pre_stop_counts": [1784, 1821, 2390, 2729, 979, 2090], "trigger_count": 1834, "rest_count": 1971}
+  ]
+}

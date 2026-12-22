@@ -14,6 +14,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | SO-101 physical training records | Codex (d362, `codex/so101-training`) | [Automatic records](adapters/hardware/README.md#automatic-training-records) verified offline | Astra to check the publication receipt on the next approved stationary session |
 | SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Handoff](docs/SO101-Mac-Handoff.md) and [offline checks](#so-101-mac-verification) complete | Joshua and Lakshya can compare offline references now. Await a supported bench and operator approval for stationary reads |
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -392,6 +393,66 @@ Joshua requested the training branch on main. Verified all 37 hardware tests wit
 Combined training `f5f3981` with main `3aad3fa`. Preserved the direct-to-main instructions, work board entries and both planning histories. The [Mac handoff](docs/SO101-Mac-Handoff.md) explains how later automatic lessons continue to reach `codex/so101-training`. The practice and safety rehearsal branches remain separate.
 
 The combined tree passed 37 synthetic hardware tests, 30 simulation tests and the standalone Canopy check with the carrier and three scouts. No equipment was used. Next owner Astra to verify the publication receipt during the next approved stationary training session. The [physical restart checks](#so-101-next-checks) remain open.
+
+### 2026-12-22 · Codex · Offline twin claim
+
+The practice branch now tracks `codex/so101-practice`. Building a separate simulation package under `sim/so101/twin/` in eccb. The training worktree owns its coordinator, exercises and scoring on its own branch. Leave its `2f155ec` practice interface, upstream arm and tests unchanged. The archived and installed profiles match. Count limits are measured, while model alignment, friction, backlash and response to power loss require assumptions. No hardware or camera work.
+
+### 2026-12-22 · Codex · SO-101 encoder twin and wrist motion
+
+The offline audit matched all 15,516 archived count readings to the expected sweep margins of 34 ticks per end, or 57 for wrist roll. The assumed midpoint angles put the final resting tool site 4.45 mm below the simulated table. Keep absolute alignment provisional. The original sweep and generated reports stay local.
+
+MuJoCo 3.4.0, seed 101, 4,096 shared poses. The 95th percentile tool error was 0.40 mm from quantization and 13.14 mm with the assumed shoulder bias, noise and play combined. Full correction on a synthetic 2 s wrist change cut peak drift from 8.809 to 0.348 mm. Travel rose from 177.758° to 183.804° and peak model torque from 0.7554 to 0.8112 N·m. Half correction gave 4.430 mm drift at 179.754° travel. No path made contact. All 17 Python tests passed. Practice sources, model and practice tests match `2f155ec`. Next owner Codex to compare stops under uncertain starting conditions. No physical test or training run.
+
+### 2026-12-22 · Codex · SO-101 stops and motion timing
+
+The [offline twin guide](sim/so101/twin/README.md) records the assumptions, commands and results. Added a trapezoidal speed profile to reduce the effort cost seen in the first comparison. Half correction with that timing kept tool drift to 4.431 mm, reduced absolute simulated work 7.4% and reduced peak torque 4.4% relative to a direct smoothstep. Total travel rose 1.1%. These are results for one synthetic wrist motion.
+
+Ran 324 unloaded stop trials from two historical proxy poses. All 54 sustained holds passed. Both immediate and delayed torque loss led to 54/54 table contacts each. The 18 zero-speed cuts reproduced the earlier simulated contact interval within rounding at 0.428–0.722 s. An assumed catch engaging after 250 ms avoided table contact but exceeded 5° excursion in 53/54 cases. No catch exists in the bench profile. The trials cannot establish actual trigger speeds, exact drop dynamics or physical safety.
+
+All six CLI reports, 24 Python tests, nine practice motions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Training inputs still match `2f155ec`. No devices, camera, Unreal UI, training cases or aircraft were used. No parts or measurements changed. Next owner Codex for further simulated alignment checks. The separate [bench pause](#so-101-box-3) stands.
+
+### 2026-12-22 · Codex · Encoder height study claim
+
+Using new synthetic reaches in the offline twin on the practice branch. Keep targets and MuJoCo observations out of the count-only estimator. Vary shoulder and elbow reference angles together, score against simulated tool positions and record the 5 mm results by height. No access to the separate training run, cameras or physical arm.
+
+### 2026-12-22 · Codex · Encoder-only height results
+
+MuJoCo 3.4.0 completed 45 continuous approach and wrist motions at five heights from 100 to 400 mm. With aligned zeros and integer counts, worst at-height prediction error was 0.56 mm. Across 441 assumed shoulder lift and elbow midpoint pairs spanning ±1° each, 598,469 of 833,490 at-height predictions were within 5 mm (71.8%). The share dropped from 76.2% at 100 mm to 64.5% at 400 mm. Reducing the assumed range to ±0.5° gave 99.1% overall, or 96.9% with ±2 ticks of noise. These are repeated observations on a synthetic grid. The static model cannot infer the true zeros from an isolated encoder reading.
+
+[Methods and results](sim/so101/twin/README.md#5-predicting-gripper-position-at-five-heights) separate actual tool tracking from estimation. All 45 nominal wrist paths held the target within 5 mm. Offsets only affect the simulated readings. The full repeat reproduced every prediction statistic with seed 101. All 35 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The original motion report was byte-identical. Practice inputs remain at `2f155ec`. Generated reports stayed local. No training, hardware, camera or BoM changes. Next owner Codex to prioritize shoulder lift alignment at high reaches in simulation.
+
+### 2026-12-22 · Codex · Shoulder and elbow calibration claim
+
+Test simulated passive motion as a source of information about joint zeros. Keep the nominal model separate from hidden offset generation. Reject static ambiguity and reserve reference angles for scoring. No changes to saved calibration, device settings, practice inputs or other worktrees.
+
+### 2026-12-22 · Codex · SO-101 joint calibration results
+
+A single pan heading made base tilt hard to separate from shoulder zero. An early estimator also missed the ±0.25° joint tolerance in 43/100 cases when gripper mass was 5% above nominal. The [final experiment](sim/so101/twin/README.md#6-calibrating-shoulder-lift-and-elbow-flex) uses 42 simulated traces per trial across three headings. The fit uses only timed integer encoder readings and the assumed gravity and dynamics model. It estimates mass, drag and tilt along with the two corrections. Gravity-free stationary data at different hidden zeros were identical and the fit rejected them.
+
+Two new seeds, 20261222 and 20261223, gave 200 paired offset draws per condition. The full fit met ±0.25° on both joints in all 200 trials for each of five conditions. Worst shoulder and elbow errors across all conditions were 0.21933° and 0.24954°. In the heavier-gripper comparison, keeping mass fixed passed 116/200. With the full fit, held-out 95th-percentile position error was below 0.60 mm on nominal simulated reaches with rounded counts and no fresh sensor noise.
+
+All 46 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The original profile and motion reports were byte-identical. No physical offsets were measured or written. Training inputs, bench profile, hardware and cameras stayed untouched. Raw reports remain local. Next owner Codex for simulation-only robustness checks under backlash and timing error. Keep [physical bench work paused](#so-101-box-3).
+
+### 2026-12-22 · Codex · SO-101 calibration robustness claim
+
+In eccb on `codex/so101-practice`, compare the existing encoder fit on matched simulated arms with and without backlash, flex and sampling errors. Codex will publish joint errors and both-joint pass counts in the twin guide. The separate training worktree, saved profile, cameras and hardware stay outside this study.
+
+### 2026-12-22 · Codex · SO-101 calibration under backlash, flex and timing errors
+
+The [paired MuJoCo study](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) kept the encoder estimator frozen. The two 100-arm seeds reproduced the original varied-dynamics scores. Both zeros met ±0.25° in 200/200 baseline trials, 199/200 with 0.5° per N·m flex, 183/200 with 2–6 ms delay, 35/200 with ±0.5° backlash and 6/200 with all three. Worst combined errors were 0.7368° at the shoulder and 1.0799° at the elbow.
+
+The same motor readings can correspond to two link angles 1° apart. We added a separate moving-angle check at two new poses from both sides of the gap. With all three effects only 21/40,000 correlated samples passed on both links. These are assumed transmission and sampling properties. No actual backlash or stiffness was measured.
+
+All 57 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Profile and motion reports remained byte-identical. Training inputs, saved calibration, hardware and cameras stayed untouched. Reports remain local. Next owner Codex for a simulation-only test of inferring the engaged side of the gap from encoder history on fresh seeds. Keep [physical bench work paused](#so-101-box-3).
+
+### 2026-12-22 · Codex · SO-101 practice integration
+
+Codex in eccb is integrating the completed `codex/so101-practice` work into `main` by request. Both work board entries and the direct-push guidance are preserved. The completed [simulation plan](https://github.com/lbakshi/northstar/blob/466469f66bf839b09abe6ad8db9843ca51994f17/docs/Implementation-Plan.md) remains in the practice history. The shared plan retains the later Git workflow update. The conflict resolution changes documentation only. The next simulation task remains the encoder-history test above.
+
+The training work landed on `main` at `0d54ff8` during review of [PR #1](https://github.com/lbakshi/northstar/pull/1). The shared plan now records that integration. Keep its practice session, playbook, adapter, training records and Git workflow unchanged while adding the independent twin.
+
+All 81 simulation tests and nine headless practice motions passed on the combined tree. The profile report matched the original byte for byte. The twin code and tests match reviewed commit `9442a87`. The training and hardware files match `0d54ff8`. No equipment or separate training worktree was used.
 
 ### 2026-12-22 · Codex · Retire the SO-101 training branch
 

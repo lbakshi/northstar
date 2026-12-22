@@ -36,6 +36,8 @@ For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/
 
 For three isolated Astra sessions, follow [coordinated SO-101 practice](sim/so101/README.md#coordinated-astra-practice). The coordinator measures 30 practice cases and 20 held-out cases in simulation. See the [practice playbook](docs/SO101-Practice-Playbook.md) for measured corrections and stop rules.
 
+For **offline bench simulation**, use the [SO-101 digital twin](sim/so101/twin/README.md). Run `./sim/so101/run-twin profile` to inspect the saved encoder ranges and provisional alignment. The twin compares position error, wrist paths and power loss separately from Astra's practice session.
+
 Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball to attempt a pickup with the suspended arm. Click again to release a held object. Reset restores all five samples. This runs entirely in simulation.
 
 ## Run the current simulator
