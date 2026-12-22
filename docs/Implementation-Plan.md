@@ -8,11 +8,11 @@ Turn the SO-101 bench session into a reusable handoff in `ledger.md` by connecti
 
 ## Action items
 - [x] Review `README.md`, the ledger, the bill of materials and the scope of existing Canopy tests.
-- [ ] Check the saved calibration, recorded feedback, previous camera observations and archived trial counts.
-- [ ] Append the bench lessons and a link from the work board while preserving the original evidence.
-- [ ] Distinguish command limits, actual motion, stale targets, camera uncertainty and model assumptions.
-- [ ] Verify the arithmetic, source links, historical results and unchanged calibration table. Leave test files unchanged because only Markdown changes.
-- [ ] Review the staged diff, run `git diff --cached --check` and verify the push to `origin/main`.
+- [x] Check the saved calibration, recorded feedback, previous camera observations and archived trial counts.
+- [x] Append the [bench lessons](../ledger.md#so-101-bench-lessons) and a link from the work board while preserving the original evidence.
+- [x] Distinguish command limits, actual motion, stale targets, camera uncertainty and model assumptions.
+- [x] Verify the arithmetic, source links, historical results and unchanged calibration table. Leave test files unchanged because only Markdown changes.
+- [x] Review the staged diff, run `git diff --cached --check` and verify the push to `origin/main`.
 
 ## Open questions
 - None.

@@ -14,8 +14,8 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | Peer to verify framing after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
-| SO-101 box pickup | Codex (main) | Two uncontrolled drops on torque release. Box 3 remains on the mat. All six joints off | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
-| SO-101 bench lessons | Codex (main) | Checking the existing records for a practical handoff | Codex to link the findings and outstanding bench checks here |
+| SO-101 box pickup | Codex (main) | Paused after [two drops](#so-101-box-3). Box 3 stayed on the mat. Last read showed torque off with power connected | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
+| SO-101 bench lessons | Codex (main) | [Start here for the next session](#so-101-bench-lessons) | Review the [remaining checks](#so-101-next-checks) before any powered work |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
@@ -198,6 +198,76 @@ Positions are encoder counts. The speed columns give the command and signed feed
 At 18:43 PST, IDs 1–6 read 1778, 1971, 2609, 2735, 978 and 2090 counts. All reported torque off, no faults and unchanged calibration. The supply was still live at 12.7–12.8 V. In 300 further reads per ID over 4.84 s, positions stayed constant and speeds read zero. The camera session ended. No frames are in Git.
 
 **Do not resume the previous hold.** Shoulder and elbow targets in RAM were 1861 and 2339, well away from rest. Next owner is the bench operator with Codex to prevent a fall on loss of torque, verify a controlled stop on a restrained arm and check speed feedback against timed position changes. Recheck the pose and targets before any separately approved powered retry.
+
+<a id="so-101-bench-lessons"></a>
+
+### 2026-12-21 · Codex · SO-101 bench lessons
+
+**The arm held a pose under power but fell when torque was released.** The [six-joint calibration](#so-101-follower-calibration) survived a power cycle. The empty gripper moved out and back within one count of each target. The [box 3 approach](#so-101-box-3) ended before closure. Physical grip strength, slip, payload and lift remain untested. The session produced a calibration profile and observations. It did not train a controller or validate a pickup trajectory.
+
+#### Reading this arm
+
+- **Identify the hardware first.** The operator confirmed C018 labels, 12 V servos and a 12 V / 5 A supply. This [kit](BoM/README.md) already had unique IDs. Individual USB reads at 1 Mbit/s confirmed model 777 and firmware 3.10 on all six. The strongest movement in the manual trace ran 6 → 5 → 4 → 3 → 2 → 1 because the operator started at the gripper. No IDs needed changing.
+- **Unwrap before finding limits.** Every joint crossed encoder zero during the sweep. For example, 3826 → 246 on ID 6 was +516 counts across zero. For this original recording, the calibrated count is `(recorded + 85 − signed homing offset) mod 4096`. The new midpoint of 2047 describes observed travel. It does not establish the link angles relative to the table or the jaw opening in millimeters.
+- **Preserve the wrist margin.** The wrist looked centered by hand but ID 5 still read within about 1° of the observed endpoint. The operator repositioned it with cable slack before saving. The profile preserves about 5° at each end of wrist roll and about 3° elsewhere. The original register dump, original profile, manual sweep and saved profile are local under `local-archive/so101-bench-20261221/`.
+- **Keep inspection read-only.** We used addressed Feetech reads. In LeRobot v0.7.1 the [calibration command](https://github.com/huggingface/lerobot/blob/v0.7.1/src/lerobot/scripts/lerobot_calibrate.py#L100-L105) connects first. The [follower configuration](https://github.com/huggingface/lerobot/blob/v0.7.1/src/lerobot/robots/so_follower/so_follower.py#L104-L146) writes settings, and the [bus enables torque on exit](https://github.com/huggingface/lerobot/blob/v0.7.1/src/lerobot/motors/motors_bus.py#L632-L636). Check the installed version before treating any connection as passive.
+
+#### Holding, stopping and restarting
+
+With torque off, the operator lowered the elbow by hand to 3150, about 2.5° beyond the saved maximum of 3121. In a brief inward hold, ID 3 settled near 3114 for a target of 3100 and returned to about 3151 on release. The programmed limit did not physically restrain the joint.
+
+During the approach, reducing the speed setting from 70 to 42 and acceleration setting from 2 to 1 still led to a second stop. The trigger samples were elbow `0x80C8` and shoulder `0x00C8`. The **37.2° elbow and 12.0° shoulder changes** were measured from each trigger to rest. They are separate from the requested steps and cannot establish how long either speed reading lasted. All 1,800 later stationary samples reported zero speed.
+
+Temperature readings spiked on IDs 4 and 6. In a separate 500-sample check per joint with torque off, ID 6 still produced isolated readings of 46–47 °C. One immediate reread went from 47 to 34 °C. No servo reported a fault. Keep anomalous samples with timestamps and follow-up readings. Their cause remains unresolved.
+
+**Historical snapshot only.** At 18:43 PST the power supply was live and torque was off. The following RAM settings and encoder counts are useful for diagnosing a restart. Never replay them as a starting pose.
+
+| ID | Rest | RAM target | Target minus rest | Speed setting | Torque limit / 1000 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1778 | 1775 | −3 | 42 | 120 |
+| 2 | 1971 | 1861 | −110 | 42 | 230 |
+| 3 | 2609 | 2339 | −270 | 42 | 185 |
+| 4 | 2735 | 2737 | +2 | 42 | 130 |
+| 5 | 978 | 978 | 0 | 42 | 85 |
+| 6 | 2090 | 2091 | +1 | 70 | 50 |
+
+At 360° per 4096 counts, the shoulder and elbow targets differed from rest by **9.7° and 23.7°** respectively. Both gaps exceeded the 5° step bound. A fresh pose check matters even when calibration still matches and the fault flags are clear.
+
+#### What the MacBook camera could establish
+
+The FaceTime camera was the only physical view. Astra 6.3 checked stills between steps. Early views clipped the jaw tips or hid the table. A later view included both tips, the base and the closed, empty box marked 3. Hands entering the view interrupted work. The local hand detector checked only part of the frame and could miss an obstruction. Keep people, loose leads and the strand near the jaws clear of the full sweep.
+
+In the final 1280 × 720 monitoring frame, with pixels measured right and down from the upper left, the lid center was about (342, 504). The tips were near (385, 502) and (497, 574). **Both tips were to the right of the lid center.** One appeared to overlap a corner while the other was at mat level. A later 1920 × 1080 still confirmed the same arrangement. Overlap in one view could not prove contact or clearance. These coordinates apply only to that framing. The camera was closed and the temporary stills were deleted.
+
+#### Earlier model results and their limits
+
+These historical MuJoCo 3.4.0 experiments used the [upright SO-101 model](sim/skyarm/upstream/arm.xml). Grasp trials assumed a rigid 15 g carton. The physical trial never reached a grasp. No new experiments ran for this handoff.
+
+- **Gravity.** From two pre-stop poses at zero initial velocity, all 18 unpowered cases reached the table within 0.43–0.72 s across three elbow offsets and three joint friction settings. Ideal gravity compensation prevented contact in all 18 paired cases. Those timings and the compensation were model results only.
+- **Depth.** Fitting the arm landmarks and box corners 96 times with perturbed inputs suggested a carton about 53 × 38 × 59 mm, with its center about 228 mm horizontally from the pan axis. The middle 80% of fitted distances spanned 219–239 mm. These figures describe sensitivity to assumptions. The dimensions and distance were never measured on the bench.
+- **Placement.** In an initial 45 × 50 × 65 mm test case the centered carton stayed about 25 mm above its starting height. Only 10 of 45 placements passed across shifts up to 10 mm and rotations up to 10°. For the camera-derived estimate, 195 of 225 candidates had a feasible approach and 65 of 195 passed at the nominal position. Testing 19 candidates across 18 variations yielded 56 passes in 342 cases.
+
+The next comparison used the same 72 variations in each row. Image correction estimated a horizontal shift from the relative positions of four lid corners and both tips in noisy **synthetic projections**. To pass, the carton had to remain roughly upright with its center more than 15 mm above its initial height throughout the last 0.6 s. Checks every 40 ms required contact with both jaws and clearance from the table during that interval. A detected arm strike at any point or an initial overlap counted as a failure.
+
+| Simulated grasp | Hold and joint assumptions | Fixed aim | Image correction |
+| --- | --- | ---: | ---: |
+| Across 53 mm, 15° tilt | 1 s, nominal joints | 8/72 | 35/72 |
+| Across 38 mm, 5° tilt | 1 s, nominal joints | 10/72 | 32/72 |
+| Across 53 mm, 15° tilt | 3 s, varied joint offsets | 4/72 | 1/72 |
+| Across 38 mm, 5° tilt | 3 s, varied joint offsets | 17/72 | 17/72 |
+
+In the short trials, correction reduced the median horizontal aiming error from 12.8 mm to about 6 mm. The grasp advantage disappeared in the longer trials with joint errors. Both conditions changed together, so the results cannot isolate slip from pose error. A single well-aligned frame or momentary lift is weak evidence of a sustained grasp.
+
+<a id="so-101-next-checks"></a>
+
+#### Next physical session · proposed checks
+
+1. **Bench operator and Codex** — keep powered retries paused until mechanical support can catch the arm on torque loss. Verify a controlled stop under restraint with explicit operator approval. Retain the speed cutoff.
+2. **Codex** — compare fresh positions, goals, limits, torque flags and faults on all six IDs. Resolve stale goals before enabling torque. During a separately approved restrained test, pair timestamped position differences with raw speed, current, temperature and stop timing.
+3. **Camera operator and Codex** — check the camera against a known length on the mat and confirm joint directions and both tip positions at supported poses. Recheck after moving the screen, base or box. Record actual jaw spacing, carton dimensions and mass before relying on a grasp estimate.
+4. **For a separately approved grasp** — distinguish approach, closure, lift, sustained hold and release. Record whether both tips straddle opposite faces, whether the base of the carton clears the mat, how long it stays clear and whether it slips or tips. Keep failed attempts alongside successes.
+
+Handoff verification covered the six profile rows, 15,516 manual readings, stop and target differences, and saved experiment tallies. The calibration, empty-jaw test and stopped approach are recorded in `e6e63f6`, `66a3e9d` and `fd8f8b7` respectively.
 
 ## Pi camera handoff
 
