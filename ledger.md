@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Offline studies complete](sim/so101/twin/README.md) with provisional link angles | Codex to test sensitivity to alignment at more heights in simulation. Bench work remains paused |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Testing encoder-only estimates under hidden alignment shifts across matched reaching heights | Codex to report position errors separately from reach accuracy. Bench work remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -321,3 +321,7 @@ The [offline twin guide](sim/so101/twin/README.md) records the assumptions, comm
 Ran 324 unloaded stop trials from two historical proxy poses. All 54 sustained holds passed. Both immediate and delayed torque loss led to 54/54 table contacts each. The 18 zero-speed cuts reproduced the earlier simulated contact interval within rounding at 0.428–0.722 s. An assumed catch engaging after 250 ms avoided table contact but exceeded 5° excursion in 53/54 cases. No catch exists in the bench profile. The trials cannot establish actual trigger speeds, exact drop dynamics or physical safety.
 
 All six CLI reports, 24 Python tests, nine practice motions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Training inputs still match `2f155ec`. No devices, camera, Unreal UI, training cases or aircraft were used. No parts or measurements changed. Next owner Codex for further simulated alignment checks. The separate [bench pause](#so-101-box-3) stands.
+
+### 2026-12-22 · Codex · Encoder height study claim
+
+Using new synthetic reaches in the offline twin on the practice branch. Keep targets and MuJoCo observations out of the count-only estimator. Vary shoulder and elbow reference angles together, score against simulated tool positions and record the 5 mm results by height. No access to the separate training run, cameras or physical arm.
