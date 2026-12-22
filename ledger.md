@@ -10,7 +10,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | --- | --- | --- | --- |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
-| Cable wrap | Codex (main) | Forest trial complete | Cable slipped |
+| Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
 | Pi bench | Codex (main) | USB live verified | Calibrate after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
@@ -144,3 +144,7 @@ Self-geometry rejection verified on three vehicle views. Six collision trees and
 ### 2026-12-21 · Codex · Free decorations
 
 ArmOnly.command reuses stationary bench. P swaps to observation only. Verified USB Pi at 640x480 and 3.2 displayed fps, reconnect and automatic return. Ceiling visible, no extrinsic calibration or actuation. Crew can request off-page FPVs for four-scout exercise.
+
+### 2026-12-21 · Codex · Free decorations
+
+Four separate Whoosh pilots and one Astra in Mixed. Red loop slipped on climb. Yellow end carried into needles and released. Wrist, fourth scout and low flight view showed bulbs on ground and no confirmed sustained hang. No wrap claimed. Next try a slack loop across a fork.
