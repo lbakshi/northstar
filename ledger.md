@@ -13,7 +13,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
 | Pi bench | Codex (main) | USB live verified | Calibrate after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
-| SO-101 bench assembly | Codex (main) | Six servos responding with torque off | Check joint mapping and travel by hand with operator |
+| SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) verified after power cycle | Operator to approve first unloaded motion |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
@@ -154,3 +154,22 @@ Four separate Whoosh pilots and one Astra in Mixed. Red loop slipped on climb. Y
 Operator confirmed assembly, prior ID assignment and 12 V servos with the 12 V / 5 A supply. Used individual Feetech READ requests over USB at 1 Mbit/s. IDs 1–6 each identified as model 777, firmware 3.10. All 72 follow-up reads passed checksum and ID checks. At rest, telemetry showed 12.7–12.8 V, 29–33 °C, stable encoder counts, no faults and torque off. No independent voltage measurement.
 
 All six position limits span 0–4095 encoder counts. Mechanical travel remains unverified. Moving the gripper by hand changed ID 6 from 3826 to 246 (consistent with a 516-count change across zero). Other joints changed by at most 26 counts. No configuration writes or commanded motion. Next owner Codex with operator to check remaining joint mapping and calibration. Powered motion requires explicit operator approval.
+
+<a id="so-101-follower-calibration"></a>
+
+### 2026-12-21 · Codex · SO-101 follower calibration
+
+Use profile `northstar` for this [12 V C018 follower](BoM/README.md) only. The Mac copy is `~/.cache/huggingface/lerobot/calibration/robots/so_follower/northstar.json`. Each joint has `drive_mode = 0`. The signed homing offsets and both position limits below are in encoder counts (4096 per revolution). The last column shows the observed servo travel before adding clearance.
+
+| ID | Joint | Homing offset | Min | Max | Hand sweep |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | `shoulder_pan` | 1671 | 895 | 3199 | 208.5° |
+| 2 | `shoulder_lift` | -1223 | 898 | 3196 | 207.9° |
+| 3 | `elbow_flex` | 1472 | 973 | 3121 | 194.8° |
+| 4 | `wrist_flex` | -1755 | 898 | 3197 | 208.0° |
+| 5 | `wrist_roll` | -1491 | 167 | 3927 | 340.5° |
+| 6 | `gripper` | -1523 | 1356 | 2739 | 127.5° |
+
+The operator moved the joints from gripper to base with torque off. Recorded 2,586 samples per joint over 111 seconds without a read error. Unwrapped each trace across encoder zero, accounted for the previous +85 offset and centered the observed range at 2047. With operator approval, saved limits 34 counts (about 3°) inside each end, or 57 counts (about 5°) for wrist roll to allow cable clearance. Recheck travel after changes to horns, joints or cable routing.
+
+After the operator cycled motor power, all six IDs, offsets and limits matched the saved profile. All other bytes in registers 0–39 matched the backup. Each servo reported its configuration locked, torque off and no fault. The original registers and raw sweep remain local. Next owner Codex with operator approval for an unloaded gripper test. Powered movement and payload handling remain untested.
