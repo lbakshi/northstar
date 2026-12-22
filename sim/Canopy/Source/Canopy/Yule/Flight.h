@@ -288,7 +288,7 @@ struct Mission {
     void ornament(V foliageForce){
         auto& d=fleet[0];
         // Two pads sharing the jaw load. Friction is bounded by the pad material.
-        double frictionN=plant?2*.45*std::max(0.,42000*(rig.jawGap-.075*rig.angle[5])):10.;
+        double frictionN=plant?2*.45*std::max(0.,42000*(rig.jawGap-RigFrame::gap(rig.angle[5]))):10.;
         if(plant)lights.pinchN=std::min(1.1,frictionN);
         V toolSpeed=plant?rig.toolVelocity:d.velocity;
         rig.load={};

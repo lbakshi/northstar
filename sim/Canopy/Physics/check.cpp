@@ -1,4 +1,4 @@
-#include "../Source/Canopy/Yule/Flight.h"
+#include "../Source/Canopy/Yule/Optics.h"
 #include <cstdio>
 #include <cassert>
 using namespace Yule;
@@ -42,6 +42,16 @@ int main(){
         }
     };
     step(120);
+    auto wrist=View::at(scene,1);
+    V fixed=wrist.eye-rig.tool;
+    rig.command[4]=.65;
+    step(180);
+    auto turned=View::at(scene,1);
+    assert(std::abs((turned.eye-rig.tool).len()-fixed.len())<1e-5);
+    assert((turned.right-wrist.right).len()>.3);
+    assert((turned.ray(.5,.5,4./3)-turned.forward).len()<1e-6);
+    rig.command[4]=0;
+    step(180);
     auto target=scene.lights.p[88];
     scene.command(0,target+rig.position-rig.tool);
     step(900);
@@ -49,6 +59,7 @@ int main(){
     assert(scene.grip(0));
     step(60);
     assert(std::abs(rig.torqueNm[5])>.1);
+    assert(std::abs(RigFrame::gap(rig.angle[5])-.032)<.003);
     step(45,{{0,0,1}});
     printf("lift %.4f load %.4f\n",scene.lights.p[88].z,rig.load.len());
     assert(scene.lights.p[88].z>.04 && rig.load.len()>.001);

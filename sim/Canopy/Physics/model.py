@@ -56,6 +56,9 @@ for body in base.iter('body'):
     if body.get('name')=='gripper':
         ET.SubElement(body,'geom',type='capsule',fromto='0 0 0 -.0079 0 -.09',
                       size='.008',contype='2',conaffinity='1')
+# Upstream gripperframe lies on the fixed tooth (x=-7.9 mm).
+# Place the nominal pickup site halfway across a 32 mm bulb.
+base.find(".//site[@name='gripperframe']").set('pos','.0081 -.000218121 -.0981274')
 for motor in src.findall('actuator/position'):
     motor.attrib.pop('class',None)
     motor.attrib.update(kp='90',kv='2.731')

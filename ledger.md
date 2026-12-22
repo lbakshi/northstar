@@ -9,7 +9,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
-| Onboard visuals | Codex (main) | Meshes and camera transforms | Check jaw and vehicle visibility |
+| Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
@@ -126,3 +126,7 @@ Supersedes earlier assisted star and pinned light trials. Removed collar, latch,
 ### 2026-12-21 · Codex · Free decorations
 
 Verify onboard sight lines. Render articulated SO-101, Tarot X6 and estimated Whoosh geometry in Christmas mode.
+
+### 2026-12-21 · Codex · Free decorations
+
+Christmas now renders upstream SO-101 link meshes, the Canopy Tarot X6 reconstruction and estimated guarded Whoosh quads. Removed self hiding and matched wrist pose, delay and rays. Adjusted the fixed-tooth reference by 16 mm for the 32 mm bulb and included neutral jaw spacing. Live wrist and scout images confirmed lift. Unreal build, MuJoCo wrist and jaw check, yule, fir, sensor and tension passed. Pilot depth still ignores visible self geometry. Owner Codex to compare mounts with hardware when available.

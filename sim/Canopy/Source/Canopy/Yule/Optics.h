@@ -16,11 +16,23 @@ struct View {
         double pitch=down?-.865:d.pitch;
         V forward=d.forward()*std::cos(pitch)+up*std::sin(pitch);
         V eye=d.p;
-        if(down){
-            if(m.plant)eye=m.gripPoint()-d.forward()*.245+up*.25;
-            else eye+=d.forward()*-.245-up*.045;
+        V right=d.right();
+        if(down && m.plant){
+            // Estimated bracket above the fixed jaw. The gripper site is in link 5.
+            const auto& a=m.rig.link[5];
+            eye=m.rig.joint[5]+a.rotate({.014,.083,.027});
+            forward=(m.gripPoint()-eye-a.z*.034+a.x*.008).unit();
+            right=cross(a.y,forward).unit();
+        }else if(down){
+            eye+=d.forward()*-.245+up*(-.045);
+        }else if(!id && m.plant){
+            eye+=m.rig.deck.rotate({.106,0,.187});
+            forward=m.rig.deck.rotate({std::cos(pitch),0,std::sin(pitch)});
+            right=m.rig.deck.y;
+        }else if(id){
+            eye+=d.forward()*.017+up*.045;
         }
-        return {feed,id,eye,d.right(),forward,cross(forward,d.right()),pitch,d.yaw,down?SensorV1::hfov:1.55};
+        return {feed,id,eye,right,forward,cross(forward,right),pitch,d.yaw,down?SensorV1::hfov:1.55};
     }
     V ray(double u,double v,double aspect)const{
         double half=std::tan(fov*.5);

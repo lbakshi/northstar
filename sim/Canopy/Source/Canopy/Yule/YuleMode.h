@@ -27,13 +27,21 @@ private:
     void InitRig();
     void* Library=nullptr;
     int SelectedJoint=1;
-    TArray<UStaticMeshComponent*> Links;
+    struct MountedPart {
+        UStaticMeshComponent* mesh;
+        int owner;
+        FTransform local;
+        double spin;
+    };
+    TArray<MountedPart> VehicleParts;
+    int BuiltScouts=0;
+    void RenderVehicles();
     Yule::Mission M;
     Yule::Fir Pine;
     class ACameraActor* Camera=nullptr;
     TMap<FString,class UMaterialInstanceDynamic*> Paint;
     TArray<UStaticMesh*> Shapes;
-    TArray<UStaticMeshComponent*> Stars,Wires,Bulbs,Drones;
+    TArray<UStaticMeshComponent*> Stars,Wires,Bulbs;
     TArray<class UPointLightComponent*> Lamps;
     UStaticMeshComponent* Leader=nullptr;
     TArray<UInstancedStaticMeshComponent*> Needles,Wood;
@@ -55,6 +63,12 @@ private:
     TArray<TObjectPtr<class UTextureRenderTarget2D>> Images;
     UPROPERTY(Transient)
     TObjectPtr<class UTexture2D> Sensor;
+    struct WristSample {
+        Yule::View pose;
+        double time;
+        TArray<FColor> pixels;
+    };
+    TArray<WristSample> Pending;
     Yule::View LastView[14]{};
     double NextFrame[14]{},Stamp[14]{};
     int Frame[14]{};

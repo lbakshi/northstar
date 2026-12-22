@@ -29,6 +29,12 @@ struct Plant {
         return true;
     }
     void sample(RigFrame& f){
+        auto axes=[&](int body){
+            auto r=d->xmat+body*9;
+            return Axes{{r[0],r[3],r[6]},{r[1],r[4],r[7]},{r[2],r[5],r[8]}};
+        };
+        f.deck=axes(1);
+        for(int i=0;i<7;i++)f.link[i]=axes(i+2);
         f.position=read3(d->qpos);
         f.velocity=read3(d->qvel);
         f.yaw=atan2(d->xmat[12],d->xmat[9]);
@@ -64,14 +70,14 @@ struct Plant {
                               +(i%2?-1:1)*yaw/(6*.018);
                 d->ctrl[i]+=(std::clamp(target,0.,f.maxN)-d->ctrl[i])*(1-exp(-h/.035));
                 d->ctrl[6+i]=f.command[i];
-                if(i==5 && f.jawGap>0)d->ctrl[11]=f.jawGap/.075-.025;
+                if(i==5 && f.jawGap>0)d->ctrl[11]=(f.jawGap-RigFrame::neutralGap)/RigFrame::lever-.025;
             }
             double load[]={f.load.x,f.load.y,f.load.z};
             mju_zero(d->qfrc_applied,m->nv);
             mj_applyFT(m,d,load,nullptr,d->site_xpos+3*tool,m->site_bodyid[tool],d->qfrc_applied);
             // Compliant pad reaction at a 75 mm lever, for the selected material thickness.
             if(f.jawGap>0){
-                double compression=f.jawGap-.075*d->qpos[12];
+                double compression=f.jawGap-RigFrame::gap(d->qpos[12]);
                 if(compression>0)d->qfrc_applied[11]+=.075*std::max(0.,42000*compression-6*d->qvel[11]);
             }
             d->qfrc_applied[0]+=f.external.x;

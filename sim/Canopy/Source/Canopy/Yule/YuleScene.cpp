@@ -1,4 +1,5 @@
 #include "YuleMode.h"
+#include "Misc/FileHelper.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/DirectionalLight.h"
@@ -225,28 +226,125 @@ void AYuleMode::Render(){
         auto loc=UEPos(M.lights.p[4*i]);
         Bulbs[i]->SetWorldLocation(loc);Lamps[i]->SetWorldLocation(loc);
     }
-    while(Drones.Num()<int(M.fleet.size())){
-        bool main=Drones.IsEmpty();
-        Drones.Add(Part(2,main?TEXT("E69333"):TEXT("49D2CE"),{},
-            main?V{.23,.23,.117}:V{.134,.134,.073}));
-    }
-    for(int i=0;i<Drones.Num();i++){
-        bool appear=i<int(M.fleet.size());
-        Drones[i]->SetVisibility(appear);
-        if(appear)Drones[i]->SetWorldLocation(UEPos(M.fleet[i].p));
-    }
-    if(M.plant){
-        auto& r=M.rig;
-        if(Links.IsEmpty()){
-            for(int i=0;i<13;i++)Links.Add(Part(1,i<6?TEXT("303C49"):TEXT("EB9D32"),{},{}));
-            for(int i=0;i<6;i++)Links.Add(Part(1,TEXT("23313C"),{},{.105,.105,.053}));
-        }
-        for(int i=0;i<6;i++){
-            Links[i]->SetWorldTransform(StickPose(r.position,r.hub[i],.012));
-            Links[13+i]->SetWorldLocation(UEPos(r.hub[i]));
-            Links[6+i]->SetWorldTransform(StickPose(r.joint[i],i==5?r.tool:r.joint[i+1],.018));
-        }
-        Links[12]->SetWorldTransform(StickPose(r.joint[6],r.tool+M.fleet[0].right()*(.01+.06*r.angle[5]),.007));
-    }
+    RenderVehicles();
     RefreshFeeds();
+}
+
+namespace {
+// Canopy .geo positions are already in centimetres. Vehicle parts have no UVs.
+UStaticMesh* VehicleMesh(const FString& path,UMaterialInterface* material){
+    TArray<uint8> bytes;
+    if(!FFileHelper::LoadFileToArray(bytes,*path) || bytes.Num()<8)
+        UE_LOG(LogTemp,Fatal,TEXT("Missing vehicle geometry %s. Launch Christmas.command."),*path);
+    const auto* header=reinterpret_cast<const int32*>(bytes.GetData());
+    const int32 vertices=header[0],faces=header[1];
+    check(vertices>0 && faces>0 && bytes.Num()==8+32LL*vertices+12LL*faces);
+    const float* rows=reinterpret_cast<const float*>(header+2);
+    const int32* index=reinterpret_cast<const int32*>(rows+vertices*8);
+    FMeshDescription mesh;
+    FStaticMeshAttributes(mesh).Register();
+    FMeshDescriptionBuilder builder;
+    builder.SetMeshDescription(&mesh);
+    builder.SetNumUVLayers(1);
+    builder.SuspendMeshDescriptionIndexing();
+    auto group=builder.AppendPolygonGroup(TEXT("Body"));
+    TArray<FVertexID> ids;
+    for(int i=0;i<vertices;i++){
+        auto v=rows+8*i;
+        ids.Add(builder.AppendVertex({v[0],v[1],v[2]}));
+    }
+    for(int i=0;i<faces;i++){
+        FVertexInstanceID tri[3];
+        for(int j=0;j<3;j++){
+            int k=*index++;
+            auto n=rows+8*k+3;
+            FVector normal=FVector(n[0],n[1],n[2]).GetSafeNormal(),t,b;
+            normal.FindBestAxisVectors(t,b);
+            tri[j]=builder.AppendInstance(ids[k]);
+            builder.SetInstanceTangentSpace(tri[j],normal,t,1.f);
+            builder.SetInstanceUV(tri[j],FVector2D::ZeroVector,0);
+        }
+        builder.AppendTriangle(tri[0],tri[1],tri[2],group);
+    }
+    builder.ResumeMeshDescriptionIndexing();
+    auto* result=NewObject<UStaticMesh>();
+    result->GetStaticMaterials().Add(FStaticMaterial(material,TEXT("Body")));
+    UStaticMesh::FBuildMeshDescriptionsParams options;
+    options.bFastBuild=true;
+    options.bCommitMeshDescription=false;
+    options.bBuildSimpleCollision=false;
+    result->BuildFromMeshDescriptions({&mesh},options);
+    return result;
+}
+}
+void AYuleMode::RenderVehicles(){
+    using namespace Yule;
+    // Negative owners index arm links. Zero is the Tarot deck. Positive IDs are scouts.
+    auto add=[&](int owner,int shape,const TCHAR* color,V pos,V size,double angle=0.,double spin=0.){
+        auto* mesh=Part(shape,color,{},{1,1,1});
+        FTransform local(FQuat(FVector::UpVector,angle),UEPos(pos),UEPos(size)*.01);
+        VehicleParts.Add(MountedPart{mesh,owner,local,spin});
+        return mesh;
+    };
+    if(VehicleParts.IsEmpty()){
+        auto load=[&](int owner,FString path,const TCHAR* color){
+            auto* mesh=add(owner,0,color,{},{1,1,1});
+            mesh->SetStaticMesh(VehicleMesh(path+TEXT(".geo"),Tint(color)));
+        };
+        const TCHAR* names[]={TEXT("Carbon"),TEXT("Alloy"),TEXT("Black"),TEXT("Red"),TEXT("White")};
+        const TCHAR* colors[]={TEXT("30373B"),TEXT("A2A6AB"),TEXT("181D22"),TEXT("D94320"),TEXT("DBDDD8")};
+        for(int i=0;i<5;i++)load(0,FPaths::ProjectDir()/TEXT("Data")/names[i],colors[i]);
+        for(int i=0;i<6;i++)
+            add(0,0,TEXT("353B40"),heading(i*pi/3)*.48+up*.06,{.4572,.024,.004},i*pi/3,(i%2?-1:1)*310.);
+        add(0,1,TEXT("313B42"),{.081,0,.093},{.015,.015,.146});
+        add(0,0,TEXT("222932"),{.081,0,.187},{.037,.052,.035});
+        if(M.plant){
+            for(int i=0;i<7;i++){
+                FString path=FPaths::ProjectSavedDir()/TEXT("SO101")/FString::Printf(TEXT("Link%d"),i);
+                load(-1-i,path+TEXT("Shell"),TEXT("E6E5DA"));
+                if(i<6)load(-1-i,path+TEXT("Motor"),TEXT("24292F"));
+            }
+            add(0,0,TEXT("5F6266"),{0,0,-.035},{.11,.09,.02});
+            add(-6,0,TEXT("265F46"),{.014,.083,.038},{.025,.024,.003});
+            add(-6,1,TEXT("22272B"),{.014,.083,.033},{.013,.013,.008});
+            add(-6,0,TEXT("343E45"),{.014,.05,.042},{.016,.081,.006});
+            add(-6,0,TEXT("343E45"),{.014,.015,.019},{.016,.006,.045});
+        }
+    }
+    while(BuiltScouts+1<int(M.fleet.size())){
+        int id=++BuiltScouts;
+        add(id,0,TEXT("232E36"),{},{.056,.033,.026});
+        add(id,2,TEXT("17B7BC"),{0,0,.012},{.05,.031,.021});
+        add(id,0,TEXT("191E24"),{.005,0,.031},{.021,.02,.027});
+        for(int i=0;i<4;i++){
+            double a=(i+.5)*pi/2;
+            V center=heading(a)*.049;
+            add(id,0,TEXT("32434D"),center*.5,{.049,.009,.007},a);
+            add(id,1,TEXT("2E3135"),center,{.014,.014,.022});
+            add(id,0,TEXT("697780"),center+up*.012,{.052,.006,.002},a,(i%2?-1:1)*580.);
+            for(int j=0;j<16;j++){
+                double b=j*pi/8;
+                add(id,0,j<4?TEXT("4BCAD2"):TEXT("24505A"),center+heading(b)*.029+up*.009,
+                    {.002,.012,.010},b);
+            }
+        }
+    }
+    for(auto& part:VehicleParts){
+        int id=part.owner;
+        bool visible=id<int(M.fleet.size());
+        part.mesh->SetVisibility(visible);
+        if(!visible)continue;
+        FTransform frame;
+        if(id>0){
+            auto& d=M.fleet[id];
+            frame=FTransform(FQuat(FVector::UpVector,d.yaw),UEPos(d.p));
+        }else{
+            auto& a=id?M.rig.link[-id-1]:M.rig.deck;
+            frame=FTransform(FRotationMatrix::MakeFromXY(UEPos(a.x),UEPos(a.y)).ToQuat(),
+                UEPos(id?M.rig.joint[-id-1]:M.fleet[0].p));
+        }
+        auto local=part.local;
+        if(part.spin)local.SetRotation(FQuat(FVector::UpVector,M.time*part.spin)*local.GetRotation());
+        part.mesh->SetWorldTransform(local*frame);
+    }
 }

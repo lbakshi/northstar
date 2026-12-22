@@ -32,7 +32,15 @@ Aim at a bulb, check the downward feed, grip with F and lift with Space. F relea
 
 ## Pi profile
 
-Tools/measure_ov5647.py samples on the Pi. The simulated 640×480 Arducam repeats 240 measured delivery intervals, skips missed deadlines and uses an estimated five-tap blur on each axis before adding noise and approximates translation delay and brightness-dependent YUV noise. Actual FPS depends on rendering. This one scene supplies no calibration for focus, lens geometry, changing illumination, rolling shutter, encoding or network latency.
+Tools/measure_ov5647.py samples on the Pi. The simulated 640×480 Arducam repeats 240 measured delivery intervals, skips missed deadlines and uses an estimated five-tap blur on each axis before adding noise and applies the estimated sensor delay to buffered wrist images and their pointing rays and brightness-dependent YUV noise. Actual FPS depends on rendering. This one scene supplies no calibration for focus, lens geometry, changing illumination, rolling shutter, encoding or network latency.
+
+## What appears in each camera
+
+* Flight uses a virtual mast on the deck and follows deck attitude. The visible forward boom, motor and blade are parts of the vehicle. The five frame meshes come from Canopy’s dimension-based Tarot X6 reconstruction in Tools/assets.py. The blade shapes, spin rates and camera hardware are illustrative.
+* The wrist view uses a bracket estimate relative to the gripper body. Both fingertips, the servo and nearby objects can occlude the target. Physics/visuals.py caches body-local shells and motors from the upstream SO-101 visual STLs in Saved/SO101. The full base, pan joint and moving jaw follow MuJoCo body poses. The nominal pickup point targets the center of a 32 mm bulb measured from the fixed tooth. The grip still approximates pad contact.
+* Whoosh uses an estimated four-rotor guarded scout. Its forward guards enter the FPV view. The actual scout and lens mounting dimensions remain unverified.
+
+All feeds render their own vehicle. Point commands still use simplified scene depth and can target through a visible vehicle part, so choose a clear pixel. Visual meshes do not add rigid body contacts.
 
 ## Task physics v1
 
@@ -40,7 +48,7 @@ The Christmas launcher selects the X6 model. MuJoCo advances the floating deck, 
 
 The 120 Hz task loop exchanges tool velocity and world-frame force with MuJoCo. Force is applied at the gripper site on the next tick. F selects a candidate within 58 mm. A compliant jaw model estimates normal force from thickness and joint angle. Friction limits transport and excessive slip breaks contact. This approximates grasping without individual finger contact patches. The 74 g pressed star has free rotation, approximate inertia and sampled contacts. There is no socket or retention logic.
 
-The 5.207 m strand uses 128 particles, 12 g/m wire, 32 bulbs of 3 g each, 120 N axial rigidity and 1.1 N maximum grip friction. Four substeps per tick solve unilateral XPBD stretch with 24 iterations each. Each link reports tensile force from the constraint multiplier divided by squared substep time. Slack carries zero axial load. The cord exchanges contact with flexible wood and can slide across it. Needle deflection and rotor wash are approximations. Discrete contact can miss fast crossings. Cable twist, prop strikes, calibrated electrical current, thermal limits and detailed jaw geometry are outside this model. All material and motor numbers are estimates. The stabilized tool camera follows tool translation. Image points use simulated range.
+The 5.207 m strand uses 128 particles, 12 g/m wire, 32 bulbs of 3 g each, 120 N axial rigidity and 1.1 N maximum grip friction. Four substeps per tick solve unilateral XPBD stretch with 24 iterations each. Each link reports tensile force from the constraint multiplier divided by squared substep time. Slack carries zero axial load. The cord exchanges contact with flexible wood and can slide across it. Needle deflection and rotor wash are approximations. Discrete contact can miss fast crossings. Cable twist, prop strikes, calibrated electrical current, thermal limits and detailed jaw geometry are outside this model. All material and motor numbers are estimates. The wrist camera rotates and translates with the fixed jaw. Image points use simulated range.
 
 ## Checks
 

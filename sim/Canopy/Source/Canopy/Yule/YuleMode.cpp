@@ -105,6 +105,7 @@ void AYuleMode::Log(const TCHAR* event,int id){
 void AYuleMode::Reset(){
     SessionStart=FDateTime::UtcNow();
     PollAt=0;
+    Pending.Reset();
     if(M.plant)M.solve(M.plant,nullptr,nullptr);
     M=Yule::Mission{};
     InitRig();
