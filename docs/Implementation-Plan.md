@@ -1,20 +1,20 @@
 # Plan
 
-Give Astra repeatable, camera-free SO-101 articulation practice using the upright MuJoCo model and measured simulation feedback.
+Run the SO-101 curriculum with three independent Astra 6.3 sessions, measured feedback and a reviewed playbook for a held-out simulation assessment.
 
 ## Scope
-- In: An isolated local runtime, a headless command loop for six joints, pose exercises, tests and operator guidance.
-- Out: Physical device access, servo calibration, camera inputs, gripping objects, flight changes and model training.
+- In: Practice revision `2f155ec`, the supplied v1 challenges, simulation scoring, two practice rounds, a reserved round, local evidence and reusable lessons.
+- Out: Model weight updates, physical actuation, cameras, calibration, USB, flight changes and edits to the other worktree.
 
 ## Action items
-- [x] Review the shared ledger, README, existing Canopy checks and the upright model in `sim/skyarm/upstream/arm.xml`.
-- [x] Claim the work in `ledger.md` and provision MuJoCo 3.4.0 under ignored `sim/so101/Saved/`.
-- [x] Add a simulation-only practice session with named joint targets, relative steps, synchronized movement, observation and reset.
-- [x] Report measured angles, tracking error, tool pose, simulation time and model identity. Reject invalid commands before changing state.
-- [x] Exercise individual joints and coordinated poses, including a return to the starting pose. Provide a repeatable demonstration and a local playback of a verified run.
-- [x] Test the session, limits, invalid input recovery and demo with `python -m unittest discover -s tests/simulation` in the isolated environment. Run the standalone Canopy checks including the X6 and three scouts.
-- [x] Document setup, the command format, units, model limits and example results in `sim/so101/README.md`, the root README and the ledger.
-- [x] Check the staged diff and confirm the saved revision and working tree.
+- [x] Check the shared ledger, practice guide, model, tests, upstream revisions and matching handoff files.
+- [ ] Claim the training branch in `ledger.md`, prepare the local Python environment and verify the nine-motion baseline.
+- [ ] Validate the manifest, observe all physics steps, isolate three simulations and score constrained motion, injected faults and recovery.
+- [ ] Add narrow worker channels, phase gates, frozen prompts and playbooks, run metadata, interruption recovery and per-phase reporting.
+- [ ] Test malformed requests, identity, timing, transient contact, budgets, boundaries, process isolation, freezes and unique results. Run targeted tests, full simulation unittest discovery and the Canopy carrier and three-scout regression.
+- [ ] Document operation in the practice guide and README. Pin the tested runner and identify three fresh Astra sessions before issuing cases.
+- [ ] Review evidence after each practice phase, cross-check lessons, freeze v2 and assess reserved cases. Preserve failures and explicit blockers without substitution.
+- [ ] Reconcile all 50 IDs, trace coverage and session overlap. Publish `docs/SO101-Practice-Playbook.md`, update the ledger and verify the pushed branch.
 
 ## Open questions
 - None.
