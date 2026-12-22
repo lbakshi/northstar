@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Testing shoulder and elbow zero recovery from simulated encoder traces | Codex to report joint ±0.25° success, model sensitivity and limits. Physical setup remains paused |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Simulated encoder calibration complete](sim/so101/twin/README.md#6-calibrating-shoulder-lift-and-elbow-flex) | Codex to stress-test the frozen fit with play and timing errors. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -335,3 +335,11 @@ MuJoCo 3.4.0 completed 45 continuous approach and wrist motions at five heights 
 ### 2026-12-22 · Codex · Shoulder and elbow calibration claim
 
 Test simulated passive motion as a source of information about joint zeros. Keep the nominal model separate from hidden offset generation. Reject static ambiguity and reserve reference angles for scoring. No changes to saved calibration, device settings, practice inputs or other worktrees.
+
+### 2026-12-22 · Codex · SO-101 joint calibration results
+
+A single pan heading made base tilt hard to separate from shoulder zero. An early estimator also missed the ±0.25° joint tolerance in 43/100 cases when gripper mass was 5% above nominal. The [final experiment](sim/so101/twin/README.md#6-calibrating-shoulder-lift-and-elbow-flex) uses 42 simulated traces per trial across three headings. The fit uses only timed integer encoder readings and the assumed gravity and dynamics model. It estimates mass, drag and tilt along with the two corrections. Gravity-free stationary data at different hidden zeros were identical and the fit rejected them.
+
+Two new seeds, 20261222 and 20261223, gave 200 paired offset draws per condition. The full fit met ±0.25° on both joints in all 200 trials for each of five conditions. Worst shoulder and elbow errors across all conditions were 0.21933° and 0.24954°. In the heavier-gripper comparison, keeping mass fixed passed 116/200. With the full fit, held-out 95th-percentile position error was below 0.60 mm on nominal simulated reaches with rounded counts and no fresh sensor noise.
+
+All 46 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The original profile and motion reports were byte-identical. No physical offsets were measured or written. Training inputs, bench profile, hardware and cameras stayed untouched. Raw reports remain local. Next owner Codex for simulation-only robustness checks under backlash and timing error. Keep [physical bench work paused](#so-101-box-3).

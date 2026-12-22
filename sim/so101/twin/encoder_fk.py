@@ -23,9 +23,14 @@ class EncoderFK:
     Construction copies static geometry and limits. Prediction uses NumPy only.
     """
 
-    def __init__(self, model):
+    def __init__(self, model, zero_offsets_deg=(0.0, 0.0)):
         if (model.nq, model.nv, model.nu) != (6, 6, 6):
             raise ValueError("Expected the six-hinge SO-101 model")
+        corrections = np.asarray(zero_offsets_deg, dtype=float)
+        if corrections.shape != (2,) or not np.isfinite(corrections).all():
+            raise ValueError("Expected two finite shoulder and elbow zero offsets")
+        self._zero_deg = ZERO_DEG.copy()
+        self._zero_deg[1:3] += corrections
         self._body = []
         parent = model.body("base").id
         if model.body_parentid[parent] != 0 or model.body_jntnum[parent] != 0:
@@ -63,7 +68,7 @@ class EncoderFK:
                 or np.any(values < COUNT_LIMITS[:, 0])
                 or np.any(values > COUNT_LIMITS[:, 1])):
             raise ValueError("Encoder counts exceed saved limits")
-        angles = np.radians(ZERO_DEG) + DIRECTION * (values.astype(np.int64) - CENTER) * (2 * np.pi / TICKS)
+        angles = np.radians(self._zero_deg) + DIRECTION * (values.astype(np.int64) - CENTER) * (2 * np.pi / TICKS)
         if np.any(angles < self._lower - 1e-12) or np.any(angles > self._upper + 1e-12):
             raise ValueError("Encoder counts exceed model or actuator limits")
 

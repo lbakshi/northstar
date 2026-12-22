@@ -15,6 +15,7 @@ From the Northstar root, run `./sim/so101/practice setup` once if this checkout 
 ./sim/so101/run-twin motion
 ./sim/so101/run-twin stops
 ./sim/so101/run-twin heights --seed 101
+./sim/so101/run-twin calibration --trials 100 --seed 20261222
 ```
 
 For the optional local audit, substitute the path to the December 21 archive. The command reads only `northstar.json`, `original-calibration.json` and `manual-travel.csv`. It checks both profiles, timestamp order, integer counts, continuity and both end margins. It never writes to the archive.
@@ -125,3 +126,43 @@ For comparison, widening just the elbow to ±5° with shoulder lift at ±1° lef
 - Start at joint angles (0°, 0°, 0°, 0°, 0°, 22°). Approach for 2 s, settle for 0.3 s, then perform the half-corrected wrist motion from section 3 and settle again. Check contacts and joint ranges every 2 ms. The 45 nominal paths all stayed within 5 mm of the target during wrist motion. Peak drift was 4.73 mm. This is target tracking, scored separately from position estimation.
 - For each hidden offset pair, keep the true zeros fixed and convert the same actual joint trajectories to integer counts. This isolates sensing error. It leaves control, gravity and geometry unchanged and excludes backlash and flex. Results cannot establish physical accuracy or closed-loop performance with misaligned actuators.
 - Sample every 50 ms during each move and once after each settle. `approach` contains the first 40 samples. `at_height` includes arrival, 40 wrist samples and the final settled point. `settled` is the two-endpoint subset. Each two-joint grid yields 45 × 42 × 441 = 833,490 at-height estimates from 45 motions. Repeated samples are correlated.
+
+## 6. Calibrating shoulder lift and elbow flex
+
+**The only sensor input is a timed history of integer encoder readings.** Gravity provides an angle reference through the assumed dynamics. In a control run without gravity, two sets of joint zeros 2° apart produced identical stationary histories. The estimator rejected them. Counts by themselves cannot resolve absolute alignment in that case.
+
+This is a simulation experiment. The [earlier drops](../../../ledger.md#so-101-box-3) make the passive motions unsuitable for replay on the physical arm. The saved profile and physical settings stay unchanged.
+
+### How the test works
+
+1. The [simulator](calibration.py) draws continuous hidden changes to the shoulder and elbow angles at count 2047. These are independent and uniform within ±1° unless specified. Each arm starts from the same set of encoder values with a random fraction of a tick hidden inside each reading. The absolute angles change with the hidden zeros.
+2. Each trial uses 14 configurations at three pan headings, 0° and ±90°. Each trace provides 41 stationary readings followed by 50 readings at 10 ms intervals during simulated unpowered motion from rest. The 2 ms physics loop rejects contact and joint-limit crossings. There is no known absolute starting angle, mechanical stop or camera reference.
+3. The [estimator](gravity_fit.py) reconstructs the starting encoder counts and simulates a separate nominal arm. It compares measured shoulder and elbow displacement curves with finite differences of the model. The least-squares fit halves the weight of the mean displacement to reduce sensitivity to the unknown fraction of the starting tick. Multiple pan angles help distinguish an error in the base orientation from a shoulder zero error.
+4. The full fit estimates two zero corrections, two damping changes, two friction changes, two gravity tilt components and one gripper mass scale. The JSON also compares keeping all dynamics fixed and fitting dynamics with gripper mass fixed. No simulated truth, commanded angles, forces or tool poses enter the fit.
+5. Each trial passes only when **both** errors are at most 0.25° before rounding. The [independent reach check](calibration_check.py) freezes the two corrections and applies them to new counts without writing a calibration file.
+
+### Evaluation conditions
+
+The two evaluation runs use 100 new simulated arms each, with seeds `20261222` and `20261223`. To reproduce the second, substitute that seed in the command above. The estimator was fixed before either run. Each row reuses the underlying random draws, so comparisons are paired. The rows are separate conditions on the same 200 draws.
+
+- Sensor noise adds independent uniform integers from −2 through +2 ticks to every static and moving reading. The estimator assumes this bound when establishing the resting count.
+- The dynamics test varies damping by up to ±5% and friction loss by up to ±10% independently for each joint under study. Gravity tilts by 0.5° in a random direction. The heavier gripper test also increases the fixed gripper body's mass and inertia together by 5% without moving its center of mass.
+- The wider elbow test uses ±5° at the elbow and ±1° at shoulder lift. It includes sensor noise with the original dynamics.
+
+### Results
+
+**Both joint corrections were within ±0.25° in 200/200 trials per condition with the full fit.** The middle columns count trials passing on both joints. Both fits allow damping, friction and gravity direction to vary. Only the full fit estimates gripper mass. The last two columns show the largest absolute errors with the full fit.
+
+| Condition | Fixed mass | Full fit | Shoulder | Elbow |
+| --- | ---: | ---: | ---: | ---: |
+| Count rounding only | 200/200 | 200/200 | 0.0810° | 0.1233° |
+| Added encoder noise | 200/200 | 200/200 | 0.1581° | 0.1896° |
+| Noise, damping, friction and tilt | 199/200 | 200/200 | 0.2193° | 0.2447° |
+| Same changes plus 5% heavier gripper | 116/200 | 200/200 | 0.1956° | 0.2495° |
+| Noise and wider elbow offset, nominal dynamics | 200/200 | 200/200 | 0.1629° | 0.1848° |
+
+The worst elbow error was 0.24954° before rounding to four decimal places. The margin was small. Holding all dynamics fixed passed only 25/200 trials in the heavier-gripper condition. Without any correction, 14/200 of the original ±1° offset pairs met the threshold.
+
+For the heavier-gripper condition, we checked the fitted zeros at three new targets 130, 260 and 390 mm high. At each target, 82 counts per joint covered approach, rotation and settling. The validation uses the nominal reach dynamics and integer rounding without further sensor noise to isolate residual alignment error. Across the two runs, 95th-percentile 3D position error fell from 7.28 and 8.29 mm to 0.58 and 0.59 mm respectively. The largest corrected error was 1.11 mm. Physical reach control remains untested.
+
+**Limits.** This demonstrates recovery with a known model family, gravity, a fixed base, known sampling times and starts from rest. The simulated arm and estimator share link geometry and the other four joint zeros. The test excludes backlash, flex, moving mounts, unknown centers of mass and timing errors. The fit does not identify the actual physical arm's offsets. A useful next simulation test is to introduce play and timing errors while keeping this same estimator frozen.
