@@ -14,6 +14,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | Peer to verify framing after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Separate operator approval before testing other joints under power |
+| SO-101 box pickup | Codex (main) | Checking webcam framing and grasp alignment with torque off | Operator to confirm clearance and approve any powered attempt |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
