@@ -1,20 +1,20 @@
 # Plan
 
-Measure encoder-only SO-101 gripper prediction error across matched reaching heights in an isolated MuJoCo experiment with hidden shoulder and elbow alignment shifts.
+Test whether timed encoder traces from the simulated SO-101 can recover hidden shoulder lift and elbow zero offsets to within ±0.25° on both joints.
 
 ## Scope
-- In: Synthetic upright reaches, a count-only position estimator, paired alignment and sensor comparisons, independent scoring, tests and results on `codex/so101-practice`.
-- Out: The other worktree, its training data, challenges and scoring, hardware, cameras, physical calibration, changes to the practice interface, upstream model or aircraft.
+- In: An offline MuJoCo calibration experiment on `codex/so101-practice`, a count-only estimator with explicit model assumptions, independent scoring and repeatable results.
+- Out: The separate training worktree, challenges and scoring, hardware, cameras, real calibration writes and changes to the practice simulator or upstream model.
 
 ## Action items
-- [x] Review the README, ledger, offline twin guide, encoder profile, trajectory solver and simulation tests.
-- [x] Claim the height study on the practice branch and keep the training baseline isolated.
-- [x] Predict tool XYZ from six integer counts and static geometry with no access to target or simulator state.
-- [x] Generate matched low to high reaches with MuJoCo dynamics and compare aligned, misaligned and noisy encoder feedback.
-- [x] Measure 3D and vertical error, 5 mm success and target tracking separately. Check invalid counts, contact, limits and matched case coverage.
-- [x] Test reproducibility and estimator independence. Run the study, Python simulation suite, Canopy checks and coupled X6 check with three scouts.
-- [x] Update `sim/so101/twin/README.md` and `ledger.md` with results, assumptions and remaining limitations.
-- [x] Review the staged changes, verify unchanged training inputs, push and confirm the upstream revision.
+- [x] Inspect the README, ledger, saved profile, dynamics, height study and regression tests.
+- [ ] Claim the isolated calibration study and preserve the training baseline.
+- [ ] Generate contact-free simulated traces from encoder-relative starts with hidden absolute offsets. Retain only integer readings for inference.
+- [ ] Fit the two offsets from gravity-driven motion and reject uninformative traces. Demonstrate the ambiguity without a gravity reference.
+- [ ] Score both joints jointly on unseen offsets and compare quantization, noise and model mismatch. Check corrected gripper predictions at independent heights.
+- [ ] Test separation of observations and truth, reproducibility, input bounds and failure modes. Run the Python simulation suite and the standalone and coupled Canopy checks with three scouts.
+- [ ] Document commands, assumptions, results and the limits of encoder-only calibration in the twin guide and ledger.
+- [ ] Review the scoped diff, verify training inputs and saved calibration are unchanged, push and confirm the upstream revision.
 
 ## Open questions
 - None.
