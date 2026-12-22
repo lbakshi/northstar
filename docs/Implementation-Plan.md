@@ -12,10 +12,10 @@ Build an offline upright SO-101 twin from the saved encoder profile and use it t
 - [x] Add a separate twin with calibrated count conversion, observed limits, model limits, tool position and a read-only audit of the original manual sweep.
 - [x] Run thousands of seeded comparisons isolating encoder quantization, zero error, noise, reversal play and gravity. Separate measured facts from assumed perturbations.
 - [x] Compare direct and optimized simulated wrist paths for drift, joint travel, torque, time, contacts and clearance while preserving endpoints.
-- [ ] Compare torque loss, sustained control and delayed power loss for both historical pre-stop scenarios. Record time to table contact, displacement and stop criteria.
-- [ ] Test mapping, edge cases, trajectory metrics, uncertainty and stops with `sim/so101/Saved/venv/bin/python -m unittest discover -s tests/simulation -v`. Run the existing demo and standalone Canopy and coupled X6 checks with three scouts.
-- [ ] Document the interface and evidence in `sim/so101/twin/README.md`, link it from the project README, and record findings, limitations and next owner in `ledger.md`.
-- [ ] Review staged changes, check whitespace, verify unchanged training inputs and confirm the pushed revision.
+- [x] Compare torque loss, sustained control and delayed power loss for both historical pre-stop scenarios. Record time to table contact, displacement and stop criteria.
+- [x] Test mapping, edge cases, trajectory metrics, uncertainty and stops with `sim/so101/Saved/venv/bin/python -m unittest discover -s tests/simulation -v`. Run the existing demo and standalone Canopy and coupled X6 checks with three scouts.
+- [x] Document the interface and evidence in `sim/so101/twin/README.md`, link it from the project README, and record findings, limitations and next owner in `ledger.md`.
+- [x] Review staged changes, check whitespace, verify unchanged training inputs and confirm the pushed revision.
 
 ## Open questions
 - None.

@@ -1,6 +1,8 @@
 """The archived observations constrain the count frame, not absolute link angles."""
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -45,6 +47,28 @@ class ProfileTests(unittest.TestCase):
         self.assertAlmostEqual(limits[0, 1], 101.25)  # saved limit narrower than model
         self.assertLess(limits[5, 1], 100)  # jaw model narrower than saved limit
         self.assertGreater(limits[5, 1], 99.9)
+        for zero in ([0] * 5, [0] * 5 + [np.nan]):
+            with self.assertRaisesRegex(ValueError, "midpoint"):
+                model_angles_deg(self.model, [2047] * 6, zero)
+
+    def test_cli_reports_simulation_and_rejects_invalid_poses(self):
+        cmd = [sys.executable, "-B", "-m", "sim.so101.twin", "pose"]
+        root = Path(__file__).resolve().parents[2]
+        good = subprocess.run(cmd + ["2047"] * 6, text=True, cwd=root,
+                              capture_output=True, check=True, timeout=30)
+        report = json.loads(good.stdout)
+        self.assertTrue(report["simulation"])
+        self.assertEqual(report["profile_id"], PROFILE["version"])
+        self.assertFalse(report["physical_alignment_verified"])
+        self.assertEqual(report["pose"]["estimated_deg"], ZERO_DEG.tolist())
+        profile = subprocess.run(cmd[:-1] + ["profile"], text=True, cwd=root,
+                                 capture_output=True, check=True, timeout=30)
+        details = json.loads(profile.stdout)
+        self.assertEqual(details["profile_id"], details["profile"]["calibration"]["version"])
+        bad = subprocess.run(cmd + ["0"] * 6, text=True, cwd=root, capture_output=True, timeout=30)
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("Outside the shared", bad.stderr)
+        self.assertFalse(bad.stdout)
 
     def test_added_plane_is_private_and_preserves_mismatch(self):
         practice = Arm()

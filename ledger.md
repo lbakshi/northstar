@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Archived counts verified, synthetic uncertainty and wrist paths compared | Codex to test controlled stops and subsequent loss of power |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Offline studies complete](sim/so101/twin/README.md) with provisional link angles | Codex to test sensitivity to alignment at more heights in simulation. Bench work remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -313,3 +313,11 @@ The practice branch now tracks `codex/so101-practice`. Building a separate simul
 The offline audit matched all 15,516 archived count readings to the expected sweep margins of 34 ticks per end, or 57 for wrist roll. The assumed midpoint angles put the final resting tool site 4.45 mm below the simulated table. Keep absolute alignment provisional. The original sweep and generated reports stay local.
 
 MuJoCo 3.4.0, seed 101, 4,096 shared poses. The 95th percentile tool error was 0.40 mm from quantization and 13.14 mm with the assumed shoulder bias, noise and play combined. Full correction on a synthetic 2 s wrist change cut peak drift from 8.809 to 0.348 mm. Travel rose from 177.758° to 183.804° and peak model torque from 0.7554 to 0.8112 N·m. Half correction gave 4.430 mm drift at 179.754° travel. No path made contact. All 17 Python tests passed. Practice sources, model and practice tests match `2f155ec`. Next owner Codex to compare stops under uncertain starting conditions. No physical test or training run.
+
+### 2026-12-22 · Codex · SO-101 stops and motion timing
+
+The [offline twin guide](sim/so101/twin/README.md) records the assumptions, commands and results. Added a trapezoidal speed profile to reduce the effort cost seen in the first comparison. Half correction with that timing kept tool drift to 4.431 mm, reduced absolute simulated work 7.4% and reduced peak torque 4.4% relative to a direct smoothstep. Total travel rose 1.1%. These are results for one synthetic wrist motion.
+
+Ran 324 unloaded stop trials from two historical proxy poses. All 54 sustained holds passed. Both immediate and delayed torque loss led to 54/54 table contacts each. The 18 zero-speed cuts reproduced the earlier simulated contact interval within rounding at 0.428–0.722 s. An assumed catch engaging after 250 ms avoided table contact but exceeded 5° excursion in 53/54 cases. No catch exists in the bench profile. The trials cannot establish actual trigger speeds, exact drop dynamics or physical safety.
+
+All six CLI reports, 24 Python tests, nine practice motions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Training inputs still match `2f155ec`. No devices, camera, Unreal UI, training cases or aircraft were used. No parts or measurements changed. Next owner Codex for further simulated alignment checks. The separate [bench pause](#so-101-box-3) stands.

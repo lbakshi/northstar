@@ -1,0 +1,87 @@
+# SO-101 offline bench twin
+
+**Use this twin to compare simulated movements. Absolute gripper position remains provisional.** The recorded encoder sweep verifies the saved count ranges. Applying the assumed link angles to the last resting snapshot places the tool point 4.45 mm below the model table. Keep the [physical bench pause](../../../ledger.md#so-101-box-3) in effect.
+
+The twin loads a private copy of the [upright arm](../../skyarm/upstream/arm.xml) and adds a horizontal plane at Z = 0. It has no hardware, camera, aircraft or training interface. The [practice session](../README.md) still uses the original model. These studies use scripted calculations and MuJoCo dynamics. They do not score Astra.
+
+## Reproduce the studies
+
+From the Northstar root, run `./sim/so101/practice setup` once if this checkout has no simulation environment. Each command below prints one JSON report. The first five work from tracked files alone.
+
+```sh
+./sim/so101/run-twin profile
+./sim/so101/run-twin pose 1770 1882 2315 2766 1053 2091
+./sim/so101/run-twin uncertainty --samples 4096 --seed 101
+./sim/so101/run-twin motion
+./sim/so101/run-twin stops
+```
+
+For the optional local audit, substitute the path to the December 21 archive. The command reads only `northstar.json`, `original-calibration.json` and `manual-travel.csv`. It checks both profiles, timestamp order, integer counts, continuity and both end margins. It never writes to the archive.
+
+```sh
+./sim/so101/run-twin audit /path/to/so101-bench-20261221
+sim/so101/Saved/venv/bin/python -B -m unittest discover -s tests/simulation -v
+```
+
+Keep reports in the ignored `sim/so101/Saved/` directory. Numbers below use MuJoCo 3.4.0, NumPy 2.4.6, the 2 ms step and profile [northstar-so101-bench-v1](bench-v1.json). Times are elapsed simulation seconds unless labeled otherwise.
+
+## 1. What the calibration gives us
+
+The joint order is shoulder pan, shoulder lift, elbow flex, wrist flex, wrist roll and gripper. The [saved profile](../../../ledger.md#so-101-follower-calibration) has 4,096 counts per revolution. The archived sweep covered 2,586 samples per joint over 111.055 s. Its observed extrema extend 34 counts beyond each saved end, or 57 counts for wrist roll.
+
+- **Saved counts** go directly into `pose`. Use `--original` only for old sweep counts. That conversion applies `(old + 85 - signed_homing_offset) % 4096` once.
+- **Assumed alignment** uses positive count directions and model angles of `[0, 0, -5, 0, 0, 47]` degrees at count 2047. Each angle changes by `(saved - 2047) × 360 / 4096`. A snapshot outside the intersection of saved, joint and actuator ranges fails without clipping.
+- **Tool point** is the model's `gripperframe` site. XYZ is in millimeters from the fixed base, with +X forward at neutral, +Y left and +Z up. Orientation uses a WXYZ quaternion. Finger surfaces can contact the table even with a positive site height.
+
+At the same recorded resting counts, elbow midpoint assumptions of −10°, −5° and 0° put the site at +4.11, −4.45 and −11.22 mm respectively. All three show a collision. The rest snapshot is used only for this static check. It does not establish link zeros, jaw geometry or mat height.
+
+## 2. Where encoder estimates lose precision
+
+Each row uses the same 4,096 synthetic poses, uniformly sampled in the interior of the shared joint ranges. We rejected 2,307 candidates with contact or a tool height below 60 mm. Error is Euclidean distance between the true and estimated tool sites in the model. Every row includes count rounding. The perturbations are assumptions for sensitivity analysis.
+
+| Assumed perturbation | Median | 95th percentile | Within 5 mm |
+| --- | ---: | ---: | ---: |
+| Rounding alone | 0.19 mm | 0.40 mm | 100% |
+| Independent ±2 tick integer noise | 0.94 mm | 2.00 mm | 100% |
+| Shoulder lift offset of +11 ticks (0.97°) | 5.67 mm | 6.91 mm | 30.2% |
+| Either side of ±6 ticks of play per joint | 3.85 mm | 7.91 mm | 67.6% |
+| Offset, noise and play together | 5.83 mm | 13.14 mm | 41.5% |
+
+The reversal trace separately models an elbow changing direction. In this example the link stays still for 12 ticks before it follows the motor back. The assumed play is applied in the estimator study only. Motion and stopping use the stock rigid joints.
+
+Gravity is a separate tracking experiment. With identical position targets, 12 paired 0.2 s holds had median drift of 0.178 mm with gravity and zero with gravity disabled. Neither group made contact. The model's position gains and friction remain unverified.
+
+## 3. Rotate the wrist while holding the tool near one point
+
+The synthetic target is (330, 30, 285) mm. Wrist flex, roll and jaw change from (−28°, 35°, 22°) to (28°, −35°, 8°). All paths share endpoints, 2 s of movement and 0.3 s to settle. The direct path interpolates joint angles. A damped Jacobian solver adjusts the first three joints at 41 knots. The comparison tries 25%, 50%, 75% and 100% correction with smoothstep and trapezoidal speed profiles. The latter spends 10% of move time accelerating and 10% decelerating.
+
+| Path | Peak drift | Total travel | Peak torque | Work |
+| --- | ---: | ---: | ---: | ---: |
+| Direct, smoothstep | 8.809 mm | 177.758° | 0.7554 N·m | 1.3386 J |
+| 50%, trapezoidal | 4.431 mm | 179.761° | 0.7219 N·m | 1.2393 J |
+| 100%, smoothstep | 0.348 mm | 183.804° | 0.8112 N·m | 1.3759 J |
+
+**Choose half correction for the lowest work within 5 mm on this exercise.** Full smoothstep correction gives the smallest peak drift. Work sums absolute simulated actuator torque times angular speed over time. It measures mechanical effort. Battery use, heating and wear remain unknown.
+
+The JSON includes all candidates and both selected paths in model degrees. Candidates must improve peak drift, remain in bounds, avoid contact and finish within 0.25° and 1°/s per joint. The comparison caps travel, work and peak torque at 1.30, 1.50 and 1.25 times the direct result respectively. These are simulation selection rules. No candidate touched the table or itself.
+
+## 4. What happens after a stop
+
+The two starting snapshots come from the earlier [pre-stop simulation](../../../ledger.md#so-101-bench-lessons). They approximate the two incidents. The actual recorded changes were 37.2° at the elbow and 12.0° at shoulder lift from trigger to rest. Only one joint's trigger count is known per incident. The signed speed flags were in servo units and do not give a reliable initial angular velocity.
+
+Each strategy runs 54 cases, combining two snapshots, three elbow midpoints, friction loss at 0.5×, 1× and 2×, and assumed initial speed of −20, 0 or +20°/s at the triggering joint. Other joints start at rest. The arm carries no load. A pass requires 1.5 s without contact or range violations, no joint moving more than 5° from its start and all joint speeds at or below 1°/s for the final 0.2 s. A contact ends measurement immediately, so the reported drops exclude subsequent motion.
+
+| Simulated strategy | Passed | Table hits | Largest tool drop |
+| --- | ---: | ---: | ---: |
+| Disable actuators immediately | 0/54 | 54 | 93.0 mm |
+| Ramp velocity to zero over 120 ms and keep holding | 54/54 | 0 | 4.5 mm |
+| Same hold, disable actuators at 350 ms | 0/54 | 54 | 92.9 mm |
+| Independent catch after 50 ms | 54/54 | 0 | 12.2 mm |
+| Independent catch after 150 ms | 54/54 | 0 | 31.0 mm |
+| Independent catch after 250 ms | 1/54 | 0 | 51.3 mm |
+
+**Holding only helped while power remained available.** First table contact occurred 0.410–0.748 s after immediate cutoff and 0.762–1.106 s from the start with delayed cutoff. The 18 immediate cuts from rest took 0.428–0.722 s, consistent with the earlier 1 ms study. The simulated hold starts at the current state and never reuses old controller targets.
+
+The hypothetical catch disables actuation at time zero. After the delay it applies independent spring and damping torques about each joint's position at engagement. The assumed values are 25 N·m/rad, 2 N·m·s/rad and a 2 N·m cap per joint. At 250 ms, 53 of 54 cases exceeded the excursion limit despite avoiding the table. These experiments do not establish a physical brake design, a safe response time or permission for powered trials.
+
+**Next simulation check** is to vary shoulder and elbow alignment together and measure how often the lower-effort path stays within 5 mm at additional target heights. Keep those cases independent of the training set.

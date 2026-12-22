@@ -52,8 +52,11 @@ def original_to_saved(values):
     return (_counts(values) + PROFILE["original_homing_offset"] - offsets) % TICKS
 
 
-def bounds_deg(model):
-    endpoints = ZERO_DEG[:, None] + (COUNT_LIMITS - CENTER) * (360 / TICKS) * DIRECTION[:, None]
+def bounds_deg(model, zero_deg=ZERO_DEG):
+    zero_deg = np.asarray(zero_deg, dtype=float)
+    if zero_deg.shape != (len(JOINTS),) or not np.isfinite(zero_deg).all():
+        raise ValueError("Expected six finite midpoint angles")
+    endpoints = zero_deg[:, None] + (COUNT_LIMITS - CENTER) * (360 / TICKS) * DIRECTION[:, None]
     lower = np.maximum.reduce([endpoints.min(axis=1), np.degrees(model.jnt_range[:, 0]),
                                np.degrees(model.actuator_ctrlrange[:, 0])])
     upper = np.minimum.reduce([endpoints.max(axis=1), np.degrees(model.jnt_range[:, 1]),
@@ -63,12 +66,12 @@ def bounds_deg(model):
     return np.column_stack((lower, upper))
 
 
-def model_angles_deg(model, counts):
+def model_angles_deg(model, counts, zero_deg=ZERO_DEG):
     values = _counts(counts)
     if values.ndim != 1:
         raise ValueError("Expected one pose")
-    angles = ZERO_DEG + DIRECTION * (values - CENTER) * (360 / TICKS)
-    limits = bounds_deg(model)
+    limits = bounds_deg(model, zero_deg)
+    angles = zero_deg + DIRECTION * (values - CENTER) * (360 / TICKS)
     invalid = (angles < limits[:, 0]) | (angles > limits[:, 1])
     if invalid.any():
         names = ", ".join(np.asarray(JOINTS)[invalid])

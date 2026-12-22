@@ -14,6 +14,7 @@ WRIST_ENDPOINTS_DEG = ((-28.0, 35.0, 22.0), (28.0, -35.0, 8.0))
 SETTLE_S = 0.3
 MOTION_S = 2.0
 KNOTS = 41
+RAMP_FRACTION = 0.10
 
 
 def _tool(model, data):
@@ -39,7 +40,19 @@ def _ik(model, data, target, wrist, bounds, seed):
     return None
 
 
-def _measure(model, path, target, bounds):
+def _progress(t, timing):
+    if timing == "smoothstep":
+        return t * t * (3 - 2 * t)
+    if timing != "trapezoid":
+        raise ValueError("Unknown timing profile")
+    # Integrate a unit-area, symmetric trapezoidal velocity profile.
+    edge = min(t, 1 - t)
+    area = edge**2 / (2 * RAMP_FRACTION) if edge < RAMP_FRACTION else edge - RAMP_FRACTION / 2
+    distance = area / (1 - RAMP_FRACTION)
+    return distance if t < .5 else 1 - distance
+
+
+def _measure(model, path, target, bounds, timing="smoothstep"):
     data = mj.MjData(model)
     data.qpos[:] = path[0]
     data.ctrl[:] = path[0]
@@ -57,7 +70,7 @@ def _measure(model, path, target, bounds):
     for step in range(move_steps + settle_steps):
         if step < move_steps:
             t = (step + 1) / move_steps
-            u = (t * t * (3 - 2 * t)) * (len(path) - 1)
+            u = _progress(t, timing) * (len(path) - 1)
             k = min(int(u), len(path) - 2)
             data.ctrl[:] = (1 - (u - k)) * path[k] + (u - k) * path[k + 1]
         else:
@@ -132,7 +145,7 @@ def compare_motion(model, bounds_deg):
     fractions = np.linspace(0, 1, KNOTS)
     direct = np.asarray([a + t * (b - a) for t in fractions])
     baseline = _measure(model, direct, target, bounds)
-    # Compute the corrected trajectory once, then vary how much of it to apply.
+    # Compute the corrected trajectory once, then vary correction and timing.
     corrected = direct.copy()
     for k in range(1, KNOTS - 1):
         solved = _ik(model, data, target, direct[k, 3:], bounds, direct[k])
@@ -140,16 +153,17 @@ def compare_motion(model, bounds_deg):
             raise ValueError(f"Tool path infeasible at knot {k}")
         corrected[k] = solved
     candidates = []
-    for gain in (0.25, 0.5, 0.75, 1.0):
-        path = direct + gain * (corrected - direct)
-        metrics = _measure(model, path, target, bounds)
-        accepted = (metrics["max_tool_drift_mm"] < baseline["max_tool_drift_mm"]
-                    and metrics["total_joint_travel_deg"] <= 1.3 * baseline["total_joint_travel_deg"]
-                    and metrics["absolute_actuator_work_j"] <= 1.5 * baseline["absolute_actuator_work_j"]
-                    and metrics["peak_actuator_torque_nm"] <= 1.25 * baseline["peak_actuator_torque_nm"]
-                    and metrics["inside_limits"] and metrics["settled"]
-                    and metrics["contact_samples"] == 0)
-        candidates.append({"gain": gain, "accepted": bool(accepted), "metrics": metrics})
+    for timing in ("smoothstep", "trapezoid"):
+        for gain in (0.25, 0.5, 0.75, 1.0):
+            path = direct + gain * (corrected - direct)
+            metrics = _measure(model, path, target, bounds, timing)
+            accepted = (metrics["max_tool_drift_mm"] < baseline["max_tool_drift_mm"]
+                        and metrics["total_joint_travel_deg"] <= 1.3 * baseline["total_joint_travel_deg"]
+                        and metrics["absolute_actuator_work_j"] <= 1.5 * baseline["absolute_actuator_work_j"]
+                        and metrics["peak_actuator_torque_nm"] <= 1.25 * baseline["peak_actuator_torque_nm"]
+                        and metrics["inside_limits"] and metrics["settled"]
+                        and metrics["contact_samples"] == 0)
+            candidates.append({"gain": gain, "timing": timing, "accepted": bool(accepted), "metrics": metrics})
     accepted = [c for c in candidates if c.get("accepted")]
     if not accepted:
         raise ValueError("no optimized trajectory satisfies drift, travel, effort and contact criteria")
@@ -159,15 +173,21 @@ def compare_motion(model, bounds_deg):
     economical = min((c for c in accepted if c["metrics"]["max_tool_drift_mm"] <= 5),
                      key=lambda c: (c["metrics"]["absolute_actuator_work_j"],
                                     c["metrics"]["total_joint_travel_deg"]), default=None)
+    economy_path = None
+    if economical:
+        economy_path = np.degrees(direct + economical["gain"] * (corrected - direct)).round(6).tolist()
     return {
         "simulation": True, "target_tool_mm": list(TARGET_MM),
         "endpoint_joint_deg": [np.degrees(q).round(3).tolist() for q in endpoints],
         "baseline": baseline, "candidates": candidates,
         "selected": "optimized",
-        "selected_gain": choice["gain"],
+        "selected_gain": choice["gain"], "selected_timing": choice["timing"],
         "selected_path_deg": np.degrees(selected).round(6).tolist(),
         "lowest_work_gain_within_5mm": economical["gain"] if economical else None,
-        "move_s": MOTION_S, "settle_s": SETTLE_S, "interpolation": "smoothstep over linear knots",
+        "lowest_work_timing_within_5mm": economical["timing"] if economical else None,
+        "lowest_work_path_deg": economy_path,
+        "move_s": MOTION_S, "settle_s": SETTLE_S, "interpolation": "linear between knots",
+        "baseline_timing": "smoothstep", "trapezoid_ramp_fraction": RAMP_FRACTION,
         "selection_criteria": {"drift": "strictly below direct", "travel_ratio_max": 1.3,
                                "work_ratio_max": 1.5, "peak_torque_ratio_max": 1.25,
                                "contacts": 0, "inside_limits": True, "settled": True},

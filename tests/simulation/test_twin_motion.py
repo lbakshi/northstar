@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from sim.so101.twin.motion import compare_motion
+from sim.so101.twin.motion import _progress, compare_motion
 from sim.so101.twin.profile import bench_model, bounds_deg
 
 
@@ -20,7 +20,7 @@ class TwinMotionTest(unittest.TestCase):
         self.assertEqual(study["selected"], "optimized")
         direct = study["baseline"]
         chosen = next(c["metrics"] for c in study["candidates"]
-                      if c.get("gain") == study["selected_gain"])
+                      if c["gain"] == study["selected_gain"] and c["timing"] == study["selected_timing"])
         self.assertLess(chosen["max_tool_drift_mm"], direct["max_tool_drift_mm"])
         self.assertLessEqual(chosen["total_joint_travel_deg"], 1.3 * direct["total_joint_travel_deg"])
         self.assertLessEqual(chosen["absolute_actuator_work_j"], 1.5 * direct["absolute_actuator_work_j"])
@@ -31,6 +31,11 @@ class TwinMotionTest(unittest.TestCase):
                       if c["accepted"] and c["metrics"]["max_tool_drift_mm"] <= 5),
                      key=lambda c: c["metrics"]["absolute_actuator_work_j"])
         self.assertEqual(budget["gain"], study["lowest_work_gain_within_5mm"])
+        self.assertEqual(budget["timing"], study["lowest_work_timing_within_5mm"])
+        self.assertLess(budget["metrics"]["absolute_actuator_work_j"], direct["absolute_actuator_work_j"])
+        self.assertLess(budget["metrics"]["peak_actuator_torque_nm"], direct["peak_actuator_torque_nm"])
+        np.testing.assert_allclose(np.array(study["lowest_work_path_deg"])[[0, -1]],
+                                   study["endpoint_joint_deg"], atol=0.001)
         self.assertLess(budget["metrics"]["total_joint_travel_deg"], chosen["total_joint_travel_deg"])
         self.assertEqual(chosen["duration_s"], direct["duration_s"])
         self.assertEqual(chosen["final_tool_mm"], direct["final_tool_mm"])
@@ -48,6 +53,13 @@ class TwinMotionTest(unittest.TestCase):
         limits = bounds_deg(bench_model())
         self.assertTrue(np.all(path >= limits[:, 0] - 1e-6))
         self.assertTrue(np.all(path <= limits[:, 1] + 1e-6))
+
+    def test_timing_preserves_endpoints_and_does_not_reverse(self):
+        for timing in ("smoothstep", "trapezoid"):
+            values = np.array([_progress(t, timing) for t in np.linspace(0, 1, 1001)])
+            np.testing.assert_allclose(values[[0, 500, -1]], [0, .5, 1])
+            self.assertTrue(np.all(np.diff(values) > 0))
+            np.testing.assert_allclose(values + values[::-1], 1)
 
     def test_endpoints_are_inside_intersected_limits(self):
         limits = bounds_deg(bench_model())

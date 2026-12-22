@@ -18,6 +18,7 @@
     "model_deg_at_center": [0, 0, -5, 0, 0, 47],
     "bench_plane_z_m": 0
   },
+  "recorded_rest_counts": [1778, 1971, 2609, 2735, 978, 2090],
   "pre_stop_scenarios": [
     {"label": "elbow", "joint": "elbow_flex", "pre_stop_counts": [1770, 1882, 2315, 2766, 1053, 2091], "trigger_count": 2310, "rest_count": 2733},
     {"label": "shoulder", "joint": "shoulder_lift", "pre_stop_counts": [1784, 1821, 2390, 2729, 979, 2090], "trigger_count": 1834, "rest_count": 1971}
