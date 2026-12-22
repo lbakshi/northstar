@@ -8,7 +8,7 @@ Test whether timed encoder traces from the simulated SO-101 can recover hidden s
 
 ## Action items
 - [x] Inspect the README, ledger, saved profile, dynamics, height study and regression tests.
-- [ ] Claim the isolated calibration study and preserve the training baseline.
+- [x] Claim the isolated calibration study and preserve the training baseline.
 - [ ] Generate contact-free simulated traces from encoder-relative starts with hidden absolute offsets. Retain only integer readings for inference.
 - [ ] Fit the two offsets from gravity-driven motion and reject uninformative traces. Demonstrate the ambiguity without a gravity reference.
 - [ ] Score both joints jointly on unseen offsets and compare quantization, noise and model mismatch. Check corrected gripper predictions at independent heights.
