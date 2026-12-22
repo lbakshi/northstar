@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Ledger review before tasks | Codex (22a3, main) | Clarifying when agents read the ledger and how to handle overlap | Codex to verify the guidance against a completed task and its handoff |
 | SO-101 lessons on main | Codex (d362, main) | [Paired publication](adapters/hardware/README.md#automatic-training-records) and recovery verified offline | Astra to verify the receipt on the next approved session and the second Mac to pull main |
 | Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
 | SO-101 training merge | Codex (d362, `codex/so101-training`) | Training snapshot integrated with the Git workflow | Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for later lesson updates |
