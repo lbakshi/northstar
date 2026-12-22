@@ -1,18 +1,20 @@
 # Plan
 
-Turn the SO-101 bench session into a reusable handoff in `ledger.md` by connecting the physical observations, prior experiments and remaining checks.
+Give Astra repeatable, camera-free SO-101 articulation practice using the upright MuJoCo model and measured simulation feedback.
 
 ## Scope
-- In: A linked bench summary, evidence from the MacBook view and servo feedback, separately labelled historical estimates and future verification criteria.
-- Out: New motion, camera access, simulation runs, calibration changes, control scripts and raw recordings.
+- In: An isolated local runtime, a headless command loop for six joints, pose exercises, tests and operator guidance.
+- Out: Physical device access, servo calibration, camera inputs, gripping objects, flight changes and model training.
 
 ## Action items
-- [x] Review `README.md`, the ledger, the bill of materials and the scope of existing Canopy tests.
-- [x] Check the saved calibration, recorded feedback, previous camera observations and archived trial counts.
-- [x] Append the [bench lessons](../ledger.md#so-101-bench-lessons) and a link from the work board while preserving the original evidence.
-- [x] Distinguish command limits, actual motion, stale targets, camera uncertainty and model assumptions.
-- [x] Verify the arithmetic, source links, historical results and unchanged calibration table. Leave test files unchanged because only Markdown changes.
-- [x] Review the staged diff, run `git diff --cached --check` and verify the push to `origin/main`.
+- [x] Review the shared ledger, README, existing Canopy checks and the upright model in `sim/skyarm/upstream/arm.xml`.
+- [ ] Claim the work in `ledger.md` and provision MuJoCo 3.4.0 under ignored `sim/so101/Saved/`.
+- [ ] Add a simulation-only practice session with named joint targets, relative steps, synchronized movement, observation and reset.
+- [ ] Report measured angles, tracking error, tool pose, simulation time and model identity. Reject invalid commands before changing state.
+- [ ] Exercise individual joints and coordinated poses, including a return to the starting pose. Provide a repeatable demonstration and a local playback of a verified run.
+- [ ] Test the session, limits, invalid input recovery and demo with `python -m unittest discover -s tests/simulation` in the isolated environment. Run the standalone Canopy checks including the X6 and three scouts.
+- [ ] Document setup, the command format, units, model limits and example results in `sim/so101/README.md`, the root README and the ledger.
+- [ ] Check the staged diff and confirm the saved revision and working tree.
 
 ## Open questions
 - None.
