@@ -23,6 +23,19 @@ constexpr V up{0,0,1},tree{2.50,.46,0},bucket{.70,-.25,0};
 inline V heading(double angle){return {std::cos(angle),std::sin(angle),0};}
 inline V cross(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 #include "Rig.h"
+struct Timber {
+    V a,b;
+    double radius;
+    V separation(V p) const {
+        V d=b-a;
+        return p-a-d*std::clamp((p-a).dot(d)/d.dot(d),0.,1.);
+    }
+};
+inline constexpr Timber grove[]={
+#define TIMBER(x,y,z,u,v,w,r) {{x,y,z},{u,v,w},r},
+#include "Grove.inc"
+#undef TIMBER
+};
 struct BodyV1 {double radius,speed,acceleration; bool tool;};
 constexpr BodyV1 carrier{.115,1.10,2.4,true},whoosh{.067,1.45,3.1,false};
 struct Flyer {
@@ -91,7 +104,7 @@ struct StringLights {
         p[i]+=c*(-a);
         p[j]+=c*b;
     }
-    void step(V star,V grip,V toolVelocity){
+    void step(V star,V grip,V toolVelocity,V air={}){
         std::fill_n(tensionN,count-1,0.);
         toolLoadN={};
         for(int sub=0;sub<substeps;sub++){
@@ -99,6 +112,11 @@ struct StringLights {
             V pinch{};
             for(int i=0;i<count;i++){
                 V v=(p[i]-old[i])*.998-up*(gravity*h*h);
+                if(air.len()>0 && p[i].z>bead(i)+.001){
+                    V relative=air-v*(1/h);
+                    double area=.0064*spacing+(i%4==0?.0008:0);
+                    v+=relative*(.6*area*relative.len()*h*h/massKg(i));
+                }
                 old[i]=p[i];
                 if(i==heldIndex && (p[i]-grip).len()>.058)heldIndex=-1;
                 p[i]+=v;
@@ -144,7 +162,27 @@ struct StringLights {
     }
 };
 
+// Reproducible forest presets. Wind in m/s. Fog and wetness are relative.
+struct Weather {
+    const char* name;
+    double wind,gust,wet,fog,sun,fill,elevation,azimuth,grain;
+    V air(double t)const{
+        return heading(1.16+.38*std::sin(t*.83))*(wind+gust*(.5+.5*std::sin(2.6*t))*std::sin(t*.91));
+    }
+};
+inline constexpr Weather climates[]={
+    {"Clear",0,0,0,.025,9,1.6,56,20,.15},
+    {"Mixed",1.1,.85,.42,.095,9,.85,47,35,.36},
+    {"Overcast",.6,.2,0,.06,1.2,3.1,61,40,.3},
+    {"Gusts",3.5,3.,.1,.06,7,1.4,38,-25,.35},
+    {"Wet",.45,.25,1,.11,3.3,2.2,40,65,.46},
+    {"Fog",.2,.18,.8,.48,2.4,1.6,44,32,.55},
+    {"Dusk",.8,.4,.2,.12,1.8,.32,9,153,.85},
+    {"Backlit",1,.45,0,.07,14,.45,17,172,.4},
+    {"Squall",4.2,3.8,1,.32,1.5,.7,30,123,.9}
+};
 struct Mission {
+    Weather weather=climates[0];
     enum Phase {Free,Carry,Released};
     Phase state=Free;
     std::vector<Flyer> fleet{{0,carrier,{-1.24,.08,1.08}}};
@@ -230,6 +268,7 @@ struct Mission {
     }
     void flight(Motion input){
         time+=dt;
+        V air=weather.air(time);
         for(auto& d:fleet){
             if(d.moving && ((d.destination-d.p).len()<.006 || time-d.issued>15))d.moving=false;
             V desired=d.brakingTarget();
@@ -248,7 +287,7 @@ struct Mission {
                 SetReference(d,desired);
                 rig.jawGap=held?.028:lights.heldIndex>=0?2*StringLights::bead(lights.heldIndex):0.;
                 rig.command[5]=rig.jawGap>0?-.05:.55;
-                rig.external=(d.velocity-rig.velocity)*(5.13/dt);
+                rig.external=(d.velocity-rig.velocity)*(5.13/dt)+air*(.091*air.len());
                 solve(plant,nullptr,&rig);
                 d.p=rig.position;
                 d.velocity=rig.velocity;
@@ -256,6 +295,17 @@ struct Mission {
                 continue;
             }
             d.drive(desired);
+            d.velocity+=air*(dt*.006*air.len()/.26);
+            for(auto& log:grove){
+                auto offset=log.separation(d.p);
+                double depth=log.radius+d.spec.radius-offset.len();
+                if(depth>0){
+                    V normal=offset.unit();
+                    d.p+=normal*depth;
+                    d.velocity+=normal*(-std::min(0.,normal.dot(d.velocity)));
+                    d.moving=false;
+                }
+            }
             V radial=(d.p-tree).flat();
             if(d.p.z<stem && radial.len()<.037+d.spec.radius)
                 d.p+=radial.unit()*(.037+d.spec.radius-radial.len());
@@ -292,6 +342,8 @@ struct Mission {
         if(plant)lights.pinchN=std::min(1.1,frictionN);
         V toolSpeed=plant?rig.toolVelocity:d.velocity;
         rig.load={};
+        V air=weather.air(time);
+        velocity+=air*(dt*.012*air.len()/mass);
         velocity+=(foliageForce*(1/mass)-up*gravity)*dt;
         if(held){
             if((gripPoint()-star).len()>.058)drop(0);
@@ -330,7 +382,16 @@ struct Mission {
         face=(face+cross(spin,face)*dt).unit();
         right+=cross(spin,right)*dt;
         right=(right-face*face.dot(right)).unit();
-        lights.step(star,gripPoint(),toolSpeed);
+        for(auto& log:grove){
+            auto offset=log.separation(star);
+            contact(offset.unit()*-.08,offset.unit(),.08+log.radius-offset.len());
+        }
+        lights.step(star,gripPoint(),toolSpeed,weather.air(time));
+        for(int i=0;i<StringLights::count;i++)for(auto& log:grove){
+            auto delta=log.separation(lights.p[i]);
+            double depth=log.radius+StringLights::bead(i)-delta.len();
+            if(depth>0)lights.p[i]+=delta.unit()*depth;
+        }
         rig.load+=lights.toolLoadN;
         if(!plant)d.velocity+=lights.toolLoadN*(dt/1.6);
     }

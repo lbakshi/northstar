@@ -22,6 +22,10 @@ model = ET.fromstring('''<mujoco model="Canopy X6 v1">
 world = model.find('worldbody')
 ET.SubElement(world,'geom',type='cylinder',pos='2.5 .46 .95',size='.033 .95')
 ET.SubElement(world,'geom',type='cylinder',pos='2.5 .46 1.975',size='.008 .075')
+for line in (here/'../Source/Canopy/Yule/Grove.inc').read_text().splitlines():
+    if line.startswith('TIMBER('):
+        *axis, radius = line[7:-1].split(',')
+        ET.SubElement(world,'geom',type='capsule',fromto=' '.join(axis),size=radius)
 for i in range(24):
     a = i*pi/12
     ET.SubElement(world,'geom',type='box',pos=f'{.70+.26*cos(a)} {-.25+.26*sin(a)} .18',

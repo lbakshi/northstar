@@ -74,6 +74,11 @@ void AYuleMode::BeginPlay(){
     GEngine->SetMaxFPS(60);
     InitRig();
     Scene();
+    FString name;
+    if(FParse::Value(FCommandLine::Get(),TEXT("Weather="),name))
+        for(int i=0;i<int(std::size(Yule::climates));i++)
+            if(name.Equals(UTF8_TO_TCHAR(Yule::climates[i].name),ESearchCase::IgnoreCase))Climate=i;
+    SetWeather(Climate);
     Camera=GetWorld()->SpawnActor<ACameraActor>();
     Camera->SetActorLocationAndRotation(FVector(0,0,2000),FRotator(90,0,0));
     auto* pc=GetWorld()->GetFirstPlayerController();
@@ -110,9 +115,10 @@ void AYuleMode::Reset(){
     M=Yule::Mission{};
     InitRig();
     Pine=Yule::Fir{};
+    SetWeather(Climate);
     Remaining=NoticeUntil=0;
     Page=0;
-    for(int i=0;i<14;i++){NextFrame[i]=Stamp[i]=0;Frame[i]=0;}
+    for(int i=0;i<14;i++){Displayed[i]={};Exported[i]={};NextFrame[i]=Stamp[i]=0;Frame[i]=0;}
     Log(TEXT("reset"),0);
 }
 void AYuleMode::Focus(int id){
@@ -153,9 +159,9 @@ void AYuleMode::Click(FVector2D pixel){
         if(!r.IsInside(pixel) || Frame[i]==0)continue;
         Focus(id);
         auto uv=(pixel-r.Min)/r.GetSize();
-        if(Yule::point(M,Pine,LastView[i],uv.X,uv.Y,r.GetSize().X/r.GetSize().Y)){
+        if(PickImage(i,uv.X,uv.Y,false)){
             Log(*FString::Printf(TEXT("point feed=%d sample_s=%.3f uv=(%.4f,%.4f)"),i,Stamp[i],uv.X,uv.Y),id);
-        }else{Notice=TEXT("No range");NoticeUntil=M.time+1.5;}
+        }
         return;
     }
 }
@@ -170,6 +176,7 @@ void AYuleMode::Tick(float delta){
         FKey joints[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
         for(int i=0;i<6;i++)if(press(joints[i]))SelectedJoint=i;
     }
+    if(press(EKeys::C))SetWeather(Climate+1);
     if(press(EKeys::N))Action(0);
     if(press(EKeys::F))Action(1);
     if(press(EKeys::B))Action(2);
@@ -199,7 +206,7 @@ void AYuleMode::Tick(float delta){
             double u,v;
             if(!input.TrimStartAndEnd().Split(TEXT(" "),&left,&right) ||
                 !LexTryParseString(u,*left) || !LexTryParseString(v,*right))continue;
-            if(point(M,Pine,LastView[i],u,v,i==1?4./3:16./9))
+            if(PickImage(i,u,v,true))
                 Log(*FString::Printf(TEXT("crew feed=%d sample_s=%.3f uv=(%.4f,%.4f)"),i,Stamp[i],u,v),LastView[i].id);
         }
     }
@@ -244,7 +251,7 @@ void AYuleHUD::DrawHUD(){
     };
     DrawRect(black,0,0,w,h);
     label(TEXT("CANOPY"),b.x+16*s,b.y+29*s,1.34,white);
-    label(TEXT("STAR LIFT"),b.x+132*s,b.y+29*s,1.1,amber);
+    label(FString(TEXT("C  "))+UTF8_TO_TCHAR(m.weather.name),b.x+132*s,b.y+29*s,1.1,amber);
     FString status=g->NoticeUntil>m.time?g->Notice:m.lights.heldIndex>=0?FString(TEXT("CABLE GRIP")):PhaseName(m.state);
     label(status,b.x+278*s,b.y+29*s,1.13,white);
     const TCHAR* buttons[]={TEXT("+  WHOOSH"),(m.held || m.lights.heldIndex>=0)?TEXT("F  RELEASE"):TEXT("F  GRIP"),TEXT("B  STOP"),TEXT("RESET"),TEXT("TAB  PILOT")};

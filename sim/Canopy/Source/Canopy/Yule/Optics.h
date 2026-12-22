@@ -64,11 +64,9 @@ struct Pick {
 inline Pick range(const Mission& m,const Fir& pine,const View& camera,V dir){
     Pick pick;
     auto eye=camera.eye;
-    // Simulated depth. Walls and floor also accept clicks.
+    // Open sky has no depth.
     if(dir.z<-.001)pick.test(-eye.z/dir.z);
-    if(dir.z>.001)pick.test((4.6-eye.z)/dir.z);
-    if(std::abs(dir.x)>.001)pick.test(((dir.x>0?5.1:-3.1)-eye.x)/dir.x);
-    if(std::abs(dir.y)>.001)pick.test(((dir.y>0?3.8:-3.8)-eye.y)/dir.y);
+    for(auto& log:grove)pick.segment(log.a-eye,log.b-eye,log.radius,dir);
     if(!m.held || camera.id!=0){
         // Intersect the same twenty facets drawn by the renderer.
         for(int i=0;i<10;i++)for(int side:{-1,1}){
@@ -97,9 +95,9 @@ inline Pick range(const Mission& m,const Fir& pine,const View& camera,V dir){
         V c=b.center-eye;
         if((c-dir*c.dot(dir)).len()>b.bound)continue;
         for(auto& branch:b.wood)
-            pick.segment(branch.a+b.bend*branch.f0-eye,branch.b+b.bend*branch.f1-eye,branch.radius+.006,dir);
+            pick.segment(branch.a+b.sway+b.bend*branch.f0-eye,branch.b+b.sway+b.bend*branch.f1-eye,branch.radius+.006,dir);
         for(auto& n:b.needles){
-            V base=n.base+b.bend*n.fraction-eye;
+            V base=n.base+b.sway+b.bend*n.fraction-eye;
             pick.segment(base,base+n.axis+n.offset,.0012,dir);
         }
     }

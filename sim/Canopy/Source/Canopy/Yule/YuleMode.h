@@ -25,6 +25,11 @@ public:
 private:
     friend class AYuleHUD;
     void InitRig();
+    void SetWeather(int index);
+    int Climate=1;
+    class UDirectionalLightComponent* Sun=nullptr;
+    class UDirectionalLightComponent* Fill=nullptr;
+    class UExponentialHeightFogComponent* Mist=nullptr;
     void* Library=nullptr;
     int SelectedJoint=1;
     struct MountedPart {
@@ -63,8 +68,16 @@ private:
     TArray<TObjectPtr<class UTextureRenderTarget2D>> Images;
     UPROPERTY(Transient)
     TObjectPtr<class UTexture2D> Sensor;
+    struct HullPose {UStaticMesh* mesh; FTransform pose;};
+    struct Exposure {
+        Yule::View view{};
+        TArray<HullPose> hull;
+        double time=-1;
+    };
+    Exposure Displayed[14],Exported[14];
+    bool PickImage(int i,double u,double v,bool remote);
     struct WristSample {
-        Yule::View pose;
+        Exposure exposure;
         double time;
         TArray<FColor> pixels;
     };

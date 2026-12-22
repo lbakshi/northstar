@@ -16,7 +16,7 @@ struct Bough {
     double bound,length;
     std::vector<Stick> wood;
     std::vector<Needle> needles;
-    V bend{},speed{};
+    V bend{},speed{},sway{};
     bool awake=false,dirty=true;
 
 };
@@ -108,7 +108,10 @@ struct Fir {
         int count=0;
         probes[count++]={m.star,.096,-1};
         for(auto& d:m.fleet)probes[count++]={d.p,d.spec.radius,d.id};
+        V breeze=m.weather.air(m.time);
         for(auto& b:limbs){
+            b.sway=(breeze*(.0025*b.root.z)-up*(.014*m.weather.wet*b.length));
+
             int neighbors[15],near=0;
             for(int i=0;i<count;i++){
                 auto& probe=probes[i];
@@ -128,7 +131,7 @@ struct Fir {
                 double r=StringLights::bead(i);
                 if((q-b.center).len()>b.bound+r)continue;
                 for(auto& branch:b.wood){
-                    V d=q-nearest(branch.a+b.bend*branch.f0,branch.b+b.bend*branch.f1,q);
+                    V d=q-nearest(branch.a+b.sway+b.bend*branch.f0,branch.b+b.sway+b.bend*branch.f1,q);
                     double depth=r+branch.radius-d.len();
                     if(depth<=0)continue;
                     V correction=d.unit()*depth;
@@ -136,7 +139,7 @@ struct Fir {
                     auto& old=m.lights.old[i];
                     old+=correction;
                     V v=q-old;
-                    old+=(v-d.unit()*v.dot(d.unit())).limit(.4*depth);
+                    old+=(v-d.unit()*v.dot(d.unit())).limit((.4-.24*m.weather.wet)*depth);
                     cableLoad+=correction*(-30*branch.f1);
                 }
             }
@@ -150,7 +153,7 @@ struct Fir {
             for(int j=0;j<near;++j){
                 auto& obj=probes[neighbors[j]];
                 for(auto& branch:b.wood){
-                    V a=branch.a+b.bend*branch.f0,c=branch.b+b.bend*branch.f1;
+                    V a=branch.a+b.sway+b.bend*branch.f0,c=branch.b+b.sway+b.bend*branch.f1;
                     V d=obj.p-nearest(a,c,obj.p);
                     double overlap=obj.r+branch.radius-d.len();
                     if(overlap>0)transfer(obj,d.unit()*(overlap*branch.radius*3900),branch.f1);
@@ -158,7 +161,7 @@ struct Fir {
             }
             bool moving=false;
             for(auto& n:b.needles){
-                V base=n.base+b.bend*n.fraction;
+                V base=n.base+b.sway+b.bend*n.fraction;
                 V contact{};
                 for(int j=0;j<blowing;j++){
                     V drag=wash(base+n.axis*.5,n.axis.unit(),m.fleet[wake[j]]);
@@ -176,7 +179,7 @@ struct Fir {
                         transfer(obj,push,n.fraction);
                     }
                 }
-                n.speed+=(contact*11500-n.offset*1600-n.speed*41)*dt;
+                n.speed+=(contact*11500-n.offset*(1600-300*m.weather.wet)-n.speed*(41+15*m.weather.wet))*dt;
                 n.offset=(n.offset+n.speed*dt).limit(n.axis.len()*.75);
                 // The blade bends without stretching along its long axis.
                 n.offset=(n.axis+n.offset).unit()*n.axis.len()-n.axis;

@@ -1,4 +1,8 @@
 #include "YuleMode.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/SkyLight.h"
 #include "Misc/FileHelper.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
@@ -104,17 +108,19 @@ void AYuleMode::Scene(){
     auto sun=[&](FRotator rotation,float power,FLinearColor color,bool shadow){
         auto* actor=GetWorld()->SpawnActor<ADirectionalLight>();
         auto* light=CastChecked<UDirectionalLightComponent>(actor->GetLightComponent());
+        if(shadow)Sun=light;else if(!Fill)Fill=light;
         light->SetMobility(EComponentMobility::Movable);
         light->ForwardShadingPriority=shadow?2:1;
         light->SetIntensity(power);
         light->SetLightColor(color);
         light->SetCastShadows(shadow);
-        light->SetDynamicShadowDistanceMovableLight(1100);
+        if(shadow)light->SetAtmosphereSunLight(true);
+        light->SetDynamicShadowDistanceMovableLight(2700);
         actor->SetActorRotation(rotation);
     };
-    sun({-55,35,0},7,{1,.79,.53},true);
-    sun({-25,-134,0},4,{.59,.77,1},false);
-    sun({41,7,0},1.6,{.8,.71,.61},false);
+    sun({-49,35,0},11,{1,.79,.53},true);
+    sun({-25,-134,0},1.2,{.59,.77,1},false);
+    sun({41,7,0},.55,{.8,.71,.61},false);
     auto lamp=[&](V pos,FLinearColor color,float power,float radius){
         auto* l=NewObject<UPointLightComponent>(this);
         l->SetMobility(EComponentMobility::Movable);
@@ -122,36 +128,69 @@ void AYuleMode::Scene(){
         l->SetCastShadows(false);l->SetWorldLocation(UEPos(pos));l->RegisterComponent();
         return l;
     };
-    // Planked floor and painted millwork. Leave the central flight volume clear.
-    for(int i=-19;i<=19;i++){
-        const TCHAR* oak[]={TEXT("835942"),TEXT("946748"),TEXT("8E6041"),TEXT("855C43")};
-        Part(0,oak[(i+20)%4],{1,i*.205,-.03},{8.8,.203,.06});
+    NewObject<USkyAtmosphereComponent>(this)->RegisterComponent();
+    auto* sky=GetWorld()->SpawnActor<ASkyLight>()->GetLightComponent();
+    sky->SetMobility(EComponentMobility::Movable);
+    sky->SetIntensity(.65);
+    auto* fog=NewObject<UExponentialHeightFogComponent>(this);
+    Mist=fog;
+    fog->SetFogDensity(.14f);
+    fog->SetStartDistance(132);
+    fog->SetFogHeightFalloff(.08f);
+    fog->SetFogInscatteringColor(FLinearColor(.39,.48,.48));
+    fog->RegisterComponent();
+    Part(0,TEXT("594B38"),{0,0,-.04},{100,100,.08});
+    FRandomStream rng(206);
+    auto rnd=[&](){return double(rng.FRand());};
+    TArray<FTransform> bark,leaves[3],litter[3];
+    auto limb=[&](V a,V b,double width){
+        bark.Add(StickPose(a,b,width));
+        for(int j=0;j<9;j++){
+            V p=a+(b-a)*(.22+.095*j);
+            V side=cross(up,b-a).unit()*(j%2?1.:-1.);
+            V q=p+side*(.2+.43*rnd())+up*(rnd()*.2-.08);
+            bark.Add(StickPose(p,q,.012));
+            for(int n=0;n<10;n++){
+                V start=p+(q-p)*rnd();
+                auto pose=StickPose(start,start+heading(rnd()*2*pi)*(.12+.25*rnd())+up*(rnd()*.22-.08),.05);
+                pose.SetScale3D(pose.GetScale3D()*FVector(1,.25,1));
+                leaves[rng.RandRange(0,2)].Add(pose);
+            }
+        }
+    };
+    for(auto& wood:grove){
+        if(wood.radius<.15)limb(wood.a,wood.b,wood.radius);
+        else bark.Add(StickPose(wood.a,wood.b,wood.radius));
     }
-    for(int side:{-1,1}){
-        Part(0,TEXT("183638"),{1+side*4.25,0,2.5},{.15,8,5});
-        Part(0,TEXT("234449"),{1,side*3.91,2.5},{8.6,.15,5});
-        Part(0,TEXT("C49B69"),{1+side*4.16,0,.14},{.055,8,.28});
-        Part(0,TEXT("C49B69"),{1,side*3.81,.14},{8.6,.055,.28});
-        for(int i=-5;i<=5;i++){
-            Part(0,TEXT("305457"),{1+side*4.15,i*.705,2.3},{.08,.05,4.6});
-            Part(0,TEXT("315459"),{1+i*.78,side*3.80,2.3},{.046,.08,4.6});
+    for(int i=0;i<106;i++){
+        V base=i<6?grove[i==0?0:i==1?3:i==2?6:i==3?9:i==4?12:14].a:
+            V{1,0,0}+heading(i*2.4)*(.5+4.95+16*rnd());
+        double h=8+10*rnd(),radius=.13+.25*rnd();
+        if(i>=6)bark.Add(StickPose(base,base+up*h,radius));
+        for(int j=0;j<13;j++){
+            V p=base+up*((i<6?4.3:1.4)+j*.62);
+            limb(p,p+heading(j*2.39+i)*(.95+1.68*rnd())+up*(rnd()-.7),.054);
         }
     }
-    Part(0,TEXT("6D4E39"),{1,0,4.7},{8.8,8,.15});
-    for(int i=-3;i<4;i++)Part(0,TEXT("503525"),{1+i*1.2,0,4.52},{.18,8,.28});
-    for(int i:{-1,1}){
-        V center{5.08,i*2.47,2.15};
-        Part(0,TEXT("AECCD6"),center,{.05,1.69,2.50});
-        for(int k=-1;k<=1;k++){
-            Part(0,TEXT("553B2A"),center+V{-.045,k*.84,0},{.08,.065,2.58});
-            Part(0,TEXT("553B2A"),center+V{-.045,0,k*1.23},{.08,1.76,.075});
-        }
-        lamp(center+V{-.42,0,.28},{.54,.76,1},700,350);
+    for(int i=0;i<9500;i++){
+        double r=10*std::sqrt(rnd());
+        V p=heading(2*pi*rnd())*r;
+        if(r<4 && rnd()<.56)continue;
+        litter[i%3].Add(FTransform(FRotator(0,rnd()*360,0),UEPos(p),FVector(.02+.11*rnd(),.013+.027*rnd(),.004)));
     }
-    Part(1,TEXT("932F37"),tree+up*.005,{2.11,2.11,.01});
-    Part(1,TEXT("CD9D54"),tree+up*.011,{1.98,1.98,.005});
-    Part(1,TEXT("7E2029"),tree+up*.016,{1.94,1.94,.006});
-    Part(1,TEXT("322E28"),tree+up*.095,{.4,.4,.17});
+    auto batch=[&](int shape,const TCHAR* color,TArray<FTransform>& poses){
+        auto* group=NewObject<UInstancedStaticMeshComponent>(this);
+        group->SetStaticMesh(Shapes[shape]);
+        group->SetMaterial(0,Tint(color));
+        group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        group->RegisterComponent();
+        group->AddInstances(poses,false,true);
+    };
+    batch(4,TEXT("544032"),bark);
+    const TCHAR* greens[]={TEXT("233C26"),TEXT("446234"),TEXT("72803D")};
+    const TCHAR* earth[]={TEXT("433524"),TEXT("867045"),TEXT("56532E")};
+    for(int i=0;i<3;i++){batch(3,greens[i],leaves[i]);batch(0,earth[i],litter[i]);}
+    sky->RecaptureSky();
     Part(4,TEXT("603E26"),tree+up*.98,{.072,.072,1.9});
     Leader=Part(4,TEXT("659447"),tree,{.014,.014,.17});
     // Open stave bucket with two brass hoops.
@@ -174,7 +213,7 @@ void AYuleMode::Scene(){
             Lamps.Add(lamp({},FLinearColor::FromSRGBColor(FColor::FromHex(colors[(i/4)%4])),1.4,12));
         }
     }
-    lamp(bucket+V{-.34,-.24,.62},{1,.62,.29},37,120);
+
     Foliage(true);
 }
 
@@ -192,6 +231,10 @@ void AYuleMode::Foliage(bool init){
     int index=-1;
     for(auto& b:Pine.limbs){
         ++index;
+        if(!init){
+            Needles[index]->SetWorldLocation(UEPos(b.sway));
+            Wood[index]->SetWorldLocation(UEPos(b.sway));
+        }
         if(!init && !b.dirty)continue;
         b.dirty=false;
         foliage.Reset();branches.Reset();
@@ -346,5 +389,20 @@ void AYuleMode::RenderVehicles(){
         auto local=part.local;
         if(part.spin)local.SetRotation(FQuat(FVector::UpVector,M.time*part.spin)*local.GetRotation());
         part.mesh->SetWorldTransform(local*frame);
+    }
+}
+
+void AYuleMode::SetWeather(int index){
+    Climate=index%int(std::size(Yule::climates));
+    M.weather=Yule::climates[Climate];
+    auto& c=M.weather;
+    Sun->SetIntensity(c.sun);
+    Sun->GetOwner()->SetActorRotation(FRotator(-c.elevation,c.azimuth,0));
+    Sun->SetLightColor(c.elevation<20?FLinearColor(1,.53,.28):FLinearColor(1,.86,.7));
+    Fill->SetIntensity(c.fill);
+    Mist->SetFogDensity(c.fog);
+    Mist->SetStartDistance(c.fog>.2?25:135);
+    for(auto color:{TEXT("24623D"),TEXT("306F41"),TEXT("347541"),TEXT("428151")}){
+        Tint(color)->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(color))*(1-.32*c.wet));
     }
 }

@@ -40,7 +40,7 @@ Tools/measure_ov5647.py samples on the Pi. The simulated 640×480 Arducam repeat
 * The wrist view uses a bracket estimate relative to the gripper body. Both fingertips, the servo and nearby objects can occlude the target. Physics/visuals.py caches body-local shells and motors from the upstream SO-101 visual STLs in Saved/SO101. The full base, pan joint and moving jaw follow MuJoCo body poses. The nominal pickup point targets the center of a 32 mm bulb measured from the fixed tooth. The grip still approximates pad contact.
 * Whoosh uses an estimated four-rotor guarded scout. Its forward guards enter the FPV view. The actual scout and lens mounting dimensions remain unverified.
 
-All feeds render their own vehicle. Point commands still use simplified scene depth and can target through a visible vehicle part, so choose a clear pixel. Visual meshes do not add rigid body contacts.
+All feeds render their own vehicle. Point commands reject visible parts of the camera vehicle using the sampled pose. Other scene depth remains approximate. Visual meshes do not add rigid body contacts.
 
 ## Task physics v1
 
@@ -53,3 +53,5 @@ The 5.207 m strand uses 128 particles, 12 g/m wire, 32 bulbs of 3 g each, 120 N 
 ## Checks
 
 From sim/Canopy after first launch run `bash Physics/build.sh Physics/check.cpp -o Saved/check && Saved/check` for hover, payload, joint motion, thrust saturation and a coupled strand lift with three scouts. From the repo root compile tests/canopy/{yule,fir,tension,sensor}.cpp individually with C++17. The tension check suspends the strand from a stronger clamp, compares its reaction against weight after ten seconds and then reduces grip to test slip.
+
+Press C to cycle forest conditions or launch with -Weather=Mixed. Options include Clear, Mixed, Overcast, Gusts, Wet, Fog, Dusk, Backlit and Squall. Wind loads and wet contact friction are estimates. Six foreground trees and overhead limbs have collision proxies. Distant forest is scenery.

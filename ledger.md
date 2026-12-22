@@ -10,7 +10,8 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | --- | --- | --- | --- |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
-| Cable wrap | Codex (main) | Camera occlusion and scout pilots | Verify after release |
+| Cable wrap | Codex (main) | Forest trial complete | Cable slipped |
+| Pi bench | Codex (main) | Observation only | Verify USB frames |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
@@ -135,3 +136,7 @@ Christmas now renders upstream SO-101 link meshes, the Canopy Tarot X6 reconstru
 ### 2026-12-21 · Codex · Free decorations
 
 Block image picks behind vehicle meshes then fly a visual wrapping trial.
+
+### 2026-12-21 · Codex · Free decorations
+
+Self-geometry rejection verified on three vehicle views. Six collision trees and overhead limbs, nine weather presets and approximate wet friction. Three camera-only scouts observed the cable fall during the turn. No wrap. Next test fixed SO-101 and Pi camera switching.
