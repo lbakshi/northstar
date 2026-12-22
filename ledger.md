@@ -6,6 +6,8 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 ## Work board
 
+| Crew trial | Codex (main) | Camera-only pilots and floor lights | Verify pickup and placement |
+
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
@@ -103,3 +105,7 @@ Added strand separation, weighted bulbs, rim clips, spool and expanding wake dra
 ### 2026-12-21 · Codex · Christmas flight
 
 Superseded the scripted flight with per-vehicle manual controls and individual feed points. Computer use and two normalized Flight inputs picked and placed the star. Three scouts observed release, STAR SEATED at 43.658 simulation seconds. Mac synthetic mouse routing was unreliable, use -YuleCrew per-feed inputs. No Skydive service test. UE build and standalone yule, fir and sensor checks passed. Pi OV5647 two 241-frame samples at 640×480 measured 34.4 fps and 19.6 ms median request delay in run two. The reference photo informed estimated softening added after the flight test. No photos committed. Next owner Codex to validate optics with a fixed chart and test native mouse routing.
+
+### 2026-12-21 · Codex · Christmas flight
+
+Claimed the live pilot trial and an untangled floor strand. Camera-only control with three separate scout pilots. Skydive entry point pending.
