@@ -1,0 +1,58 @@
+"""Read snapshots and run independent, simulation-only bench experiments."""
+import argparse
+import json
+from pathlib import Path
+
+import mujoco as mj
+import numpy as np
+
+from ..practice import JOINTS
+from .profile import PROFILE, ZERO_DEG, audit_archive, bench_model, bounds_deg, estimate_pose
+from .motion import compare_motion
+from .uncertainty import uncertainty_study
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("profile", help="show saved calibration and assumed model alignment")
+    audit = commands.add_parser("audit", help="check an archived calibration and hand sweep")
+    audit.add_argument("directory", type=Path)
+    pose = commands.add_parser("pose", help="estimate a pose from a recorded six-count snapshot")
+    pose.add_argument("counts", type=int, nargs=6, metavar="COUNT")
+    pose.add_argument("--original", action="store_true", help="apply the old hand-sweep conversion once")
+    commands.add_parser("motion", help="compare paths for a fixed-tool wrist rotation")
+    uncertainty = commands.add_parser("uncertainty", help="measure synthetic sensitivity")
+    uncertainty.add_argument("--samples", type=int, default=2048)
+    uncertainty.add_argument("--seed", type=int, default=101)
+    args = parser.parse_args()
+    model = bench_model()
+    limits = bounds_deg(model)
+    result = {
+        "simulation": True, "physical_alignment_verified": False,
+        "arm_id": PROFILE["arm_id"], "profile": PROFILE["version"],
+        "mujoco": mj.__version__, "numpy": np.__version__,
+        "model": model.names.split(b"\0", 1)[0].decode(),
+        "timestep_s": model.opt.timestep, "joint_order": JOINTS,
+        "frame": "base origin, +X neutral forward, +Y left, +Z up",
+        "assumptions": PROFILE["assumptions"],
+    }
+    try:
+        if args.action == "profile":
+            payload = {"calibration": PROFILE, "effective_bounds_deg": limits.tolist()}
+        elif args.action == "audit":
+            payload = audit_archive(args.directory)
+        elif args.action == "pose":
+            payload = estimate_pose(model, args.counts, original=args.original)
+        elif args.action == "motion":
+            payload = compare_motion(model, limits)
+        elif args.action == "uncertainty":
+            payload = uncertainty_study(model, limits, ZERO_DEG, args.samples, args.seed)
+        result[args.action] = payload
+        print(json.dumps(result, allow_nan=False, indent=2))
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Calibrated counts, uncertainty, wrist motion and torque-loss comparisons in simulation | Verify against the archived sweep and document assumptions separately from training |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Archived counts verified, synthetic uncertainty and wrist paths compared | Codex to test controlled stops and subsequent loss of power |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -307,3 +307,9 @@ In a separate interactive trial, the goal was 320 mm of tool height. A six-joint
 ### 2026-12-22 · Codex · Offline twin claim
 
 The practice branch now tracks `codex/so101-practice`. Building a separate simulation package under `sim/so101/twin/` in eccb. The training worktree owns its coordinator, exercises and scoring on its own branch. Leave its `2f155ec` practice interface, upstream arm and tests unchanged. The archived and installed profiles match. Count limits are measured, while model alignment, friction, backlash and response to power loss require assumptions. No hardware or camera work.
+
+### 2026-12-22 · Codex · SO-101 encoder twin and wrist motion
+
+The offline audit matched all 15,516 archived count readings to the expected sweep margins of 34 ticks per end, or 57 for wrist roll. The assumed midpoint angles put the final resting tool site 4.45 mm below the simulated table. Keep absolute alignment provisional. The original sweep and generated reports stay local.
+
+MuJoCo 3.4.0, seed 101, 4,096 shared poses. The 95th percentile tool error was 0.40 mm from quantization and 13.14 mm with the assumed shoulder bias, noise and play combined. Full correction on a synthetic 2 s wrist change cut peak drift from 8.809 to 0.348 mm. Travel rose from 177.758° to 183.804° and peak model torque from 0.7554 to 0.8112 N·m. Half correction gave 4.430 mm drift at 179.754° travel. No path made contact. All 17 Python tests passed. Practice sources, model and practice tests match `2f155ec`. Next owner Codex to compare stops under uncertain starting conditions. No physical test or training run.
