@@ -368,3 +368,7 @@ The supervisor starts locked, validates six-joint packets and accepts a single r
 ### 2026-12-22 · Codex · SO-101 integrated rehearsal
 
 All 18 focused tests passed, including a real client stalled mid-line. The first scripted comparison completed all 30 reversals by encoder feedback but only 12 passed on actual links. Both power cuts reached the table. An isolated Astra pilot separately chose +1.5°, a measured return of −1.494140625° and stop in a fresh baseline session. Both legs met the plant criteria. No device access. Next owner Codex for final verification, the reproduction guide and limitations.
+
+### 2026-12-22 · Codex · SO-101 startup and idle checks
+
+Additional probes at `0a10f88` found that a single wrong identity during warmup could be cleared by the startup grant, and that a joint drifting at 3.52°/s could leave the controller ready. Both reproduced before the fixes. Startup approval now applies only to a still-locked controller. Idle drift latches, and a 100 ms speed check catches drift obscured by count rounding. Added continuous recording of contact, range and warning events between trials. All 21 focused tests passed. Two full scripted reports matched byte for byte with the original pass criteria. Broad regression and handoff remain with Codex.

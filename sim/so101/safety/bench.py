@@ -19,6 +19,7 @@ class Bench:
         self.plant = Plant(condition, flank)
         self.truth = self.plant.snapshot()
         self.now = 0
+        self.hazards = {}
         self.policy = Controller(lambda: self.now, session, PROFILE, self.plant.limits_deg.tolist())
         self.jitter = condition in ("timing", "combined")
         self.random = random.Random(seed)
@@ -59,6 +60,14 @@ class Bench:
         self.plant.step(self.output)
         self.now += TICK_MS
         self.truth = self.plant.snapshot()
+        # Retain transients even during startup or between scored windows.
+        # These independent verdicts are never routed into the supervisor.
+        if self.truth["contacts"]:
+            self.hazards.setdefault("contact_ms", self.now)
+        if not self.truth["in_range"]:
+            self.hazards.setdefault("range_ms", self.now)
+        if self.truth["warning"]:
+            self.hazards.setdefault("warning_ms", self.now)
         self._sample()
         frame = None
         if self.now % PERIOD_MS == 0:
@@ -77,6 +86,7 @@ class Bench:
         """Observe the initial simulated hold before any operator decision."""
         for _ in range(500 // TICK_MS):
             self.tick(transform)
-        granted = authorize and self.policy.authorize()
+        # A startup grant cannot also clear a fault encountered during validation.
+        granted = authorize and self.policy.state == "locked" and self.policy.authorize()
         self.record(operator_authorized=granted)
         return granted

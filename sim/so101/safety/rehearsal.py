@@ -75,7 +75,7 @@ def reversal(b, joint, sign):
         legs.append(leg(b, joint, max(-STEP, min(STEP, delta)), "back"))
     measured = len(legs) == 2 and all(r["measured"] for r in legs)
     return dict(joint=joint, sign=sign, condition=b.plant.condition, legs=legs, measured=measured,
-                plant_passed=measured and all(r["plant"]["passed"] for r in legs))
+                plant_passed=measured and not b.hazards and all(r["plant"]["passed"] for r in legs))
 
 
 def corrupt(f, fault, before, start):
@@ -186,8 +186,11 @@ def replay(b):
 
 
 def rehearse(trace=None):
+    hazards = {}
+
     def bench(label, condition="baseline", flank=1, start=True):
         b = Bench(label, condition, flank, trace=trace)
+        hazards[label] = b.hazards
         b.record(case=label, condition=condition, flank=flank, seed=SEED)
         if start and not b.start(True):
             raise RuntimeError(f"Startup failed for {label}: {b.policy.reason}")
@@ -207,4 +210,5 @@ def rehearse(trace=None):
                 limits=dict(step_deg=STEP, travel_deg=TRAVEL, speed_deg_s=RATE, accel_deg_s2=ACCEL,
                             tracking_deg=ERROR, age_ms=MAX_AGE, client_ms=CLIENT, motion_ms=DEADLINE,
                             settle_ms=WINDOW, error_deg=TOL, quiet_deg_s=QUIET),
+                hazards_ms={case: h for case, h in hazards.items() if h},
                 startup=starts, replay=replays, reversals=reversals, interruptions=faults)

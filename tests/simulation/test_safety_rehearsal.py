@@ -51,6 +51,9 @@ class RehearsalTest(unittest.TestCase):
     def test_watchdog_and_stop_criteria_include_motion_after_power_loss(self):
         cases = {r["fault"]: r for r in self.report["interruptions"]}
         self.assertEqual(set(cases), set(FAULTS))
+        self.assertEqual(set(self.report["hazards_ms"]), {"power", "hold_loss"})
+        for name, hazards in self.report["hazards_ms"].items():
+            self.assertEqual(hazards, {"contact_ms": 700 + cases[name]["plant"]["contact_ms"]})
         for name, row in cases.items():
             self.assertTrue(row["controller_passed"], row)
             self.assertFalse(row["resumed"])
@@ -146,3 +149,29 @@ class RehearsalTest(unittest.TestCase):
             finally:
                 if proc.poll() is None:
                     proc.terminate()
+
+    def test_transient_startup_fault_needs_a_new_operator_decision(self):
+        b = Bench("boot")
+        self.assertFalse(b.start(True, lambda f: replace(f, arm_id="wrong") if f.seq == 1 else f))
+        self.assertEqual(b.policy.state, "latched")
+        self.assertEqual(b.policy.reason, "identity")
+        self.assertIsNone(b.output)
+        self.assertEqual(b.policy.runs, 0)
+        self.assertTrue(b.policy.authorize())
+        self.assertEqual(b.policy.state, "ready")
+        self.assertIsNone(b.policy.move)
+
+    def test_idle_drift_blocks_requests_even_below_tracking_cutoff(self):
+        b = Bench("drift")
+        self.assertTrue(b.start(True))
+        for _ in range(20):
+            b.tick(lambda f: replace(f, counts=(f.counts[0]+(f.seq-50)//2, *f.counts[1:])))
+        obs = b.command(OBSERVE)
+        self.assertEqual(obs["state"], "latched")
+        self.assertEqual(obs["reason"], "idle_motion")
+        self.assertFalse(b.command(step_request(obs, "during-drift"))["ok"])
+        for _ in range(20):
+            b.tick(lambda f: replace(f, counts=(f.counts[0]+(f.seq-50)//2, *f.counts[1:])))
+        self.assertIsNone(b.command(OBSERVE)["frame"])
+        self.assertEqual(b.policy.state, "latched")
+        self.assertEqual(b.policy.accepted, 0)

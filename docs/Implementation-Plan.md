@@ -13,6 +13,7 @@ Rehearse one unloaded SO-101 joint at a time with encoder feedback, independent 
 - [x] Connect a private powered twin with delayed count feedback and a scorer checking contacts, ranges and numerical validity every 2 ms.
 - [x] Exercise the same policy over a nonblocking JSON session and scripted replay, including a stalled client, feedback interruptions and power loss.
 - [x] Score both wrist directions and paired shoulder and elbow reversals with baseline, backlash, flex, timing and combined conditions. Separate measured completion from link accuracy.
+- [x] Preserve transient startup faults, refuse requests during idle drift and test recovery before rerunning the frozen comparison.
 - [ ] Run targeted safety tests, full unittest discovery under tests/simulation, the practice demo, background Canopy regressions and a separate verified Astra 6.3 session if available.
 - [ ] Publish commands, transcript, model and scripted outcomes, limitations and bench blockers in sim/so101/safety/README.md and ledger.md. Link the guide from README.md.
 - [ ] Verify unchanged practice inputs, profile and upstream files, review staged changes, check whitespace, push and confirm the upstream revision.

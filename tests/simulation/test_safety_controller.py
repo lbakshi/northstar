@@ -151,3 +151,23 @@ class ControllerTests(unittest.TestCase):
                 self.assertEqual(self.c.state, "latched")
             else:
                 self.assertEqual(self.c.result["outcome"], "completed")
+
+    def test_sustained_excess_speed_cannot_hide_in_single_tick_rounding(self):
+        self.ready()
+        self.c.command(self.step())
+        # Each frame alone is below the jump guard. Accumulated wrist drift
+        # breaches the 100 ms speed guard before tracking could catch it.
+        for n in range(1, 31):
+            self.now += 10
+            if n <= 20:
+                wrist = round(self.c.output[4] * 4096/360)
+            else:
+                wrist += 1
+            self.c.tick(self.frame(counts=(*COUNTS[:4], 2047+wrist, COUNTS[5]),
+                                   goals_deg=self.c.output))
+            if n == 20:
+                self.c.command({"op": "observe"})
+            if self.c.reason:
+                break
+        self.assertGreater(n, 20)
+        self.assertEqual(self.c.reason, "velocity")

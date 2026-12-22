@@ -79,9 +79,11 @@ class Plant:
             if indices:
                 link[1:3] += np.degrees(d.qpos[indices])
                 speed[1:3] += np.degrees(d.qvel[indices])
-        contacts = [[self.model.geom(i).name for i in c.geom] for c in d.contact]
-        finite = all(np.isfinite(values).all() for values in (d.qpos, d.qvel, motor, link, speed, d.site('gripperframe').xpos))
-        within = bool(finite and np.all(motor >= self.limits_deg[:, 0]) and np.all(motor <= self.limits_deg[:, 1]) and np.all(link >= self.limits_deg[:, 0]) and np.all(link <= self.limits_deg[:, 1]))
+        contacts = [[self.model.geom(i).name or f"geom-{i}" for i in c.geom] for c in d.contact]
+        finite = all(np.isfinite(values).all() for values in
+                     (d.qpos, d.qvel, motor, link, speed, d.site('gripperframe').xpos))
+        low, high = self.limits_deg.T
+        within = finite and all(np.all((low <= x) & (x <= high)) for x in (motor, link))
         return {'motors_deg': motor.tolist(), 'links_deg': link.tolist(),
                 'speeds_deg_s': speed.tolist(),
                 'tool_mm': (d.site('gripperframe').xpos * 1000).tolist(),

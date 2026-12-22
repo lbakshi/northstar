@@ -68,7 +68,8 @@ class Controller:
         # The adapter supplies saved ∩ joint ∩ actuator. Further restrict the rehearsal.
         self.limits = tuple((max(-60., lo), min(60., hi)) for lo, hi in limits_deg)
         if (not six(self.limits) or not six(self.zero) or not six(self.scale)
-                or any(not number(x) or not number(y) or x >= y for x, y in limits_deg)):
+                or any(not number(x) or not number(y) or x >= y for x, y in limits_deg)
+                or any(x >= y for x, y in self.limits)):
             raise ValueError("Invalid six-joint limits")
         self.state = "locked"
         self.reason = self.feedback_error = self.result = self.hold = None
@@ -77,6 +78,7 @@ class Controller:
         self.used = set()
         self.history = deque()
         self.commands = deque()
+        self.last_packet_ms = None
         self.last_tick = self.last_client = clock()
         self.accepted = self.runs = 0
 
@@ -122,14 +124,16 @@ class Controller:
         allowed = ERROR if self.output is not None else TOL
         if distance(angles, f.goals_deg) > allowed:
             return "tracking" if self.output is not None else "stale_goal"
-        self.frame, self.angles = f, angles
-        self.history.append((f.acquired_ms, angles))
         while len(self.history) > 1 and f.acquired_ms - self.history[1][0] >= 100:
             self.history.popleft()
-        t, before = self.history[0]
-        if f.acquired_ms - t >= 100:
-            self.speeds = tuple((a - b) * 1000 / (f.acquired_ms - t)
-                                for a, b in zip(angles, before, strict=True))
+        if self.history and f.acquired_ms - self.history[0][0] >= 100:
+            t, before = self.history[0]
+            seconds = (f.acquired_ms - t) / 1000
+            self.speeds = tuple((a - b) / seconds for a, b in zip(angles, before, strict=True))
+            if max(map(abs, self.speeds)) > RATE + max(map(abs, self.scale)) / seconds:
+                return "velocity"
+        self.frame, self.angles = f, angles
+        self.history.append((f.acquired_ms, angles))
         return None
 
     def _latch(self, reason, credible=False):
@@ -154,7 +158,8 @@ class Controller:
         if not self.frame or now - self.frame.acquired_ms > MAX_AGE:
             if self.state != "locked":
                 self._latch("feedback_timeout")
-                self.feedback_error = "feedback_timeout"
+                if self.last_packet_ms is None or now - self.last_packet_ms > MAX_AGE:
+                    self.feedback_error = "feedback_timeout"
             self.speeds = self.quiet_since = self.ticket = None
             self.history.clear()
         elif self.move:
@@ -187,6 +192,8 @@ class Controller:
                  and self.state != "moving")
         if not quiet:
             self.quiet_since = None
+            if self.state == "ready":
+                self._latch("idle_motion")
             if self.hold == "measured":
                 self.hold = "stopping"
             return
@@ -209,6 +216,7 @@ class Controller:
             raise ValueError("Clock moved backwards")
         self._watch(now)
         if frame is not None:
+            self.last_packet_ms = now
             self.feedback_error = self._validate(frame, now)
             if self.feedback_error:
                 self._latch(self.feedback_error)
@@ -228,7 +236,7 @@ class Controller:
     def authorize(self):
         """Simulation operator only. No corresponding client operation."""
         self._watch(self.clock())
-        if (self.state not in ("locked", "latched") or self.quiet_since is None
+        if (self.state not in ("locked", "latched") or not self.frame or self.quiet_since is None
                 or self.frame.acquired_ms - self.quiet_since < WINDOW
                 or distance(self.frame.goals_deg, self.angles) > TOL):
             return False
