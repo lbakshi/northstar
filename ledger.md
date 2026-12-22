@@ -13,8 +13,8 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
 | Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | Peer to verify framing after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
-| SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Separate operator approval before testing other joints under power |
-| SO-101 box pickup | Codex (main) | Checking webcam framing and grasp alignment with torque off | Operator to confirm clearance and approve any powered attempt |
+| SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
+| SO-101 box pickup | Codex (main) | Two uncontrolled drops on torque release. Box 3 remains on the mat. All six joints off | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
@@ -180,6 +180,23 @@ After the operator cycled motor power, all six IDs, offsets and limits matched t
 With the arm supported and the operator's approval for one powered test, commanded only ID 6. Used a volatile torque limit of 80/1000 and a speed setting of 65 counts/s. The empty gripper started at 2090, reached 2129 for a target of 2130 and returned to 2091 for a target of 2090. Outward travel was 39 counts (3.43° at the servo). Both legs settled within 0.9 s. The lowest sampled gripper voltage was 12.7 V.
 
 IDs 1–5 ended at their starting counts. All six reported torque off and no faults at the end. The gripper's low torque and speed settings were left in RAM for this power session. No change to the saved calibration. Powered travel of IDs 1–5 and loaded grasping remain untested. Next owner is the operator for a separately approved, supported joint test.
+
+<a id="so-101-box-3"></a>
+
+### 2026-12-21 · Codex · SO-101 approach to box 3
+
+Used the MacBook FaceTime camera and Astra 6.3 to follow supervised, unloaded steps of up to 5° per joint with short powered holds. Twice the speed monitor stopped the approach and released torque. The arm dropped both times. No grasp or lift was commanded. The final frame showed the jaws open beside the upright box, one tip at mat level and the other overlapping the lid corner in projection. Depth and contact are uncertain.
+
+| Stop | Speed setting | Reported speed at stop | Position at stop → at rest | Change after stop |
+| --- | ---: | ---: | ---: | ---: |
+| ID 3 elbow | 70 | −200 | 2310 → 2733 | +37.2° |
+| ID 2 shoulder lift | 42 | +200 | 1834 → 1971 | +12.0° |
+
+Positions are encoder counts. The speed columns give the command and signed feedback values in servo units. Each single reading reached the software cutoff of 200 in magnitude. Sustained speed and the cause of those readings remain unknown. The 5° command bound did not constrain gravity-driven travel after release. The cutoff was retained.
+
+At 18:43 PST, IDs 1–6 read 1778, 1971, 2609, 2735, 978 and 2090 counts. All reported torque off, no faults and unchanged calibration. The supply was still live at 12.7–12.8 V. In 300 further reads per ID over 4.84 s, positions stayed constant and speeds read zero. The camera session ended. No frames are in Git.
+
+**Do not resume the previous hold.** Shoulder and elbow targets in RAM were 1861 and 2339, well away from rest. Next owner is the bench operator with Codex to prevent a fall on loss of torque, verify a controlled stop on a restrained arm and check speed feedback against timed position changes. Recheck the pose and targets before any separately approved powered retry.
 
 ## Pi camera handoff
 
