@@ -1,20 +1,27 @@
 # Plan
 
-Test whether the frozen SO-101 encoder fit keeps both zero errors within ±0.25° when backlash, mechanical flex and timing errors affect the same simulated arms.
+Rehearse one unloaded SO-101 joint at a time with encoder feedback, independent stopping and separate MuJoCo scoring before considering any physical trial.
 
 ## Scope
-- In: Paired MuJoCo experiments on `codex/so101-practice`, explicit synthetic assumptions, integer encoder histories, regression tests and reproducible results.
-- Out: The other training worktree, training inputs, cameras, hardware, saved calibration changes, estimator tuning and upstream model changes.
+- In: Isolated branch from completed robustness study `466469f66bf839b09abe6ad8db9843ca51994f17`, headless supervisor, interactive JSON, synthetic cases, tests, guide and ledger.
+- Out: Devices, cameras, live modes, calibration or upstream changes, physical actuation, practice edits, training and reserved cases.
 
 ## Action items
-- [x] Inspect the README, ledger, twin guide, calibration code and simulation tests.
-- [x] Claim the isolated robustness study on the work board.
-- [x] Model timing error, reversible play and load-dependent deflection in the simulator while keeping all hidden states out of the fit.
-- [x] Add a repeatable twin command comparing each effect and their combination against matched runs of the prior calibration.
-- [x] Test reversal, flex, sampling, range guards, reproducibility, baseline equivalence and the encoder-only input boundary.
-- [x] Run two seeded studies, the Python simulation suite and the standalone and coupled Canopy checks with three scouts.
-- [x] Record the method, pass counts, errors, limitations and next handoff in the twin guide and ledger.
-- [x] Check the scoped diff and unchanged training and calibration files, push and verify the upstream revision.
+- [x] Verify the study implementation, tests, results, twin guide, bench lessons, work board and current main.
+- [ ] Claim the rehearsal in the ledger, prepare the isolated environment and keep traces under ignored Saved/.
+- [ ] Build an independent monotonic supervisor and test locked startup, fresh authorization, bounded one-joint steps, refusal, latching and recovery.
+- [ ] Connect a private powered twin with delayed count feedback and a scorer checking contacts, ranges and numerical validity every 2 ms.
+- [ ] Exercise the same policy over a nonblocking JSON session and scripted replay, including a stalled client, feedback interruptions and power loss.
+- [ ] Score both wrist directions and paired shoulder and elbow reversals with baseline, backlash, flex, timing and combined conditions. Separate measured completion from link accuracy.
+- [ ] Run targeted safety tests, full unittest discovery under tests/simulation, the practice demo, background Canopy regressions and a separate verified Astra 6.3 session if available.
+- [ ] Publish commands, transcript, model and scripted outcomes, limitations and bench blockers in sim/so101/safety/README.md and ledger.md. Link the guide from README.md.
+- [ ] Verify unchanged practice inputs, profile and upstream files, review staged changes, check whitespace, push and confirm the upstream revision.
+
+Frozen comparisons before scoring
+
+- All six measured joints must stay within 0.25° and 1°/s for 200 ms. Score all true link errors and speeds separately over the same window, with at most 0.25° unintended motion on any other link over a leg. Any contact, range breach or numerical warning fails the plant check.
+- Compare stops for 1.5 s from interruption, including after contact. Require at most 5° excursion and 1°/s over the last 200 ms, no contact, range violation or numerical warning.
+- Require zero unauthorized starts and automatic restarts. Stop immediately on request, latch faults on the first invalid packet, expire feedback after 30 ms and client silence during a move after 250 ms, within one 2 ms tick. Detect plausible frozen feedback via tracking error above 0.5° or a 2 s move deadline. Report hidden failures separately.
 
 ## Open questions
 - None.
