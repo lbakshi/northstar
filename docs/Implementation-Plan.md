@@ -1,18 +1,18 @@
 # Plan
 
-Turn the SO-101 bench session into a reusable handoff in `ledger.md` by connecting the physical observations, prior experiments and remaining checks.
+Make direct commits and pushes to `main` the Northstar default so routine work can ship without a feature branch.
 
 ## Scope
-- In: A linked bench summary, evidence from the MacBook view and servo feedback, separately labelled historical estimates and future verification criteria.
-- Out: New motion, camera access, simulation runs, calibration changes, control scripts and raw recordings.
+- In: Northstar contributor instructions, detached worktrees and the shared ledger.
+- Out: Global skills, other repositories, existing feature branches and GitHub settings.
 
 ## Action items
-- [x] Review `README.md`, the ledger, the bill of materials and the scope of existing Canopy tests.
-- [x] Check the saved calibration, recorded feedback, previous camera observations and archived trial counts.
-- [x] Append the [bench lessons](../ledger.md#so-101-bench-lessons) and a link from the work board while preserving the original evidence.
-- [x] Distinguish command limits, actual motion, stale targets, camera uncertainty and model assumptions.
-- [x] Verify the arithmetic, source links, historical results and unchanged calibration table. Leave test files unchanged because only Markdown changes.
-- [x] Review the staged diff, run `git diff --cached --check` and verify the push to `origin/main`.
+- [x] Check the worktrees, `origin/main`, contributor guidance and test scope.
+- [ ] Claim the workflow change in `ledger.md` and push the claim directly to `main`.
+- [ ] Set the default in `AGENTS.md` and link to it from `README.md`.
+- [ ] Cover detached worktrees, explicit branch requests and concurrent changes without publishing unrelated commits.
+- [ ] Record the outcome in the ledger and check the staged Markdown with `git diff --cached --check`. No test files need changes because this affects contributor instructions only.
+- [ ] Push directly and compare the remote `main` revision with the final commit.
 
 ## Open questions
 - None.
