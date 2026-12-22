@@ -8,7 +8,7 @@ Build an offline upright SO-101 twin from the saved encoder profile and use it t
 
 ## Action items
 - [x] Inspect the README, ledger, local calibration archive, historical simulation assumptions, upright model and current simulation tests.
-- [ ] Claim the simulation work on the practice branch and preserve the training baseline at `2f155ec`.
+- [x] Claim the simulation work on the practice branch and preserve the training baseline at `2f155ec`.
 - [ ] Add a separate twin with calibrated count conversion, observed limits, model limits, tool position and a read-only audit of the original manual sweep.
 - [ ] Run thousands of seeded comparisons isolating encoder quantization, zero error, noise, reversal play and gravity. Separate measured facts from assumed perturbations.
 - [ ] Compare direct and optimized simulated wrist paths for drift, joint travel, torque, time, contacts and clearance while preserving endpoints.

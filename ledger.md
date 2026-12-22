@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Calibrated counts, uncertainty, wrist motion and torque-loss comparisons in simulation | Verify against the archived sweep and document assumptions separately from training |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -302,3 +303,7 @@ Five session tests passed with Python 3.11 and MuJoCo 3.4.0, covering all six jo
 The [upright practice session](sim/so101/README.md) supports one JSON command and response at a time. MuJoCo 3.4.0 completed all nine exercises in 11.078 simulated seconds. The largest absolute final joint error across poses was 0.037°. The high and low reaches placed the gripper site 436.2 and 115.1 mm above the model origin. The last move returned all six targets to zero. An offscreen replay used sampled joint positions from the same verified motion sequence and stayed outside Git.
 
 In a separate interactive trial, the goal was 320 mm of tool height. A six-joint move gave 308.532 mm. A −2.35° shoulder lift adjustment brought it to 319.945 mm. This used simulated feedback only. Six Python regressions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The README example reproduced the recorded heights. No Unreal launch, external Astra service, camera, physical movement or model training. Next owner is the Astra operator to try a new target from a different starting pose. The [physical restart checks](#so-101-next-checks) remain open.
+
+### 2026-12-22 · Codex · Offline twin claim
+
+The practice branch now tracks `codex/so101-practice`. Building a separate simulation package under `sim/so101/twin/` in eccb. The training worktree owns its coordinator, exercises and scoring on its own branch. Leave its `2f155ec` practice interface, upstream arm and tests unchanged. The archived and installed profiles match. Count limits are measured, while model alignment, friction, backlash and response to power loss require assumptions. No hardware or camera work.
