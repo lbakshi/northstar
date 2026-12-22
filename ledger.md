@@ -11,7 +11,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
-| Pi bench | Codex (main) | USB live verified | Calibrate after mounting |
+| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | Peer to verify framing after mounting |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) verified after power cycle | Operator to approve first unloaded motion |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
@@ -173,3 +173,24 @@ Use profile `northstar` for this [12 V C018 follower](BoM/README.md) only. The M
 The operator moved the joints from gripper to base with torque off. Recorded 2,586 samples per joint over 111 seconds without a read error. Unwrapped each trace across encoder zero, accounted for the previous +85 offset and centered the observed range at 2047. With operator approval, saved limits 34 counts (about 3°) inside each end, or 57 counts (about 5°) for wrist roll to allow cable clearance. Recheck travel after changes to horns, joints or cable routing.
 
 After the operator cycled motor power, all six IDs, offsets and limits matched the saved profile. All other bytes in registers 0–39 matched the backup. Each servo reported its configuration locked, torque off and no fault. The original registers and raw sweep remain local. Next owner Codex with operator approval for an unloaded gripper test. Powered movement and payload handling remain untested.
+
+## Pi camera handoff
+
+**Observation only.** Open [ArmOnly.command](sim/Canopy/ArmOnly.command) for stationary SO-101 simulation. Click to reach or grasp, V toggles the side view. P pauses bench input and displays the real camera. P again closes SSH and resumes simulation. Live clicks cannot drive servos or aircraft. Physical actuation requires separate operator approval.
+
+Verified Raspberry Pi 4 Model B Rev 1.4, OV5647 camera 0 (2592×1944) and Picamera2. The [bridge](sim/Canopy/Tools/pi_camera.py) requested 640×480 at 12 fps. Unreal displayed about 3.2 fps. The camera faced the ceiling during testing. Check framing and calibrate after mounting.
+
+On the paired Mac, SSH alias `pi` uses user `pi`, port 22 and hostname `192.168.0.109`. USB networking reached `10.12.194.1` on `en15` using the original hostname for host key verification. On another Mac use your own authorized key and verify the host fingerprint with the owner. Configure the same alias or export CANOPY_PI_HOST with yours. Addresses and interface may change. Check `route -n get 10.12.194.1` and adjust both commands below.
+
+From the repo root with Unreal 5.8 installed, run the camera check and smoke test.
+
+```sh
+ssh -B en15 -o Hostname=10.12.194.1 -o HostKeyAlias=192.168.0.109 -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=5 pi 'python3 -c "import picamera2" && rpicam-hello --list-cameras'
+cd sim/Canopy
+mkdir -p Saved
+echo "10.12.194.1 en15" > Saved/pi-usb
+./Canopy.command --build
+./ArmOnly.command -PiLive -PiTest
+```
+
+Expect automatic return to simulation and a `Pi test` line in run.log. Close the test window and run `./ArmOnly.command -PiLive` for continuous viewing. A stalled picture blanks after one second. If offline, repeat the SSH check and check for competing camera users. Saved/pi-usb is ignored locally. Omit it for normal SSH routing. Keep credentials and footage out of Git.
