@@ -363,3 +363,7 @@ Two synthetic devices in separate exports exercised 18 addressed reads each. Bot
 ### 2026-12-22 · Codex · Physical lesson sharing claim
 
 Joshua wants Astra’s findings available to both Macs after every physical training session. The current adapter only saves local captures. Add automatic paired entries for approved stationary training, including stops and unexpected measurements. Keep diagnostics local, preserve frozen worker guidance and leave the [restart checks](#so-101-next-checks) open. Next owner is Codex for offline publication and recovery tests.
+
+### 2026-12-22 · Codex · Publication checks
+
+Prepared a physical evidence formatter and isolated publisher on `codex/so101-training`. The formatter reports measured goal gaps, position variation, sample coverage and stopped reads without raw targets or driver messages. The publisher builds from the latest remote commit, checks both documents and sends a single ordinary push. Synthetic tests used two disposable clones and a local bare remote. All 28 hardware tests passed, including simultaneous pushes, retries, conflicting records, host privacy and preservation of unrelated work. No bench hardware or live training data used. Next owner Codex to connect the durable queue and the stationary training command.

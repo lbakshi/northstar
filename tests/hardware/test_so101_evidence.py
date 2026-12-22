@@ -1,0 +1,79 @@
+"""The physical lesson text is derived from synthetic inputs only."""
+
+from copy import deepcopy
+from unittest import TestCase, main
+from unittest.mock import patch
+
+from adapters.hardware import so101, so101_evidence
+from test_so101 import registers
+
+
+class EvidenceTests(TestCase):
+    def setUp(self):
+        self.arm = so101.reference()
+        self.read = self.enterContext(patch.object(so101.so101_read, "read_servo",
+                                                  side_effect=lambda _, i: registers(self.arm, i)))
+
+    def capture(self):
+        return so101.capture(object(), self.arm)
+
+    def test_complete_read_reports_gaps_and_spread_without_targets(self):
+        observation = self.capture()
+        for index, sample in enumerate(observation["samples"]):
+            sample["shoulder_lift"]["position_counts"] = 1970 + index
+            sample["shoulder_lift"]["goal_counts"] = 1861
+        result = so101_evidence.describe(observation, self.arm)
+        self.assertEqual(set(result), {"outcome", "evidence", "lesson", "next_check"})
+        self.assertEqual(result["outcome"], "complete")
+        self.assertIn("shoulder_lift -110", result["evidence"])
+        self.assertIn("shoulder_lift 2 counts", result["evidence"])
+        self.assertNotIn("1861", str(result))
+        self.assertNotIn("1971", str(result))
+        self.assertNotIn("safe", str(result).lower())
+
+    def test_clean_read_is_short_and_conservative(self):
+        result = so101_evidence.describe(self.capture(), self.arm)
+        self.assertEqual(result["outcome"], "complete")
+        self.assertIn("18/18", result["evidence"])
+        self.assertIn("short, sequential read", result["lesson"])
+        self.assertIn("another", result["next_check"])
+
+    def test_stopped_mismatch_uses_allowlist(self):
+        obs = self.capture()
+        obs["samples"] = [{"shoulder_pan": obs["samples"][0]["shoulder_pan"]}]
+        obs["issues"] = ["shoulder_pan: homing_offset: expected 1671, observed -123"]
+        result = so101_evidence.describe(obs, self.arm)
+        self.assertEqual(result["outcome"], "stopped")
+        self.assertIn("1/18", result["evidence"])
+        self.assertIn("saved offset mismatch", result["evidence"])
+        self.assertNotIn("-123", str(result))
+
+    def test_unknown_error_never_copies_host_path_or_secret(self):
+        obs = self.capture()
+        obs["samples"] = [{}]
+        obs["issues"] = ["shoulder_pan: /dev/cu.usbserialA secret-token"]
+        obs["notes"] = "Private room details"
+        result = so101_evidence.describe(obs, self.arm)
+        self.assertIn("read or validation stopped", result["evidence"])
+        for private in ("/dev/", "secret-token", "Private room"):
+            self.assertNotIn(private, str(result))
+
+    def test_rejects_simulation_identity_and_invalid_complete_read(self):
+        original = self.capture()
+        for mutate in (
+            lambda o: o.update(kind="simulation"),
+            lambda o: o.update(simulation=True),
+            lambda o: o.update(arm_id="other-arm"),
+            lambda o: o.update(motion_permitted=True),
+            lambda o: o.update(captured_utc="2026-12-22"),
+            lambda o: o["samples"].pop(),
+            lambda o: o["samples"][0]["shoulder_pan"].update(torque=1),
+        ):
+            obs = deepcopy(original)
+            mutate(obs)
+            with self.subTest(obs=obs.get("kind")), self.assertRaises(ValueError):
+                so101_evidence.describe(obs, self.arm)
+
+
+if __name__ == "__main__":
+    main()
