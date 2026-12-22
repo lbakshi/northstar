@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 articulation practice | Codex (local worktree) | Setting up an upright MuJoCo session for Astra | Verify independent and coordinated poses with joint feedback, without hardware or cameras |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
@@ -289,3 +290,9 @@ echo "10.12.194.1 en15" > Saved/pi-usb
 ```
 
 Expect automatic return to simulation and a `Pi test` line in run.log. Close the test window and run `./ArmOnly.command -PiLive` for continuous viewing. A stalled picture blanks after one second. If offline, repeat the SSH check and check for competing camera users. Saved/pi-usb is ignored locally. Omit it for normal SSH routing. Keep credentials and footage out of Git.
+
+### 2026-12-21 · Codex · SO-101 simulation session
+
+Added a local command loop for the upright arm from `sim/skyarm/upstream/arm.xml`. The immediate goal is joint articulation with measured feedback. This leaves the suspended Canopy bench and the physical stop checks unchanged. The detached worktree started at `89a2ea2`. Branch selection is pending.
+
+Five session tests passed with Python 3.11 and MuJoCo 3.4.0, covering all six joints, partial moves, relative steps, reset and rejected inputs. An in-range 96° elbow target from neutral caused simulated shoulder and gripper contact. The session reported a missed pose and recovered when commanded back to zero. This model has no tabletop. Next owner Codex to verify a sequence of poses and document replay.

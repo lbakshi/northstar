@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+python=Saved/venv/bin/python
+if [ "${1:-}" = setup ]; then
+    python3 -m venv Saved/venv
+    exec "$python" -m pip install --only-binary=:all: -r requirements.txt
+fi
+if [ ! -x "$python" ]; then
+    echo "Run ./sim/so101/practice setup from the repository root first." >&2
+    exit 1
+fi
+exec "$python" practice.py "$@"
