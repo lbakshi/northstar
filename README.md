@@ -30,7 +30,7 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/README.md). Run `./sim/so101/practice setup` once, then `./sim/so101/practice demo` for nine motions or `./sim/so101/practice session` for Astra's feedback loop. This runs without Unreal, a connected arm or a model service.
 
-For three isolated Astra sessions, follow [coordinated SO-101 practice](sim/so101/README.md#coordinated-astra-practice). The coordinator measures 30 practice cases and 20 held-out cases in simulation.
+For three isolated Astra sessions, follow [coordinated SO-101 practice](sim/so101/README.md#coordinated-astra-practice). The coordinator measures 30 practice cases and 20 held-out cases in simulation. See the [practice playbook](docs/SO101-Practice-Playbook.md) for measured corrections and stop rules.
 
 Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball to attempt a pickup with the suspended arm. Click again to release a held object. Reset restores all five samples. This runs entirely in simulation.
 

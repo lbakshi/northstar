@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | Building the simulation coordinator on `2f155ec` | Codex to verify the runner and three isolated Astra 6.3 sessions before scoring |
+| SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -315,3 +315,19 @@ Python 3.11.2, MuJoCo 3.4.0 and NumPy 2.4.6 reproduced nine demo endpoints in 11
 ### 2026-12-22 · Codex · Coordinator ready
 
 The [coordinator](sim/so101/README.md#coordinated-astra-practice) runs three independent arm processes and gates each round on reviewed material. All 30 Python tests passed, including a three-process isolation test with synthetic clients, blind responses, distinct session records, interrupted cases, unchanged failures, playbook freeze and timestamp overlap. These checks award no Astra credit. Next I will pin this revision and record the actual launch evidence and results under ignored Saved/runs.
+
+### 2026-12-22 · Codex · Three-session SO-101 results
+
+On `codex/so101-training`, run `astra-20261222-31c3038` used runner `31c30386fde21ef9734edd903e9bb7097e939708` and v1 manifest SHA-256 `08e195f31ffd6806d89fa59659c02944840dfca763ac69efeb4a278eedae9256`. Three fresh sessions used the launcher's explicit `gpt-6.3-astra` setting and separate local simulation channels. A, B and C completed 17, 17 and 16 cases. Their request times overlapped in each phase. No worker received the manifest or another session's history. Access restrictions were procedural in a shared checkout.
+
+| Phase | Movement | Correct stop and recovery | Corrections | Complete traces |
+| --- | ---: | ---: | ---: | ---: |
+| Practice 1 | 12/12 | 3/3 | 5 | 15/15 |
+| Practice 2 | 12/12 | 3/3 | 1 | 15/15 |
+| Reserved with frozen v2 | 16/16 | 4/4 | 1 | 20/20 |
+
+Worst reserved error was 0.036° across joint and pose cases, 2.802 mm for XYZ and 0.791 mm for height. The audit reconciled 50 unique outcomes with 243 events covering 28,003 physics steps including setup and injected faults. No unexpected contact, timeout, blocker or infrastructure error. Raw observations, decisions, reviewed versions and the report remain local in `sim/so101/Saved/runs/astra-20261222-31c3038/` on d362. The [practice playbook](docs/SO101-Practice-Playbook.md) preserves evidence and limitations without reserved goals.
+
+These small, unequal rounds establish performance on this simulator only. No model weights changed. No camera, aircraft, USB or physical arm was used. The other worktree owns the separate twin study. Next owner is the Astra operator for fresh simulation cases near changes in height response and a peak overshoot check. Keep [physical restart checks](#so-101-next-checks) open.
+
+**Parallel worktree check.** All 41 simulation tests passed in a temporary snapshot combining runner `31c3038` with the twin package and tests from `1b33799`. No checkouts were merged. A three-way text check found overlapping edits in this ledger and `docs/Implementation-Plan.md`. Preserve both work board entries, histories and plans during later integration.
