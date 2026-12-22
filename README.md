@@ -2,7 +2,7 @@
 
 Can Astra coordinate a drone swarm to set up a Christmas tree? We're starting with four bodies in simulation and building the SO-101 arm on the bench.
 
-Read the [shared ledger](ledger.md) before picking up work. Track equipment in the [bill of materials](BoM/README.md).
+Read the [shared ledger](ledger.md) before picking up work. [Commit and push directly to `main`](AGENTS.md) by default. Track equipment in the [bill of materials](BoM/README.md).
 
 ## Where work belongs
 

@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Northstar Git workflow | Codex (main) | Claimed | Codex to document and verify direct pushes to main |
+| Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
@@ -269,6 +269,10 @@ In the short trials, correction reduced the median horizontal aiming error from 
 4. **For a separately approved grasp** — distinguish approach, closure, lift, sustained hold and release. Record whether both tips straddle opposite faces, whether the base of the carton clears the mat, how long it stays clear and whether it slips or tips. Keep failed attempts alongside successes.
 
 Handoff verification covered the six profile rows, 15,516 manual readings, stop and target differences, and saved experiment tallies. The calibration, empty-jaw test and stopped approach are recorded in `e6e63f6`, `66a3e9d` and `fd8f8b7` respectively.
+
+### 2026-12-22 · Codex · Direct pushes to main
+
+Use `main` by default in Northstar to shorten the time from a change to a shared save. Use a branch or pull request when requested. Verified that `git push origin HEAD:main` from a detached worktree advanced `origin/main` from `89a2ea2` to `5914aea`. Only contributor documentation changed, so no simulator or hardware checks were needed.
 
 ## Pi camera handoff
 
