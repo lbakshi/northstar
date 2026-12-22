@@ -364,3 +364,7 @@ Verified the study, tests and results at `466469f66bf839b09abe6ad8db9843ca51994f
 ### 2026-12-22 · Codex · SO-101 policy and plant
 
 The supervisor starts locked, validates six-joint packets and accepts a single relative request. The private powered plant reuses the study's hinges and continues falling after simulated power loss. Seven policy and four plant tests passed. Integrated transport, independent scoring and stalled input remain to test. Continuing on the agreed rehearsal branch because it depends on the separate study history. The new main-branch default does not move that history onto main.
+
+### 2026-12-22 · Codex · SO-101 integrated rehearsal
+
+All 18 focused tests passed, including a real client stalled mid-line. The first scripted comparison completed all 30 reversals by encoder feedback but only 12 passed on actual links. Both power cuts reached the table. An isolated Astra pilot separately chose +1.5°, a measured return of −1.494140625° and stop in a fresh baseline session. Both legs met the plant criteria. No device access. Next owner Codex for final verification, the reproduction guide and limitations.

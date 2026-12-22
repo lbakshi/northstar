@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+sim=$(cd "$(dirname "$0")" && pwd)
+python=$sim/Saved/venv/bin/python
+if [ ! -x "$python" ]; then
+    echo "Run ./sim/so101/practice setup from the repository root first." >&2
+    exit 1
+fi
+PYTHONPATH="$sim/../.." exec "$python" -B -m sim.so101.safety "$@"
