@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | Building an encoder-only supervisor in simulation | Codex to report independent stops, lost power and hidden link errors. Bench remains paused |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
@@ -355,3 +356,7 @@ The [paired MuJoCo study](sim/so101/twin/README.md#7-backlash-mechanical-flex-an
 The same motor readings can correspond to two link angles 1° apart. We added a separate moving-angle check at two new poses from both sides of the gap. With all three effects only 21/40,000 correlated samples passed on both links. These are assumed transmission and sampling properties. No actual backlash or stiffness was measured.
 
 All 57 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Profile and motion reports remained byte-identical. Training inputs, saved calibration, hardware and cameras stayed untouched. Reports remain local. Next owner Codex for a simulation-only test of inferring the engaged side of the gap from encoder history on fresh seeds. Keep [physical bench work paused](#so-101-box-3).
+
+### 2026-12-22 · Codex · SO-101 safety rehearsal claim
+
+Verified the study, tests and results at `466469f66bf839b09abe6ad8db9843ca51994f17`. In bae3, rehearse one unloaded joint per request using an independent watchdog and delayed simulated encoders. Score true link motion separately because the robustness study found large errors hidden by play. Leave the training worktree, practice session, profile, model and [physical pause](#so-101-next-checks) unchanged.
