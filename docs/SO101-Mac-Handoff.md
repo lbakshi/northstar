@@ -12,14 +12,14 @@
 
 ## Get the training branch
 
-For a separate checkout on the Mac, use a new destination directory. These instructions apply to `codex/so101-training` while the branches remain separate.
+For a separate checkout on the Mac, use a new destination directory. The automatic lesson publisher requires a checkout of `codex/so101-training` that tracks the same branch on origin.
 
 ```sh
 git clone --branch codex/so101-training https://github.com/lbakshi/northstar.git northstar-training
 cd northstar-training
 ```
 
-In an existing checkout already on that branch, use `git status -sb` and `git pull --ff-only`. Check `git rev-parse HEAD` on both Macs when comparing results. These files will appear on `main` once the training changes land there.
+In an existing checkout already on that branch, use `git status -sb` and `git pull --ff-only`. Check `git rev-parse HEAD` on both Macs when comparing results. Merging a snapshot into `main` does not redirect later lessons. Use the training checkout on both Macs to publish and pull the newest records. A session on `main` keeps its publication pending.
 
 ## Pick up the latest training
 

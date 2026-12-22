@@ -8,7 +8,7 @@ Merge the verified SO-101 training branch into Northstar main while preserving c
 
 ## Action items
 - [x] Check the training and main worktrees, remote heads, contributor instructions, shared ledger and tests.
-- [ ] Publish the merge claim on the training branch while the Git workflow worktree finishes on main.
+- [x] Publish the merge claim on the training branch while the Git workflow worktree finishes on main.
 - [ ] Reconcile the active plan and work board and preserve the incoming contributor instructions, README and training evidence.
 - [ ] Clarify which checkout receives new lessons in the Mac handoff and verify links. No behavioral test changes are needed for a documentation-only conflict resolution.
 - [ ] Run the hardware and simulation suites plus the standalone carrier and three-scout check against the combined tree.

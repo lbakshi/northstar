@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 training merge | Codex (d362, `codex/so101-training`) | Integrating the training work into main | Codex to preserve the Git workflow update and verify the combined tree |
 | SO-101 physical training records | Codex (d362, `codex/so101-training`) | [Automatic records](adapters/hardware/README.md#automatic-training-records) verified offline | Astra to check the publication receipt on the next approved stationary session |
 | SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Handoff](docs/SO101-Mac-Handoff.md) and [offline checks](#so-101-mac-verification) complete | Joshua and Lakshya can compare offline references now. Await a supported bench and operator approval for stationary reads |
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
@@ -375,3 +376,7 @@ On `codex/so101-training`, Astra now uses [`train`](adapters/hardware/README.md#
 Verified 37 hardware tests with synthetic replies and file-only Git remotes, all 30 simulation tests and the standalone carrier and three-scout test. A separate linked checkout published a synthetic measurement and follow-up to a disposable repository. Another clone pulled both, with cross-links intact. Tests covered competing publishers, missed push confirmation, retries without another read, stopped observations, local edits and invalid evidence. No synthetic session was published to Northstar. No equipment, second Mac or live training push was tested.
 
 Next owner Astra to check the remote receipt after the first approved session and recover pending records with `sync-lessons` on the originating Mac. The adapter remains read-only. This change supplies no authorization for a live read or movement. The [physical restart checks](#so-101-next-checks) remain open.
+
+### 2026-12-22 · Codex · SO-101 training merge claim
+
+Joshua requested the training branch on main. Verified all 37 hardware tests with synthetic devices and local Git remotes, 30 simulation tests and the carrier and three-scout check at `21a6c41`. Concurrent changes on main concern Northstar’s Git workflow. Preserve that work and both histories. The practice and safety rehearsal branches are separate. No hardware access or change to the lesson publication destination.
