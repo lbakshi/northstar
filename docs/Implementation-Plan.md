@@ -8,11 +8,11 @@ Make the [shared ledger](../ledger.md) the starting point for each Northstar tas
 
 ## Action items
 - [x] Compare the [README](../README.md), agent instructions and latest ledger entries.
-- [ ] Require a fresh ledger review before choosing, claiming, delegating or resuming work.
-- [ ] Explain how to handle completed work, active owners and updated decisions.
-- [ ] Preserve the coordinator’s responsibility for blinded evaluations.
-- [ ] Check links and walk through a prior handoff. No executable behavior changes, so no test files need updating.
-- [ ] Record the outcome in the ledger and run `git diff --cached --check` before publishing to main.
+- [x] Require a fresh ledger review before choosing, claiming, delegating or resuming work.
+- [x] Explain how to handle completed work, active owners and updated decisions.
+- [x] Preserve the coordinator’s responsibility for blinded evaluations.
+- [x] Check links and walk through a prior handoff. No executable behavior changes, so no test files need updating.
+- [x] Record the outcome in the ledger and run `git diff --cached --check` before publishing to main.
 
 ## Open questions
 - None.

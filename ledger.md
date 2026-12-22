@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Ledger review before tasks | Codex (22a3, main) | Clarifying when agents read the ledger and how to handle overlap | Codex to verify the guidance against a completed task and its handoff |
+| Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
 | SO-101 lessons on main | Codex (d362, main) | [Paired publication](adapters/hardware/README.md#automatic-training-records) and recovery verified offline | Astra to verify the receipt on the next approved session and the second Mac to pull main |
 | Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
 | SO-101 training merge | Codex (d362, `codex/so101-training`) | Training snapshot integrated with the Git workflow | Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for later lesson updates |
@@ -464,3 +464,9 @@ Joshua approved moving automatic training updates to main. Verified that main `0
 Use [main tracking origin/main on both Macs](docs/SO101-Mac-Handoff.md#use-main-on-both-macs). Each approved stationary session and reviewed follow-up publishes the ledger and playbook together. An unavailable remote, another branch or a detached checkout leaves evidence local for [recovery](adapters/hardware/README.md#recover-a-pending-update). Raw observations stay local. The earlier destinations in this history are retired.
 
 The carrier and three-scout check passed on the initial update. After the concurrent simulation merge at `5d9167c`, all 38 synthetic hardware and publication tests and all 81 simulation tests passed. A pending record survived a switch to main with no second device read. A separate checkout pulled a synthetic session and follow-up from a file-only remote. Both commits changed only the two documents. No bench session, second Mac or live lesson push was tested. Next owner Astra to verify the first approved session’s receipt and have the other Mac confirm its commit after pulling main.
+
+### 2026-12-22 · Codex · Ledger review before tasks
+
+Northstar already asked agents to read this ledger. The [task instructions](AGENTS.md#before-each-task) now make that review explicit for each new or resumed task. Check current ownership, corrections and the next handoff before repeating work. In blinded evaluations the coordinator handles the review.
+
+With the updated instructions on `cd6247f`, a fresh agent correctly identified the completed SO-101 publication work and the remaining receipt and second-Mac checks without claiming duplicate work. Local Markdown links passed. This checks one handoff. Future agents are responsible for following the instructions.
