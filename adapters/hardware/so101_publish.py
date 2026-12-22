@@ -23,6 +23,10 @@ class Pending(RuntimeError):
     """The session remains on this Mac for a later retry."""
 
 
+class RemoteAdvanced(Pending):
+    """A fresh remote base is available for rebuilding the paired commit."""
+
+
 def git(root, *args):
     # No interactive credentials or Git subprocess diagnostics in public records.
     env = {k: v for k, v in os.environ.items() if k not in (
@@ -115,7 +119,12 @@ def publish(root, pairs):
                     or set(git(repo, "diff", "--name-only", base, tip).splitlines()) != {LEDGER, PLAYBOOK}):
                 raise Pending("Unexpected commit ancestry or paths.")
             # A competing push must win without any force, merge or rewrite.
-            git(repo, "push", "--no-follow-tags", url, f"{tip}:{REF}")
+            try:
+                git(repo, "push", "--no-follow-tags", url, f"{tip}:{REF}")
+            except Pending as exc:
+                if fetch_head(root) != base:
+                    raise RemoteAdvanced("Another update reached the branch during publication.") from exc
+                raise
             remote = fetch_head(root)
             git(root, "merge-base", "--is-ancestor", tip, remote)
     # A dirty or divergent operator checkout can pull later. The remote is verified.

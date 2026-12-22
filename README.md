@@ -30,6 +30,8 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 **Sharing the same arm between Macs?** Start with the [SO-101 handoff](docs/SO101-Mac-Handoff.md). Run `python3 -m adapters.hardware.so101 reference` offline to load the measured travel, calibration and bench results. The [read-only adapter](adapters/hardware/README.md) saves observations for comparison after a supervised check. The arm [dropped twice on torque release](ledger.md#so-101-box-3). Powered trials remain paused and this branch has no physical motion controller.
 
+Astra’s [stationary training workflow](adapters/hardware/README.md#automatic-training-records) saves findings and stopped reads to the [ledger](ledger.md) and [physical section of the playbook](docs/SO101-Practice-Playbook.md#physical-session-lessons) in one push. Pull `codex/so101-training` on either Mac. Raw readings and ordinary diagnostics stay local.
+
 For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/README.md). Run `./sim/so101/practice setup` once, then `./sim/so101/practice demo` for nine motions or `./sim/so101/practice session` for Astra's feedback loop. This runs without Unreal, a connected arm or a model service.
 
 For three isolated Astra sessions, follow [coordinated SO-101 practice](sim/so101/README.md#coordinated-astra-practice). The coordinator measures 30 practice cases and 20 held-out cases in simulation. See the [practice playbook](docs/SO101-Practice-Playbook.md) for measured corrections and stop rules.

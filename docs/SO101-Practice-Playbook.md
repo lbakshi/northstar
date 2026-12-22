@@ -2,7 +2,7 @@
 
 Use this procedure for the simulated upright, fixed-base SO-101. It assumes the [practice interface](../sim/so101/README.md) and XYZ in millimeters from the base. The simulated procedure draws only on practice cases. For the actual arm, read [physical session lessons](#physical-session-lessons) separately. Start a new Mac or ordinary session with the [handoff](SO101-Mac-Handoff.md). You can use the lessons immediately without rerunning the curriculum.
 
-Physical observations belong in the [hardware record](../adapters/hardware/README.md). Keep these simulated angles, correction slopes and tolerances out of physical control.
+For physical observations, follow the [hardware guide](../adapters/hardware/README.md). Keep these simulated angles, correction slopes and tolerances out of physical control.
 
 The [reviewed v1](so101/practice-v1.md) and [frozen v2](so101/practice-v2.md) preserve exactly what workers received in the second practice round and the assessment. In a new blinded run, the coordinator supplies the [worker brief](../sim/so101/brief.md) and the approved playbook for that phase. Keep this evidence guide out of worker context.
 
@@ -47,3 +47,5 @@ For further simulation practice, sample new starting poses near a change of slop
 ## Physical session lessons
 
 These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.
+
+Each [stationary training session](../adapters/hardware/README.md#automatic-training-records) appends an entry here and in the ledger. Read the linked evidence and any later corrections together. A complete read means three sequential sweeps. A stopped read can contain fewer samples. A signed goal gap is the stored goal minus the measured median in encoder counts. Verify findings against fresh evidence. The operator and Astra own the next check.

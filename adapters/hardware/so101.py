@@ -142,6 +142,9 @@ def capture(stream, arm):
         for name in JOINTS:
             try:
                 reading = decode(so101_read.read_servo(stream, arm["joints"][name]["id"]))
+            except KeyboardInterrupt:
+                result["issues"] = [f"{name}: operator interrupted the read"]
+                return result
             except (OSError, RuntimeError, ValueError) as exc:
                 result["issues"] = [f"{name}: {exc}"]
                 return result
@@ -255,7 +258,7 @@ def compare(first, second, arm):
                 timestamps_utc=[a["captured_utc"], b["captured_utc"]], joints=differences)
 
 
-def observe(port, arm):
+def observe(port, arm, *, training=False):
     """Save each approved read separately. Leave partial results local on failure."""
     OBSERVATIONS.mkdir(parents=True, exist_ok=True)
     with so101_read.open_port(port, arm["baud"]) as stream:
@@ -263,10 +266,20 @@ def observe(port, arm):
     stamp = datetime.fromisoformat(result["captured_utc"]).strftime("%Y%m%dT%H%M%SZ")
     directory = Path(tempfile.mkdtemp(prefix=stamp + "-", dir=OBSERVATIONS))
     print(f"Local observation folder: {directory}", file=sys.stderr)
-    (directory / "capture.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+    pose = None
     if not result["issues"]:
-        result["summary"] = summarize(result, arm)
-        (directory / "pose.json").write_text(json.dumps(result["summary"], indent=2, allow_nan=False) + "\n")
+        try:
+            pose = summarize(result, arm)
+        except ValueError as exc:
+            result["issues"] = [str(exc)]
+    (directory / "capture.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+    if pose is not None:
+        result["summary"] = pose
+        (directory / "pose.json").write_text(json.dumps(pose, indent=2, allow_nan=False) + "\n")
+    if training:
+        from . import so101_training
+
+        result["publication"] = so101_training.finish(directory, arm)
     return result
 
 
@@ -277,11 +290,17 @@ def main(argv=None):
     commands.add_parser("audit-sweep", help="Recheck the original archive offline").add_argument(
         "csv", type=Path)
     commands.add_parser("ports", help="List macOS USB callout names without opening them")
-    live = commands.add_parser("observe", allow_abbrev=False,
-                               help="Read the supported arm only with fresh operator approval")
-    live.add_argument("--port", required=True)
-    live.add_argument("--supported", action="store_true", required=True)
-    live.add_argument("--approve-read", action="store_true", required=True)
+    for command, description in (
+        ("observe", "Read the supported arm for a local diagnostic only"),
+        ("train", "Stationary read with automatic ledger and playbook publication"),
+    ):
+        live = commands.add_parser(command, allow_abbrev=False, help=description)
+        live.add_argument("--port", required=True)
+        live.add_argument("--supported", action="store_true", required=True)
+        live.add_argument("--approve-read", action="store_true", required=True)
+    commands.add_parser("sync-lessons", help="Retry pending training updates without a device")
+    review = commands.add_parser("record-lesson", help="Publish a reviewed session finding from JSON on stdin")
+    review.add_argument("session")
     commands.add_parser("summarize", help="Extract a reviewable pose offline").add_argument(
         "capture", type=Path)
     comparison = commands.add_parser("compare", help="Compare two historical records offline")
@@ -293,8 +312,16 @@ def main(argv=None):
         result = audit_sweep(args.csv, arm)
     elif args.command == "ports":
         result = {"usb_callout_candidates": so101_read.usb_ports(), "motion_permitted": False}
-    elif args.command == "observe":
-        result = observe(args.port, arm)
+    elif args.command in ("observe", "train"):
+        result = observe(args.port, arm, training=args.command == "train")
+    elif args.command in ("sync-lessons", "record-lesson"):
+        from . import so101_training
+
+        if args.command == "record-lesson":
+            note = json.load(sys.stdin, object_pairs_hook=unique)
+            result = so101_training.add_review(OBSERVATIONS, arm, args.session, note)
+        else:
+            result = so101_training.sync(OBSERVATIONS, arm)
     elif args.command == "summarize":
         result = summarize(load(args.capture), arm)
     elif args.command == "compare":
@@ -302,6 +329,8 @@ def main(argv=None):
     else:
         result = dict(arm, kind="historical-reference", motion_permitted=False)
     print(json.dumps(result, indent=2, allow_nan=False))
+    if result.get("publication", result).get("state") == "pending":
+        return 3
     return 1 if result.get("issues") else 0
 
 

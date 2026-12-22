@@ -39,10 +39,10 @@ adapters/hardware/Saved/venv/bin/python -m adapters.hardware.so101 ports
 
 **Do not run this step on an unsupported arm or in a cramped workspace.** Both operators must use the original assembly. The bench operator must verify the mount, support the links independently against gravity, confirm a clear area, identify the board, and explicitly approve this read for the current session. Only the operator manages hardware and power. Keep other serial clients closed. Opening the port can affect [RTS and DTR lines](https://pyserial.readthedocs.io/en/latest/pyserial_api.html#serial.Serial.open) even though software requests both low. An operator's confirmation cannot be inferred from connection or a previous session.
 
-The following is a command template. Replace the placeholder with this Mac's identified port. The flags record the operator's confirmation. They cannot sense support or grant permission.
+For **Astra training**, the following template takes one stationary reading session and automatically shares its findings. For a private diagnostic only, replace `train` with `observe`. Replace the placeholder with this Mac's identified port. The flags record the operator's confirmation. They cannot sense support or grant permission.
 
 ```sh
-adapters/hardware/Saved/venv/bin/python -m adapters.hardware.so101 observe \
+adapters/hardware/Saved/venv/bin/python -m adapters.hardware.so101 train \
   --port /dev/cu.REPLACE_WITH_CONFIRMED_PORT --supported --approve-read
 ```
 
@@ -52,9 +52,49 @@ The [transport](so101_read.py) sends only addressed [Feetech READ packets](https
 - Unexpected torque, unlocked configuration, pending write, fault, movement, nonzero speed, out-of-limit position or goal, or changing RAM settings also stop the read. Preserve any partial capture and investigate. Never force a match by writing settings.
 - Each read saves its own `capture.json` under ignored `adapters/hardware/Saved/observations/`. A complete read also saves `pose.json`. Check `issues`, the review lists, raw voltage in decivolts, temperature in °C and current in servo units. Investigate every goal gap and nonzero spread. No threshold for acceptable physical variation has been established.
 
+## Automatic training records
+
+Use `train` for every approved Astra session on this arm. It runs the same stationary checks as `observe`. No command here actuates motors. A session begins once the selected port opens. Missing permissions or a failure to open the port cannot establish any physical finding.
+
+1. The adapter closes the serial port and saves local evidence. Each training folder also gets a `training.json` containing the capture checksum, checkout revision and derived lesson. Ordinary `observe`, board inventory, simulation and offline analysis never queue lessons.
+2. The [formatter](so101_evidence.py) derives coverage, outcome, signed goal gaps (stored goal minus median position in encoder counts), variation, limits of the evidence and a follow-up check. A stopped or interrupted read retains available coverage and a bounded reason. No raw targets, samples, port paths or exception text go into generated notes.
+3. The [publisher](so101_publish.py) checks the tracked Northstar branch, fetches the latest remote commit and prepares an isolated checkout. It appends linked entries to the [ledger](../../ledger.md) and [physical session lessons](../../docs/SO101-Practice-Playbook.md#physical-session-lessons), checks the two paths and pushes them together. Existing local commits, edits, private captures and frozen simulation playbooks stay outside that commit.
+4. A confirmed result has `publication.state` set to `published`, a session ID and a verified commit. A stopped read still exits with status 1 even if publication succeeded. A clean, compatible checkout fast-forwards. If `checkout_current` is false, preserve any local work before pulling. On the other Mac, run `git status -sb` and `git pull --ff-only` on `codex/so101-training`.
+
+For automatic publication each Mac needs a Git identity, noninteractive push access and matching fetch and push URLs for `lbakshi/northstar` on GitHub over HTTPS or SSH. The branch must track `origin/codex/so101-training`. Nothing is pushed to `main`.
+
+### Save Astra’s additional findings
+
+Astra reviews the session before ending it. If there is more to learn than the automatic measurements show, Astra records the observed setup, finding, limitation and next check with the session ID printed by `train`. Include unsuccessful attempts, operator corrections and contrary evidence. This adds a linked follow-up in both documents. No device is opened. A correction gets its own entry and preserves the original.
+
+```sh
+python3 -m adapters.hardware.so101 record-lesson SESSION_ID < adapters/hardware/Saved/reviewed-finding.json
+```
+
+The input is a single JSON object on standard input with exactly four short plain-text strings. Each field has a 320-character limit. Use the following as a format guide only. If a file is needed, keep it under ignored `Saved/`. Only submit information suitable for GitHub. Validation rejects links, paths and common credential patterns but cannot judge the meaning of prose. Never include secrets, a transcript, raw readings, personal details, motion commands or safety approvals.
+
+```json
+{
+  "setup": "Describe the support and what changed since the last read.",
+  "finding": "Report the measured result and the correction or unresolved issue.",
+  "limitation": "Explain what the evidence cannot establish.",
+  "next_check": "Identify a specific comparison or verification still needed."
+}
+```
+
+### Recover a pending update
+
+A pending publication exits with status 3. Read the issues and keep the local training folder. If another Mac publishes first, the adapter rebuilds the update once against the new remote revision. A second conflict, network failure, permission problem or unexpected destination leaves the entry pending. The next training session retries pending entries automatically. To retry immediately after resolving the cause, run this on the Mac that captured the session.
+
+```sh
+python3 -m adapters.hardware.so101 sync-lessons
+```
+
+This command performs no hardware I/O. It retries only marked training sessions and reviewed follow-ups. It verifies the saved capture and recomputes the lesson before publishing. A local `.published` receipt records confirmation. A lost confirmation can be recovered without duplicating either entry. A conflicting or one-sided entry needs reconciliation. Preserve the upstream history, local evidence and corrections. Never force-push or repeat a physical test to recover a missing note. An `up-to-date` result means there was no pending work on this Mac.
+
 ## Compare and share a lesson
 
-Use the same independently supported pose and fixture on both Macs. Describe the setup, power-cycle history and any changes before interpreting differences. Repositioning, load, timing and the host can all vary. To keep raw data local, share only a reviewed `pose.json` through Git.
+Use the same independently supported pose and fixture on both Macs. Describe the setup, power-cycle history and any changes before interpreting differences. Repositioning, load, timing and the host can all vary. Automatic records cover the findings. For a detailed offline comparison, share a separately reviewed `pose.json` only when needed.
 
 ```sh
 python3 -m adapters.hardware.so101 summarize /path/to/capture.json
@@ -63,4 +103,4 @@ python3 -m adapters.hardware.so101 compare /path/to/first-pose.json /path/to/sec
 
 Both commands work offline. Either input to `compare` can be a complete capture or a checked summary. A summary cannot prove who made the measurement. Look for different UTC times, elapsed seconds between records, each second median minus first median, both spreads, both goal gaps and changed RAM settings. `historical_only` always remains true. Even zero differences cannot establish motion repeatability or prove which arm was connected.
 
-After review, give each useful summary a new dated filename under `docs/so101/`. Add a link and the supported setup, revision, outcome, anomalies, limits and next owner to the [ledger](../../ledger.md) and [Mac handoff](../../docs/SO101-Mac-Handoff.md). Preserve contradictory evidence. Keep host paths, raw samples, recordings and credentials out of Git. Keep the existing calibration and historical profile unchanged. Version any reviewed corrections separately. Never install a saved pose as a target.
+For this optional comparison, give each reviewed summary a new dated filename under `docs/so101/`. Add a link and the supported setup, revision, outcome, anomalies, limits and next owner to the [ledger](../../ledger.md) and [Mac handoff](../../docs/SO101-Mac-Handoff.md). Preserve contradictory evidence. Keep host paths, raw samples, recordings and credentials out of Git. Keep the existing calibration and historical profile unchanged. Version any reviewed corrections separately. Never install a saved pose as a target.

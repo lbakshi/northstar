@@ -1,6 +1,6 @@
 # SO-101 handoff for Lakshya and Astra
 
-**Joshua and Lakshya are moving one calibrated SO-101 between two Macs.** Pull the same revision to give Astra the same measured travel, calibration, failure history and procedures. No need to repeat the hand sweep or simulation lessons. The [physical adapter](../adapters/hardware/README.md) can check readings and compare saved observations. It cannot move the arm. Matching physical behavior on both Macs remains unverified.
+**Joshua and Lakshya are moving one calibrated SO-101 between two Macs.** Pull the same revision to give Astra the same measured travel, calibration, failure history and procedures. No need to repeat the hand sweep or simulation lessons. The [physical adapter](../adapters/hardware/README.md) can check readings, compare saved observations and publish linked training lessons. It cannot move the arm. Matching physical behavior on both Macs remains unverified.
 
 **No desk setup is needed now.** Leave the arm unplugged for the offline checks. It [dropped twice after torque release](../ledger.md#so-101-box-3). Never use a small commanded motion as a way to determine whether a space is clear.
 
@@ -21,6 +21,12 @@ cd northstar-training
 
 In an existing checkout already on that branch, use `git status -sb` and `git pull --ff-only`. Check `git rev-parse HEAD` on both Macs when comparing results. These files will appear on `main` once the training changes land there.
 
+## Pick up the latest training
+
+Read the [physical session lessons](SO101-Practice-Playbook.md#physical-session-lessons) and their linked [ledger](../ledger.md) entries after pulling. Each approved stationary `train` session automatically publishes measurements and a next check together, including stopped attempts. Astra records additional findings through [the same workflow](../adapters/hardware/README.md#automatic-training-records). A verified push makes the update available for the other Mac to pull. Ordinary `observe` diagnostics stay local.
+
+If a session reports `pending`, Astra should run `python3 -m adapters.hardware.so101 sync-lessons` on the originating Mac when Git access returns. It can do this with the arm unplugged. The next training session also retries pending entries. See [recovery](../adapters/hardware/README.md#recover-a-pending-update) for conflicts. No physical session can authorize a later one.
+
 ## Start a physical arm session offline
 
 Use the same commit on both Macs. These commands use Python 3.11 and the standard library. They need no USB board, calibration cache, original recordings or simulator.
@@ -33,7 +39,7 @@ python3 -m unittest discover -s tests/hardware -v
 
 Expect six joints in calibrated encoder counts, the same two profile hashes and `motion_permitted: false`. The [hardware guide](../adapters/hardware/README.md) explains the checks, the original physical evidence and its limits. Give a fresh Astra session this prompt if its client does not load [AGENTS.md](../AGENTS.md).
 
-> Read docs/SO101-Mac-Handoff.md, adapters/hardware/README.md and the SO-101 bench lessons in ledger.md. Run only the offline reference check. Report the arm identity, recorded evidence, any newer reviewed measurements and what is still unverified. Treat every recorded pose as historical. Do not open a device, access a camera, write a profile or command motion.
+> Read docs/SO101-Mac-Handoff.md, adapters/hardware/README.md, the physical session section of docs/SO101-Practice-Playbook.md and its linked evidence in ledger.md. Run only the offline reference check. Report the arm identity, recorded evidence, any newer reviewed measurements and what is still unverified. Treat every recorded pose as historical. Do not open a device, access a camera, write a profile or command motion.
 
 ### Moving between Macs
 
@@ -41,10 +47,10 @@ Expect six joints in calibrated encoder counts, the same two profile hashes and 
 | --- | --- |
 | No equipment | Read the physical record and reviewed lessons. Run offline checks and simulation. |
 | USB board alone | With the operator, use [board inventory](../adapters/hardware/README.md#optional-board-inventory) to identify a candidate port. This cannot verify the six servos. |
-| Same assembled arm, independently supported with clear space | With fresh approval for the read, follow the [supervised check](../adapters/hardware/README.md#later-with-supervision-and-independent-support) on each Mac. Verify that the operator has identified the same unit. Each read saves local data automatically. |
+| Same assembled arm, independently supported with clear space | With fresh approval for the read, follow the [supervised check](../adapters/hardware/README.md#later-with-supervision-and-independent-support) on each Mac. Verify that the operator has identified the same unit. Use `train` for an Astra session and `observe` for private diagnostics. |
 | Two reviewed observations | [Compare](../adapters/hardware/README.md#compare-and-share-a-lesson) poses, goal gaps, settings and variation. Record what changed, including mechanical setup and power cycles. A comparison cannot certify motion. |
 
-**Current shared evidence.** The [physical record](../adapters/hardware/so101-northstar-v1.json) and [bench lessons](../ledger.md#so-101-bench-lessons) cover the original manual travel, empty gripper and unsuccessful approach. There is no reviewed pair of Mac observations yet. Add dated links here as they become available. Neither host should restore RAM targets or assume a saved reading describes the arm now.
+**Current shared evidence.** The [physical record](../adapters/hardware/so101-northstar-v1.json) and [bench lessons](../ledger.md#so-101-bench-lessons) cover the original manual travel, empty gripper and unsuccessful approach. At the initial handoff, there was no reviewed pair of Mac observations. Check the playbook for newer evidence. Neither host should restore RAM targets or assume a saved reading describes the arm now.
 
 ## Verify the simulator without a device
 
@@ -113,6 +119,6 @@ Before powered work, the bench operator and software owner need a separate contr
 
 ## Keep the handoff current
 
-For a physical result, follow the [review and sharing procedure](../adapters/hardware/README.md#compare-and-share-a-lesson). Save the reviewed summary, setup, interpretation, limitations and next check together in Git. The next Astra session can read those files without relying on chat memory. A local capture becomes shared only after review, commit, push and pull.
+For every approved training session, follow the [automatic publication procedure](../adapters/hardware/README.md#automatic-training-records). Check the session ID and remote commit. Use `record-lesson` for additional findings before closing the session. Preserve the setup, interpretation, limitations and next check. Only add separate reviewed pose summaries when needed for a [detailed comparison](../adapters/hardware/README.md#compare-and-share-a-lesson).
 
 Record each reviewed simulation change in the [practice playbook](SO101-Practice-Playbook.md) with its scope, evidence and limitations. Preserve the old frozen files. Give a newly reviewed worker version a new filename. Link it here and record the revision, validation, open questions and next owner in the [ledger](../ledger.md). Keep hardware observations separate from simulation results. Keep raw runs, device paths, camera feeds and machine-specific state local.

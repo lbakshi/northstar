@@ -47,6 +47,8 @@ def _reason(issues):
     for issue in issues:
         name, separator, detail = issue.partition(": ")
         if separator and name in so101.JOINTS:
+            if detail == "operator interrupted the read":
+                return f"The operator interrupted the read at {name}"
             if detail == "goal_counts changed during read":
                 return f"{name} goal changed during read"
             if detail.startswith(("Incomplete servo", "Unexpected servo", "Servo packet", "Servo reported")):

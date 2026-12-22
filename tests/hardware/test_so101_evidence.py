@@ -58,6 +58,13 @@ class EvidenceTests(TestCase):
         for private in ("/dev/", "secret-token", "Private room"):
             self.assertNotIn(private, str(result))
 
+    def test_goal_change_is_distinguished_from_a_limit_violation(self):
+        obs = self.capture()
+        obs["issues"] = ["gripper: goal_counts changed during read"]
+        evidence = so101_evidence.describe(obs, self.arm)["evidence"]
+        self.assertIn("goal changed during read", evidence)
+        self.assertNotIn("outside saved limits", evidence)
+
     def test_rejects_simulation_identity_and_invalid_complete_read(self):
         original = self.capture()
         for mutate in (
