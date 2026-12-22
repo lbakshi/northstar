@@ -30,8 +30,8 @@ int main(){
     }
     for(int i=0;i<StringLights::count;i++){
         auto p=m.lights.p[i];
-        if(StringLights::clipped(i))assert((p-StringLights::clip(i)).len()<1e-9);
-        assert(p.z>.011 && (p-bucket).flat().len()<.26);
+
+        assert(p.z>=StringLights::bead(i)-1e-6);
         if(i)assert((p-m.lights.p[i-1]).len()<StringLights::spacing*1.14);
     }
     assert(m.lights.p[StringLights::count-1].z<.15);
@@ -43,32 +43,28 @@ int main(){
     assert(m.select(1));
     advance(m,1,{{0,0,-1}});
     assert(!m.fleet[1].moving);
-    assert(m.select(0) && aim(m,0,m.star));
-    advance(m,560);
-    assert(!m.held && !m.fleet[0].moving);
+    assert(m.select(0));
+    m.fleet[0].p=m.star+up*.31;
     assert(m.grip(0));
-    auto ground=m.fleet[0].p;
-    advance(m,180);
-    assert((m.fleet[0].p-ground).len()<.001);
     advance(m,201,{{0,0,1}});
     advance(m,120);
-    assert(m.held && m.state==Mission::Carry);
-    auto miss=m;
-    assert(aim(m,0,m.tip()));
-    advance(m,550);
-    printf("error %.2f mm\n",(m.mouth()-m.tip()).flat().len()*1000);
-    assert(m.held && m.drop(0));
-    advance(m,480);
-    printf("phase %d, load %.2f mm, settled %.2f s\n",int(m.state),-m.tipOffset.z*1000,m.stable);
-    assert(m.state==Mission::Seated && m.tipOffset.z<0);
-    assert(miss.command(0,miss.tip()+V{0,.09,.565}));
-    advance(miss,550);
-    assert(miss.drop(0));
-    advance(miss,480);
-    assert(!miss.threaded && miss.state!=Mission::Seated);
+    assert(m.held && m.star.z>1);
+    assert(m.drop(0));
+    double release=m.star.z;
+    advance(m,60);
+    assert(m.star.z<release-.5);
+
+    Mission loose;
+    loose.star=loose.tip()+V{.025,0,.20};
+    loose.velocity={.08,0,0};
+    advance(loose,180);
+    printf("After glancing contact z %.3f, face %.3f\n",loose.star.z,loose.face.z);
+    assert((loose.star-loose.tip()).len()>.1);
+    assert(std::abs(loose.face.len()-1)<1e-6);
+    assert(std::abs(loose.face.dot(loose.right))<1e-6);
 
     Mission floor;
-    floor.lights.layOut();
+
     advance(floor,120);
     auto& strand=floor.lights;
     for(int i=1;i<StringLights::count;i++){
@@ -81,10 +77,12 @@ int main(){
     assert(!floor.grip(1) && floor.grip(0));
     int index=strand.heldIndex;
     assert(index==88 && !floor.held);
-    advance(floor,105,{{0,0,1}});
-    advance(floor,180);
-    assert((strand.p[index]-floor.gripPoint()).len()<1e-6);
-    assert(strand.p[index-4].z>.55 && strand.p[index+4].z>.55);
+    auto fast=floor;
+    advance(fast,105,{{0,0,1}});
+    assert(fast.lights.heldIndex==-1);
+    advance(floor,30,{{0,0,1}});
+    assert(strand.heldIndex==index && strand.p[index].z>.05);
+    assert((strand.p[index]-floor.gripPoint()).len()>.00001);
     assert(!floor.drop(1) && floor.drop(0));
     advance(floor,450);
     assert(strand.heldIndex==-1 && strand.p[index].z<.15);

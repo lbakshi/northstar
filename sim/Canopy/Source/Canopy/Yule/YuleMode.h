@@ -19,10 +19,15 @@ class AYuleMode : public AGameModeBase {
     GENERATED_BODY()
 public:
     AYuleMode();
+    void EndPlay(const EEndPlayReason::Type Reason) override;
     void BeginPlay() override;
     void Tick(float Delta) override;
 private:
     friend class AYuleHUD;
+    void InitRig();
+    void* Library=nullptr;
+    int SelectedJoint=1;
+    TArray<UStaticMeshComponent*> Links;
     Yule::Mission M;
     Yule::Fir Pine;
     class ACameraActor* Camera=nullptr;

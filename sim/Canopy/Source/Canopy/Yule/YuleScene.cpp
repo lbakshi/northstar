@@ -164,11 +164,7 @@ void AYuleMode::Scene(){
         }
     }
     Part(1,TEXT("213633"),bucket+up*.006,{.506,.506,.012});
-    Part(1,TEXT("513829"),bucket+up*.145,{.136,.136,.29});
-    for(int i=0;i<StringLights::count;i++)if(StringLights::clipped(i))
-        Part(2,TEXT("BE9659"),StringLights::clip(i),{.052,.052,.043});
     Stars.Add(Part(5,TEXT("FFC129"),M.star,{.331,.331,.331}));
-    for(int i=0;i<20;i++)Stars.Add(Part(0,TEXT("E6A328"),{}, {.006,.016,.099}));
     for(int i=0;i<StringLights::count;i++){
         if(i)Wires.Add(Part(1,TEXT("152B20"),{},{}));
         if(i%4==0){
@@ -222,14 +218,8 @@ void AYuleMode::Render(){
     using namespace Yule;
     Foliage(false);
     Leader->SetWorldTransform(StickPose(tree+up*1.89,M.tip(),.008));
-    FQuat orient=FQuat::FindBetweenNormals(FVector::UpVector,UEPos(up-M.tilt).GetSafeNormal());
+    FQuat orient=FRotationMatrix::MakeFromXY(UEPos(M.face),UEPos(M.right)).ToQuat();
     Stars[0]->SetWorldLocationAndRotation(UEPos(M.star),orient);
-    for(int i=1;i<Stars.Num();i++){
-        double a=i*2*pi/20;
-        FVector offset=UEPos(heading(a)*.049-up*.155);
-        Stars[i]->SetWorldLocationAndRotation(UEPos(M.star)+orient.RotateVector(offset),
-            orient*FQuat(FVector::UpVector,a));
-    }
     for(int i=0;i<Wires.Num();i++)Wires[i]->SetWorldTransform(StickPose(M.lights.p[i],M.lights.p[i+1],.0032));
     for(int i=0;i<Bulbs.Num();i++){
         auto loc=UEPos(M.lights.p[4*i]);
@@ -244,6 +234,19 @@ void AYuleMode::Render(){
         bool appear=i<int(M.fleet.size());
         Drones[i]->SetVisibility(appear);
         if(appear)Drones[i]->SetWorldLocation(UEPos(M.fleet[i].p));
+    }
+    if(M.plant){
+        auto& r=M.rig;
+        if(Links.IsEmpty()){
+            for(int i=0;i<13;i++)Links.Add(Part(1,i<6?TEXT("303C49"):TEXT("EB9D32"),{},{}));
+            for(int i=0;i<6;i++)Links.Add(Part(1,TEXT("23313C"),{},{.105,.105,.053}));
+        }
+        for(int i=0;i<6;i++){
+            Links[i]->SetWorldTransform(StickPose(r.position,r.hub[i],.012));
+            Links[13+i]->SetWorldLocation(UEPos(r.hub[i]));
+            Links[6+i]->SetWorldTransform(StickPose(r.joint[i],i==5?r.tool:r.joint[i+1],.018));
+        }
+        Links[12]->SetWorldTransform(StickPose(r.joint[6],r.tool+M.fleet[0].right()*(.01+.06*r.angle[5]),.007));
     }
     RefreshFeeds();
 }

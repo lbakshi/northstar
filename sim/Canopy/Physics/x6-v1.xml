@@ -1,0 +1,98 @@
+<mujoco model="Canopy X6 v1">
+  <compiler angle="radian" autolimits="true" />
+  <option timestep="0.0020833333333333333" integrator="implicitfast" />
+  <worldbody>
+    <geom type="plane" size="0 0 .1" />
+    <body name="carrier" pos="0 0 1">
+      <freejoint />
+      <inertial mass="4.5" pos="0 0 0" diaginertia=".19 .19 .34" />
+      <geom type="cylinder" size=".164 .045" contype="2" conaffinity="1" />
+      <site name="rotor0" pos="0.48 0.0 0" />
+      <geom type="capsule" fromto="0 0 0 0.48 0.0 0" size=".012" contype="2" conaffinity="1" />
+      <site name="rotor1" pos="0.24000000000000005 0.4156921938165305 0" />
+      <geom type="capsule" fromto="0 0 0 0.24000000000000005 0.4156921938165305 0" size=".012" contype="2" conaffinity="1" />
+      <site name="rotor2" pos="-0.2399999999999999 0.41569219381653055 0" />
+      <geom type="capsule" fromto="0 0 0 -0.2399999999999999 0.41569219381653055 0" size=".012" contype="2" conaffinity="1" />
+      <site name="rotor3" pos="-0.48 5.878304635907295e-17 0" />
+      <geom type="capsule" fromto="0 0 0 -0.48 5.878304635907295e-17 0" size=".012" contype="2" conaffinity="1" />
+      <site name="rotor4" pos="-0.2400000000000002 -0.4156921938165304 0" />
+      <geom type="capsule" fromto="0 0 0 -0.2400000000000002 -0.4156921938165304 0" size=".012" contype="2" conaffinity="1" />
+      <site name="rotor5" pos="0.24000000000000005 -0.4156921938165305 0" />
+      <geom type="capsule" fromto="0 0 0 0.24000000000000005 -0.4156921938165305 0" size=".012" contype="2" conaffinity="1" />
+      <body name="base" pos="0 0 -.045" quat="0 1 0 0">
+        <inertial pos="0.0137179 -5.19711e-05 0.0334843" mass="0.147" fullinertia="0.000114686 0.000136117 0.000130364 -4.59787e-07 4.97151e-06 9.75275e-08" />
+        <body name="shoulder" pos="0.0388353 -8.97657e-09 0.0624" quat="3.56167e-16 1.22818e-15 -1 -4.14635e-16">
+          <joint axis="0 0 1" name="shoulder_pan" type="hinge" range="-1.9198621771937616 1.9198621771937634" damping=".60" armature=".028" frictionloss=".052" />
+          <inertial pos="-0.0307604 -1.66727e-05 -0.0252713" mass="0.100006" fullinertia="8.3759e-05 8.10403e-05 2.39783e-05 7.55525e-08 -1.16342e-06 1.54663e-07" />
+          <body name="upper_arm" pos="-0.0303992 -0.0182778 -0.0542" quat="0.5 -0.5 -0.5 -0.5">
+            <joint axis="0 0 1" name="shoulder_lift" type="hinge" range="-1.7453292519943224 1.7453292519943366" damping=".60" armature=".028" frictionloss=".052" />
+            <inertial pos="-0.0898471 -0.00838224 0.0184089" mass="0.103" fullinertia="4.08002e-05 0.000147318 0.000142487 -1.97819e-05 -4.03016e-08 8.97326e-09" />
+            <body name="lower_arm" pos="-0.11257 -0.028 1.73763e-16" quat="0.707107 -5.98613e-17 -2.58051e-17 0.707107">
+              <joint axis="0 0 1" name="elbow_flex" type="hinge" range="-1.69 1.69" damping=".60" armature=".028" frictionloss=".052" />
+              <inertial pos="-0.0980701 0.00324376 0.0182831" mass="0.104" fullinertia="2.87438e-05 0.000159844 0.00014529 7.41152e-06 1.26409e-06 -4.90188e-08" />
+              <body name="wrist" pos="-0.1349 0.0052 3.62355e-17" quat="0.707107 9.58722e-16 -7.51313e-16 -0.707107">
+                <joint axis="0 0 1" name="wrist_flex" type="hinge" range="-1.6580628494556928 1.6580627293335335" damping=".60" armature=".028" frictionloss=".052" />
+                <inertial pos="-0.000103312 -0.0386143 0.0281156" mass="0.079" fullinertia="3.68263e-05 2.5391e-05 2.1e-05 1.7893e-08 -5.28128e-08 3.6412e-06" />
+                <body name="gripper" pos="5.55112e-17 -0.0611 0.0181" quat="0.0172091 -0.0172091 0.706897 0.706897">
+                  <joint axis="0 0 1" name="wrist_roll" type="hinge" range="-2.7438472969992493 2.841206309382605" damping=".60" armature=".028" frictionloss=".052" />
+                  <inertial pos="0.000213627 0.000245138 -0.025187" mass="0.087" fullinertia="2.75087e-05 4.33657e-05 3.45059e-05 -3.35241e-07 -5.7352e-06 -5.17847e-08" />
+                  <site group="3" name="gripperframe" pos="-0.0079 -0.000218121 -0.0981274" quat="0.707107 -0 0.707107 -2.37788e-17" />
+                  <body name="moving_jaw_so101_v1" pos="0.0202 0.0188 -0.0234" quat="0.707107 0.707107 -1.85362e-08 1.85362e-08">
+                    <joint axis="0 0 1" name="gripper" type="hinge" range="-0.17453297762778586 1.7453291995659765" damping=".60" armature=".028" frictionloss=".052" />
+                    <inertial pos="-0.00157495 -0.0300244 0.0192755" mass="0.012" fullinertia="6.61427e-06 1.89032e-06 5.28738e-06 -3.19807e-07 -5.90717e-09 -1.09945e-07" />
+                  </body>
+                  <geom type="capsule" fromto="0 0 0 -.0079 0 -.09" size=".008" contype="2" conaffinity="1" />
+                </body>
+                <geom type="capsule" fromto="0 0 0 5.55112e-17 -0.0611 0.0181" size=".015" contype="2" conaffinity="1" />
+              </body>
+              <geom type="capsule" fromto="0 0 0 -0.1349 0.0052 3.62355e-17" size=".015" contype="2" conaffinity="1" />
+            </body>
+            <geom type="capsule" fromto="0 0 0 -0.11257 -0.028 1.73763e-16" size=".015" contype="2" conaffinity="1" />
+          </body>
+          <geom type="capsule" fromto="0 0 0 -0.0303992 -0.0182778 -0.0542" size=".015" contype="2" conaffinity="1" />
+        </body>
+        <geom type="capsule" fromto="0 0 0 0.0388353 -8.97657e-09 0.0624" size=".015" contype="2" conaffinity="1" />
+      </body>
+    </body>
+    <geom type="cylinder" pos="2.5 .46 .95" size=".033 .95" />
+    <geom type="cylinder" pos="2.5 .46 1.975" size=".008 .075" />
+    <geom type="box" pos="0.96 -0.25 .18" size=".006 .035 .18" euler="0 0 0.0" />
+    <geom type="box" pos="0.9511407148351577 -0.1827070482733446 .18" size=".006 .035 .18" euler="0 0 0.2617993877991494" />
+    <geom type="box" pos="0.925166604983954 -0.12000000000000002 .18" size=".006 .035 .18" euler="0 0 0.5235987755982988" />
+    <geom type="box" pos="0.8838477631085023 -0.06615223689149766 .18" size=".006 .035 .18" euler="0 0 0.7853981633974483" />
+    <geom type="box" pos="0.83 -0.02483339501604595 .18" size=".006 .035 .18" euler="0 0 1.0471975511965976" />
+    <geom type="box" pos="0.7672929517266553 0.0011407148351577634 .18" size=".006 .035 .18" euler="0 0 1.3089969389957472" />
+    <geom type="box" pos="0.7 0.010000000000000009 .18" size=".006 .035 .18" euler="0 0 1.5707963267948966" />
+    <geom type="box" pos="0.6327070482733446 0.0011407148351577634 .18" size=".006 .035 .18" euler="0 0 1.832595714594046" />
+    <geom type="box" pos="0.5700000000000001 -0.024833395016045923 .18" size=".006 .035 .18" euler="0 0 2.0943951023931953" />
+    <geom type="box" pos="0.5161522368914976 -0.06615223689149763 .18" size=".006 .035 .18" euler="0 0 2.356194490192345" />
+    <geom type="box" pos="0.4748333950160459 -0.12000000000000002 .18" size=".006 .035 .18" euler="0 0 2.6179938779914944" />
+    <geom type="box" pos="0.4488592851648422 -0.18270704827334455 .18" size=".006 .035 .18" euler="0 0 2.8797932657906435" />
+    <geom type="box" pos="0.43999999999999995 -0.24999999999999997 .18" size=".006 .035 .18" euler="0 0 3.141592653589793" />
+    <geom type="box" pos="0.4488592851648422 -0.3172929517266554 .18" size=".006 .035 .18" euler="0 0 3.4033920413889427" />
+    <geom type="box" pos="0.4748333950160458 -0.37999999999999995 .18" size=".006 .035 .18" euler="0 0 3.665191429188092" />
+    <geom type="box" pos="0.5161522368914975 -0.43384776310850226 .18" size=".006 .035 .18" euler="0 0 3.926990816987241" />
+    <geom type="box" pos="0.5699999999999998 -0.475166604983954 .18" size=".006 .035 .18" euler="0 0 4.1887902047863905" />
+    <geom type="box" pos="0.6327070482733446 -0.5011407148351578 .18" size=".006 .035 .18" euler="0 0 4.4505895925855405" />
+    <geom type="box" pos="0.7 -0.51 .18" size=".006 .035 .18" euler="0 0 4.71238898038469" />
+    <geom type="box" pos="0.7672929517266552 -0.5011407148351579 .18" size=".006 .035 .18" euler="0 0 4.974188368183839" />
+    <geom type="box" pos="0.83 -0.475166604983954 .18" size=".006 .035 .18" euler="0 0 5.235987755982989" />
+    <geom type="box" pos="0.8838477631085022 -0.43384776310850237 .18" size=".006 .035 .18" euler="0 0 5.497787143782138" />
+    <geom type="box" pos="0.925166604983954 -0.3800000000000001 .18" size=".006 .035 .18" euler="0 0 5.759586531581287" />
+    <geom type="box" pos="0.9511407148351576 -0.3172929517266556 .18" size=".006 .035 .18" euler="0 0 6.021385919380436" />
+  </worldbody>
+  <actuator>
+    <motor site="rotor0" gear="0 0 1 0 0 0.018" ctrllimited="true" ctrlrange="0 18" />
+    <motor site="rotor1" gear="0 0 1 0 0 -0.018" ctrllimited="true" ctrlrange="0 18" />
+    <motor site="rotor2" gear="0 0 1 0 0 0.018" ctrllimited="true" ctrlrange="0 18" />
+    <motor site="rotor3" gear="0 0 1 0 0 -0.018" ctrllimited="true" ctrlrange="0 18" />
+    <motor site="rotor4" gear="0 0 1 0 0 0.018" ctrllimited="true" ctrlrange="0 18" />
+    <motor site="rotor5" gear="0 0 1 0 0 -0.018" ctrllimited="true" ctrlrange="0 18" />
+    <position name="shoulder_pan" joint="shoulder_pan" forcerange="-3.35 3.35" ctrlrange="-1.91986 1.91986" kp="90" kv="2.731" />
+    <position name="shoulder_lift" joint="shoulder_lift" forcerange="-3.35 3.35" ctrlrange="-1.74533 1.74533" kp="90" kv="2.731" />
+    <position name="elbow_flex" joint="elbow_flex" forcerange="-3.35 3.35" ctrlrange="-1.69 1.69" kp="90" kv="2.731" />
+    <position name="wrist_flex" joint="wrist_flex" forcerange="-3.35 3.35" ctrlrange="-1.65806 1.65806" kp="90" kv="2.731" />
+    <position name="wrist_roll" joint="wrist_roll" forcerange="-3.35 3.35" ctrlrange="-2.74385 2.84121" kp="90" kv="2.731" />
+    <position name="gripper" joint="gripper" forcerange="-3.35 3.35" ctrlrange="-0.17453 1.74533" kp="90" kv="2.731" />
+  </actuator>
+</mujoco>

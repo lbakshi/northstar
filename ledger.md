@@ -117,3 +117,7 @@ Three Codex subagents used separate onboard snapshots. Whoosh 01 and 03 confirme
 ### 2026-12-21 · Codex · Free decorations
 
 Remove decoration retention and simulator success detection. Verify release visually.
+
+### 2026-12-21 · Codex · Free decorations
+
+Supersedes earlier assisted star and pinned light trials. Removed collar, latch, placement verdict, clips and spool. Christmas.command now uses MuJoCo 3.4.0 for X6 rotors and full inverted SO-101. Free star and XPBD strand apply tool loads. Estimated 158.484 g line gave 1.5542 N static reaction vs 1.5547 N weight. A 1.55 N load raised hover thrust from 50.345 to 51.895 N. UE build, yule, tension, fir, sensor and coupled X6 checks passed. Scout observed the loose star fall during approach before the final jaw refinement. Final camera trial lifted a cyan bulb. No visual success on tree placement or wrapping. Next owner Codex to fit measured grip, thrust, cable and joint parameters. No hardware change.

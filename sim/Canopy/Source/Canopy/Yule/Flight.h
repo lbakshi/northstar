@@ -22,6 +22,7 @@ struct V {
 constexpr V up{0,0,1},tree{2.50,.46,0},bucket{.70,-.25,0};
 inline V heading(double angle){return {std::cos(angle),std::sin(angle),0};}
 inline V cross(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+#include "Rig.h"
 struct BodyV1 {double radius,speed,acceleration; bool tool;};
 constexpr BodyV1 carrier{.115,1.10,2.4,true},whoosh{.067,1.45,3.1,false};
 struct Flyer {
@@ -54,30 +55,33 @@ struct Motion {V axes{}; double yaw=0,pitch=0; bool fine=false;};
 // Verlet, a compliant bend constraint and contacts with bucket and topper.
 struct StringLights {
     static constexpr int count=128;
-    static constexpr double spacing=.041,wall=.255,core=.068;
+    static constexpr double spacing=.041,wall=.255;
     V p[count],old[count];
-    static bool clipped(int i){return i<=56 && i%8==0;}
-    static V clip(int i){return bucket+heading(i*pi/32)*.246+up*.355;}
     static double bead(int i){return i%4==0?.016:.0032;}
-    bool floorLayout=false;
     int heldIndex=-1;
-    void layOut(){
-        floorLayout=true;
-        heldIndex=-1;
-        for(int i=0;i<count;i++)p[i]=old[i]={1.48,-2.60+i*spacing,.016};
+    // Estimated SI parameters. EA is axial rigidity in N, not spring rate.
+    double kgPerM=.012,bulbKg=.003,axialN=120,pinchN=1.1;
+    static constexpr int substeps=4;
+    static constexpr double h=dt/substeps;
+    double tensionN[count-1]{};
+    V toolLoadN{};
+    double massKg(int i)const{
+        return kgPerM*spacing*((i==0 || i==count-1)?.5:1.)+(i%4==0?bulbKg:0.);
     }
-    bool fixed(int i)const{return floorLayout?i==heldIndex:clipped(i);}
-    double mobility(int i)const{return fixed(i)?0:(i%4==0?.32:1.);}
+    double mobility(int i)const{return 1/massKg(i);}
+    // Unilateral XPBD. Slack segments transmit no compression.
+    void stretch(int i,double& lambda){
+        V d=p[i+1]-p[i];
+        double a=mobility(i),b=mobility(i+1);
+        double alpha=spacing/(axialN*h*h);
+        double dl=std::max(-lambda,(d.len()-spacing-alpha*lambda)/(a+b+alpha));
+        lambda+=dl;
+        V c=d.unit()*dl;
+        p[i]+=c*a;
+        p[i+1]+=c*(-b);
+    }
     StringLights(){
-        for(int i=0;i<count;i++){
-            double a=i*pi/32.;
-            V q=clip(i)-up*(.095*std::abs(std::sin(i*pi/8.)));
-            if(i>56){
-                a=56*pi/32.+(i-56)*.212;
-                q=bucket+heading(a)*(.184+.018*std::sin(a*3))+up*std::max(.04,.35-(i-56)*.012);
-            }
-            p[i]=old[i]=clipped(i)?clip(i):q;
-        }
+        for(int i=0;i<count;i++)p[i]=old[i]={1.48,-2.60+i*spacing,.016};
     }
     void pair(int i,int j,double length,double strength){
         V d=p[i]-p[j];
@@ -87,60 +91,76 @@ struct StringLights {
         p[i]+=c*(-a);
         p[j]+=c*b;
     }
-    void step(V star,V grip={}){
-        if(heldIndex>=0)p[heldIndex]=old[heldIndex]=grip;
-        for(int i=0;i<count;i++){
-            V v=(p[i]-old[i])*.986;
-            old[i]=p[i];
-            if(!fixed(i))p[i]+=v-up*(gravity*dt*dt);
-        }
-        for(int k=0;k<9;k++){
-            for(int i=1;i<count;i++){
-                pair(i,i-1,spacing,1);
-                if(i>=2 && (p[i]-p[i-2]).len()<spacing*1.7)pair(i,i-2,spacing*1.7,.12);
-            }
-            // Separate strands and bulb housings across turns.
-            if(k==2 || k==7)for(int i=2;i<count;i++)for(int j=0;j<i-1;j++){
-                V d=p[i]-p[j];
-                double r=bead(i)+bead(j);
-                if(d.dot(d)<r*r)pair(i,j,r,1);
-            }
+    void step(V star,V grip,V toolVelocity){
+        std::fill_n(tensionN,count-1,0.);
+        toolLoadN={};
+        for(int sub=0;sub<substeps;sub++){
+            double lambda[count-1]{};
+            V pinch{};
             for(int i=0;i<count;i++){
-                if(fixed(i))continue;
-                auto& q=p[i];
-                double r=bead(i);
-                V d=q-star;
-                if(d.len()<.13+r)q=star+d.unit()*(.13+r);
-                V radial=(q-bucket).flat();
-                if(floorLayout){
-                    if(q.z<.36+r && radial.len()<wall+r)q=bucket+radial.unit()*(wall+r)+up*q.z;
-                    auto trunk=(q-tree).flat();
-                    if(q.z<1.9 && trunk.len()<.04+r)q=tree+trunk.unit()*(.04+r)+up*q.z;
-                    if(q.z<r){q.z=r;old[i]+=(q-old[i])*.35;}
-                    continue;
-                }
-                if(radial.len()>wall-r)q=bucket+radial.unit()*(wall-r)+up*q.z;
-                if(q.z<.29+r && radial.len()<core+r)q=bucket+radial.unit()*(core+r)+up*q.z;
-                if(q.z<.012+r){q.z=.012+r;old[i]+=(q-old[i])*.35;}
+                V v=(p[i]-old[i])*.998-up*(gravity*h*h);
+                old[i]=p[i];
+                if(i==heldIndex && (p[i]-grip).len()>.058)heldIndex=-1;
+                p[i]+=v;
             }
+            for(int k=0;k<24;k++){
+                for(int j=0;j<count-1;j++){
+                    int i=k%2?count-2-j:j;
+                    stretch(i,lambda[i]);
+                    if(i && (p[i+1]-p[i-1]).len()<spacing*1.55)
+                        pair(i+1,i-1,spacing*1.55,.015);
+                }
+                // Separate strands and bulb housings across turns.
+                if(k==12)for(int i=2;i<count;i++)for(int j=0;j<i-1;j++){
+                    V d=p[i]-p[j];
+                    double r=bead(i)+bead(j);
+                    if(d.dot(d)<r*r)pair(i,j,r,1);
+                }
+                for(int i=0;i<count;i++){
+                    auto& q=p[i];
+                    double r=bead(i);
+                    V d=q-star;
+                    if(d.len()<.13+r)q=star+d.unit()*(.13+r);
+                    V radial=(q-bucket).flat();
+                    if(q.z<.36+r && std::abs(radial.len()-wall)<.012+r){
+                        double side=radial.len()<wall?-1:1;
+                        q+=radial.unit()*(wall+side*(.012+r)-radial.len());
+                    }
+                    auto trunk=(q-tree).flat();
+                    if(q.z<1.9 && trunk.len()<.04+r)q+=trunk.unit()*(.04+r-trunk.len());
+                    double floor=r+(radial.len()<wall?.012:0.);
+                    if(q.z<floor){q.z=floor;old[i]+=(q-old[i])*.35;}
+                    if(i==heldIndex){
+                        V slip=q-old[i]-toolVelocity*h;
+                        V next=(pinch-slip*massKg(i)).limit(pinchN*h*h);
+                        q+=(next-pinch)*mobility(i);
+                        pinch=next;
+                    }
+                }
+            }
+            for(int i=0;i<count-1;i++)tensionN[i]+=lambda[i]/(h*h*substeps);
+            toolLoadN+=pinch*(-1/(h*h*substeps));
         }
     }
 };
 
 struct Mission {
-    enum Phase {Free,Carry,Released,Seated};
+    enum Phase {Free,Carry,Released};
     Phase state=Free;
     std::vector<Flyer> fleet{{0,carrier,{-1.24,.08,1.08}}};
     int active=0;
-    double time=0,stable=0;
-    static constexpr double stem=2.05, socket=.205, depth=.092, opening=.046;
-    static constexpr double hang=.295, mass=.074;
-    V star=bucket+up*.495,velocity{},tilt{},swing{};
-    V tipOffset{},tipSpeed{};
-    bool held=false,threaded=false;
+    double time=0;
+    static constexpr double stem=2.05,hang=.295,mass=.074;
+    V star=bucket+up*.065,velocity{},spin{};
+    // Body axes of the loose pressed star, initially lying face up.
+    V face=up,right{0,1,0};
+    bool held=false;
     StringLights lights;
-    V tip()const{return tree+up*stem+tipOffset;}
-    V mouth()const{return star+(tilt-up).unit()*socket;}
+    V tip()const{return tree+up*stem;}
+    V rim(int i)const{
+        double a=i*pi/5;
+        return (right*std::sin(a)+cross(face,right)*std::cos(a))*(i%2?.06951:.1655);
+    }
     bool launch(){
         int id=int(fleet.size());
         if(id>12)return false;
@@ -165,13 +185,18 @@ struct Mission {
         return true;
     }
     void brake(int id){
-        if(id>=0 && id<int(fleet.size()))fleet[id].moving=false;
+        if(id>=0 && id<int(fleet.size())){
+            if(!id && plant && fleet[id].moving)rig.anchor=fleet[id].p;
+            fleet[id].moving=false;
+        }
     }
-    V gripPoint()const{return fleet[0].p-up*hang;}
+    RigFrame rig;
+    RigStep solve=nullptr;
+    void* plant=nullptr;
+    V gripPoint()const{return plant?rig.tool:fleet[0].p-up*hang;}
     bool grip(int id){
         if(id!=0 || held || lights.heldIndex>=0)return false;
-        if(threaded || (gripPoint()-star).len()>.058){
-            if(!lights.floorLayout)return false;
+        if((gripPoint()-star).len()>.058){
             double nearest=.058;
             for(int i=0;i<StringLights::count;i++){
                 double dist=(gripPoint()-lights.p[i]).len();
@@ -190,19 +215,45 @@ struct Mission {
         state=Released;
         return true;
     }
+    void SetReference(Flyer& d,V desired){
+        if(d.moving){
+            rig.anchor+=(d.destination-rig.anchor).limit(d.spec.speed*dt);
+            rig.desired=(d.destination-rig.anchor).limit(d.spec.speed);
+        }else{
+            if(rig.desired.len()>0 && desired.len()==0)rig.anchor=d.p;
+            rig.desired=desired;
+            rig.anchor+=desired*dt;
+        }
+        rig.anchor.x=std::clamp(rig.anchor.x,-2.6,4.95);
+        rig.anchor.y=std::clamp(rig.anchor.y,-3.55,3.55);
+        rig.anchor.z=std::clamp(rig.anchor.z,std::max(.18,d.p.z-gripPoint().z+.008),3.55);
+    }
     void flight(Motion input){
         time+=dt;
         for(auto& d:fleet){
             if(d.moving && ((d.destination-d.p).len()<.006 || time-d.issued>15))d.moving=false;
             V desired=d.brakingTarget();
             if(d.id==active){
-                d.yaw+=input.yaw*dt*1.4;
+                if(!d.id && plant)rig.headingTarget+=input.yaw*dt*1.4;
+                else d.yaw+=input.yaw*dt*1.4;
                 d.pitch=std::clamp(d.pitch+input.pitch*dt,-1.52,1.15);
                 if(input.axes.len()>0){
                     brake(d.id);
                     desired=(d.forward()*input.axes.x+d.right()*input.axes.y+up*input.axes.z)
                         .limit(1)*(d.spec.speed*(input.fine?.18:1.));
                 }
+            }
+            if(!d.id && plant){
+                // The pilot commands a velocity or one setpoint. Only rotor forces move the deck.
+                SetReference(d,desired);
+                rig.jawGap=held?.028:lights.heldIndex>=0?2*StringLights::bead(lights.heldIndex):0.;
+                rig.command[5]=rig.jawGap>0?-.05:.55;
+                rig.external=(d.velocity-rig.velocity)*(5.13/dt);
+                solve(plant,nullptr,&rig);
+                d.p=rig.position;
+                d.velocity=rig.velocity;
+                d.yaw=rig.yaw;
+                continue;
             }
             d.drive(desired);
             V radial=(d.p-tree).flat();
@@ -220,59 +271,68 @@ struct Mission {
             }
         }
     }
+    // Rigid body contact impulses at the two bosses and ten rim vertices.
+    // Approximate scalar inertia, Coulomb friction, no preferred orientation.
+    static constexpr double inertiaRatio=.005;
+    void contact(V arm,V normal,double penetration){
+        if(penetration<=0)return;
+        V v=velocity+cross(spin,arm);
+        V moment=cross(arm,normal);
+        double j=(.18*penetration/dt-v.dot(normal))/(1+moment.dot(moment)/inertiaRatio);
+        if(j<=0)return;
+        V tangent=v-normal*v.dot(normal);
+        V impulse=normal*j-(tangent*(1/(1+arm.dot(arm)/inertiaRatio))).limit(.46*j);
+        velocity+=impulse;
+        spin+=cross(arm,impulse)*(1/inertiaRatio);
+    }
     void ornament(V foliageForce){
         auto& d=fleet[0];
-        V accel=up*(-gravity)+foliageForce*(1/mass);
+        // Two pads sharing the jaw load. Friction is bounded by the pad material.
+        double frictionN=plant?2*.45*std::max(0.,42000*(rig.jawGap-.075*rig.angle[5])):10.;
+        if(plant)lights.pinchN=std::min(1.1,frictionN);
+        V toolSpeed=plant?rig.toolVelocity:d.velocity;
+        rig.load={};
+        velocity+=(foliageForce*(1/mass)-up*gravity)*dt;
         if(held){
-            V error=d.p-up*hang-star;
-            V grip=(error*520+(d.velocity-velocity)*38+up*gravity).limit(29);
-            accel+=grip;
-            if(error.len()>.115)drop(0);
-        }
-        // A hollow skirt must cross the leader tip from above. The socket
-        // bottom then loads the stem axially and the walls restrain sway.
-        V before=mouth();
-        V load{};
-        if(threaded){
-            V deflection=tip()+up*(socket-depth)-star;
-            V support=deflection*1250+(tipSpeed-velocity)*56;
-            support.z=std::max(0.,support.z);
-            accel+=support;
-            load=support*(-mass);
-        }
-        tipSpeed+=(load*(1/.09)-tipOffset*340-tipSpeed*17)*dt;
-        tipOffset+=tipSpeed*dt;
-        swing+=((accel.flat()*-.98)-tilt*(threaded?155.:45.)-swing*(threaded?12.:6.))*dt;
-        tilt=(tilt+swing*dt).limit(.55);
-        velocity+=accel*dt;
-        star+=velocity*dt;
-        if(!threaded && before.z>=tip().z && mouth().z<=tip().z &&
-           (mouth()-tip()).flat().len()<opening-.006 && tilt.len()<.32)threaded=true;
-        if(threaded && (mouth().z>tip().z+.01 || (mouth()-tip()).flat().len()>opening*1.6))threaded=false;
-        if(threaded && !held && velocity.len()<.035 && mouth().z<tip().z-.06)stable+=dt;
-        else stable=0;
-        if(stable>.8)state=Seated;
-        if(!threaded && state==Seated)state=Released;
-        // Cylindrical spool supports the socket, independently of the cord.
-        V radial=(star-bucket).flat();
-        double r=radial.len();
-        double floor=r<StringLights::core+.034?.29+socket:socket;
-        if(r<.25)floor=std::max(floor,socket+.012);
-        if(r>.20 && r<.32 && mouth().z<.36){
-            if(before.z>=.36)floor=.36+socket;
+            if((gripPoint()-star).len()>.058)drop(0);
             else{
-                V n=radial.unit();
-                star+=n*((r<.26?.20:.32)-r);
-                velocity+=n*(-velocity.dot(n));
+                // Friction can arrest relative motion but never recenters a grasp.
+                V impulse=(toolSpeed-velocity).limit(std::min(1.45,frictionN)*dt/mass);
+                velocity+=impulse;
+                rig.load=impulse*(-mass/dt);
+                spin+= (spin*(-1)).limit(45*dt);
             }
         }
-        if(star.z<floor){
-            star.z=floor;
-            if(velocity.z<0)velocity.z*=-.18;
-            velocity=velocity-up*velocity.z*.15-velocity.flat()*.19;
+        for(int i=-2;i<10;i++){
+            V arm=i<0?face*(i==-2?.03972:-.03972):rim(i);
+            V q=star+arm;
+            V radial=(q-bucket).flat();
+            contact(arm,up,(radial.len()<.255?.012:0.)+.002-q.z);
+            if(q.z<.36 && std::abs(radial.len()-.26)<.013){
+                double side=radial.len()<.26?-1:1;
+                contact(arm,radial.unit()*side,.013-std::abs(radial.len()-.26));
+            }
         }
-        lights.step(star,gripPoint());
+        // Ordinary post contact. An off-centre impact can roll the star off.
+        for(int i=0;i<10;i++)for(int side:{-1,1}){
+            V boss=face*(side*.03972);
+            for(int j=0;j<=8;j++){
+                V arm=boss+(rim(i)-boss)*(j/8.);
+                V q=star+arm;
+                V axis=tree+up*std::clamp(q.z,0.,stem);
+                V delta=q-axis;
+                double radius=axis.z>1.89?.008:.033;
+                contact(arm,delta.unit(),radius+.006-delta.len());
+            }
+        }
+        star+=velocity*dt;
+        spin=spin.limit(35)*.999;
+        face=(face+cross(spin,face)*dt).unit();
+        right+=cross(spin,right)*dt;
+        right=(right-face*face.dot(right)).unit();
+        lights.step(star,gripPoint(),toolSpeed);
+        rig.load+=lights.toolLoadN;
+        if(!plant)d.velocity+=lights.toolLoadN*(dt/1.6);
     }
-
 };
 }

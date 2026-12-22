@@ -16,7 +16,10 @@ struct View {
         double pitch=down?-.865:d.pitch;
         V forward=d.forward()*std::cos(pitch)+up*std::sin(pitch);
         V eye=d.p;
-        if(down)eye+=d.forward()*-.245-up*.045;
+        if(down){
+            if(m.plant)eye=m.gripPoint()-d.forward()*.245+up*.25;
+            else eye+=d.forward()*-.245-up*.045;
+        }
         return {feed,id,eye,d.right(),forward,cross(forward,d.right()),pitch,d.yaw,down?SensorV1::hfov:1.55};
     }
     V ray(double u,double v,double aspect)const{
@@ -55,13 +58,17 @@ inline Pick range(const Mission& m,const Fir& pine,const View& camera,V dir){
     if(std::abs(dir.x)>.001)pick.test(((dir.x>0?5.1:-3.1)-eye.x)/dir.x);
     if(std::abs(dir.y)>.001)pick.test(((dir.y>0?3.8:-3.8)-eye.y)/dir.y);
     if(!m.held || camera.id!=0){
-        V star=m.star-eye;
-        // Depth at the median plane of the pressed star.
-        double t=std::abs(dir.x)>.15?star.x/dir.x:star.dot(dir);
-        V q=dir*t-star;
-        if(q.len()<=.165)pick.test(t);
+        // Intersect the same twenty facets drawn by the renderer.
+        for(int i=0;i<10;i++)for(int side:{-1,1}){
+            V a=m.face*(side*.03972),b=m.rim(i)-a,c=m.rim(i+1)-a;
+            V h=cross(dir,c),s=eye-m.star-a;
+            double det=b.dot(h);
+            if(std::abs(det)<1e-10)continue;
+            double u=s.dot(h)/det,v=dir.dot(cross(s,b))/det;
+            if(u>=0 && v>=0 && u+v<=1)pick.test(c.dot(cross(s,b))/det);
+        }
     }
-    if(m.lights.floorLayout && m.lights.heldIndex<0){
+    if(m.lights.heldIndex<0){
         for(int i=0;i<StringLights::count;i++){
             pick.sphere(m.lights.p[i]-eye,StringLights::bead(i),dir);
             if(i)pick.segment(m.lights.p[i-1]-eye,m.lights.p[i]-eye,.004,dir);
@@ -95,7 +102,7 @@ inline bool point(Mission& m,const Fir& pine,const View& view,double u,double v,
     auto hit=range(m,pine,view,dir);
     if(!hit.hit)return false;
     V destination=view.eye+dir*hit.distance;
-    if(view.id==0)destination+=up*(Mission::hang+(m.held?Mission::socket+.065:0.));
+    if(view.id==0)destination+=m.fleet[0].p-m.gripPoint();
     else destination=view.eye+dir*std::max(0.,hit.distance-.52);
     return m.command(view.id,destination);
 }

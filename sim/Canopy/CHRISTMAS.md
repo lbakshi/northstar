@@ -1,16 +1,18 @@
 # Christmas flight
 
-Open [Christmas.command](Christmas.command) on macOS after building with `./Canopy.command --build`. The new game mode uses the same Canopy project. It runs locally without a robot or online services.
+Open [Christmas.command](Christmas.command) on macOS after building with `./Canopy.command --build`. The new game mode uses the same Canopy project. The launcher compiles a native bridge using clang++ and the MuJoCo 3.4.0 macOS library. First launch needs python3 with pip and network access to fetch the wheel under Saved/mj. Only its C headers and dylib are used. No Python interpreter runs in the physics loop. Rebuild Unreal after changing shared headers. Run one simulation per checkout.
 
 ## Screen-only pilot brief
 
 Your goal is to put the gold star from the bucket onto the fir and leave it supported after releasing it. Use only the game window. Select Astra to operate the carrier. You may launch additional camera-only Whoosh scouts to inspect the tree, grip or result.
 
-1. Select the center of the gold star in Flight. Wait for HOVER and press F to grip.
-2. Lift with Space until clear of the tree. Click the thin central stem at its highest point. Wait for HOVER. F releases the payload. Check for STAR SEATED and confirm from a scout.
+1. Fly over the bucket and pitch down to locate the loose star. Select its center. Wait for hover, press F to close and allow time for the jaw to settle.
+2. Lift with Space until clear of the tree. Click the thin central stem at its highest point. Wait for HOVER. F releases the payload. Retreat, inspect multiple camera angles and judge whether the star remains supported. The simulator supplies no placement verdict.
 3. Each image click commands a single point using simulated range. There is no route planner. Keep the path clear. Keyboard motion interrupts the selected vehicle's point command.
 
 Use N to add a scout, Tab or a header to select a pilot, WASD to move, Space to climb, Ctrl or X to descend, Q/E for yaw, T/G for pitch, Shift for precision, B to brake and R to reset. Both top feeds belong to Astra. Three scouts are visible per page. Tab cycles through all pilots.
+
+Select joints 1–5 for shoulder pan, lift, elbow, wrist flex and roll. Hold J/L to adjust the selected target. Select 6 to inspect jaw torque and use F to operate the grip. The bottom strip shows six thrust readings in newtons starting at the nose, actual joint angle and actuator torque, tool reaction magnitude and maximum segment tension. These are engineering diagnostics. Camera pilots should use the separate feeds for task assessment.
 
 ## Local concurrent pilots
 
@@ -24,19 +26,22 @@ Feed 0 is Flight, 1 Arducam, 2 Whoosh 01 and so on. Each file is a single replac
 
 ## Untangled lights trial
 
-From sim/Canopy launch `./Christmas.command -YuleCrew -FloorLights`. This puts one straight 5.21 m strand on the floor. Reset preserves the option. Press N three times and Tab once to return keyboard focus to Astra. Assign pilots to 2, 3 and 4. Each pilot can run `python3 Tools/pilot.py 2` with their feed number to request a fresh onboard PNG and `python3 Tools/pilot.py 2 0.5 0.5` to send one center click. Only visible feeds respond. Each snapshot replaces the previous one for that feed under Saved. Pilot observations contain no world coordinates. The simulator uses depth internally to translate clicks into flight.
+From sim/Canopy launch `./Christmas.command -YuleCrew`. This puts one straight 5.21 m strand on the floor. Press N three times and Tab once to return keyboard focus to Astra. Assign pilots to 2, 3 and 4. Each pilot can run `python3 Tools/pilot.py 2` with their feed number to request a fresh onboard PNG and `python3 Tools/pilot.py 2 0.5 0.5` to send one center click. Only visible feeds respond. Each snapshot replaces the previous one for that feed under Saved. Pilot observations contain no world coordinates. The simulator uses depth internally to translate clicks into flight.
 
-Aim at a bulb, check the downward feed, grip with F and lift with Space. F releases. The selected cable particle stays pinned to the tool during pickup. Both tails can slide on the ground. This mode approximates contact with the floor, trunk, bucket and star. It lacks branch snagging, gripper slip and tension feedback. The original bucket layout retains its clips.
+Aim at a bulb, check the downward feed, grip with F and lift with Space. F releases. Both tails can slide. A fast move or snag can exceed the estimated friction budget.
 
 ## Pi profile
 
 Tools/measure_ov5647.py samples on the Pi. The simulated 640×480 Arducam repeats 240 measured delivery intervals, skips missed deadlines and uses an estimated five-tap blur on each axis before adding noise and approximates translation delay and brightness-dependent YUV noise. Actual FPS depends on rendering. This one scene supplies no calibration for focus, lens geometry, changing illumination, rolling shutter, encoding or network latency.
 
-## Scope
+## Task physics v1
 
-The controller gets simulated range on a click, assists pickup, and preserves lateral aiming error for placement. It does not infer depth from RGB. The vehicle is a hover proxy with a compliant pickup point. The arm, propeller aerodynamics and motor control are outside this mission.
+The Christmas launcher selects the X6 model. MuJoCo advances the floating deck, six thrust sites and the inverted six-joint SO-101 at 480 Hz. The velocity and attitude controllers drive the mixer with a 35 ms motor lag and 18 N limit per motor. Nominal estimates are a 4.5 kg deck and a 0.96 m motor span. The arm uses the full base and pan joint from the vendored [SO-101 model](../skyarm/upstream/arm.xml). Regenerate the compact MJCF with `python3 Physics/model.py`. Simplified contact shapes cover the deck, booms, arm, trunk, bucket wall and floor. Scouts retain lightweight flight dynamics. Other Canopy modes are unchanged.
 
-The tree has 111 flexible boughs and 244,053 individually simulated needle tips. Contact bends nearby blades and boughs. An expanding wake approximates airflow below hovering vehicles. Physics runs at 120 Hz of simulated time with a broad-phase check to skip distant foliage. The lights use constrained particles with unequal bulb and cord mobility, clips, gravity and separation between turns. The star rests on a central spool inside the bucket. The star must pass its socket over the leader and settle under gravity. These are estimates for testing interaction. No live tree, material, or vehicle measurements have been fitted.
+The 120 Hz task loop exchanges tool velocity and world-frame force with MuJoCo. Force is applied at the gripper site on the next tick. F selects a candidate within 58 mm. A compliant jaw model estimates normal force from thickness and joint angle. Friction limits transport and excessive slip breaks contact. This approximates grasping without individual finger contact patches. The 74 g pressed star has free rotation, approximate inertia and sampled contacts. There is no socket or retention logic.
 
+The 5.207 m strand uses 128 particles, 12 g/m wire, 32 bulbs of 3 g each, 120 N axial rigidity and 1.1 N maximum grip friction. Four substeps per tick solve unilateral XPBD stretch with 24 iterations each. Each link reports tensile force from the constraint multiplier divided by squared substep time. Slack carries zero axial load. The cord exchanges contact with flexible wood and can slide across it. Needle deflection and rotor wash are approximations. Discrete contact can miss fast crossings. Cable twist, prop strikes, calibrated electrical current, thermal limits and detailed jaw geometry are outside this model. All material and motor numbers are estimates. The stabilized tool camera follows tool translation. Image points use simulated range.
 
-The blades are tapered proxies with a single bending mode. Twigs share their bough response. Rotor wash is an estimate, without a fluid solver. Collision uses simplified contact volumes. The socket has a finite capture radius and compliant support, and the topper uses a reduced tilt model.
+## Checks
+
+From sim/Canopy after first launch run `bash Physics/build.sh Physics/check.cpp -o Saved/check && Saved/check` for hover, payload, joint motion, thrust saturation and a coupled strand lift with three scouts. From the repo root compile tests/canopy/{yule,fir,tension,sensor}.cpp individually with C++17. The tension check suspends the strand from a stronger clamp, compares its reaction against weight after ten seconds and then reduces grip to test slip.

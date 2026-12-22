@@ -24,6 +24,7 @@ void AYuleMode::RefreshFeeds(){
         capture->bAlwaysPersistRenderingState=true;
         capture->ShowFlags.SetMotionBlur(false);
         capture->HideComponent(Drones[FMath::Max(i-1,0)]);
+        if(i<2)for(auto* part:Links)capture->HideComponent(part);
         capture->RegisterComponent();
         Feeds.Add(capture);
         if(i==1){

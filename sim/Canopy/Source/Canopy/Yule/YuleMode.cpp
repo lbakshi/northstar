@@ -18,7 +18,6 @@ using namespace Yule;
 FString PilotName(int id){return id?FString::Printf(TEXT("WHOOSH %02d"),id):TEXT("ASTRA");}
 FString PhaseName(Mission::Phase p){
     switch(p){
-    case Mission::Seated:return TEXT("STAR SEATED");
     case Mission::Carry:return TEXT("GRIPPED");
     case Mission::Released:return TEXT("RELEASED");
     default:return TEXT("OPEN");
@@ -51,12 +50,29 @@ AYuleMode::AYuleMode(){
     DefaultPawnClass=nullptr;
     HUDClass=AYuleHUD::StaticClass();
 }
+void AYuleMode::InitRig(){
+    if(!FParse::Param(FCommandLine::Get(),TEXT("X6")))return;
+    if(!Library)Library=FPlatformProcess::GetDllHandle(*(FPaths::ProjectSavedDir()/TEXT("libCanopyRig.dylib")));
+    if(Library)M.solve=reinterpret_cast<Yule::RigStep>(FPlatformProcess::GetDllExport(Library,TEXT("canopyStep")));
+    M.rig.position=M.fleet[0].p;
+    FString path=FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/TEXT("Physics/x6-v1.xml"));
+    if(M.solve)M.plant=M.solve(nullptr,TCHAR_TO_UTF8(*path),&M.rig);
+    if(!M.plant){
+        UE_LOG(LogTemp,Error,TEXT("Could not load X6 plant. Run Christmas.command to build it."));
+        FPlatformMisc::RequestExit(false);
+    }
+}
+void AYuleMode::EndPlay(const EEndPlayReason::Type Reason){
+    if(M.plant)M.solve(M.plant,nullptr,nullptr);
+    if(Library)FPlatformProcess::FreeDllHandle(Library);
+    Super::EndPlay(Reason);
+}
 void AYuleMode::BeginPlay(){
     Super::BeginPlay();
     SessionStart=FDateTime::UtcNow();
-    if(FParse::Param(FCommandLine::Get(),TEXT("FloorLights")))M.lights.layOut();
     SetActorHiddenInGame(false);
     GEngine->SetMaxFPS(60);
+    InitRig();
     Scene();
     Camera=GetWorld()->SpawnActor<ACameraActor>();
     Camera->SetActorLocationAndRotation(FVector(0,0,2000),FRotator(90,0,0));
@@ -89,8 +105,9 @@ void AYuleMode::Log(const TCHAR* event,int id){
 void AYuleMode::Reset(){
     SessionStart=FDateTime::UtcNow();
     PollAt=0;
+    if(M.plant)M.solve(M.plant,nullptr,nullptr);
     M=Yule::Mission{};
-    if(FParse::Param(FCommandLine::Get(),TEXT("FloorLights")))M.lights.layOut();
+    InitRig();
     Pine=Yule::Fir{};
     Remaining=NoticeUntil=0;
     Page=0;
@@ -148,6 +165,10 @@ void AYuleMode::Tick(float delta){
     auto* pc=GetWorld()->GetFirstPlayerController();
     auto key=[&](FKey k){return pc->IsInputKeyDown(k)?1.:0.;};
     auto press=[&](FKey k){return pc->WasInputKeyJustPressed(k);};
+    if(M.plant && !M.active){
+        FKey joints[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
+        for(int i=0;i<6;i++)if(press(joints[i]))SelectedJoint=i;
+    }
     if(press(EKeys::N))Action(0);
     if(press(EKeys::F))Action(1);
     if(press(EKeys::B))Action(2);
@@ -184,6 +205,14 @@ void AYuleMode::Tick(float delta){
     Remaining+=FMath::Min(.10f,delta);
     auto phase=M.state;
     while(Remaining>=dt){
+        if(M.plant){
+            if(!M.active && SelectedJoint<5){
+                auto& q=M.rig.command[SelectedJoint];
+                const double limit[]={1.9198,1.7453,1.69,1.658,2.74};
+                q=std::clamp(q+(key(EKeys::L)-key(EKeys::J))*dt*.8,-limit[SelectedJoint],limit[SelectedJoint]);
+            }
+
+        }
         M.flight(motion);
         M.ornament(Pine.step(M));
         Remaining-=dt;
@@ -215,8 +244,8 @@ void AYuleHUD::DrawHUD(){
     DrawRect(black,0,0,w,h);
     label(TEXT("CANOPY"),b.x+16*s,b.y+29*s,1.34,white);
     label(TEXT("STAR LIFT"),b.x+132*s,b.y+29*s,1.1,amber);
-    FString status=g->NoticeUntil>m.time?g->Notice:m.lights.heldIndex>=0?FString(TEXT("LIGHTS HELD")):PhaseName(m.state);
-    label(status,b.x+278*s,b.y+29*s,1.13,m.threaded?mint:white);
+    FString status=g->NoticeUntil>m.time?g->Notice:m.lights.heldIndex>=0?FString(TEXT("CABLE GRIP")):PhaseName(m.state);
+    label(status,b.x+278*s,b.y+29*s,1.13,white);
     const TCHAR* buttons[]={TEXT("+  WHOOSH"),(m.held || m.lights.heldIndex>=0)?TEXT("F  RELEASE"):TEXT("F  GRIP"),TEXT("B  STOP"),TEXT("RESET"),TEXT("TAB  PILOT")};
     for(int i=0;i<5;i++){
         auto box=b.button(i);
@@ -246,6 +275,13 @@ void AYuleHUD::DrawHUD(){
             DrawTexture(source,image.Min.X,image.Min.Y,image.GetSize().X,image.GetSize().Y,0,0,1,1,FLinearColor::White,BLEND_Opaque);
         }
     }
-    label(TEXT("Click header to pilot   /   Click image to fly      WASD   Move      SPACE / CTRL or X   Up / down      Q E   Yaw      T G   Pitch      SHIFT   Fine"),
+    if(m.plant){
+        auto& r=m.rig;
+        int j=g->SelectedJoint;
+        FString loads=FString::Printf(TEXT("X6  N   %.1f  %.1f  %.1f  %.1f  %.1f  %.1f      Joint %d   %.2f rad   %.2f Nm      Tool %.2f N      Peak line %.2f N     1-6 select   J/L move"),
+            r.rotorN[0],r.rotorN[1],r.rotorN[2],r.rotorN[3],r.rotorN[4],r.rotorN[5],j+1,r.angle[j],r.torqueNm[j],
+            r.load.len(),*std::max_element(m.lights.tensionN,m.lights.tensionN+StringLights::count-1));
+        label(loads,w/2,b.y+781*s,1,mint,true);
+    }else label(TEXT("Click header to pilot   /   Click image to fly      WASD   Move      SPACE / CTRL or X   Up / down      Q E   Yaw      T G   Pitch      SHIFT   Fine"),
         w/2,b.y+781*s,1,soft,true);
 }

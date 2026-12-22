@@ -121,8 +121,27 @@ struct Fir {
                    delta.flat().len()<b.bound+d.spec.radius*1.18+.19)
                     wake[blowing++]=d.id;
             }
-            if(!near && !blowing && !b.awake)continue;
-            V force{};
+            // A loose cable can slide across wood. No branch IDs are retained.
+            V cableLoad{};
+            for(int i=0;i<StringLights::count;i++){
+                auto& q=m.lights.p[i];
+                double r=StringLights::bead(i);
+                if((q-b.center).len()>b.bound+r)continue;
+                for(auto& branch:b.wood){
+                    V d=q-nearest(branch.a+b.bend*branch.f0,branch.b+b.bend*branch.f1,q);
+                    double depth=r+branch.radius-d.len();
+                    if(depth<=0)continue;
+                    V correction=d.unit()*depth;
+                    q+=correction;
+                    auto& old=m.lights.old[i];
+                    old+=correction;
+                    V v=q-old;
+                    old+=(v-d.unit()*v.dot(d.unit())).limit(.4*depth);
+                    cableLoad+=correction*(-30*branch.f1);
+                }
+            }
+            if(!near && !blowing && !b.awake && cableLoad.len()==0)continue;
+            V force=cableLoad;
             auto transfer=[&](const Probe& obj,V reaction,double f){
                 force+=reaction*(-f);
                 if(obj.id<0)starForce+=reaction;
