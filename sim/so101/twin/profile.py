@@ -19,14 +19,19 @@ SAVED = [PROFILE["saved"][name] for name in JOINTS]
 COUNT_LIMITS = np.array([[j["range_min"], j["range_max"]] for j in SAVED])
 
 
-def bench_model():
-    """Load a private copy. The training arm has no plane and stays unchanged."""
+def bench_xml():
+    """Fresh in-memory scene for the rigid reference or a private mechanical variant."""
     xml = ET.parse(MODEL)
     xml.find("compiler").set("meshdir", str(MODEL.parent / "assets"))
     z = PROFILE["assumptions"]["bench_plane_z_m"]
     ET.SubElement(xml.find("worldbody"), "geom", name="bench", type="plane",
                   pos=f"0 0 {z}", size="1 1 0.01")
-    m = mj.MjModel.from_xml_string(ET.tostring(xml.getroot(), encoding="unicode"))
+    return xml.getroot()
+
+
+def bench_model():
+    """Load a private copy. The training arm has no plane and stays unchanged."""
+    m = mj.MjModel.from_xml_string(ET.tostring(bench_xml(), encoding="unicode"))
     if (m.nq, m.nv, m.nu) != (6, 6, 6):
         raise ValueError("Expected the six-hinge upright arm")
     for i, name in enumerate(JOINTS):

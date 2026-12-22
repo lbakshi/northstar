@@ -11,6 +11,7 @@ from .calibration import STUDY_SEED, calibration_study
 from .profile import PROFILE, ZERO_DEG, audit_archive, bench_model, bounds_deg, estimate_pose
 from .motion import compare_motion
 from .heights import height_study
+from .robustness import robustness_study
 from .stops import compare_stops
 from .uncertainty import uncertainty_study
 
@@ -30,6 +31,9 @@ def main():
     calibration = commands.add_parser("calibration", help="estimate hidden shoulder and elbow zeros in simulation")
     calibration.add_argument("--seed", type=int, default=STUDY_SEED)
     calibration.add_argument("--trials", type=int, default=100)
+    robustness = commands.add_parser("robustness", help="stress-test encoder calibration in simulation")
+    robustness.add_argument("--seed", type=int, default=STUDY_SEED)
+    robustness.add_argument("--trials", type=int, default=100)
     commands.add_parser("stops", help="compare simulated holds, power cuts and hypothetical catches")
     uncertainty = commands.add_parser("uncertainty", help="measure synthetic sensitivity")
     uncertainty.add_argument("--samples", type=int, default=2048)
@@ -59,6 +63,8 @@ def main():
             payload = height_study(model, args.seed)
         elif args.action == "calibration":
             payload = calibration_study(model, args.trials, args.seed)
+        elif args.action == "robustness":
+            payload = robustness_study(model, args.trials, args.seed)
         elif args.action == "stops":
             payload = compare_stops(model)
         elif args.action == "uncertainty":

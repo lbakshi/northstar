@@ -16,6 +16,8 @@ From the Northstar root, run `./sim/so101/practice setup` once if this checkout 
 ./sim/so101/run-twin stops
 ./sim/so101/run-twin heights --seed 101
 ./sim/so101/run-twin calibration --trials 100 --seed 20261222
+./sim/so101/run-twin robustness --trials 100 --seed 20261222
+./sim/so101/run-twin robustness --trials 100 --seed 20261223
 ```
 
 For the optional local audit, substitute the path to the December 21 archive. The command reads only `northstar.json`, `original-calibration.json` and `manual-travel.csv`. It checks both profiles, timestamp order, integer counts, continuity and both end margins. It never writes to the archive.
@@ -165,4 +167,36 @@ The worst elbow error was 0.24954° before rounding to four decimal places. The 
 
 For the heavier-gripper condition, we checked the fitted zeros at three new targets 130, 260 and 390 mm high. At each target, 82 counts per joint covered approach, rotation and settling. The validation uses the nominal reach dynamics and integer rounding without further sensor noise to isolate residual alignment error. Across the two runs, 95th-percentile 3D position error fell from 7.28 and 8.29 mm to 0.58 and 0.59 mm respectively. The largest corrected error was 1.11 mm. Physical reach control remains untested.
 
-**Limits.** This demonstrates recovery with a known model family, gravity, a fixed base, known sampling times and starts from rest. The simulated arm and estimator share link geometry and the other four joint zeros. The test excludes backlash, flex, moving mounts, unknown centers of mass and timing errors. The fit does not identify the actual physical arm's offsets. A useful next simulation test is to introduce play and timing errors while keeping this same estimator frozen.
+**Limits.** This demonstrates recovery with a known model family, gravity, a fixed base, known sampling times and starts from rest. The simulated arm and estimator share link geometry and the other four joint zeros. The test excludes backlash, flex, moving mounts, unknown centers of mass and timing errors. The fit does not identify the actual physical arm's offsets. Section 7 tests that same estimator with play, flex and delayed readings.
+
+## 7. Backlash, mechanical flex and timing
+
+**Both joint zeros met ±0.25° in 6 of 200 simulated arms with all three effects.** The baseline reproduced the earlier 200/200 result. Backlash caused the largest drop when tested alone.
+
+Each row adds the stated effect to the same baseline. The two maxima are absolute calibration errors. The final column counts how often **both** predicted link angles were within ±0.25° during 40,000 separate test readings per row.
+
+| Added effect | Both zeros | Shoulder max | Elbow max | Both links in motion |
+| --- | ---: | ---: | ---: | ---: |
+| Original varied dynamics | 200/200 | 0.2193° | 0.2447° | 34,488 (86.22%) |
+| 1 ms delay | 199/200 | 0.1965° | 0.2787° | 33,194 (82.99%) |
+| 4 ms delay | 183/200 | 0.3001° | 0.3877° | 20,845 (52.11%) |
+| 2–6 ms variable delay | 183/200 | 0.3083° | 0.3610° | 20,554 (51.39%) |
+| Flex | 199/200 | 0.1872° | 0.2924° | 20,443 (51.11%) |
+| Backlash | 35/200 | 0.6092° | 0.9883° | 79 (0.20%) |
+| Backlash and flex | 26/200 | 0.5635° | 0.9356° | 96 (0.24%) |
+| Backlash, flex and 2–6 ms delay | 6/200 | 0.7368° | 1.0799° | 21 (0.05%) |
+
+**Why the two scores differ.** Calibration uses many readings to estimate a constant motor zero. Each moving prediction uses that correction and one noisy, possibly delayed reading. Even the rigid arm can miss on individual readings. With play alone, identical resting motor counts can correspond to link angles 1° apart depending on which side of the gap is engaged. A single fixed correction cannot resolve both. Motion history may help identify the engaged side.
+
+The combined runs passed 5/100 and 1/100 calibrations for seeds `20261222` and `20261223` respectively. The shoulder alone passed 18/200 and the elbow 6/200. Peak moving link errors were 1.46° and 2.08° respectively. The next simulation experiment should estimate which side of the gap is engaged from the motion history and test that correction on fresh seeds.
+
+### What changes in the simulation
+
+The [study](robustness.py) reuses the 200 hidden arms, initial encoder values, sub-tick positions, drag, gravity tilt and ±2 ticks of noise from the varied dynamics row in section 6. Each condition uses the same draws. The [unchanged estimator](gravity_fit.py) gets 42 histories of integer motor readings per trial and assumes a 10 ms cadence. It has no access to actual timestamps, joint deflections, hidden offsets or evaluation poses.
+
+- **Backlash.** The [private model](transmission.py) adds a coaxial hinge after each shoulder lift and elbow flex encoder. The upstream model defines an unused backlash class with ±0.5° stops, 0.01 kg·m² armature and 0.01 N·m·s/rad damping. The simulated joints start at independently chosen sides of the gap, held until release. MuJoCo solves the subsequent motion, including reversals. The stops use a 4 ms time constant and 0.99 impedance. They allow brief overshoot. The largest observed backlash angle was 0.607°.
+- **Flex.** A separate coaxial torsion spring twists 0.5° per N·m at equilibrium. We assume 0.6 N·m·s/rad damping and 0.001 kg·m² armature. Each spring starts in balance with gravity at the held pose. This approximates compliance between encoder and link. It excludes bending distributed along the arm.
+- **Timing.** [Sampling](timing.py) interpolates the 2 ms motor trajectory before rounding and adding noise. For the variable delay, each reading is 2–6 ms old, drawn uniformly and shared by all six joints. The fixed-delay comparisons isolate the effect of an unknown time shift. Stationary readings stay unchanged.
+- **Scoring.** A calibration passes when both estimated motor zeros are within ±0.25° before rounding. Separately, two new configurations at ±45° pan each start twice, once from each side of the gap on both joints. We apply the fitted corrections to their noisy counts and compare against the simulated link angles at the nominal times. Each arm contributes 4 × 50 correlated moving samples. Contact, invalid dynamics or crossing the shared motor or link range aborts a run.
+
+These are synthetic assumptions. The saved calibration constrains encoder ranges but does not measure play, elasticity, encoder placement or latency. No physical arm or other training session participates.

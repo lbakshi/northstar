@@ -8,7 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | Testing backlash, flex and timing against the frozen encoder fit | Codex to report paired ±0.25° results. Physical setup remains paused |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -347,3 +347,11 @@ All 46 Python tests, eight standalone Canopy checks and the coupled X6 check wit
 ### 2026-12-22 · Codex · SO-101 calibration robustness claim
 
 In eccb on `codex/so101-practice`, compare the existing encoder fit on matched simulated arms with and without backlash, flex and sampling errors. Codex will publish joint errors and both-joint pass counts in the twin guide. The separate training worktree, saved profile, cameras and hardware stay outside this study.
+
+### 2026-12-22 · Codex · SO-101 calibration under backlash, flex and timing errors
+
+The [paired MuJoCo study](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) kept the encoder estimator frozen. The two 100-arm seeds reproduced the original varied-dynamics scores. Both zeros met ±0.25° in 200/200 baseline trials, 199/200 with 0.5° per N·m flex, 183/200 with 2–6 ms delay, 35/200 with ±0.5° backlash and 6/200 with all three. Worst combined errors were 0.7368° at the shoulder and 1.0799° at the elbow.
+
+The same motor readings can correspond to two link angles 1° apart. We added a separate moving-angle check at two new poses from both sides of the gap. With all three effects only 21/40,000 correlated samples passed on both links. These are assumed transmission and sampling properties. No actual backlash or stiffness was measured.
+
+All 57 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Profile and motion reports remained byte-identical. Training inputs, saved calibration, hardware and cameras stayed untouched. Reports remain local. Next owner Codex for a simulation-only test of inferring the engaged side of the gap from encoder history on fresh seeds. Keep [physical bench work paused](#so-101-box-3).
