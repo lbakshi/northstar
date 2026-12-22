@@ -4,10 +4,13 @@
 
 Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and at least three Whoosh scouts that provide extra views. The shared mission is to set up a Christmas tree. Start in Unreal and keep the same coordination interfaces for later physical trials.
 
+For the [physical SO-101](README.md#stationary-so-101), Astra should solve the task live from fresh observations. Keep the choice and correction of joint movements with the model. Do not build a library of trained or scripted base movements for Astra to sequence.
+
 ## Work board
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
 | README standards for agents | Codex (22a3, main) | [Project priority](AGENTS.md#before-each-task) checked against conflicting skill defaults | Agents to use [Where work belongs](README.md#where-work-belongs) when planning and reviewing changes |
@@ -533,3 +536,11 @@ The full 102-test simulation suite passed. Practice and the safety rehearsal mat
 On top of `6c670d8`, the [synthetic alignment exercise](docs/SO101-Supervised-Movement.md#box-alignment-without-a-camera) reduced a projected 3.1° wrist error to 1.254° and then 0.112°. Both directions reached the 0.25° image tolerance with simulated deadbands of zero, one and two counts. A reversed mapping, stalled motor or repeated frame prevented a second step. An early projection error compared coordinates from the jaw midpoint to bounds from the first tip. The corrected calculation uses the first tip for both. No camera was used. This test cannot establish a physical mapping, grasp or lift.
 
 All 109 simulation tests and 67 offline hardware tests passed. On a separate wall-clock run with synthetic packets, SIGINT at goal packet four prevented a fifth and the selected joint reported torque off. A second run completed both legs. Logs stayed local. No physical validation, firmware or BoM changes. Next owner is the bench operator with Astra. Start with independent support, a clear unloaded fixture and separate approval for a stationary read. Stop on stale goals. A restrained gripper interruption requires its own approval, cutoff and review of actual stop travel and speed before a return trial.
+
+### 2026-12-22 · Codex · Who chooses the next movement
+
+Joshua wants Astra to figure out how to accomplish a goal from live camera and joint feedback. The controller may translate a requested change into servo updates, enforce limits and stop independently. Astra owns the approach, corrections and decision to finish. Session lessons preserve evidence and mistakes without turning past actions into recipes.
+
+At `3255a53` Astra chose the simulated gripper offset. The adapter executed the requested return automatically. At `4563885` a script chose the synthetic wrist corrections. Five focused request and alignment tests passed offline. None of these results demonstrate live physical piloting.
+
+**Proposed next check** — move a simulated box between observations without telling Astra how it moved. Keep the goal unchanged and give Astra only the new observations and ordinary joint controls. Compare her next request with the unchanged scene and measure whether it reduces the error. Record who chose each action and any intervention. Existing bench checks and operator approval still apply.

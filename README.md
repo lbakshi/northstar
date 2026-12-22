@@ -28,6 +28,10 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Stationary SO-101
 
+**The goal is for Astra to pilot the physical arm live.** Give Astra a task such as “pick up the box” and fresh camera and joint observations. Astra should work out which joints to move, in which direction and how far, then observe the result and decide whether to adjust, continue or stop. If the box shifts, Astra should notice and revise the approach on her own.
+
+Keep task decisions with Astra. Do not train or hand-code a library of movements for her to select or sequence. The local controller handles motor timing, limits and independent stopping. The current adapter executes one supervised request at a time. Its automatic return and the scripted alignment demo are engineering checks. Live model control of the physical arm remains to be demonstrated.
+
 **Sharing the same arm between Macs?** Start with the [SO-101 handoff](docs/SO101-Mac-Handoff.md). Run `python3 -m adapters.hardware.so101 reference` offline to load the measured travel, calibration and bench results. The [read-only adapter](adapters/hardware/README.md) saves observations for comparison after a supervised check. The arm [dropped twice on torque release](ledger.md#so-101-box-3). Powered retries remain paused pending independent support and operator verification.
 
 For **one unloaded gripper or wrist movement**, run `python3 -B -m adapters.hardware.so101_motion` offline. The [supervised movement guide](docs/SO101-Supervised-Movement.md) covers the separate live adapter, restrained interruption test, direct step and measured return. The new controller has only been tested offline. For the [synthetic box alignment exercise](docs/SO101-Supervised-Movement.md#box-alignment-without-a-camera), run `python3 -B -m sim.so101.box_alignment`.

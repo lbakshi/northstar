@@ -16,7 +16,7 @@ Give Astra a supervised SO-101 end-joint step, restrained stop test and measured
 - [x] Verify a separate Astra pilot can choose an unloaded motion and evaluate its feedback through the offline command interface. Prepare the clean main checkout for the operator.
 - [x] Measure a projected jaw and box from supplied pixel coordinates. Test fresh visual corrections on a synthetic wrist only, including adverse responses. Document the limits in the guide and playbook.
 - [x] Run focused tests, hardware and simulation unittest discovery, practice, the rehearsal and coupled Canopy checks. Review staged changes, check whitespace and confirm origin/main.
-- [ ] Record Joshua’s live piloting goal in the README and ledger. Check the distinction between Astra’s decisions and scripted demonstrations against the current adapter and its offline tests.
+- [x] Record Joshua’s live piloting goal in the README and ledger. Check the distinction between Astra’s decisions and scripted demonstrations against the current adapter and its offline tests.
 
 ## Open questions
 - None.
