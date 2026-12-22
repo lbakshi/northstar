@@ -60,7 +60,8 @@ void AYuleMode::RefreshFeeds(){
         Pending.RemoveAt(0,1,EAllowShrinking::No);
     }
     for(int i=0;i<count;i++){
-        if(i>1 && (i-2)/3!=Page)continue;
+        if(i>1 && (i-2)/3!=Page && !(FParse::Param(FCommandLine::Get(),TEXT("YuleCrew")) &&
+            IFileManager::Get().FileExists(*(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Yule-%d.snap"),i)))))continue;
         if(M.time+1e-7>=NextFrame[i])Capture(i);
     }
 }

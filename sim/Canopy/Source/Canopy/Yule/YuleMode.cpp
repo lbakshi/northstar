@@ -194,7 +194,7 @@ void AYuleMode::Tick(float delta){
         PollAt=M.time+.05;
         auto& files=IFileManager::Get();
         for(int i=0;i<=int(M.fleet.size());++i){
-            if(!Frame[i] || (i>=2 && (i-2)/3!=Page))continue;
+            if(!Frame[i])continue;
             FString path=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Yule-%d.point"),i);
             auto size=files.FileSize(*path);
             if(size<0)continue;
