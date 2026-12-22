@@ -7,7 +7,7 @@ Rehearse one unloaded SO-101 joint at a time with encoder feedback, independent 
 - Out: Devices, cameras, live modes, calibration or upstream changes, physical actuation, practice edits, training and reserved cases.
 
 ## Action items
-- [x] Verify the study implementation, tests, results, twin guide, bench lessons, work board and current main.
+- [x] Verify the study, tests, twin guide, bench lessons and work board. Follow the [shared README standards](https://github.com/lbakshi/northstar/blob/857ff3fd791c40ad5efe94714f1f3b460ea892cb/docs/Implementation-Plan.md).
 - [x] Claim the rehearsal in the ledger, prepare the isolated environment and keep traces under ignored Saved/.
 - [x] Build an independent monotonic supervisor and test locked startup, fresh authorization, bounded one-joint steps, refusal, latching and recovery.
 - [x] Connect a private powered twin with delayed count feedback and a scorer checking contacts, ranges and numerical validity every 2 ms.
@@ -16,8 +16,8 @@ Rehearse one unloaded SO-101 joint at a time with encoder feedback, independent 
 - [x] Preserve transient startup faults, refuse requests during idle drift and test recovery before rerunning the frozen comparison.
 - [x] Run targeted safety tests, full unittest discovery under tests/simulation, the practice demo, background Canopy regressions and a separate verified Astra 6.3 session if available.
 - [x] Publish commands, transcript, model and scripted outcomes, limitations and bench blockers in sim/so101/safety/README.md and ledger.md. Link the guide from README.md.
-- [ ] Integrate the newer shared documentation and verify that the rehearsal and nine practice motions reproduce on main’s unchanged simulator inputs. Leave the separate evaluation alone.
-- [ ] Verify unchanged practice inputs, profile and upstream files, review staged changes, check whitespace, push and confirm the upstream revision.
+- [x] Integrate the newer shared documentation and verify that the rehearsal and nine practice motions reproduce on main’s unchanged simulator inputs. Leave the separate evaluation alone.
+- [x] Verify unchanged practice inputs, profile and upstream files, review staged changes, check whitespace, push and confirm the upstream revision.
 
 Frozen comparisons before scoring
 

@@ -2,7 +2,7 @@
 
 Can Astra coordinate a drone swarm to set up a Christmas tree? We're starting with four bodies in simulation and building the SO-101 arm on the bench.
 
-Read the [shared ledger](ledger.md) before picking up work. Track equipment in the [bill of materials](BoM/README.md).
+Read the [shared ledger](ledger.md) before picking up work. [Commit and push directly to `main`](AGENTS.md) by default. Track equipment in the [bill of materials](BoM/README.md).
 
 ## Where work belongs
 
@@ -28,7 +28,13 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Stationary SO-101
 
+**Sharing the same arm between Macs?** Start with the [SO-101 handoff](docs/SO101-Mac-Handoff.md). Run `python3 -m adapters.hardware.so101 reference` offline to load the measured travel, calibration and bench results. The [read-only adapter](adapters/hardware/README.md) saves observations for comparison after a supervised check. The arm [dropped twice on torque release](ledger.md#so-101-box-3). Powered trials remain paused and this branch has no physical motion controller.
+
+Astra’s [stationary training workflow](adapters/hardware/README.md#automatic-training-records) publishes findings and stopped reads to the [ledger](ledger.md) and [physical section of the playbook](docs/SO101-Practice-Playbook.md#physical-session-lessons) together on `main`. Use `git pull --ff-only` on `main` on either Mac. Raw readings and ordinary diagnostics stay local.
+
 For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/README.md). Run `./sim/so101/practice setup` once, then `./sim/so101/practice demo` for nine motions or `./sim/so101/practice session` for Astra's feedback loop. This runs without Unreal, a connected arm or a model service.
+
+For three isolated Astra sessions, follow [coordinated SO-101 practice](sim/so101/README.md#coordinated-astra-practice). The coordinator measures 30 practice cases and 20 held-out cases in simulation. See the [practice playbook](docs/SO101-Practice-Playbook.md) for measured corrections and stop rules.
 
 For **offline bench simulation**, use the [SO-101 digital twin](sim/so101/twin/README.md). Run `./sim/so101/run-twin profile` to inspect the saved encoder ranges and provisional alignment. The twin compares position error, wrist paths and power loss separately from Astra's practice session.
 

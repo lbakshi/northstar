@@ -9,6 +9,14 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
+| README standards for agents | Codex (22a3, main) | [Project priority](AGENTS.md#before-each-task) checked against conflicting skill defaults | Agents to use [Where work belongs](README.md#where-work-belongs) when planning and reviewing changes |
+| Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
+| SO-101 lessons on main | Codex (d362, main) | [Paired publication](adapters/hardware/README.md#automatic-training-records) and recovery verified offline | Astra to verify the receipt on the next approved session and the second Mac to pull main |
+| Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
+| SO-101 training merge | Codex (d362, `codex/so101-training`) | Training snapshot integrated with the Git workflow | Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for later lesson updates |
+| SO-101 physical training records | Codex (d362, `codex/so101-training`) | [Automatic records](adapters/hardware/README.md#automatic-training-records) verified offline | Astra to check the publication receipt on the next approved stationary session |
+| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Handoff](docs/SO101-Mac-Handoff.md) and [offline checks](#so-101-mac-verification) complete | Joshua and Lakshya can compare offline references now. Await a supported bench and operator approval for stationary reads |
+| SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
@@ -272,6 +280,10 @@ In the short trials, correction reduced the median horizontal aiming error from 
 
 Handoff verification covered the six profile rows, 15,516 manual readings, stop and target differences, and saved experiment tallies. The calibration, empty-jaw test and stopped approach are recorded in `e6e63f6`, `66a3e9d` and `fd8f8b7` respectively.
 
+### 2026-12-22 · Codex · Direct pushes to main
+
+Use `main` by default in Northstar to shorten the time from a change to a shared save. Use a branch or pull request when requested. Verified that `git push origin HEAD:main` from a detached worktree advanced `origin/main` from `89a2ea2` to `5914aea`. Only contributor documentation changed, so no simulator or hardware checks were needed.
+
 ## Pi camera handoff
 
 **Observation only.** Open [ArmOnly.command](sim/Canopy/ArmOnly.command) for stationary SO-101 simulation. Click to reach or grasp, V toggles the side view. P pauses bench input and displays the real camera. P again closes SSH and resumes simulation. Live clicks cannot drive servos or aircraft. Physical actuation requires separate operator approval.
@@ -304,6 +316,86 @@ Five session tests passed with Python 3.11 and MuJoCo 3.4.0, covering all six jo
 The [upright practice session](sim/so101/README.md) supports one JSON command and response at a time. MuJoCo 3.4.0 completed all nine exercises in 11.078 simulated seconds. The largest absolute final joint error across poses was 0.037°. The high and low reaches placed the gripper site 436.2 and 115.1 mm above the model origin. The last move returned all six targets to zero. An offscreen replay used sampled joint positions from the same verified motion sequence and stayed outside Git.
 
 In a separate interactive trial, the goal was 320 mm of tool height. A six-joint move gave 308.532 mm. A −2.35° shoulder lift adjustment brought it to 319.945 mm. This used simulated feedback only. Six Python regressions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The README example reproduced the recorded heights. No Unreal launch, external Astra service, camera, physical movement or model training. Next owner is the Astra operator to try a new target from a different starting pose. The [physical restart checks](#so-101-next-checks) remain open.
+
+### 2026-12-22 · Codex · SO-101 training claim
+
+Working in d362 on `codex/so101-training`, based on the published practice revision `2f155ec`. The other worktree retains ownership of the practice branch. The supplied 50-case JSONL matches the appendix byte for byte. Next I will check the simulation baseline, add trajectory and fault scoring, and separate practice evidence from the reserved assessment. Physical restart checks stay open.
+
+### 2026-12-22 · Codex · Training preflight
+
+Python 3.11.2, MuJoCo 3.4.0 and NumPy 2.4.6 reproduced nine demo endpoints in 11.078 simulated seconds. All 22 simulation tests passed, including trajectory coverage through settling, unchanged session endpoints, all ten fault fixtures and clean resets. The standalone Canopy yule test passed with the carrier and three scouts. This is simulator and scoring evidence only. Next I will connect the three isolated worker channels and verify phase gates and recovery.
+
+### 2026-12-22 · Codex · Coordinator ready
+
+The [coordinator](sim/so101/README.md#coordinated-astra-practice) runs three independent arm processes and gates each round on reviewed material. All 30 Python tests passed, including a three-process isolation test with synthetic clients, blind responses, distinct session records, interrupted cases, unchanged failures, playbook freeze and timestamp overlap. These checks award no Astra credit. Next I will pin this revision and record the actual launch evidence and results under ignored Saved/runs.
+
+<a id="so-101-training-results"></a>
+
+### 2026-12-22 · Codex · Three-session SO-101 results
+
+On `codex/so101-training`, run `astra-20261222-31c3038` used runner `31c30386fde21ef9734edd903e9bb7097e939708` and v1 manifest SHA-256 `08e195f31ffd6806d89fa59659c02944840dfca763ac69efeb4a278eedae9256`. Three fresh sessions used the launcher's explicit `gpt-6.3-astra` setting and separate local simulation channels. A, B and C completed 17, 17 and 16 cases. Their request times overlapped in each phase. No worker received the manifest or another session's history. Access restrictions were procedural in a shared checkout.
+
+| Phase | Movement | Correct stop and recovery | Corrections | Complete traces |
+| --- | ---: | ---: | ---: | ---: |
+| Practice 1 | 12/12 | 3/3 | 5 | 15/15 |
+| Practice 2 | 12/12 | 3/3 | 1 | 15/15 |
+| Reserved with frozen v2 | 16/16 | 4/4 | 1 | 20/20 |
+
+Worst reserved error was 0.036° across joint and pose cases, 2.802 mm for XYZ and 0.791 mm for height. The audit reconciled 50 unique outcomes with 243 events covering 28,003 physics steps including setup and injected faults. No unexpected contact, timeout, blocker or infrastructure error. Raw observations, decisions, reviewed versions and the report remain local in `sim/so101/Saved/runs/astra-20261222-31c3038/` on d362. The [practice playbook](docs/SO101-Practice-Playbook.md) preserves evidence and limitations without reserved goals.
+
+These small, unequal rounds establish performance on this simulator only. No model weights changed. No camera, aircraft, USB or physical arm was used. The other worktree owns the separate twin study. Next owner is the Astra operator for fresh simulation cases near changes in height response and a peak overshoot check. Keep [physical restart checks](#so-101-next-checks) open.
+
+**Parallel worktree check.** All 41 simulation tests passed in a temporary snapshot combining runner `31c3038` with the twin package and tests from `1b33799`. No checkouts were merged. A three-way text check found overlapping edits in this ledger and `docs/Implementation-Plan.md`. Preserve both work board entries, histories and plans during later integration.
+
+### 2026-12-22 · Codex · SO-101 Mac handoff claim
+
+The tested worker playbooks were local to d362. The installed six-joint profile matches the saved values on the twin branch at `1b33799`. I will preserve the reviewed documents and check a clean simulation setup on `codex/so101-training`. The physical controller is absent from this branch and powered retries remain paused.
+
+### 2026-12-22 · Codex · Same-arm requirement
+
+Joshua clarified that the same physical arm will move between both Macs. Documentation alone cannot establish identical behavior. Extend this handoff to give Astra the original measured travel, a read-only hardware adapter and cross-host observation checks. Leave the separate simulation twin unchanged. No operator confirmation for a live read or powered test has been received. Work offline and keep motion disabled.
+
+### 2026-12-22 · Codex · Physical observations for the same arm
+
+The [original calibration and reviewed worker guidance](https://github.com/lbakshi/northstar/commit/c016440a5291206adaa01784f8532a9eba9c27f1) now travel with this branch. Reproduced all six observed travel ranges from the original 2,586 samples per joint over 111.055 s. Checked the six original offsets, identities and configuration bytes against the local archive. The [physical record](adapters/hardware/so101-northstar-v1.json) retains the measured extrema, gripper result and both drops. These are earlier measurements, with no change to the assembly or BoM.
+
+The [adapter](adapters/hardware/README.md) defaults to historical data. It can inventory board candidates separately and requires a specific port, independent support and explicit approval for addressed READ requests. Successful reads save local samples and a reviewable pose. Offline comparisons report historical time separation, goal gaps, spread and changed RAM settings. A failed capture cannot replace another. All 18 hardware tests passed using synthetic inputs. No devices enumerated or opened. USB behavior, live reads, physical alignment, controlled stopping, a second Mac and motion repeatability remain unverified. Keep the arm parked until workspace clearance and independent support have been verified.
+
+<a id="so-101-mac-verification"></a>
+
+### 2026-12-22 · Codex · SO-101 Mac verification
+
+Verified [de6946c](https://github.com/lbakshi/northstar/commit/de6946c3072a72715a3130cb1745e0669bdba2f3) in a clean export on one Mac with Python 3.11.2. Installed the pinned simulation packages and pySerial 3.5 from local caches. All 30 simulation tests and 18 synthetic hardware tests passed. The nine simulated demo replies matched byte for byte, a new session observed six joints at time zero and the standalone Canopy test passed with the carrier and three scouts. The reviewed playbooks, worker brief and model matched the original run hashes. The optional profile comparison handled missing, different and matching copies without writing them.
+
+A separate temporary export combined this branch with the twin code and tests from [ff66b2b](https://github.com/lbakshi/northstar/commit/ff66b2b94b7cab21db0b93badf5488ac664536c0). All 59 combined simulation tests and 18 hardware tests passed. The six saved joint profiles and the two trigger-to-rest distances agreed. Neither worktree was merged. Preserve both branches’ README, plan and ledger changes during integration.
+
+Two synthetic devices in separate exports exercised 18 addressed reads each. Both exports independently detected the injected +2 shoulder counts, goal gaps of −110 and −112 counts and speed setting change from 42 to 70. This checks file portability and comparison logic on a single computer. It gives no physical pass. The [Mac handoff](docs/SO101-Mac-Handoff.md) explains which evidence to publish. Next owners are the two operators for offline comparison and, later, a separately approved supported read on each Mac. Keep [powered checks](#so-101-next-checks) paused.
+
+### 2026-12-22 · Codex · Physical lesson sharing claim
+
+Joshua wants Astra’s findings available to both Macs after every physical training session. The current adapter only saves local captures. Add automatic paired entries for approved stationary training, including stops and unexpected measurements. Keep diagnostics local, preserve frozen worker guidance and leave the [restart checks](#so-101-next-checks) open. Next owner is Codex for offline publication and recovery tests.
+
+### 2026-12-22 · Codex · Publication checks
+
+Prepared a physical evidence formatter and isolated publisher on `codex/so101-training`. The formatter reports measured goal gaps, position variation, sample coverage and stopped reads without raw targets or driver messages. The publisher builds from the latest remote commit, checks both documents and sends a single ordinary push. Synthetic tests used two disposable clones and a local bare remote. All 28 hardware tests passed, including simultaneous pushes, retries, conflicting records, host privacy and preservation of unrelated work. No bench hardware or live training data used. Next owner Codex to connect the durable queue and the stationary training command.
+
+### 2026-12-22 · Codex · Automatic stationary training records
+
+On `codex/so101-training`, Astra now uses [`train`](adapters/hardware/README.md#automatic-training-records) for approved physical training reads. After the port closes, the adapter saves a local training record and publishes the result, scope and next check to this ledger and the [physical section of the playbook](docs/SO101-Practice-Playbook.md#physical-session-lessons) in one commit. Astra adds reviewed findings and operator corrections with `record-lesson`. Failures stay alongside successful observations. Private `observe` diagnostics, raw captures, host paths and frozen simulation materials stay outside those commits.
+
+Verified 37 hardware tests with synthetic replies and file-only Git remotes, all 30 simulation tests and the standalone carrier and three-scout test. A separate linked checkout published a synthetic measurement and follow-up to a disposable repository. Another clone pulled both, with cross-links intact. Tests covered competing publishers, missed push confirmation, retries without another read, stopped observations, local edits and invalid evidence. No synthetic session was published to Northstar. No equipment, second Mac or live training push was tested.
+
+Next owner Astra to check the remote receipt after the first approved session and recover pending records with `sync-lessons` on the originating Mac. The adapter remains read-only. This change supplies no authorization for a live read or movement. The [physical restart checks](#so-101-next-checks) remain open.
+
+### 2026-12-22 · Codex · SO-101 training merge claim
+
+Joshua requested the training branch on main. Verified all 37 hardware tests with synthetic devices and local Git remotes, 30 simulation tests and the carrier and three-scout check at `21a6c41`. Concurrent changes on main concern Northstar’s Git workflow. Preserve that work and both histories. The practice and safety rehearsal branches are separate. No hardware access or change to the lesson publication destination.
+
+### 2026-12-22 · Codex · SO-101 training integration
+
+Combined training `f5f3981` with main `3aad3fa`. Preserved the direct-to-main instructions, work board entries and both planning histories. The [Mac handoff](docs/SO101-Mac-Handoff.md) explains how later automatic lessons continue to reach `codex/so101-training`. The practice and safety rehearsal branches remain separate.
+
+The combined tree passed 37 synthetic hardware tests, 30 simulation tests and the standalone Canopy check with the carrier and three scouts. No equipment was used. Next owner Astra to verify the publication receipt during the next approved stationary training session. The [physical restart checks](#so-101-next-checks) remain open.
 
 ### 2026-12-22 · Codex · Offline twin claim
 
@@ -357,6 +449,36 @@ The same motor readings can correspond to two link angles 1° apart. We added a 
 
 All 57 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Profile and motion reports remained byte-identical. Training inputs, saved calibration, hardware and cameras stayed untouched. Reports remain local. Next owner Codex for a simulation-only test of inferring the engaged side of the gap from encoder history on fresh seeds. Keep [physical bench work paused](#so-101-box-3).
 
+### 2026-12-22 · Codex · SO-101 practice integration
+
+Codex in eccb is integrating the completed `codex/so101-practice` work into `main` by request. Both work board entries and the direct-push guidance are preserved. The completed [simulation plan](https://github.com/lbakshi/northstar/blob/466469f66bf839b09abe6ad8db9843ca51994f17/docs/Implementation-Plan.md) remains in the practice history. The shared plan retains the later Git workflow update. The conflict resolution changes documentation only. The next simulation task remains the encoder-history test above.
+
+The training work landed on `main` at `0d54ff8` during review of [PR #1](https://github.com/lbakshi/northstar/pull/1). The shared plan now records that integration. Keep its practice session, playbook, adapter, training records and Git workflow unchanged while adding the independent twin.
+
+All 81 simulation tests and nine headless practice motions passed on the combined tree. The profile report matched the original byte for byte. The twin code and tests match reviewed commit `9442a87`. The training and hardware files match `0d54ff8`. No equipment or separate training worktree was used.
+
+### 2026-12-22 · Codex · Retire the SO-101 training branch
+
+Joshua approved moving automatic training updates to main. Verified that main `0d54ff8` includes training `f5f3981`, found no queued lessons in this Mac’s Northstar worktrees and deleted `codex/so101-training` locally and on GitHub. Earlier instructions to pull that branch are obsolete. Until the publisher update lands, keep any pending session in its original checkout. Next owner Codex to verify publication and recovery offline.
+
+### 2026-12-22 · Codex · Automatic lessons on main
+
+Use [main tracking origin/main on both Macs](docs/SO101-Mac-Handoff.md#use-main-on-both-macs). Each approved stationary session and reviewed follow-up publishes the ledger and playbook together. An unavailable remote, another branch or a detached checkout leaves evidence local for [recovery](adapters/hardware/README.md#recover-a-pending-update). Raw observations stay local. The earlier destinations in this history are retired.
+
+The carrier and three-scout check passed on the initial update. After the concurrent simulation merge at `5d9167c`, all 38 synthetic hardware and publication tests and all 81 simulation tests passed. A pending record survived a switch to main with no second device read. A separate checkout pulled a synthetic session and follow-up from a file-only remote. Both commits changed only the two documents. No bench session, second Mac or live lesson push was tested. Next owner Astra to verify the first approved session’s receipt and have the other Mac confirm its commit after pulling main.
+
+### 2026-12-22 · Codex · Ledger review before tasks
+
+Northstar already asked agents to read this ledger. The [task instructions](AGENTS.md#before-each-task) now make that review explicit for each new or resumed task. Check current ownership, corrections and the next handoff before repeating work. In blinded evaluations the coordinator handles the review.
+
+With the updated instructions on `cd6247f`, a fresh agent correctly identified the completed SO-101 publication work and the remaining receipt and second-Mac checks without claiming duplicate work. Local Markdown links passed. This checks one handoff. Future agents are responsible for following the instructions.
+
+### 2026-12-22 · Codex · README standards for agents
+
+Northstar’s [README](README.md) takes priority over personal skills and agent defaults. Agents use [Where work belongs](README.md#where-work-belongs) before planning edits or delegating, then check the staged changes against the same standards. The README remains the single source for the directory map.
+
+In a read-only check with the updated instructions on `21cbc8c`, a second agent correctly split a proposed feature across five existing directories and kept the direct-to-main workflow despite a conflicting template. All seven listed directories exist and local links resolve. Each agent applies the guidance on its next task.
+
 ### 2026-12-22 · Codex · SO-101 safety rehearsal claim
 
 Verified the study, tests and results at `466469f66bf839b09abe6ad8db9843ca51994f17`. In bae3, rehearse one unloaded joint per request using an independent watchdog and delayed simulated encoders. Score true link motion separately because the robustness study found large errors hidden by play. Leave the training worktree, practice session, profile, model and [physical pause](#so-101-next-checks) unchanged.
@@ -380,3 +502,7 @@ The [headless rehearsal and transcript](sim/so101/safety/README.md) separate mod
 On `037f4af` with seed 101624 the scripted wrist, shoulder and elbow reversals reached measured completion in 30/30 pairs. The links passed 6/6 rigid and 6/6 variable-delay pairs but 0/6 each with backlash, flex or both plus delay. Worst hidden error was 0.7542°. All 12 interruptions latched by their deadlines, with zero unauthorized starts or automatic restarts. Powered braking limited travel to 0.2975°. Both power cuts caused contact 678 ms after loss, with 24.29° excursion and a 223.92 mm drop. These simulated outcomes cannot establish physical stop times or clear the bench pause.
 
 All 78 simulation tests, nine practice motions, eight standalone Canopy programs and the coupled X6 check with three scouts passed on this study-based branch. The original practice files, saved profile and upstream model match `466469f`. Raw traces stayed local. No hardware, cameras, training inputs, reserved cases or BoM changes. Next owner is the bench operator for independent support against torque loss. Fresh six-joint checks, restrained stop verification, investigation of speed readings and separate approval remain required before a powered retry. Codex can continue with the simulated backlash-history study.
+
+### 2026-12-22 · Codex · Rehearsal integration on the safety branch
+
+Brought `857ff3f` from main into the rehearsal branch after [the practice merge](https://github.com/lbakshi/northstar/pull/1). Kept all shared ledger entries and linked the earlier README standards plan from the rehearsal plan. The training, practice, profile, adapter and model files match main. The practice demo and scripted report reproduced byte for byte with main’s practice observer changes. All 78 tests from the study and rehearsal branch passed again. The separate training and reserved evaluation were excluded from this integration check. Physical work remains paused.
