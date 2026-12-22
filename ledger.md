@@ -9,6 +9,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
+| Onboard visuals | Codex (main) | Meshes and camera transforms | Check jaw and vehicle visibility |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
@@ -121,3 +122,7 @@ Remove decoration retention and simulator success detection. Verify release visu
 ### 2026-12-21 · Codex · Free decorations
 
 Supersedes earlier assisted star and pinned light trials. Removed collar, latch, placement verdict, clips and spool. Christmas.command now uses MuJoCo 3.4.0 for X6 rotors and full inverted SO-101. Free star and XPBD strand apply tool loads. Estimated 158.484 g line gave 1.5542 N static reaction vs 1.5547 N weight. A 1.55 N load raised hover thrust from 50.345 to 51.895 N. UE build, yule, tension, fir, sensor and coupled X6 checks passed. Scout observed the loose star fall during approach before the final jaw refinement. Final camera trial lifted a cyan bulb. No visual success on tree placement or wrapping. Next owner Codex to fit measured grip, thrust, cable and joint parameters. No hardware change.
+
+### 2026-12-21 · Codex · Free decorations
+
+Verify onboard sight lines. Render articulated SO-101, Tarot X6 and estimated Whoosh geometry in Christmas mode.
