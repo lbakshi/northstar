@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Project team | Planned for Dec 21, 2026 | Add measurements and build notes to BoM |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
@@ -112,3 +113,7 @@ Claimed the live pilot trial and an untangled floor strand. Camera-only control 
 ### 2026-12-21 · Codex · Christmas flight
 
 Three Codex subagents used separate onboard snapshots. Whoosh 01 and 03 confirmed alignment from two angles. Astra released via Computer Use and the topper remained seated after retreat. Whoosh 02 confirmed lift and floor drag of the untangled strand. Commands used normalized image points and keyboard only. Skydive was off. UE build and sensor, fir, yule tests passed including floor pickup and release. Branch snagging and tension feedback remain open for Codex before a wrapping trial.
+
+### 2026-12-21 · Codex · Free decorations
+
+Remove decoration retention and simulator success detection. Verify release visually.
