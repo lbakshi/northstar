@@ -1,20 +1,18 @@
 # Plan
 
-Save each Astra physical training session to the ledger and playbook together, then publish the paired entries for both Macs without exposing private captures or changing arm behavior.
+Merge the verified SO-101 training branch into Northstar main while preserving concurrent Git workflow changes and both contributors’ records.
 
 ## Scope
-- In: An approved stationary training path, structured lessons and stops, local recovery, automatic publication to `origin/codex/so101-training` and guidance for future physical trainers.
-- Out: Device access during implementation, powered control, calibration changes, private diagnostics, raw telemetry publication, model weights and changes to the practice worktree.
+- In: The [completed training work](https://github.com/lbakshi/northstar/blob/21a6c4100a258df80d6731a1f80bd99eaa7a22e6/docs/Implementation-Plan.md), shared ledger, checkout instructions and merge verification.
+- Out: Moving or deleting other branches, changing the automatic publisher’s destination, hardware access and new training.
 
 ## Action items
-- [x] Trace the adapter, synthetic tests, handoff, ledger and playbook. Separate training from diagnostics and blinded workers.
-- [x] Claim the work in `ledger.md` and add a distinct physical section to `docs/SO101-Practice-Playbook.md`.
-- [x] Derive bounded evidence and lessons from completed and stopped physical reads. Support Astra’s reviewed interpretations and next checks.
-- [x] Save locally before sync, publish only paired entries on the training branch, verify upstream and retry interrupted publication without duplicates.
-- [x] Connect automatic saving to the training path after serial close. Keep existing approval checks and offline commands intact.
-- [x] Test synthetic outcomes, privacy, branch guards, concurrent Macs, failed pushes and recovery with disposable Git repositories. Run the hardware and simulation suites plus the carrier and three-scout check.
-- [x] Update `AGENTS.md`, the root and hardware READMEs, `docs/SO101-Mac-Handoff.md`, the playbook and ledger with the session workflow and remaining limits.
-- [x] Review the staged files, check links and frozen guidance, push the implementation and confirm the upstream revision.
+- [x] Check the training and main worktrees, remote heads, contributor instructions, shared ledger and tests.
+- [ ] Publish the merge claim on the training branch while the Git workflow worktree finishes on main.
+- [ ] Reconcile the active plan and work board and preserve the incoming contributor instructions, README and training evidence.
+- [ ] Clarify which checkout receives new lessons in the Mac handoff and verify links. No behavioral test changes are needed for a documentation-only conflict resolution.
+- [ ] Run the hardware and simulation suites plus the standalone carrier and three-scout check against the combined tree.
+- [ ] Inspect the staged merge, push main without rewriting history and verify both parent revisions upstream.
 
 ## Open questions
 - None.
