@@ -8,6 +8,7 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 supervised movement | Codex (bae3, main) | Building the unloaded gripper and wrist roll path offline | Codex to verify stop, feedback, release and lesson handling before a bench handoff |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
 | README standards for agents | Codex (22a3, main) | [Project priority](AGENTS.md#before-each-task) checked against conflicting skill defaults | Agents to use [Where work belongs](README.md#where-work-belongs) when planning and reviewing changes |
 | Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
@@ -506,3 +507,7 @@ All 78 simulation tests, nine practice motions, eight standalone Canopy programs
 ### 2026-12-22 · Codex · Rehearsal integration on the safety branch
 
 Brought `857ff3f` from main into the rehearsal branch after [the practice merge](https://github.com/lbakshi/northstar/pull/1). Kept all shared ledger entries and linked the earlier README standards plan from the rehearsal plan. The training, practice, profile, adapter and model files match main. The practice demo and scripted report reproduced byte for byte with main’s practice observer changes. All 78 tests from the study and rehearsal branch passed again. The separate training and reserved evaluation were excluded from this integration check. Physical work remains paused.
+
+### 2026-12-22 · Codex · Preparing supervised SO-101 movement
+
+Fast-forwarded main to the completed rehearsal at `a19647a` at Joshua’s request. The offline reference matched and a simulated observation returned six joints. Building a separate supervised end-joint adapter on main. The two drops and simulated table strikes rule out relying on torque for support. No port, webcam or bench access. Independent support, a restrained stop test, speed review and fresh operator permission remain bench checks.
