@@ -317,6 +317,8 @@ Python 3.11.2, MuJoCo 3.4.0 and NumPy 2.4.6 reproduced nine demo endpoints in 11
 
 The [coordinator](sim/so101/README.md#coordinated-astra-practice) runs three independent arm processes and gates each round on reviewed material. All 30 Python tests passed, including a three-process isolation test with synthetic clients, blind responses, distinct session records, interrupted cases, unchanged failures, playbook freeze and timestamp overlap. These checks award no Astra credit. Next I will pin this revision and record the actual launch evidence and results under ignored Saved/runs.
 
+<a id="so-101-training-results"></a>
+
 ### 2026-12-22 · Codex · Three-session SO-101 results
 
 On `codex/so101-training`, run `astra-20261222-31c3038` used runner `31c30386fde21ef9734edd903e9bb7097e939708` and v1 manifest SHA-256 `08e195f31ffd6806d89fa59659c02944840dfca763ac69efeb4a278eedae9256`. Three fresh sessions used the launcher's explicit `gpt-6.3-astra` setting and separate local simulation channels. A, B and C completed 17, 17 and 16 cases. Their request times overlapped in each phase. No worker received the manifest or another session's history. Access restrictions were procedural in a shared checkout.
@@ -336,3 +338,7 @@ These small, unequal rounds establish performance on this simulator only. No mod
 ### 2026-12-22 · Codex · SO-101 Mac handoff claim
 
 The tested worker playbooks were local to d362. The installed six-joint profile matches the saved values on the twin branch at `1b33799`. I will preserve the reviewed documents and check a clean simulation setup on `codex/so101-training`. The physical controller is absent from this branch and powered retries remain paused.
+
+### 2026-12-22 · Codex · Same-arm requirement
+
+Joshua clarified that the same physical arm will move between both Macs. Documentation alone cannot establish identical behavior. Extend this handoff to give Astra the original measured travel, a read-only hardware adapter and cross-host observation checks. Leave the separate simulation twin unchanged. No operator confirmation for a live read or powered test has been received. Work offline and keep motion disabled.

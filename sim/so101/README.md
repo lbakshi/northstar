@@ -4,6 +4,8 @@ Use the [upright SO-101](../skyarm/upstream/arm.xml) to practice moving each joi
 
 ## Start here
 
+For a fresh Mac or Astra session, use the [Mac handoff](../../docs/SO101-Mac-Handoff.md) and [reviewed practice lessons](../../docs/SO101-Practice-Playbook.md). There is no hardware mode. A plugged-in arm and a local calibration file have no effect on the simulator.
+
 From the Northstar root, use Python 3.11 and run setup once per checkout. Setup installs MuJoCo 3.4.0 and NumPy in `sim/so101/Saved/venv` using pip. The remaining commands run offline.
 
 ```sh
@@ -14,6 +16,8 @@ From the Northstar root, use Python 3.11 and run setup once per checkout. Setup 
 The demo moves one joint at a time, reaches high and low, then moves back to neutral under simulation. It prints one JSON result per exercise and stops if a pose misses or ends in contact. The starting posture is the model's zero pose. No physical calibration or previous robot state is loaded.
 
 ## Practice with feedback
+
+An ordinary session accepts only simulator commands. Start with `observe` and judge the actual readings. On a rejection, missed pose, contact, stale motion response or missing data, stop the exercise and report the evidence. The raw simulator remains open for inspection. Only the [coordinator](#coordinated-astra-practice) accepts the `predict` field and the `next`, `finish` and `stop` operations.
 
 Give an agent with shell access this exercise.
 
@@ -36,10 +40,10 @@ In the verified example the first move put the tool at 308.532 mm. The shoulder 
 | --- | --- |
 | `observe` | Read measurements and model limits without advancing time. |
 | `move` | Set absolute degree targets for the joints in `deg`. Omitted targets stay unchanged. |
-| `nudge` | Add degrees to the previous targets. After a miss, use `move` with measured angles if you need a new starting target. |
+| `nudge` | Add degrees to the previous targets. A miss leaves those targets in place. Stop and inspect the discrepancy. |
 | `reset` | Reinitialize the simulation instantly at time zero and include limits. Use `move` to practice an actual return. |
 
-The joint names are `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll` and `gripper`. Gripper angle describes the moving jaw hinge in degrees. It does not measure jaw spacing. Use finite numbers within `limits_deg`, the intersection of the joint and actuator ranges rounded inward to 0.001°. Extra fields, unknown joints and invalid targets reject the entire command. An error response has `ok: false` and an `error` message. Correct it and continue the same session.
+The joint names are `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll` and `gripper`. Gripper angle describes the moving jaw hinge in degrees. It does not measure jaw spacing. Use finite numbers within `limits_deg`, the intersection of the joint and actuator ranges rounded inward to 0.001°. Extra fields, unknown joints and invalid targets reject the entire command. An error response has `ok: false` and an `error` message. A subsequent observation can confirm the unchanged state.
 
 ## Reading the result
 
@@ -57,6 +61,8 @@ sim/so101/Saved/venv/bin/python -m unittest discover -s tests/simulation -v
 ```
 
 ## Coordinated Astra practice
+
+The [Mac handoff](../../docs/SO101-Mac-Handoff.md) links the exact two playbooks from the completed run. They are available for reference without local run files. New scored runs still start with the common brief alone in P1. The coordinator reviews the new evidence before publishing each subsequent version.
 
 Use `evaluate.py` with three fresh, independent `gpt-6.3-astra` sessions and a coordinator. This is measured in-context practice. It updates a shared playbook, leaves model weights unchanged and never connects to hardware. The coordinator alone reads the v1 manifest, launches each phase and reviews evidence. Keep workers out of this guide, the source, other channels, scores and future cases. The local client uses separate opaque channels in a trusted checkout. A shared filesystem is not an OS security boundary. Use restricted contexts and flag any prior access to reserved inputs as exposed.
 

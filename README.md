@@ -28,6 +28,8 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Stationary SO-101
 
+**New Mac or fresh Astra session?** Start with the [SO-101 handoff](docs/SO101-Mac-Handoff.md). It includes setup checks, the reviewed lessons and a reference profile for the original arm. The simulator ignores connected hardware. The physical arm [dropped twice on torque release](ledger.md#so-101-box-3), and powered trials remain paused.
+
 For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/README.md). Run `./sim/so101/practice setup` once, then `./sim/so101/practice demo` for nine motions or `./sim/so101/practice session` for Astra's feedback loop. This runs without Unreal, a connected arm or a model service.
 
 For three isolated Astra sessions, follow [coordinated SO-101 practice](sim/so101/README.md#coordinated-astra-practice). The coordinator measures 30 practice cases and 20 held-out cases in simulation. See the [practice playbook](docs/SO101-Practice-Playbook.md) for measured corrections and stop rules.

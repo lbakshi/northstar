@@ -11,3 +11,10 @@
 Keep Astra's mission logic independent of Unreal classes and device drivers. Put vehicle-specific capabilities and dimensions in versioned descriptions. Use explicit units, coordinate frames, timestamps and vehicle IDs. Test with one mothership and at least three individually addressable scouts.
 
 Default to simulation. Require explicit operator approval for physical actuation. Keep secrets, local databases, recorded camera feeds and generated Unreal caches out of Git.
+
+## Starting an SO-101 session
+
+- For ordinary SO-101 work, read the [Mac handoff](docs/SO101-Mac-Handoff.md), [practice playbook](docs/SO101-Practice-Playbook.md) and [bench restart checks](ledger.md#so-101-next-checks) first. Start with a fresh observation and use the reviewed procedure without repeating the curriculum.
+- In a blinded evaluation the coordinator handles repository work. Isolated workers use only their assigned channel, returned brief, approved phase playbook and current case. Do not preload these handoff documents, other phases or the manifest into a worker.
+- A connected arm does not authorize hardware use. Keep powered retries paused after the two drops. Never replay simulation actions or old targets, install the reference profile automatically or run calibration as a connection check.
+- When practice changes, update the playbook with the evidence, limits and contrary examples in the same change. Preserve frozen versions and record the tested revision, outstanding checks and next owner in the ledger.
