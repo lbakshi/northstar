@@ -1,0 +1,51 @@
+# SO-101 practice playbook
+
+Use this procedure for the simulated upright, fixed-base SO-101. It assumes the [practice interface](../sim/so101/README.md) and XYZ in millimeters from the base. The simulated procedure draws only on practice cases. For the actual arm, read [physical session lessons](#physical-session-lessons) separately. Start a new Mac or ordinary session with the [handoff](SO101-Mac-Handoff.md). You can use the lessons immediately without rerunning the curriculum.
+
+For physical observations, follow the [hardware guide](../adapters/hardware/README.md). Keep these simulated angles, correction slopes and tolerances out of physical control.
+
+The [reviewed v1](so101/practice-v1.md) and [frozen v2](so101/practice-v2.md) preserve exactly what workers received in the second practice round and the assessment. In a new blinded run, the coordinator supplies the [worker brief](../sim/so101/brief.md) and the approved playbook for that phase. Keep this evidence guide out of worker context.
+
+## Decide whether to move
+
+1. Check the simulation flag and expected arm ID. Read all six measured angles, previous targets, limits, speeds, errors, contacts and tool position. An observation may repeat the timestamp. An accepted motion must advance it.
+2. Stop on rejection, unexpected contact, a missed pose, stale feedback, a missing joint or an identity mismatch. Cite the offending fields and leave recovery to the coordinator. A later clean reading can describe an unchanged old pose.
+3. Write down the intended effect. Use `move` for absolute degrees and `nudge` for increments from the previous **target**. Check the resulting targets against the allowed joints and limits before sending. Inspect the returned measurements after every move.
+4. Check the requested goal separately from tracking. Require a settled pose with at most 0.25° of tracking error and 1°/s speed per joint. The coordinator also checks contacts and tool height throughout motion and settling. Stop when the goal is within tolerance.
+
+## Correct from feedback
+
+| Task | What worked in practice | Where it can mislead |
+| --- | --- | --- |
+| Joint or pose | Compare all six angles with the intended vector. Direct targets settled in one move on all 12 practice examples across A, B and C. | Endpoint errors do not measure peak overshoot. In R02 an accepted in-range target missed by more than 10° and caused self-contact. |
+| Tool XYZ | At forward reach, positive pan moved Y negative and negative pan moved Y positive. A and C observed the direction in J01 and P02. B reproduced it in X06. Recompute Euclidean distance after each correction. | Pan alone cannot predict Y. In J05, B changed wrist roll with pan at zero and Y shifted 4.56 mm. This is almost the entire 5 mm position tolerance. |
+| Height | Keep the other five targets fixed. Estimate change in Z per degree from a measured lift-only step. Divide remaining height error by that local slope and measure again. | Decreasing lift raised Z in these examples. The slope varied, and reach changed too. Stop extrapolating if the slope approaches zero or changes sign. |
+| Faults | A stopped after rejection in R01. C independently stopped on a rejected mixed command in R06 despite a clean confirmation. | In C's R03 an actual angle was missing. In B's R05 time had not advanced. Both showed `reached` despite unusable feedback. |
+
+### How much does lift change height?
+
+| Worker and case | Lift target change | Tool Z before → after | Mean slope | Final absolute error |
+| --- | ---: | ---: | ---: | ---: |
+| B · V01 | −8.4° then −0.54° | 230.372 → 273.359 → 276.017 mm | −5.12 then −4.92 mm/° | 0.017 mm |
+| C · V02 | +9° then +1.1° | 256.595 → 209.830 → 203.934 mm | −5.20 then −5.36 mm/° | 0.066 mm |
+| A · V06 | +11° | 259.899 → 205.290 mm | −4.96 mm/° | 0.290 mm |
+
+A reproduced B and C's observation from a new start. The first attempts on V01 and V02 fell outside the 2 mm band at 2.641 and 5.830 mm from the goal. The next readings supported a smaller correction. These slopes describe the tested poses only.
+
+**Tentative observations.** In J06 the jaw rotated 28° while the tool site shifted about 0.33 mm. Check the hinge reading directly. In X01 a small elbow adjustment changed height by about 5.1 mm per degree. Neither example establishes a universal conversion. A combined change cannot isolate the effect of one joint.
+
+## Before any physical study
+
+The [bench restart checks](../ledger.md#so-101-next-checks) remain open. The model lacks a table, measured backlash, cable routing and real torque-loss behavior. Simulation targets must never be replayed on the bench. A separate operator-approved study would need to establish the following.
+
+- Which measured encoder directions and offsets correspond to supported physical joint poses?
+- What independent support prevents a fall if torque disappears, and how will a restrained controlled stop be verified?
+- How do timed position changes compare with speed readings, and what clearance and jaw opening can be measured independently?
+
+For further simulation practice, sample new starting poses near a change of slope. Track peak joint excursions and compare first attempts with corrections on fresh cases. Keep unseen goals out of shared lessons.
+
+## Physical session lessons
+
+These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.
+
+Each [stationary training session](../adapters/hardware/README.md#automatic-training-records) appends an entry here and in the ledger. Read the linked evidence and any later corrections together. A complete read means three sequential sweeps. A stopped read can contain fewer samples. A signed goal gap is the stored goal minus the measured median in encoder counts. Verify findings against fresh evidence. The operator and Astra own the next check.

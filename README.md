@@ -28,10 +28,18 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Stationary SO-101
 
+**Sharing the same arm between Macs?** Start with the [SO-101 handoff](docs/SO101-Mac-Handoff.md). Run `python3 -m adapters.hardware.so101 reference` offline to load the measured travel, calibration and bench results. The [read-only adapter](adapters/hardware/README.md) saves observations for comparison after a supervised check. The arm [dropped twice on torque release](ledger.md#so-101-box-3). Powered trials remain paused and this branch has no physical motion controller.
+
+Astra’s [stationary training workflow](adapters/hardware/README.md#automatic-training-records) saves findings and stopped reads to the [ledger](ledger.md) and [physical section of the playbook](docs/SO101-Practice-Playbook.md#physical-session-lessons) in one push. Pull `codex/so101-training` on either Mac. Raw readings and ordinary diagnostics stay local.
+
+For **joint practice without a camera**, use the [upright MuJoCo arm](sim/so101/README.md). Run `./sim/so101/practice setup` once, then `./sim/so101/practice demo` for nine motions or `./sim/so101/practice session` for Astra's feedback loop. This runs without Unreal, a connected arm or a model service.
+
+For three isolated Astra sessions, follow [coordinated SO-101 practice](sim/so101/README.md#coordinated-astra-practice). The coordinator measures 30 practice cases and 20 held-out cases in simulation. See the [practice playbook](docs/SO101-Practice-Playbook.md) for measured corrections and stop rules.
+
 Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/Canopy/README.md#stationary-arm-for-astra). Click a ball to attempt a pickup with the suspended arm. Click again to release a held object. Reset restores all five samples. This runs entirely in simulation.
 
 ## Run the current simulator
 
 [Canopy](sim/Canopy/README.md) is the single-vehicle Unreal 5.8 baseline. On macOS with Xcode and UE 5.8 installed, run `./sim/Canopy/Canopy.command`. The forest pickup course uses an X6 and a modified SO-101. The separate Christmas mode adds scout views and the topper task.
 
-For optional geometry regeneration, install `sim/skyarm/requirements.txt` in a Python environment. The adjacent skyarm directory contains only the model inputs and helpers needed by Canopy. Keep the original SO-101 license with derivatives.
+For optional geometry regeneration, install `sim/skyarm/requirements.txt` in a separate Python environment. Canopy and the upright practice session share the SO-101 model under `sim/skyarm/upstream`. Keep the original SO-101 license with derivatives.
