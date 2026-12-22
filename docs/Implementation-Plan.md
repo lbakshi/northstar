@@ -1,20 +1,19 @@
 # Plan
 
-Run the SO-101 curriculum with three independent Astra 6.3 sessions, measured feedback and a reviewed playbook for a held-out simulation assessment.
+Give Lakshya and fresh Astra sessions the reviewed SO-101 lessons, a repeatable Mac simulation check and the physical arm's calibration record without relying on chat history.
 
 ## Scope
-- In: Practice revision `2f155ec`, the supplied v1 challenges, simulation scoring, two practice rounds, a reserved round, local evidence and reusable lessons.
-- Out: Model weight updates, physical actuation, cameras, calibration, USB, flight changes and edits to the other worktree.
+- In: Repository guidance, exact reviewed playbooks, a reference copy of the six-joint profile, offline checks and physical readiness gaps.
+- Out: Driver changes, USB access, calibration writes, powered motion, model weight updates and edits to the other worktree.
 
 ## Action items
-- [x] Check the shared ledger, practice guide, model, tests, upstream revisions and matching handoff files.
-- [x] Claim the training branch in `ledger.md`, prepare the local Python environment and verify the nine-motion baseline.
-- [x] Validate the manifest, observe all physics steps, isolate three simulations and score constrained motion, injected faults and recovery.
-- [x] Add narrow worker channels, phase gates, frozen prompts and playbooks, run metadata, interruption recovery and per-phase reporting.
-- [x] Test malformed requests, identity, timing, transient contact, budgets, boundaries, process isolation, freezes and unique results. Run targeted tests, full simulation unittest discovery and the Canopy carrier and three-scout regression.
-- [x] Document operation in the practice guide and README. Pin the tested runner and identify three fresh Astra sessions before issuing cases.
-- [x] Review evidence after each practice phase, cross-check lessons, freeze v2 and assess reserved cases. Preserve failures and explicit blockers without substitution.
-- [x] Reconcile all 50 IDs, trace coverage and session overlap. Publish `docs/SO101-Practice-Playbook.md`, update the ledger and verify the pushed branch.
+- [x] Check the README, ledger, practice documentation, runner, tests, saved profile and reviewed playbooks against the published revisions.
+- [ ] Claim the handoff in `ledger.md` and checkpoint this plan.
+- [ ] Preserve the verified simulation playbooks and same-unit calibration reference in `docs/so101/`. Exclude logs, session state, local paths to devices and raw sweeps.
+- [ ] Write `docs/SO101-Mac-Handoff.md` with checkout, simulation verification, session instructions, physical stop conditions and how to carry forward reviewed changes.
+- [ ] Update `AGENTS.md`, both READMEs and `docs/SO101-Practice-Playbook.md` to route ordinary sessions and isolated evaluations correctly.
+- [ ] Verify reference values, hashes, links and the documented demo, observation and simulation tests from a clean export. No executable behavior changes, so use existing tests and documentation checks.
+- [ ] Record evidence and limitations in the ledger, review the staged diff and confirm the pushed branch.
 
 ## Open questions
 - None.
