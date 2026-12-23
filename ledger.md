@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 Pi startup | Codex (main) | Investigating gripper temperature spike and simplifying Pi approval | Preserve stop thresholds and verify post-release state |
+| SO-101 Pi startup | Codex (main) | Pi trial stopped on temperature spike, torque verified off. Single-key prompt deployed | Review temperature anomaly before any further powered trial |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
@@ -588,3 +588,9 @@ The returned card confirmed SSH enablement and USB observer startup. Only 08bb:2
 Matching adapter and calibration on the Pi. Six stationary servos with torque off, positions inside limits and all goals zero. Ordinary motion remains blocked. Added a [separate supervised Pi interruption test](docs/SO101-Supervised-Movement.md#pi-cold-start-interruption-trial) treating the measured-position command as possible actuation. No command to IDs 1–5 except reads. Private traces stay on the Pi.
 
 74 offline tests passed. Pi read-only run passed 72 checks with 12.62 ms peak sample interval. Initial gripper position 1376, proposed endpoint 1393. Terminal challenge expired without approval, zero writes. Actual activation behavior, speed feedback, stopping and release remain unverified. Keep the bench pause for other movement.
+
+### Pi gripper interruption · Codex, main
+
+The operator approved the first powered Pi trial. The current-position goal at 1376 energized ID 6. The first increment to 1377 was followed by a 31 → 45 → 32 °C reading sequence in about 20 ms. Controller stopped and verified torque off. Position stayed at 1376. No measured travel or successful interruption. Follow-up reads confirmed all six off, and 500 idle samples per joint showed 31–32 °C on the gripper. Similar anomalies were previously observed at rest. Cause unresolved. Private timestamps and readings saved on the Pi.
+
+Replaced Pi random-code entry with a single attended g keypress after fresh readings. A residual gripper goal must pass ordinary limits and tracking tolerance. Retained all temperature, speed and release checks. 78 offline tests passed including transient temperature shutdown. Revised Pi build passed 72 live read-only checks. No powered retry.

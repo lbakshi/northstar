@@ -72,3 +72,46 @@ class TestPi(unittest.TestCase):
         self.bus.latency_s = .011
         self.session.run(lambda _: True)
         self.assertFalse(self.writes())
+
+    def test_residual_goal(self):
+        _set_word(self.bus.images[6], 42, 1377)
+        result = self.session.run(lambda _: True)
+        self.assertEqual(result["reason"], "stop-tested", result["issues"])
+        self.assertEqual(_word(self.writes()[3], 6), 1376)
+
+    def test_stale_gripper_goal(self):
+        _set_word(self.bus.images[6], 42, 1379)
+        self.session.run(lambda _: True)
+        self.assertFalse(self.writes())
+
+    def test_transient_temperature_stops_and_releases(self):
+        original = self.bus.write
+        def spike(packet):
+            if packet[4:6] == bytes([3, 42]) and _word(packet, 6) == 1377:
+                self.bus.images[6][63] = 45
+            if packet[4:7] == bytes([3, 40, 0]):
+                self.bus.images[6][63] = 32
+            return original(packet)
+        self.bus.write = spike
+        result = self.session.run(lambda _: True)
+        self.assertEqual(result["issues"], ["gripper temperature spike"])
+        self.assertEqual(result["release"], "verified-off")
+        self.assertEqual(self.writes()[-1][4:7], bytes([3, 40, 0]))
+
+
+class OperatorPrompt(unittest.TestCase):
+    def test_cancel_and_restore_terminal(self):
+        import os
+        import pty
+        import termios
+        from unittest.mock import patch
+        master, slave = pty.openpty()
+        with os.fdopen(master, 'wb') as output, os.fdopen(slave) as terminal:
+            saved = termios.tcgetattr(slave)
+            def cancel(*args, **kwargs):
+                self.assertIn("lowercase g", args[0])
+                os.write(output.fileno(), b'x')
+            with patch.object(pi.sys, 'stdin', terminal), patch('builtins.print', cancel):
+                self.assertFalse(pi.approve_gripper(
+                    dict(start_counts=1376, target_counts=1393), lambda: False))
+            self.assertEqual(saved, termios.tcgetattr(slave))

@@ -3,7 +3,11 @@ import argparse
 import json
 import os
 from pathlib import Path
+import select
 import sys
+import termios
+import time
+import tty
 import tempfile
 
 from interfaces.commands.so101 import Request
@@ -22,11 +26,14 @@ class ColdGripper(control.Session):
     def _inactive_zero(self, name, row):
         if name == self.name and self.engaged:
             return False
-        if row["goal_counts"] != 0 or row["torque"] or row["goal_time_raw"]:
+        # A released gripper may retain its last target. It must pass the
+        # ordinary saved-range and tracking checks, never the zero exception.
+        aligned = name == self.name and row["goal_counts"] != 0
+        if (row["goal_counts"] and not aligned) or row["torque"] or row["goal_time_raw"]:
             raise control.Halt("preflight", f"{name}: expected inactive zero goal")
         if name in self.baseline and row["position_counts"] != self.baseline[name]["position_counts"]:
             raise control.Halt("tracking", f"{name}: moved while inactive")
-        return True
+        return not aligned
 
     def _engage(self):
         # A goal can itself turn torque on. Never enable against the zero goal.
@@ -60,6 +67,28 @@ def open_adapter(path):
     return port
 
 
+def approve_gripper(snapshot, stopped):
+    """Require one fresh local operator gesture after the measured pose appears."""
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd, termios.TCSAFLUSH)
+        print(f"All torque off. Gripper {snapshot['start_counts']} toward "
+              f"{snapshot['target_counts']} counts. First write of position may energize. "
+              "Interrupt after about 6 counts and release. Confirm independent support, "
+              "empty jaws, hands clear and accessible cutoff.\n"
+              "Press lowercase g once within 30 seconds to run. Other keys cancel. "
+              "Ctrl-C stops.", flush=True)
+        deadline = time.monotonic() + 30
+        while not stopped() and time.monotonic() < deadline:
+            if select.select([fd], [], [], .1)[0]:
+                return (os.read(fd, 64) == b"g" and not stopped()
+                        and time.monotonic() < deadline)
+        return False
+    finally:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, saved)
+
+
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--port", required=True)
@@ -80,12 +109,7 @@ def main():
         with open_adapter(args.port) as port:
             session = ColdGripper(port, arm, record, cancelled=stopped)
             if args.stop_test:
-                def approve(snapshot):
-                    print("ID 6 only. Current-position write may energize immediately. "
-                          "Interrupt after about 6 counts, then release. Other goals remain zero.",
-                          flush=True)
-                    return motion._approve(snapshot, stopped, None)
-                session.run(approve)
+                session.run(lambda snapshot: approve_gripper(snapshot, stopped))
             else:
                 for _ in range(4):
                     session._preflight()
@@ -93,7 +117,14 @@ def main():
         if record["release"] == "unconfirmed":
             print("TORQUE UNKNOWN. Keep clear and use independent cutoff.", file=sys.stderr)
         so101_training._save(trace, record)
-    print(json.dumps({k: v for k, v in record.items() if k != "trace"}))
+    if record["issues"]:
+        print("Stopped:", *record["issues"], "Torque release:", record["release"])
+        temps = [e["reading"]["temperature_c"] for e in record["trace"]
+                 if e.get("joint") == "gripper"]
+        if temps:
+            print(f"Gripper temperature (C): initial {temps[0]}, peak {max(temps)}, last {temps[-1]}")
+    else:
+        print(json.dumps({k: v for k, v in record.items() if k != "trace"}))
     return int(bool(record["issues"]))
 
 
