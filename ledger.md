@@ -27,7 +27,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
-| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) · Verified boot, no serial device logged. Setting up travel Wi-Fi |
+| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) · [Travel Wi-Fi staged](embedded/so-101/travel/README.md), verify first live join |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
 | SO-101 box pickup | Codex (main) | Paused after [two drops](#so-101-box-3). Box 3 stayed on the mat. Last read showed torque off with power connected | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
@@ -577,3 +577,7 @@ Mac identified the Raspberry Pi USB Gadget on en15, but SSH timed out and the in
 ## Pi microSD cable check
 
 Staged SSH enable marker and one-time installer on Pi bootfs. Original cmdline backed up. Verified bytes after read-only remount and ejected. Local shell restoration and simulated USB insert/remove checks passed. First boot should restore the normal command line and reboot once. Check northstar-setup.log and northstar-usb.log on bootfs. The pi user observer runs for 15 minutes each boot. Installation, real cable, serial permissions and servo communication still unverified. No actuation.
+
+## Pi travel link
+
+The returned card confirmed SSH enablement and USB observer startup. Only 08bb:2902 was logged, with no serial tty or WLAN IPv4 in the recorded samples. No Waveshare connection established. Staged a US 2.4 GHz WPA2 direct hotspot with 10.77.194.1, a link-local fallback and optional saved-network mode. Retained USB networking and paired SSH keys. Bootfs read-back, local key match, ShellCheck and four mock tests passed. Card ejected. Actual boot, radio, DHCP and SSH remain to be verified. No credentials or logs in Git. Carry the private passphrase separately and update the country setting when traveling.

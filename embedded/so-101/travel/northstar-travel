@@ -1,0 +1,59 @@
+#!/bin/bash
+set -eu
+export LC_ALL=C
+boot=/boot/firmware
+uuid=2a2420ec-e84c-41e3-87e0-ebae28b1fb52
+log() {
+    echo "$*"
+    printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$boot/northstar-travel.log" || true
+}
+# The card holds data only. Never source a shell file from bootfs on normal boots.
+mode=$(tr -d '[:space:]' < "$boot/northstar-mode.txt") || mode=auto
+case "$mode" in
+    off) exit 0 ;;
+    auto|hotspot) ;;
+    *) log "Invalid mode, leaving saved networks alone"; exit 0 ;;
+esac
+country=$(tr -d '[:space:]' < "$boot/northstar-country.txt")
+[[ $country =~ ^[A-Z]{2}$ ]] || { log 'Invalid country'; exit 0; }
+log "Starting $mode ($country)"
+iw reg set "$country" || { log "Cannot set radio country"; exit 1; }
+rfkill unblock wifi
+nmcli radio wifi on
+nmcli connection reload
+active() { nmcli -g GENERAL.CON-UUID device show wlan0 2>/dev/null || true; }
+has_address() { ip -4 -o addr show dev wlan0 scope global | grep -q ' inet '; }
+# A working saved WLAN wins in auto mode. Once in AP mode avoid bouncing clients.
+if [[ $mode == auto ]]; then
+    sleep 45
+    while [[ $(active) != "$uuid" ]] && has_address; do
+        sleep 15
+    done
+    sleep 5
+    if [[ $(active) != "$uuid" ]] && has_address; then exit 1; fi
+fi
+if [[ $(active) != "$uuid" ]]; then
+    nmcli --wait 30 connection up uuid "$uuid" ifname wlan0 || {
+        log 'Hotspot activation failed, retrying'
+        exit 1
+    }
+fi
+log "Hotspot active on wlan0 at 10.77.194.1"
+# Only serve addresses on our own AP. No DNS, default gateway or NAT required.
+dhcp=
+while [[ $(active) == "$uuid" ]]; do
+    if [[ -z $dhcp ]] && command -v dnsmasq >/dev/null; then
+        dnsmasq --conf-file=/dev/null --keep-in-foreground --port=0 --bind-interfaces \
+          --interface=wlan0 --except-interface=lo --dhcp-range=10.77.194.20,10.77.194.80,255.255.255.0,12h \
+          --dhcp-option=3 --dhcp-option=6 --dhcp-leasefile=/run/northstar-travel.leases \
+          --pid-file=/run/northstar-travel.pid &
+        dhcp=$!
+    fi
+    sleep 5
+    if [[ -z $dhcp ]] || ! kill -0 "$dhcp" 2>/dev/null; then
+        log "DHCP unavailable. Use link-local 169.254.194.1 or set Mac to 10.77.194.2/24."
+        break
+    fi
+done
+while [[ $(active) == "$uuid" ]]; do sleep 5; done
+exit 1

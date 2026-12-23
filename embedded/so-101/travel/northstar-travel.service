@@ -1,0 +1,14 @@
+[Unit]
+Description=Northstar local Wi-Fi recovery
+Wants=NetworkManager.service ssh.service
+After=NetworkManager.service
+RequiresMountsFor=/boot/firmware
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/northstar-travel
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
