@@ -60,6 +60,8 @@ class ColdGripper(control.Session):
     def __init__(self, stream, arm, record, **kwargs):
         super().__init__(stream, arm, TEST, record, **kwargs)
         self.engaged = False
+        self.motor_busy = False
+        self.busy_since = None
         self.wait_started = None
 
     def _wait_for_feedback(self, previous, goal, stamp):
@@ -70,6 +72,16 @@ class ColdGripper(control.Session):
             raise control.Halt("tracking", "Measured lag or requested step exceeded limit")
         if self.wait_started is not None and stamp - self.wait_started >= .100:
             raise control.Halt("tracking", "Gripper did not catch up within 100 ms")
+        # Speed and the moving flag can disagree. Do not advance the
+        # command while either still indicates the previous step is moving.
+        if self.busy_since is not None and stamp - self.busy_since >= .100:
+            raise control.Halt("tracking", "No verified rest within 100 ms")
+        if self.motor_busy and (previous != goal or self.busy_since is not None):
+            if self.busy_since is None:
+                self.busy_since = stamp
+                self._event(wait_for_rest=True, gap_counts=gap)
+            return True
+        self.busy_since = None
         if self.wait_started is not None and gap >= self.wait_gap:
             # A shorter sample interval can round back to the old target.
             # That is not evidence of encoder progress.
@@ -107,6 +119,8 @@ class ColdGripper(control.Session):
 
     def _validate(self, name, row, stamp):
         super()._validate(name, row, stamp)
+        if name == self.name:
+            self.motor_busy = bool(row["moving"] or row["speed_raw"])
         if name == self.name and self.phase == "release":
             if not hasattr(self, "release_origin"):
                 self.release_origin = self.position

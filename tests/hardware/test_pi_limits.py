@@ -101,3 +101,27 @@ class RecoveryChecks(unittest.TestCase):
         with patch.object(r, "_preflight"), patch.object(r, "_engage") as engage:
             self.assertEqual(r.run(None)["reason"], "already-aligned")
             engage.assert_not_called()
+
+
+class BusyGripper(unittest.TestCase):
+    def test_last_two_physical_increments(self):
+        arm = so101.reference()
+        r = pi.ColdGripper(None, arm, control.capture(arm, pi.TEST, simulation=False))
+        r.motor_busy = True
+        r.position = 1381
+        self.assertTrue(r._wait_for_feedback(1385, 1386, 0))
+        r.position = 1383
+        self.assertTrue(r._wait_for_feedback(1386, 1387, .04))
+        with self.assertRaises(control.Halt):
+            r._wait_for_feedback(1386, 1387, .101)
+
+    def test_rest_does_not_bypass_lag(self):
+        arm = so101.reference()
+        r = pi.ColdGripper(None, arm, control.capture(arm, pi.TEST, simulation=False))
+        r.motor_busy = True
+        r.position = 1381
+        self.assertTrue(r._wait_for_feedback(1386, 1387, 0))
+        r.motor_busy = False
+        self.assertTrue(r._wait_for_feedback(1386, 1387, .02))
+        r.position = 1382
+        self.assertFalse(r._wait_for_feedback(1386, 1387, .03))
