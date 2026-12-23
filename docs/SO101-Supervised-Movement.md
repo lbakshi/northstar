@@ -109,3 +109,9 @@ During release a residual target mismatch still fails the trial. The Pi continue
 ### Gripper feedback pacing
 
 On the Pi, a proposed goal beyond the five-count tracking allowance pauses the ramp clock. The controller keeps reading without advancing the target. It requires a smaller measured gap and an admissible next step within 100 ms. Otherwise the trial stops. Existing violations, stale telemetry, operator cancellation, temperature and speed trips still stop immediately. The 1.4 s wall deadline remains in effect. This change cannot clear a pre-existing startup gap or qualify a grasp.
+
+### Stationary gripper recovery
+
+A goal write can energize the servo. Do not run an unattended target-matching loop. The Pi observer always refreshes the software pose from stable encoder measurements. The separate `--check-sync` inspection is read-only. It checks a stationary, unloaded gripper with the previously verified low settings, no pending command, all six joints off, five inactive zero goals and an in-range gripper goal no more than five counts from its measured position. Ordinary motion admission still rejects gaps greater than two counts.
+
+Only for an operator-attended recovery, `--sync-gripper` requests no travel. When already aligned it exits without writes. Otherwise it requires the same physical restraint, independent cutoff, clearance and fresh operator key as a stop trial. It repeats the stationary check and uses the fresh count once. Any mismatch or unexpected motion stops the trial. It verifies release separately and grants no stop qualification. Never retry automatically. This mode cannot clear the pause on loaded or multi-axis operation.

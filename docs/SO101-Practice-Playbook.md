@@ -59,3 +59,7 @@ Each [stationary training session](../adapters/hardware/README.md#automatic-trai
 ### Pi gripper tracking review
 
 A one-count increase would have exceeded the five-count lag allowance on five of 31 recorded outward samples. The first group showed subsequent encoder progress. The trace ended before the second group could establish recovery. Both configured servo dead zones were one count. A larger mechanical deadband remains unproven. Use the [pacing checks](SO101-Supervised-Movement.md#gripper-feedback-pacing) as an offline diagnostic until qualified on the supported arm. No stop qualification or pickup resulted from this review.
+
+### Pi attended synchronization and interrupted step
+
+Two approved zero-travel recoveries matched the gripper target to the measured position without measured displacement. Both verified release. Between them the updated ramp advanced six counts. At interruption the encoder stayed at 1384 for 447 ms of feedback, three counts below the goal, and stayed there for 205 ms of release checks. The motion and speed flags cleared after the first two stop samples. This fails the two-count settling criterion. Keep the failed trial separate from subsequent synchronization. Never use a recovery as stop evidence. See [Pi synchronization results](../ledger.md#pi-sync-results).

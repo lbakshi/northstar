@@ -64,3 +64,40 @@ class GripperPacing(unittest.TestCase):
         for previous, goal in ((1384, 1385), (1381, 1384)):
             with self.assertRaises(control.Halt):
                 self.session._wait_for_feedback(previous, goal, 0)
+
+
+class RecoveryChecks(unittest.TestCase):
+    def setUp(self):
+        arm = so101.reference()
+        self.recovery = pi.SyncGripper(None, arm, control.capture(arm, pi.TEST, simulation=False))
+
+    def test_only_small_gripper_gap_at_rest(self):
+        r = self.recovery
+        self.assertEqual(r.offset, 0)
+        r._gap_error("gripper", 1378, 1383, "preflight")
+        for name, goal in [("wrist_roll", 1383), ("gripper", 1384)]:
+            with self.assertRaises(control.Halt):
+                r._gap_error(name, 1378, goal, "preflight")
+        for phase in ("hold", "release"):
+            r.phase = phase
+            with self.assertRaises(control.Halt):
+                r._gap_error("gripper", 1378, 1383, "feedback")
+
+    def test_declined_recovery_never_engages(self):
+        from unittest.mock import patch
+        r = self.recovery
+        r.position = 1378
+        r.record["prior_goal"] = 1383
+        with patch.object(r, "_preflight"), patch.object(r, "_engage") as engage:
+            self.assertEqual(r.run(lambda _: False)["reason"], "cancelled")
+            engage.assert_not_called()
+        with self.assertRaises(ValueError):
+            r.run(None)
+
+    def test_aligned_no_prompt_or_write(self):
+        from unittest.mock import patch
+        r = self.recovery
+        r.position = r.record["prior_goal"] = 1378
+        with patch.object(r, "_preflight"), patch.object(r, "_engage") as engage:
+            self.assertEqual(r.run(None)["reason"], "already-aligned")
+            engage.assert_not_called()

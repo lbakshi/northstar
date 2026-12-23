@@ -131,6 +131,71 @@ class ColdGripper(control.Session):
         self._sweep()
 
 
+class SyncGripper(ColdGripper):
+    """Attended zero-travel recovery only. Never chase a moving encoder."""
+
+    def __init__(self, stream, arm, record, **kwargs):
+        super().__init__(stream, arm, record, **kwargs)
+        self.offset = 0
+        record.update(action="sync", delta_deg=0)
+
+    def _gap_error(self, name, position, goal, reason):
+        if (self.phase == "preflight" and not self.engaged and name == self.name
+                and 0 < abs(position - goal) <= control.MAX_LAG):
+            return
+        raise control.Halt(reason, f"{name} outside recovery window")
+
+    def _validate(self, name, row, stamp):
+        super()._validate(name, row, stamp)
+        if name != self.name:
+            return
+        if any(row[key] != value for key, value in control.SETTINGS.values()):
+            raise control.Halt("preflight", "Expected verified low limits from the previous trial")
+        if row["position_counts"] != self.baseline[name]["position_counts"] or row["speed_raw"]:
+            raise control.Halt("tracking", "Unexpected movement during synchronization")
+        if self.engaged and (row["moving"] or row["position_counts"] != row["goal_counts"]):
+            raise control.Halt("tracking", "Synchronization did not settle at the original count")
+
+    def _preflight(self):
+        super()._preflight()
+        start = self.now()
+        while self.now() - start < control.QUIET_S:
+            self._sweep()
+        self.record["prior_goal"] = self.expected[self.name]["goal_counts"]
+        if not self.record["prior_goal"]:
+            raise control.Halt("preflight", "Zero goal requires normal startup checks")
+
+    def run(self, approve):
+        if self.used:
+            raise ValueError("A session cannot be replayed")
+        self.used = True
+        try:
+            self._preflight()
+            if self.record["prior_goal"] == self.position:
+                self.record.update(outcome="complete", reason="already-aligned")
+                return self.record
+            if approve(self.record) is not True:
+                raise control.Halt("cancelled", "No recovery approval")
+            self.last = self.previous = None
+            self.received.clear()
+            self.history.clear()
+            self._preflight()
+            self.phase = "hold"
+            self._engage()
+            self._settle()
+            self._check_cancel()
+            self.record.update(outcome="complete", reason="synchronized")
+        except (Exception, KeyboardInterrupt) as exc:
+            control.failure(self.record, exc)
+        finally:
+            if self.written:
+                try:
+                    self._release()
+                except (Exception, KeyboardInterrupt) as exc:
+                    control.failure(self.record, control.Halt("release", f"Release unconfirmed. {exc}"))
+        return self.record
+
+
 class Sweep(ColdGripper):
     """One approved envelope with fresh feedback throughout each short leg."""
 
@@ -189,6 +254,9 @@ def approve_gripper(snapshot, stopped):
                   "clearance through the entire sweep, and satisfactory stopping before approval.")
         plan = ("One sweep then release." if snapshot["action"] == "sweep"
                 else "Interrupt after about 6 counts, then release.")
+        if snapshot["action"] == "sync":
+            plan = (f"Replace stored goal {snapshot['prior_goal']} with the measured count, "
+                    "verify and release. No travel requested.")
         print(f"All torque off. Gripper {snapshot['start_counts']} toward "
               f"{snapshot['target_counts']} counts. First write of position may energize. "
               f"{plan} Confirm independent support, "
@@ -209,11 +277,13 @@ def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--port", required=True)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--sync-gripper", action="store_true")
+    mode.add_argument("--check-sync", action="store_true")
     mode.add_argument("--stop-test", action="store_true")
     mode.add_argument("--sweep-deg", type=float)
     args = parser.parse_args()
     sweep = args.sweep_deg is not None
-    live = args.stop_test or sweep
+    live = args.stop_test or sweep or args.sync_gripper
     if live and not sys.stdin.isatty():
         parser.error("Attending operator terminal required")
     arm = so101.reference()
@@ -222,6 +292,8 @@ def main():
     root = Path.home() / ".local/state/northstar"
     root.mkdir(parents=True, exist_ok=True)
     record.update(boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip(), port=args.port)
+    if args.sync_gripper:
+        record["kind"] = "pi-sync"
     if sweep:
         travel_counts(args.sweep_deg)
         stop = check_stop(root, arm, args.port)
@@ -232,7 +304,9 @@ def main():
     so101_training._save(trace, dict(record, release="unknown"))
     with motion._stop_signals() as stopped:
         with open_adapter(args.port) as port:
-            if sweep:
+            if args.sync_gripper or args.check_sync:
+                session = SyncGripper(port, arm, record, cancelled=stopped)
+            elif sweep:
                 session = Sweep(port, arm, record, args.sweep_deg, stop, cancelled=stopped)
             else:
                 session = ColdGripper(port, arm, record, cancelled=stopped)
@@ -240,9 +314,9 @@ def main():
                 session.run(lambda snapshot: approve_gripper(snapshot, stopped))
             else:
                 try:
-                    for _ in range(4):
+                    for _ in range(1 if args.check_sync else 4):
                         session._preflight()
-                    record.update(outcome="read-only", reason="72 checks passed")
+                    record.update(outcome="read-only", reason="sync inspection" if args.check_sync else "72 checks passed")
                 except (control.Halt, OSError, RuntimeError, ValueError) as exc:
                     control.failure(record, exc)
         if record["release"] == "unconfirmed":

@@ -11,7 +11,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
-| SO-101 Pi startup | Codex (main) | Bounded pacing deployed. Developing attended gripper synchronization | Keep synchronization separate from motion and stop qualification |
+| SO-101 Pi startup | Codex (main) | Attended synchronization verified twice, target and measured 1384. Restrained stop missed by one count | Resolve residual tracking before loaded motion |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
@@ -609,3 +609,9 @@ Three targeted checks passed. Two real camera captures each bracketed by 36 read
 ### Duck pickup · tracking review
 
 Read-only check of the original Pi adapter confirmed the duck remains on the table, jaws near it, torque off, ID 6 at 1378 with goal 1383. The goal gap still prevents admission. No motor writes or simulated movement. Nine targeted checks passed. Evaluating the proposed next one-count increment against 31 real outward samples identified five pauses. This does not establish that waiting up to 100 ms will resolve the residual gap on hardware. No change to power limits, tracking tolerance or wall timeout. Next owner is the bench operator with Codex for controlled recovery and independent stop verification. No lift path is qualified.
+
+<a id="pi-sync-results"></a>
+
+### Pi target recovery · Codex, main
+
+After the pacing change f99840a, the operator confirmed gripper-only synchronization from 1383 to measured 1378. No measured travel, release verified, then 72 checks passed. An attended stop trial advanced six counts to 1384. Goal 1387, no additional encoder excursion, peak raw speed 50, peak raw current 2, temperature 31–33 °C. Final gap three counts exceeds tolerance by one. No sustained tracking pass. Torque verified off over the release window. Another attended sync from 1387 to 1384 also verified release. Fresh inspection confirmed the match. Twelve targeted checks passed. The recovery path is operator-triggered because the goal write energizes the gripper. No shoulder, elbow or wrist writes, no grasp, no pickup. See [Pi bench findings](docs/SO101-Practice-Playbook.md#pi-attended-synchronization-and-interrupted-step).
