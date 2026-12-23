@@ -27,7 +27,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
-| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) | Confirm install and Waveshare enumeration |
+| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) · Preparing microSD boot check |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
 | SO-101 box pickup | Codex (main) | Paused after [two drops](#so-101-box-3). Box 3 stayed on the mat. Last read showed torque off with power connected | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
