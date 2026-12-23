@@ -23,7 +23,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
-| Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | Running isolated survey and slack pilots |
+| Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | First pair timed out | Check active pilot before grip and test pickup separately |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
@@ -549,3 +549,12 @@ At `3255a53` Astra chose the simulated gripper offset. The adapter executed the 
 ## Canopy flight benchmarking
 
 Computer Use judges from visible feeds. Unreal records elapsed time and approximate proximity, impact and tilt risk separately. Proposed major thresholds are 1 m/s closing speed at predicted contact or tilt beyond 60 degrees. Build, six native checks, three Python comparison tests, a 5.003 s timeout and a four-scout negative visual control passed. The untouched strand was correctly marked failed. No prompt comparison or hardware safety claim yet. Next owner should alternate fresh sessions and compare equal weather and time budgets.
+
+## First paired Canopy pilot trials
+
+Two isolated subagents, one per run, each with the same controls and four scout cameras. Mixed, 800×500, 180 wall seconds including visual review, runtime e86638db92. Both timed out before the verdict command landed. Separate Computer Use inspection saw no wrap. Both scored 180 s cost, 0 estimated contacts, 0 near seconds and 0 major flags. No completion times or winner.
+
+- Survey 6fd4b636a7, trial 1ed81bc7ca1a41488eec4ed7ca7438e2. White bulb between open jaws at ground level. Whoosh 02 selected at inspection, so grip input may have targeted a scout.
+- Slack e163447e16, trial 6c23d6224fe7415795ca1b95c75ab9e2. Approached blue bulb. Final flight view showed strand on ground by bucket, empty wrist and bare fir in scout view.
+
+Next compare pickup and sustained lift separately. Give both pilots the same explicit instruction to check the selected vehicle before keyboard commands. One run per prompt cannot establish comparative performance.
