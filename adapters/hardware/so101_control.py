@@ -272,15 +272,20 @@ class Session:
             elif now - quiet_since >= QUIET_S:
                 return
 
+    def _wait_for_feedback(self, previous, goal, stamp):
+        return False
+
     def _leg(self, target, *, stop_test=False):
         initial = self.position
         distance = target - initial
         direction = 1 if distance > 0 else -1
         duration = max(.65, abs(distance) * 1.5 / 32)
-        start = self.now()
+        start = last_tick = self.now()
+        ramp_time = 0.
         while True:
             self._sweep()
-            elapsed = self.now() - start
+            now = self.now()
+            elapsed = now - start
             if elapsed > 1.4:
                 raise Halt("timeout", "Position request expired")
             if stop_test and (self.position - initial) * direction >= abs(distance) / 3:
@@ -294,10 +299,15 @@ class Session:
                 if (target - self.position) * direction < 3:
                     raise Halt("tracking", "Insufficient remaining travel to demonstrate stop")
                 break
-            u = min(1., elapsed / duration)
+            candidate_time = ramp_time + (now - last_tick)
+            last_tick = now
+            u = min(1., candidate_time / duration)
             # Same smoothstep as the rehearsal, quantized to motor counts.
             goal = initial + round(distance * u * u * (3 - 2 * u))
             previous = self.expected[self.name]["goal_counts"]
+            if self._wait_for_feedback(previous, goal, now):
+                continue
+            ramp_time = candidate_time
             if abs(goal - previous) > TOL or abs(goal - self.position) > MAX_LAG:
                 raise Halt("tracking", "Would jump ahead of the measured joint")
             if goal != previous:

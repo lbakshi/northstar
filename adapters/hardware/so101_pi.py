@@ -60,6 +60,28 @@ class ColdGripper(control.Session):
     def __init__(self, stream, arm, record, **kwargs):
         super().__init__(stream, arm, TEST, record, **kwargs)
         self.engaged = False
+        self.wait_started = None
+
+    def _wait_for_feedback(self, previous, goal, stamp):
+        # Pause only the ramp clock. Wall time, telemetry and every stop
+        # condition continue to run. Never catch up with a larger step.
+        gap = abs(previous - self.position)
+        if gap > control.MAX_LAG or abs(goal - previous) > control.TOL:
+            raise control.Halt("tracking", "Measured lag or requested step exceeded limit")
+        if self.wait_started is not None and stamp - self.wait_started >= .100:
+            raise control.Halt("tracking", "Gripper did not catch up within 100 ms")
+        if self.wait_started is not None and gap >= self.wait_gap:
+            # A shorter sample interval can round back to the old target.
+            # That is not evidence of encoder progress.
+            return True
+        if abs(goal - self.position) <= control.MAX_LAG:
+            self.wait_started = None
+            return False
+        if self.wait_started is None:
+            self.wait_gap = gap
+            self.wait_started = stamp
+            self._event(wait_for_feedback=True, gap_counts=gap)
+        return True
 
     def _inactive_zero(self, name, row):
         if name == self.name and self.engaged:

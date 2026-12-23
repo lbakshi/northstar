@@ -105,3 +105,7 @@ The experimental Pi controller accepts one signed `--sweep-deg` value from 1 to 
 The latest Pi trial must be a successful, reviewed restrained interruption with verified release on the same adapter and Pi boot within five minutes. The measured pose must still match. Every motion attempt consumes this eligibility. The 12° ceiling is a software constraint, not a verified physical capability. No larger sweep has been qualified. Keep the bench pause until the stopping and tracking failures are resolved.
 
 During release a residual target mismatch still fails the trial. The Pi continues checking rest and torque feedback for the full release window if that mismatch is the only issue. It never treats a single torque flag as sustained release. A mismatch at startup continues to block writes.
+
+### Gripper feedback pacing
+
+On the Pi, a proposed goal beyond the five-count tracking allowance pauses the ramp clock. The controller keeps reading without advancing the target. It requires a smaller measured gap and an admissible next step within 100 ms. Otherwise the trial stops. Existing violations, stale telemetry, operator cancellation, temperature and speed trips still stop immediately. The 1.4 s wall deadline remains in effect. This change cannot clear a pre-existing startup gap or qualify a grasp.

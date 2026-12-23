@@ -11,7 +11,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
-| SO-101 Pi startup | Codex (main) | Investigating feedback pacing against the recorded gripper lag | Validate tracking limits before any further physical trial |
+| SO-101 Pi startup | Codex (main) | Bounded ramp pause checked against real trace, not yet deployed | Stale goal and restrained stop remain open. Operator authorized reads only |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
@@ -605,3 +605,7 @@ The Pi now separates release tracking faults from sustained torque-off feedback.
 ### Pi camera and encoder alignment · Codex, main
 
 Three targeted checks passed. Two real camera captures each bracketed by 36 reads. Gripper 1378 measured, 1383 goal, five counts stale. All torque off. Planning state refreshes from measurements only. No motor writes, calibration changes, simulated trials or physical fault resets. The OV5647 feed did not show the jaws or workspace. Next steps are physical camera alignment and restrained stop qualification. Autonomous actuation remains unverified.
+
+### Duck pickup · tracking review
+
+Read-only check of the original Pi adapter confirmed the duck remains on the table, jaws near it, torque off, ID 6 at 1378 with goal 1383. The goal gap still prevents admission. No motor writes or simulated movement. Nine targeted checks passed. Evaluating the proposed next one-count increment against 31 real outward samples identified five pauses. This does not establish that waiting up to 100 ms will resolve the residual gap on hardware. No change to power limits, tracking tolerance or wall timeout. Next owner is the bench operator with Codex for controlled recovery and independent stop verification. No lift path is qualified.

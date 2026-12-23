@@ -55,3 +55,7 @@ These dated observations apply to the original Northstar follower. Use them to d
 The separate [supervised controller](SO101-Supervised-Movement.md) also records end-joint attempts here. Its interruption test measures encoder travel after goal updates cease. Verify support, stopping, speed and clearance independently. A simulated outcome never counts as a physical lesson.
 
 Each [stationary training session](../adapters/hardware/README.md#automatic-training-records) appends an entry here and in the ledger. Read the linked evidence and any later corrections together. A complete read means three sequential sweeps. A stopped read can contain fewer samples. A signed goal gap is the stored goal minus the measured median in encoder counts. Verify findings against fresh evidence. The operator and Astra own the next check.
+
+### Pi gripper tracking review
+
+A one-count increase would have exceeded the five-count lag allowance on five of 31 recorded outward samples. The first group showed subsequent encoder progress. The trace ended before the second group could establish recovery. Both configured servo dead zones were one count. A larger mechanical deadband remains unproven. Use the [pacing checks](SO101-Supervised-Movement.md#gripper-feedback-pacing) as an offline diagnostic until qualified on the supported arm. No stop qualification or pickup resulted from this review.
