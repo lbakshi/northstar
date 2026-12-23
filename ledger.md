@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 live observation | Codex (main) | Align passive pilot state with real encoders and Pi camera | Verify gaps, frame visibility and stopping prerequisites |
+| SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
 | SO-101 Pi startup | Codex (main) | Tracking stop at 1378 with goal 1383. All off on later checks. Bounded Pi sweep staged | Resolve tracking and qualify restrained stop before larger movement |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
@@ -601,3 +601,7 @@ Replaced Pi random-code entry with a single attended g keypress after fresh read
 The second attended physical trial advanced from 1376 to 1378 counts with a last goal of 1383. Temperature stayed at 31–32 °C. The ramp stopped on tracking and the first release sample showed torque off, but the five-count gap ended verification early. Later physical checks found all six off. This does not establish the required stopping interval.
 
 The Pi now separates release tracking faults from sustained torque-off feedback. The new signed gripper sweep uses one approval per bounded sweep, up to 12 encoder degrees subject to calibration margins and reviewed stop evidence. Three pure validation tests passed. The actual Pi rejected admission for the stale goal and lacks a verified stop. Replayed the recorded release reading through validation. No simulation or new motor writes. No physical sweep qualified.
+
+### Pi camera and encoder alignment · Codex, main
+
+Three targeted checks passed. Two real camera captures each bracketed by 36 reads. Gripper 1378 measured, 1383 goal, five counts stale. All torque off. Planning state refreshes from measurements only. No motor writes, calibration changes, simulated trials or physical fault resets. The OV5647 feed did not show the jaws or workspace. Next steps are physical camera alignment and restrained stop qualification. Autonomous actuation remains unverified.
