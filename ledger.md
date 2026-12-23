@@ -11,7 +11,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
-| SO-101 Pi startup | Codex (main) | Residual-speed guard staged on Pi, 72 passive checks passed | Establish jaw clearance and qualify restrained stop |
+| SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Codex to verify clearance and load-bearing joint stop behavior before pickup |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
@@ -621,3 +621,7 @@ After the pacing change f99840a, the operator confirmed gripper-only synchroniza
 ### Duck pickup · residual speed review
 
 Measured raw speed 50 before the final two gripper target updates. Added a pause during nonzero speed or motion before the next increment, with a 100 ms stop deadline. Fourteen targeted unit tests passed, as did 72 physical read-only checks. No powered validation of this change. Current camera projection overlaps a jaw tip and the target, with the rooster adjacent. Resolve clearance before an unloaded trial. No verified lift controller.
+
+### Duck bench interrupted jaw trial on 8af3f64
+
+The Pi recorded a restrained ID 6 stop from 1384 to 1390 counts with goal 1392. No further encoder travel was observed after interruption. Release confirmation completed 229 ms after the request. A later passive observation still showed 1390 with all five other goals unset. The camera projects a thin line across the duck at head height and a finger near the table. Depth and contact remain unresolved. No lift attempted. Codex owns independent clearance and load-bearing validation.

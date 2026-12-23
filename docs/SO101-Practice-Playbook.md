@@ -67,3 +67,7 @@ Two approved zero-travel recoveries matched the gripper target to the measured p
 ### Residual speed at the duck bench
 
 The final two increments of the six-count trial were preceded by raw speed 50. The earlier sample had a clear moving flag. The Pi now waits on either speed or the moving flag before another increment, stopping if rest is absent for 100 ms. Retain the original wall deadline, tracking limits and stop criteria. Verify on a restrained, unloaded interruption before relying on this change. See [the review](../ledger.md#duck-feedback-review).
+
+### Restrained jaw result on 8af3f64
+
+One interrupted six-count move held at 1390 through release with a two-count residual. Start planning from the measured 1390. This result covers the jaw alone. Shoulder and elbow still require independent support and stop validation before lifting.
