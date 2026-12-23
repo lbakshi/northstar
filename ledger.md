@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Vector desktop pilot | Codex (Vector, main) | Building offline observation and step loop | Verify simulation and SDK mapping before hardware |
+| Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
 | SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
@@ -650,3 +650,11 @@ Read-only feedback on the Pi collected 40 sweeps of six joints. Peak elbow and s
 ### Arducam V3 integration · Codex, main
 
 Published the V3 source, print, upstream attribution and Canopy profile together. Retired V1 and V2 prints and the V2 checker stay local. V3 geometry and launcher syntax checks passed. Unreal was not rebuilt during publication. Physical fit and cable travel remain unverified.
+
+### Vector desktop pilot · Codex, main
+
+Astra chose individual turns and drives through the [offline session](sim/vector/README.md).
+First turn left 2.52° error. A second turn and three drives reached 100 mm
+from 204.44 mm with −0.01° bearing at stop. Both Vector unit tests passed.
+Synthetic marker and assumed motion losses only. No SDK connection or
+physical trial. Pairing, live perception and independent stopping remain open.

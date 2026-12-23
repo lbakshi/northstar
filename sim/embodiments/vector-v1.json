@@ -1,0 +1,9 @@
+{
+  "vehicle_id": "vector-sim-01",
+  "version": "vector-v1",
+  "max_drive_mm": 50,
+  "max_turn_deg": 30,
+  "half_fov_deg": 35,
+  "drive_gain": 0.93,
+  "turn_gain": 0.9
+}

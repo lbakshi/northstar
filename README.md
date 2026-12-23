@@ -53,3 +53,7 @@ Open [Bench.command](sim/Canopy/Bench.command) for [point-and-click pickup](sim/
 [Canopy](sim/Canopy/README.md) is the single-vehicle Unreal 5.8 baseline. On macOS with Xcode and UE 5.8 installed, run `./sim/Canopy/Canopy.command`. The forest pickup course uses an X6 and a modified SO-101. The separate Christmas mode adds scout views and the topper task.
 
 For optional geometry regeneration, install `sim/skyarm/requirements.txt` in a separate Python environment. Canopy and the upright practice session share the SO-101 model under `sim/skyarm/upstream`. Keep the original SO-101 license with derivatives.
+
+## Desktop Vector
+
+Run `python3 -B -m sim.vector` for [Astra’s offline Vector pilot](sim/vector/README.md). The model chooses each turn, drive or stop from fresh simulated feedback.
