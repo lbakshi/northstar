@@ -1,0 +1,18 @@
+[Unit]
+Description=Northstar USB serial inventory (no serial I/O)
+RequiresMountsFor=/boot/firmware /home/pi
+After=local-fs.target
+
+[Service]
+Type=simple
+User=pi
+ExecStart=/usr/bin/python3 -I /usr/local/lib/northstar-observe.py --boot-log
+StandardOutput=append:/boot/firmware/northstar-usb.log
+StandardError=journal
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+RuntimeMaxSec=16min
+
+[Install]
+WantedBy=multi-user.target

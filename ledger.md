@@ -27,7 +27,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
-| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) · Preparing microSD boot check |
+| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) · Card staged, verify boot and USB enumeration |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
 | SO-101 box pickup | Codex (main) | Paused after [two drops](#so-101-box-3). Box 3 stayed on the mat. Last read showed torque off with power connected | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
@@ -573,3 +573,7 @@ Both retained a bulb at timeout with zero estimated contacts, major flags or nea
 ## Pi USB observer
 
 Mac identified the Raspberry Pi USB Gadget on en15, but SSH timed out and the interface later reported inactive. USB inventory fixtures passed locally. Check.command install starts an unprivileged 15-minute watcher now and at each boot through a dedicated cron entry. Physical installation and board verification pending. No serial port opens, motion or torque commands.
+
+## Pi microSD cable check
+
+Staged SSH enable marker and one-time installer on Pi bootfs. Original cmdline backed up. Verified bytes after read-only remount and ejected. Local shell restoration and simulated USB insert/remove checks passed. First boot should restore the normal command line and reboot once. Check northstar-setup.log and northstar-usb.log on bootfs. The pi user observer runs for 15 minutes each boot. Installation, real cable, serial permissions and servo communication still unverified. No actuation.
