@@ -23,7 +23,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
-| Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | Run matched survey and slack trials |
+| Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | Running isolated survey and slack pilots |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
