@@ -27,7 +27,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
-| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | Checking disconnected Waveshare USB enumeration |
+| Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) | Confirm install and Waveshare enumeration |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
 | SO-101 box pickup | Codex (main) | Paused after [two drops](#so-101-box-3). Box 3 stayed on the mat. Last read showed torque off with power connected | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
@@ -569,3 +569,7 @@ Reversed order with fresh isolated pilots, one each, Mixed, 800×500, four scout
 | Survey 7f95cd25a39549de8328fc51459e9e7a | 44.8 | 103.4 | 105.5 | None confirmed |
 
 Both retained a bulb at timeout with zero estimated contacts, major flags or near seconds. Neither confirmed clearance to proceed. The 33 s difference is descriptive only. Next isolate transport with explicit scout guidance. Unreal build and four Python benchmark tests passed. Frames and reviews stay local under Saved/trials.
+
+## Pi USB observer
+
+Mac identified the Raspberry Pi USB Gadget on en15, but SSH timed out and the interface later reported inactive. USB inventory fixtures passed locally. Check.command install starts an unprivileged 15-minute watcher now and at each boot through a dedicated cron entry. Physical installation and board verification pending. No serial port opens, motion or torque commands.
