@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 live observation | Codex (main) | Align passive pilot state with real encoders and Pi camera | Verify gaps, frame visibility and stopping prerequisites |
 | SO-101 Pi startup | Codex (main) | Tracking stop at 1378 with goal 1383. All off on later checks. Bounded Pi sweep staged | Resolve tracking and qualify restrained stop before larger movement |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
