@@ -11,7 +11,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
-| SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Codex building passive shoulder and elbow feedback controller and checking live telemetry |
+| SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
@@ -625,3 +625,7 @@ Measured raw speed 50 before the final two gripper target updates. Added a pause
 ### Duck bench interrupted jaw trial on 8af3f64
 
 The Pi recorded a restrained ID 6 stop from 1384 to 1390 counts with goal 1392. No further encoder travel was observed after interruption. Release confirmation completed 229 ms after the request. A later passive observation still showed 1390 with all five other goals unset. The camera projects a thin line across the duck at head height and a finger near the table. Depth and contact remain unresolved. No lift attempted. Codex owns independent clearance and load-bearing validation.
+
+### Duck bench load-axis feedback
+
+Read-only feedback on the Pi collected 40 sweeps of six joints. Peak elbow and shoulder gaps were 7.44 and 7.42 ms with zero encoder drift. Nearest calibrated limits were 49 and 177 counts away. Subtracting historical release travel magnitudes gives −374 and +40 counts. These are screening comparisons only, not bounds on a future stop. Five observation and feedback tests passed. No powered test, hardware synchronization or calibration writes. Next physical prerequisite is a restrained unloaded pose with elbow travel away from the limit.
