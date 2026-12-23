@@ -10,7 +10,6 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Ledger image | Codex (2c54, main) | In progress | Codex to verify rendering and later appends |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
 | SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
@@ -659,3 +658,5 @@ First turn left 2.52° error. A second turn and three drives reached 100 mm
 from 204.44 mm with −0.01° bearing at stop. Both Vector unit tests passed.
 Synthetic marker and assumed motion losses only. No SDK connection or
 physical trial. Pairing, live perception and independent stopping remain open.
+
+![](docs/images/ledger.png)
