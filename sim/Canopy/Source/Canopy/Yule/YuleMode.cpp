@@ -79,6 +79,20 @@ void AYuleMode::BeginPlay(){
         for(int i=0;i<int(std::size(Yule::climates));i++)
             if(name.Equals(UTF8_TO_TCHAR(Yule::climates[i].name),ESearchCase::IgnoreCase))Climate=i;
     SetWeather(Climate);
+    FString token;
+    if(FParse::Value(FCommandLine::Get(),TEXT("TrialId="),token)){
+        FGuid guid;
+        if(!FGuid::ParseExact(token,EGuidFormats::Digits,guid) || !M.plant){
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        TrialDir=FPaths::ProjectSavedDir()/TEXT("trials")/token;
+        int scouts=4;
+        FParse::Value(FCommandLine::Get(),TEXT("Scouts="),scouts);
+        FParse::Value(FCommandLine::Get(),TEXT("TrialSeconds="),Budget);
+        for(int i=0;i<FMath::Clamp(scouts,0,12);++i)M.launch();
+        M.select(0);
+    }
     Camera=GetWorld()->SpawnActor<ACameraActor>();
     Camera->SetActorLocationAndRotation(FVector(0,0,2000),FRotator(90,0,0));
     auto* pc=GetWorld()->GetFirstPlayerController();
@@ -129,6 +143,7 @@ void AYuleMode::Focus(int id){
 }
 void AYuleMode::Action(int button){
     NoticeUntil=0;
+    if(!TrialDir.IsEmpty() && (button==0 || button==3))return;
     switch(button){
     case 0:
         if(M.launch())Focus(M.active);
@@ -176,7 +191,7 @@ void AYuleMode::Tick(float delta){
         FKey joints[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
         for(int i=0;i<6;i++)if(press(joints[i]))SelectedJoint=i;
     }
-    if(press(EKeys::C))SetWeather(Climate+1);
+    if(TrialDir.IsEmpty() && press(EKeys::C))SetWeather(Climate+1);
     if(press(EKeys::N))Action(0);
     if(press(EKeys::F))Action(1);
     if(press(EKeys::B))Action(2);
@@ -221,12 +236,34 @@ void AYuleMode::Tick(float delta){
             }
 
         }
+        if(TrialStart>0)Risk.sample(M);
         M.flight(motion);
         M.ornament(Pine.step(M));
         Remaining-=dt;
     }
     if(M.state!=phase)Log(TEXT("phase"),0);
     Render();
+    if(!TrialDir.IsEmpty() && !Finished)RecordTrial();
+}
+
+void AYuleMode::RecordTrial(){
+    double now=FPlatformTime::Seconds();
+    if(!TrialStart)TrialStart=now;
+    if(now<NextSample && now-TrialStart<Budget)return;
+    NextSample=now+.1;
+    auto& files=IFileManager::Get();
+    bool timeout=now-TrialStart>=Budget;
+    bool done=timeout || files.FileExists(*(TrialDir/TEXT("judge.json")));
+    FString path=TrialDir/TEXT("clock.json");
+    FString temp=path+TEXT(".tmp");
+    FString row=FString::Printf(TEXT(R"({"wall_s":%.4f,"sim_s":%.4f,"near_s":%.4f,"contacts":%d,"peak_mps":%.5f,"gap_m":%.5f,"major_s":%.5f,"aircraft":%d,"other":%d,"done":%d,"timeout":%d})"),
+        now-TrialStart,M.time,Risk.exposure,Risk.contacts,Risk.peak,Risk.closest,
+        Risk.firstMajor,Risk.aircraft,Risk.other,int(done),int(timeout));
+    if(FFileHelper::SaveStringToFile(row,*temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+        && files.Move(*path,*temp,true) && done){
+        Finished=true;
+        FPlatformMisc::RequestExit(false);
+    }
 }
 
 void AYuleHUD::DrawHUD(){

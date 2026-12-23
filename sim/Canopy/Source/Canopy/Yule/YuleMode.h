@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "Optics.h"
+#include "FlightRisk.h"
 #include "YuleMode.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -25,6 +26,12 @@ public:
 private:
     friend class AYuleHUD;
     void InitRig();
+    FString TrialDir;
+    Yule::FlightRisk Risk;
+    double TrialStart=0,NextSample=0;
+    int Budget=300;
+    bool Finished=false;
+    void RecordTrial();
     void SetWeather(int index);
     int Climate=1;
     class UDirectionalLightComponent* Sun=nullptr;

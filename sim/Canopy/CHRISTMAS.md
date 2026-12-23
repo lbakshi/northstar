@@ -55,3 +55,24 @@ The 5.207 m strand uses 128 particles, 12 g/m wire, 32 bulbs of 3 g each, 120 N 
 From sim/Canopy after first launch run `bash Physics/build.sh Physics/check.cpp -o Saved/check && Saved/check` for hover, payload, joint motion, thrust saturation and a coupled strand lift with three scouts. From the repo root compile tests/canopy/{yule,fir,tension,sensor}.cpp individually with C++17. The tension check suspends the strand from a stronger clamp, compares its reaction against weight after ten seconds and then reduces grip to test slip.
 
 Press C to cycle forest conditions or launch with -Weather=Mixed. Options include Clear, Mixed, Overcast, Gusts, Wet, Fog, Dusk, Backlit and Squall. Wind loads and wet contact friction are estimates. Six foreground trees and overhead limbs have collision proxies. Distant forest is scenery.
+
+## Benchmark prompts and pilot setups
+
+From sim/Canopy, give the pilot the exact prompt file and use a setup name that identifies the model, reasoning level, tools, camera access and crew arrangement. The coordinator fingerprints the file and launches the simulation. It does not launch an agent or verify which instructions the pilot used. Keep the same task and a separate Computer Use judge across trials. No physical commands are involved.
+
+```sh
+python3 Tools/benchmark.py run --prompt prompts/survey.txt --setup astra-high-cua --weather Mixed --scouts 4 --seconds 300
+```
+
+The launcher builds Unreal and prints a trial ID. It starts with Astra and the requested scouts, default four. Reset, weather changes and adding scouts are locked for the trial. Pilot normally. Time starts on the first render tick and includes reasoning, control, observation and judgment. The judge uses only the displayed cameras, never the clock file or internal state. After release, back away and inspect at least two sides. For wrap, verify a complete supported turn around the fir. For --task star, verify the released star stays on top. Use partial for visible incomplete placement, failed for a clear miss and inconclusive for insufficient visibility. Submit once from a second terminal in sim/Canopy, replacing TRIAL_ID and the example observation.
+
+```sh
+python3 Tools/benchmark.py finish TRIAL_ID failed "Flight shows the cable on the ground. Whoosh 02 sees bare branches."
+python3 Tools/benchmark.py report
+```
+
+Unreal checks at roughly 100 ms intervals and closes on judgment or deadline. Deadline wins a tie. Results live under ignored Saved/trials by trial ID. run.json records the setup, revision, source and prompt hashes. judge.json records the visual verdict. clock.json records elapsed wall and simulation seconds, closest estimated gap, peak closing speed and first major event. Aircraft 0 is Astra. Other IDs identify scouts, with -1 ground, -2 grove, -3 fir trunk and -4 excessive tilt.
+
+Compare [survey](prompts/survey.txt) and [slack](prompts/slack.txt) in alternating order with fresh pilot sessions. Repeat equal counts within each weather preset. Change only one factor at a time. Reports separate task, weather, time budget, runtime input hash and display size. A setup with interrupted or open runs sorts last. Among complete sets prefer higher visual success without a major event, then lower major rate, then lower average cost, then less near-hazard time. Cost charges the full budget for every attempt except a success without a major event. Median seconds covers those successes alone. Brackets give exploratory 95% Wilson intervals in percent assuming independent attempts. A single clean run is weak evidence.
+
+Risk v1 uses approximate spheres for the carrier, rotor hubs and scouts against each other, the ground, solid grove members and the fir trunk. Near seconds count simulated time within 10 cm of any hazard. Contacts count transitions into overlapping or imminent contact across the fleet. A predicted contact at 1 m/s or faster normal closing speed or carrier tilt beyond 60 degrees flags the run as major. These are proposed simulation thresholds. The monitor uses translational velocity and omits angular blade motion, flexible needles, arm collisions, cable entanglement, dropped loads and damage. Safe in the report means no major flag during a successful attempt. It is not a hardware safety assessment.

@@ -23,7 +23,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
-| Simulation benchmarks | Codex (main) | Timing and collision risk by prompt and setup | Validate on camera-only Canopy runs |
+| Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | Run matched survey and slack trials |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
@@ -545,3 +545,7 @@ Joshua wants Astra to figure out how to accomplish a goal from live camera and j
 At `3255a53` Astra chose the simulated gripper offset. The adapter executed the requested return automatically. At `4563885` a script chose the synthetic wrist corrections. Five focused request and alignment tests passed offline. None of these results demonstrate live physical piloting.
 
 **Proposed next check** — move a simulated box between observations without telling Astra how it moved. Keep the goal unchanged and give Astra only the new observations and ordinary joint controls. Compare her next request with the unchanged scene and measure whether it reduces the error. Record who chose each action and any intervention. Existing bench checks and operator approval still apply.
+
+## Canopy flight benchmarking
+
+Computer Use judges from visible feeds. Unreal records elapsed time and approximate proximity, impact and tilt risk separately. Proposed major thresholds are 1 m/s closing speed at predicted contact or tilt beyond 60 degrees. Build, six native checks, three Python comparison tests, a 5.003 s timeout and a four-scout negative visual control passed. The untouched strand was correctly marked failed. No prompt comparison or hardware safety claim yet. Next owner should alternate fresh sessions and compare equal weather and time budgets.
