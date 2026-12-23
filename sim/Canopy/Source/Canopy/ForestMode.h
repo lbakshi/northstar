@@ -25,7 +25,7 @@ public:
     void Tick(float DT) override;
 private:
     friend class ACanopyHUD;
-    bool Bench=false,BenchTest=false;
+    bool Bench=false,BenchTest=false,Arducam=false;
     FBenchPolicy Policy;
     float ArmFov=90,ArmBack=5,ArmUp=15,ArmPitch=-56;
     int BenchTarget(FVector2D Pixel) const;

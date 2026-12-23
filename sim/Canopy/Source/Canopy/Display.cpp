@@ -24,10 +24,11 @@ void ACanopyHUD::DrawHUD(){
     if(G->Bench){
         const TCHAR* States[]={TEXT("READY"),TEXT("REACHING"),TEXT("LOWERING"),TEXT("CLOSING"),TEXT("LIFTING"),TEXT("DRAWING IN"),TEXT("HOLDING")};
         if(!G->Overhead && G->SideView){
-            DrawRect(Dark,24*S,24*S,364*S,254*S);
-            DrawTexture(G->SideView,26*S,26*S,360*S,250*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
-            DrawRect(Dark,26*S,26*S,99*S,29*S);
-            text(TEXT("SIDE CAM"),36*S,32*S,.94,Mint);
+            float Top=G->Arducam?H-348*S:24*S;
+            DrawRect(Dark,24*S,Top,364*S,254*S);
+            DrawTexture(G->SideView,26*S,Top+2*S,360*S,250*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            DrawRect(Dark,26*S,Top+2*S,99*S,29*S);
+            text(TEXT("SIDE CAM"),36*S,Top+8*S,.94,Mint);
         }
         float Left=G->SideView?404*S:24*S;
         DrawRect(Dark,Left,24*S,355*S,52*S);

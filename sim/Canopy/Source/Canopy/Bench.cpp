@@ -1,4 +1,5 @@
 #include "ForestMode.h"
+#include "B0033.h"
 #include "Engine/World.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -45,6 +46,8 @@ void AForestMode::CreateSideView(){
 
 void AForestMode::BenchReset(){
     Policy=FBenchPolicy{};
+    // Lift the folded pose slightly to frame the stands with the narrower lens.
+    if(Arducam)Policy.Start=Policy.Tool=Policy.Home={12,17.5,0,-.15};
     Candidate=INDEX_NONE;
     Flash=0;
     for(int i=0;i<Pods.Num();++i)Pods[i]->SetWorldLocation(Pins[i]);
@@ -82,7 +85,8 @@ int AForestMode::BenchTarget(FVector2D Pixel) const{
         int W,H;
         PC->GetViewportSize(W,H);
         float S=FMath::Min(W/1280.f,H/800.f);
-        if(FBox2D({24*S,24*S},{388*S,278*S}).IsInside(Pixel))return INDEX_NONE;
+        float Top=Arducam?H-348*S:24*S;
+        if(FBox2D({24*S,Top},{388*S,Top+254*S}).IsInside(Pixel))return INDEX_NONE;
     }
     for(int i=0;i<Pins.Num();++i){
         double Along=(Pins[i]-Origin).Dot(Ray);
@@ -104,19 +108,22 @@ void AForestMode::BenchRig(){
     double Lift=FMath::Atan2(Z,X)-FMath::Atan2(R*sin(Bend),L+R*cos(Bend));
     double A=Lift+FMath::Atan2(11.257,2.8);
     double B=Lift+Bend+FMath::Atan2(.52,13.49)-A;
-    double Aim[]={A,B,Pitch-A-B,UE_HALF_PI,P.Jaw};
+    double Aim[]={A,B,Pitch-A-B,Arducam?B0033::Roll:UE_HALF_PI,P.Jaw};
     FTransform Chain[6];
     ArmChain(Chain,Aim,0);
     FQuat Q=FQuat(FVector::UpVector,P.Pan)*FQuat(FVector::ForwardVector,UE_PI);
     FTransform Body(Q,FVector(0,0,10)-Q.RotateVector({0,0,-9.26}));
     for(int i=0;i<Links.Num();++i)RigParts[i]->SetWorldTransform(Chain[Links[i]]*Body);
     Hand=Body.TransformPosition(Chain[4].TransformPosition({30.8,0,-21.1}));
-    // Tool pitch and roll are fixed by this policy. Offsets use the
-    // yaw-aligned frame at the grasp center, with Z up, in cm.
-    Camera->GetCameraComponent()->SetFieldOfView(Overhead?61.f:FMath::Clamp(ArmFov,30.f,130.f));
+    const float Fov=Arducam?B0033::HorizontalFov:FMath::Clamp(ArmFov,30.f,130.f);
+    Camera->GetCameraComponent()->SetFieldOfView(Overhead?61.f:Fov);
     if(Overhead){
         FVector Eye(66,55,59);
         Camera->SetActorLocationAndRotation(Eye,(FVector(17,0,9)-Eye).Rotation());
+    }else if(Arducam){
+        const FTransform Wrist=Chain[4]*Body;
+        Camera->SetActorLocationAndRotation(Wrist.TransformPosition(B0033::Eye),
+            Wrist.TransformVectorNoScale(B0033::Forward).Rotation());
     }else{
         FVector Eye=Hand+FQuat(FVector::UpVector,P.Pan).RotateVector({-ArmBack,0,ArmUp});
         Camera->SetActorLocationAndRotation(Eye,FRotator(ArmPitch,FMath::RadiansToDegrees(P.Pan),0));
@@ -159,7 +166,7 @@ void AForestMode::CheckBench(float DT){
         if(PC->ProjectWorldLocationToScreen(Pins[I],Pixel) && Pixel.X>0 && Pixel.X<W && Pixel.Y>0 && Pixel.Y<H)BenchClick(Pixel);
     };
     auto Folded=[&](){
-        return Policy.State==FBenchPolicy::Ready && Hand.Equals({12,0,9.5},.1)
+        return Policy.State==FBenchPolicy::Ready && Hand.Equals({12,0,Policy.Home.Height},.1)
             && FMath::IsNearlyEqual(Joints[4],-.15);
     };
     if(Phase==0 && TestTime>2){
@@ -181,7 +188,7 @@ void AForestMode::CheckBench(float DT){
         Phase=3;
         Countdown=.6;
     }else if(Phase==3){
-        if(Candidate!=Score || !Hand.Equals({12,0,9.5},.1) || !FMath::IsNearlyEqual(Joints[4],.20) || !Pods[Score]->GetComponentLocation().Equals(Hand,.01))return;
+        if(Candidate!=Score || !Hand.Equals({12,0,Policy.Home.Height},.1) || !FMath::IsNearlyEqual(Joints[4],.20) || !Pods[Score]->GetComponentLocation().Equals(Hand,.01))return;
         int W,H;
         PC->GetViewportSize(W,H);
         float S=FMath::Min(W/1280.f,H/800.f);

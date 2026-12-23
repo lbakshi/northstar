@@ -23,6 +23,7 @@ void AForestMode::BeginPlay(){
     Smoke=FParse::Param(FCommandLine::Get(),TEXT("FlightTest"));
     BenchTest=FParse::Param(FCommandLine::Get(),TEXT("BenchTest"));
     Bench=BenchTest || FParse::Param(FCommandLine::Get(),TEXT("Bench"));
+    Arducam=Bench && FParse::Param(FCommandLine::Get(),TEXT("Arducam"));
     Hanging=Bench && !FParse::Param(FCommandLine::Get(),TEXT("Arducam"));
     Forest();
     Camera=GetWorld()->SpawnActor<ACameraActor>();

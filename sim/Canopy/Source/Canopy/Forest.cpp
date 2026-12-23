@@ -154,7 +154,12 @@ void AForestMode::Forest()
         Place(0,TEXT("242B2D"),{15,0,-2},{200,200,4});
         Place(1,TEXT("151A1E"),{0,0,1.75},{13,13,3.5});
         Place(1,TEXT("A1A29E"),{0,0,3.35},{12,12,.3});
-        Pins={{23,-15,3.5},{31,0,3.5},{23,15,3.5}};
+        if(Arducam){
+            add(TEXT("B0033Mount"),4);
+            add(TEXT("B0033Camera"),4);
+            add(TEXT("B0033Hardware"),4);
+            Pins={{23.7,-8.4,3.5},{25.1,0,3.5},{23.7,8.4,3.5}};
+        }else Pins={{23,-15,3.5},{31,0,3.5},{23,15,3.5}};
         for(auto Pin:Pins){
             Place(1,TEXT("151A1E"),{Pin.X,Pin.Y,.8},{8,8,1.6});
             Place(1,TEXT("A1A29E"),{Pin.X,Pin.Y,1.7},{7,7,.2});

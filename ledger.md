@@ -34,6 +34,8 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
 | SO-101 box pickup | Codex (main) | Paused after [two drops](#so-101-box-3). Box 3 stayed on the mat. Last read showed torque off with power connected | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
 | SO-101 bench lessons | Codex (main) | [Start here for the next session](#so-101-bench-lessons) | Review the [remaining checks](#so-101-next-checks) before any powered work |
+| Arducam B0033 bolt-on | Codex side (main) | V1 retired after detecting wrist interference | Operator to verify stock interface and focus |
+| Arducam V3 | Codex (main) | Integrated V3 mount and optional Canopy profile, geometry rechecked | Operator to dry fit and check cable routing |
 | Unreal migration | Codex | Complete | Use sim/Canopy for the next simulation change |
 | Canopy stationary arm | Codex (main) | Bench mode implemented and tested | Astra operator to test Skydive clicks |
 | Wrist view inset | Codex (main) | Verified live side camera | Compare to stock arm after calibration |
@@ -97,6 +99,10 @@ Use one folded pose for start, reset and loaded hold. The simulated grasp center
 
 Proposal for later testing with operator approval: compare shoulder and elbow current at a settled extended pose against empty-arm baselines and known masses. Accuracy and hardware telemetry remain unverified. The bench simulation does not estimate payload mass.
 
+### 2026-12-21 · Codex side · Arducam B0033
+
+[Bracket and build notes](embedded/so-101/arducam/README.md). One generated mesh supplies the printable bracket and Canopy wrist geometry. Arducam.command selects a 22° bracket, estimated optics, 14.5 cm folded height and closer target spacing to keep the three targets visible. The standard launch keeps its own pose. Stock STL interference and M3 shank checks, watertightness, C++ policy test, UE build and three Arducam BenchTest holds/resets passed. Reviewed the ready and holding images. The operator still needs to verify board dimensions, fasteners, flex path, video and focus on the actual Pi and camera. No physical actuation.
+
 ### 2026-12-21 · Codex main · Suspended contact model
 
 New engine-independent ContactBench.h uses fixed 1 ms steps, SI units, kinematic jaw pads, spring damping and friction. Material values are illustrative. Standalone tests passed for inverse kinematics, different compression, slip, release, off-center touch, collisions and misses. A friction-only change restored grip on the slick sample. Next integrate with the default bench while preserving the parallel Arducam view.
@@ -107,11 +113,21 @@ Bench.command now starts folded under a plate. A wrist or wide camera click supp
 
 UE 5.8 build and five projected-click trials passed. Both foam samples compressed 37% and both rubber samples 4%. All four lifted and dropped on release. The slick sample slipped at 2.2% peak compression. Reviewed ready, contact and return images. Hardware, Skydive and physical material parameters remain unverified. Model limits are in sim/Canopy/README.md.
 
+### 2026-12-21 · Codex side · Arducam V2 checkpoint
+
+Correction to V1: the static fit check missed wrist roll interference. Use only V2 (since retired). V2 moves the mount forward 44 mm, uses a 25° seat, adds driver access and jaw relief, and raises the Arducam-only start height to 17.5 cm. Full 320° rigid roll clearance verified against the wrist. Conservative housing and moving jaw gaps are 5.78 and 2.33 mm. M3 tips have 1.1 mm nominal static clearance. See check_v2.py and the bracket notes. UE 5.8 build and Arducam BenchTest passed three pickups and resets. Reviewed ready and hold images. Cable routing, printed tolerances, optics and external collisions remain untested.
+
+Main integration can now include the shared Canopy edits, Arducam.command, Source/Canopy/B0033.h, Data/B0033{Mount,Hardware,Camera}.geo, BoM and embedded/so-101/arducam V2 files. Exclude the superseded V1 STL. Side work left local to avoid staging concurrent hanging-bench changes.
+
 ### 2026-12-21 · Codex · Wrist-only controls
 
 Default bench starts without a side capture. V or the HUD button toggles external views. The wrist-only launch flag blocks both side and wide views. This isolates cameras only. Runtime depth, material and force still come from the model. The C++ aim sweep held 64/64 at 5 mm XY perturbation, 50/64 at 10 mm, 43/64 at 15 mm and 26/64 at 20 mm including three rejections. These are deterministic trials on the four liftable samples. Prioritize wrist-based target estimates, tracking during motion and scoring against the intended object.
 
 UE 5.8 built successfully. Normal and locked BenchTest runs each passed four releases and one slip. Verified capture removal and reviewed HUD frames. Locked run included conflicting Wide and SideCam flags.
+
+### 2026-12-21 · Codex side · Arducam V3 checkpoint
+
+The operator prefers a small remix of an established print. [V3](embedded/so-101/arducam/SO101-B0033-v3-mm.stl) uses TheRobotStudio's actual hex-nut STL, two PCB rails, local relief and a 1.6 mm web extension. Keep upstream attribution and license. V3 uses M3 × 8 mm screws. The updated Canopy profile passed all three pickups and resets. check_v3.py passed full model roll, wrist flex and jaw checks. Housing lower bound 2.40 mm, jaw 2.72 mm, stationary screw tips nominally 0.9 mm. Ready for local integration. Exclude prior prints and check_v2.py. Dry fit and ribbon travel remain with the operator.
 
 ### 2026-12-21 · Codex · Christmas flight
 
@@ -629,3 +645,7 @@ The Pi recorded a restrained ID 6 stop from 1384 to 1390 counts with goal 1392. 
 ### Duck bench load-axis feedback
 
 Read-only feedback on the Pi collected 40 sweeps of six joints. Peak elbow and shoulder gaps were 7.44 and 7.42 ms with zero encoder drift. Nearest calibrated limits were 49 and 177 counts away. Subtracting historical release travel magnitudes gives −374 and +40 counts. These are screening comparisons only, not bounds on a future stop. Five observation and feedback tests passed. No powered test, hardware synchronization or calibration writes. Next physical prerequisite is a restrained unloaded pose with elbow travel away from the limit.
+
+### Arducam V3 integration · Codex, main
+
+Published the V3 source, print, upstream attribution and Canopy profile together. Retired V1 and V2 prints and the V2 checker stay local. V3 geometry and launcher syntax checks passed. Unreal was not rebuilt during publication. Physical fit and cable travel remain unverified.
