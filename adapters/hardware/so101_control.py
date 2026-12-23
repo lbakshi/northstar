@@ -132,6 +132,9 @@ class Session:
     def _engage(self):
         self._command(40, 1)
 
+    def _gap_error(self, name, position, goal, reason):
+        raise Halt(reason, f"{name} goal gap exceeds allowance")
+
     def _validate(self, name, row, stamp):
         active = name == self.name and self.powered
         reason = "preflight" if not self.powered else "feedback"
@@ -156,7 +159,7 @@ class Session:
         if any(row[k] != expected[k] for k in so101.RAM):
             raise Halt(reason, f"{name} goal or settings changed")
         if not idle_zero and abs(position - goal) > (MAX_LAG if active else TOL):
-            raise Halt("tracking" if active else reason, f"{name} goal gap exceeds allowance")
+            self._gap_error(name, position, goal, "tracking" if active else reason)
         if abs(row["temperature_c"] - first["temperature_c"]) > 5:
             raise Halt(reason, f"{name} temperature spike")
         if not active and not (name == self.name and self.phase == "release"):

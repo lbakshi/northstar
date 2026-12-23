@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 Pi startup | Codex (main) | Pi gripper tracking stop under review. Bounded session travel and fault reporting in progress | Require verified restrained stop before larger travel |
+| SO-101 Pi startup | Codex (main) | Tracking stop at 1378 with goal 1383. All off on later checks. Bounded Pi sweep staged | Resolve tracking and qualify restrained stop before larger movement |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
@@ -594,3 +594,9 @@ Matching adapter and calibration on the Pi. Six stationary servos with torque of
 The operator approved the first powered Pi trial. The current-position goal at 1376 energized ID 6. The first increment to 1377 was followed by a 31 → 45 → 32 °C reading sequence in about 20 ms. Controller stopped and verified torque off. Position stayed at 1376. No measured travel or successful interruption. Follow-up reads confirmed all six off, and 500 idle samples per joint showed 31–32 °C on the gripper. Similar anomalies were previously observed at rest. Cause unresolved. Private timestamps and readings saved on the Pi.
 
 Replaced Pi random-code entry with a single attended g keypress after fresh readings. A residual gripper goal must pass ordinary limits and tracking tolerance. Retained all temperature, speed and release checks. 78 offline tests passed including transient temperature shutdown. Revised Pi build passed 72 live read-only checks. No powered retry.
+
+### Pi gripper tracking stop and bounded travel · Codex, main
+
+The second attended physical trial advanced from 1376 to 1378 counts with a last goal of 1383. Temperature stayed at 31–32 °C. The ramp stopped on tracking and the first release sample showed torque off, but the five-count gap ended verification early. Later physical checks found all six off. This does not establish the required stopping interval.
+
+The Pi now separates release tracking faults from sustained torque-off feedback. The new signed gripper sweep uses one approval per bounded sweep, up to 12 encoder degrees subject to calibration margins and reviewed stop evidence. Three pure validation tests passed. The actual Pi rejected admission for the stale goal and lacks a verified stop. Replayed the recorded release reading through validation. No simulation or new motor writes. No physical sweep qualified.
