@@ -23,7 +23,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
 | SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
 | SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
-| Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | Adding visual milestones and repeating the matched pair |
+| Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | Both pilots sustained lift, no wrap | Test camera-guided transport |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
 | Cable wrap | Codex (main) | Four scouts and Astra | Verify support after release |
@@ -558,3 +558,14 @@ Two isolated subagents, one per run, each with the same controls and four scout 
 - Slack e163447e16, trial 6c23d6224fe7415795ca1b95c75ab9e2. Approached blue bulb. Final flight view showed strand on ground by bucket, empty wrist and bare fir in scout view.
 
 Next compare pickup and sustained lift separately. Give both pilots the same explicit instruction to check the selected vehicle before keyboard commands. One run per prompt cannot establish comparative performance.
+
+## Canopy visual milestone rerun
+
+Reversed order with fresh isolated pilots, one each, Mixed, 800×500, four scouts, 180 seconds, runtime 89a3b465dd, solo-focus-v2. Both received the same Astra selection check and three-second lift instruction. Computer Use inspected the camera grid and the coordinator reviewed timestamped flight and wrist samples. Seconds below are first visual confirmations including agent and tool latency.
+
+| Prompt and trial | Approach | Grasp | Sustained lift | Transport, supported release, wrap |
+| --- | --- | --- | --- | --- |
+| Slack d54327c641cc4dad9e55e63489b9b33d | 44.0 | 135.4 | 138.5 | None confirmed |
+| Survey 7f95cd25a39549de8328fc51459e9e7a | 44.8 | 103.4 | 105.5 | None confirmed |
+
+Both retained a bulb at timeout with zero estimated contacts, major flags or near seconds. Neither confirmed clearance to proceed. The 33 s difference is descriptive only. Next isolate transport with explicit scout guidance. Unreal build and four Python benchmark tests passed. Frames and reviews stay local under Saved/trials.

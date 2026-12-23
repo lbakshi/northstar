@@ -41,6 +41,31 @@ class Comparison(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 bench.finish(args)
 
+    def test_review_on_timeout(self):
+        with TemporaryDirectory() as tmp, patch.object(bench,"ROOT",Path(tmp)):
+            folder = Path(tmp)/uuid.uuid4().hex
+            folder.mkdir()
+            bench.save(folder/"run.json", {"task":"wrap"})
+            bench.save(folder/"clock.json", dict(done=1, timeout=1, wall_s=30))
+            a,b,c = ("view-%09d-1.png" % t for t in (500,1200,3500))
+            for name in a,b,c:
+                (folder/name).touch()
+            args = SimpleNamespace(id=folder.name, evidence="Visible in jaws")
+            for invalid in [["lift="+a],["lift="+a+","+b],["wrap="+c],
+                            ["approach="+c,"grasp="+a],["approach=unknown"]]:
+                args.frames=invalid
+                with self.assertRaises(SystemExit):
+                    bench.review(args)
+            args.frames=["approach="+a,"grasp="+b,"lift="+b+","+c]
+            bench.review(args)
+            with self.assertRaises(FileExistsError):
+                bench.review(args)
+            self.assertEqual(bench.outcome(folder),"timeout")
+            report = bench.progress([bench.read(folder/"review.json"),{}])
+            self.assertIn("1/2",report)
+            self.assertIn("lift 1 @ 3.5",report)
+            self.assertIn("transport 0",report)
+
     def test_matched_comparison(self):
         with TemporaryDirectory() as tmp, patch.object(bench,"ROOT",Path(tmp)):
             for name,weather,major in [("fast","Wet",1),("slow","Wet",-1),("third","Fog",-1)]:

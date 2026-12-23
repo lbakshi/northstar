@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import uuid
 from collections import defaultdict
@@ -117,13 +118,63 @@ def metrics(rows, budget):
                 contacts=sum(c["contacts"] for v,c in valid))
 
 
+STAGES = ("approach", "grasp", "lift", "transport", "release", "wrap")
+
+
+def review(args):
+    """Record only camera-confirmed milestones, even after a timeout."""
+    folder = ROOT / uuid.UUID(args.id).hex
+    meta = read(folder/"run.json")
+    clock = read(folder/"clock.json")
+    if meta.get("task") != "wrap" or not clock.get("done"):
+        raise SystemExit("Review a completed wrap run")
+    if not args.evidence.strip():
+        raise SystemExit("Describe the observed progress")
+    times = {}
+    for item in args.frames:
+        stage, _, frame = item.partition("=")
+        if stage not in STAGES or stage in times or not frame:
+            raise SystemExit("Specify each milestone once as stage=view-MILLISECONDS-FEED.png")
+        files = frame.split(",")
+        stamps = []
+        for name in files:
+            if not re.fullmatch(r"view-\d{9}-[01]\.png", name) or not (folder/name).is_file():
+                raise SystemExit("Unknown onboard frame: "+name)
+            stamps.append(int(name.split("-")[1])/1000)
+        if max(stamps) > clock["wall_s"]+.001:
+            raise SystemExit("Evidence outside run")
+        if stage in ("lift","release") and max(stamps)-min(stamps)<2:
+            raise SystemExit("Verify sustained support with frames at least 2s apart")
+        times[stage] = dict(seconds=max(stamps), frames=files)
+    ordered = [times[s]["seconds"] for s in STAGES if s in times]
+    if ordered != sorted(ordered):
+        raise SystemExit("Milestones must be chronological")
+    if "wrap" in times and ("release" not in times or outcome(folder)!="success"):
+        raise SystemExit("Wrap requires supported release and an on-time success verdict")
+    with (folder/"review.json").open("x") as f:
+        json.dump(dict(evidence=args.evidence, milestones=times), f, indent=2)
+
+
+def progress(reviews):
+    confirmed = [r["milestones"] for r in reviews if r]
+    if not confirmed:
+        return ""
+    parts = [f"Visual review {len(confirmed)}/{len(reviews)} | confirmed @ median seconds"]
+    for stage in STAGES:
+        times = [r[stage]["seconds"] for r in confirmed if stage in r]
+        parts.append(f"{stage} {len(times)}" + (f" @ {median(times):.1f}" if times else ""))
+    return " | ".join(parts)
+
+
 def report():
     groups = defaultdict(lambda: defaultdict(list))
     names = {}
+    reviews = defaultdict(list)
     for path in sorted(ROOT.glob("*/run.json")):
         m = read(path)
         cohort = (m["task"],m["weather"],m["seconds"],m["runtime"],tuple(map(str,m["display"])))
         variant = (m["setup"],m["scouts"],m["sha256"])
+        reviews[cohort,variant].append(read(path.parent/"review.json"))
         names[variant] = m["prompt"]
         groups[cohort][variant].append((outcome(path.parent), read(path.parent/"clock.json")))
     for (task,weather,budget,build,size), variants in groups.items():
@@ -143,6 +194,9 @@ def report():
                   *[r[k] if r[k] is not None else "-" for k in
                     ("median_s","cost_s","near_s","contacts","partial","inconclusive",
                      "timeout","incomplete")], sep=" | ")
+            line = progress(reviews[(task,weather,budget,build,size),key])
+            if line:
+                print("  "+line)
 
 
 def main():
@@ -156,6 +210,11 @@ def main():
     start.add_argument("--seconds", type=int, default=300)
     start.add_argument("--scouts", type=int, choices=range(13), default=4)
     start.set_defaults(fn=run)
+    audit = sub.add_parser("review")
+    audit.add_argument("id")
+    audit.add_argument("evidence")
+    audit.add_argument("frames", nargs="*")
+    audit.set_defaults(fn=review)
     judge = sub.add_parser("finish")
     judge.add_argument("id")
     judge.add_argument("verdict", choices=["success","partial","failed","inconclusive"])

@@ -11,6 +11,21 @@
 #include "HAL/FileManager.h"
 
 namespace {
+// The judge sees the same delivered pixels, without changing the pilot click ray.
+void ArchiveView(const FString& dir,int feed,double elapsed,const TArray<FColor>& pixels,int w,int h){
+    TArray<FColor> small;
+    small.Reserve(w*h/4);
+    for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){
+        auto color=pixels[y*w+x];
+        color.A=255;
+        small.Add(color);
+    }
+    TArray64<uint8> png;
+    FImageUtils::PNGCompressImageArray(w/2,h/2,small,png);
+    FString path=dir/FString::Printf(TEXT("view-%09d-%d.png"),int(elapsed*1000),feed);
+    FFileHelper::SaveArrayToFile(png,*path);
+}
+
 bool ExportFrame(int feed,TArray<FColor>& data,int w,int h){
     FString base=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Yule-%d"),feed);
     auto& files=IFileManager::Get();
@@ -50,6 +65,11 @@ void AYuleMode::RefreshFeeds(){
         auto& ready=Pending[0];
         if(FParse::Param(FCommandLine::Get(),TEXT("YuleCrew")) && ExportFrame(1,ready.pixels,640,480))
             Exported[1]=ready.exposure;
+        if(TrialStart && FPlatformTime::Seconds()>=NextReview[1]){
+            double now=FPlatformTime::Seconds();
+            ArchiveView(TrialDir,1,now-TrialStart,ready.pixels,640,480);
+            NextReview[1]=now+1;
+        }
         auto* pixels=new TArray<FColor>(MoveTemp(ready.pixels));
         static const FUpdateTextureRegion2D region(0,0,0,0,640,480);
         Sensor->UpdateTextureRegions(0,1,&region,640*4,4,reinterpret_cast<uint8*>(pixels->GetData()),
@@ -91,7 +111,8 @@ void AYuleMode::Capture(int i){
     auto& files=IFileManager::Get();
     FString request=base+TEXT(".snap");
     bool snapshot=crew && i!=1 && files.FileExists(*request);
-    if(i==1 || snapshot){
+    bool review=i==0 && TrialStart && FPlatformTime::Seconds()>=NextReview[0];
+    if(i==1 || snapshot || review){
         TArray<FColor> data;
         auto* source=Images[i]->GameThread_GetRenderTargetResource();
         int w=Images[i]->SizeX,h=Images[i]->SizeY;
@@ -103,6 +124,11 @@ void AYuleMode::Capture(int i){
             SensorV1::Noise grain;
             grain.seed+=uint32(Frame[i])*2654435761u;
             grain.apply(data.GetData(),640,480);
+        }
+        if(review){
+            double now=FPlatformTime::Seconds();
+            ArchiveView(TrialDir,0,now-TrialStart,data,w,h);
+            NextReview[0]=now+1;
         }
         if(snapshot && ExportFrame(i,data,w,h))Exported[i]=exposure;
         if(i==1)Pending.Add(WristSample{MoveTemp(exposure),sample,MoveTemp(data)});

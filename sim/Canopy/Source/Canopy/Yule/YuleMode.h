@@ -29,6 +29,7 @@ private:
     FString TrialDir;
     Yule::FlightRisk Risk;
     double TrialStart=0,NextSample=0;
+    double NextReview[2]={};
     int Budget=300;
     bool Finished=false;
     void RecordTrial();

@@ -76,3 +76,25 @@ Unreal checks at roughly 100 ms intervals and closes on judgment or deadline. De
 Compare [survey](prompts/survey.txt) and [slack](prompts/slack.txt) in alternating order with fresh pilot sessions. Repeat equal counts within each weather preset. Change only one factor at a time. Reports separate task, weather, time budget, runtime input hash and display size. A setup with interrupted or open runs sorts last. Among complete sets prefer higher visual success without a major event, then lower major rate, then lower average cost, then less near-hazard time. Cost charges the full budget for every attempt except a success without a major event. Median seconds covers those successes alone. Brackets give exploratory 95% Wilson intervals in percent assuming independent attempts. A single clean run is weak evidence.
 
 Risk v1 uses approximate spheres for the carrier, rotor hubs and scouts against each other, the ground, solid grove members and the fir trunk. Near seconds count simulated time within 10 cm of any hazard. Contacts count transitions into overlapping or imminent contact across the fleet. A predicted contact at 1 m/s or faster normal closing speed or carrier tilt beyond 60 degrees flags the run as major. These are proposed simulation thresholds. The monitor uses translational velocity and omits angular blade motion, flexible needles, arm collisions, cable entanglement, dropped loads and damage. Safe in the report means no major flag during a successful attempt. It is not a hardware safety assessment.
+
+### Visual milestones for wrap trials
+
+Have the pilot check that Astra is selected before keyboard inputs and hold the first lift for three seconds. The independent Computer Use judge checks live camera views for the final verdict as above. During timed trials Canopy also archives half-resolution flight (0) and delayed wrist (1) frames about once per second under Saved/trials/TRIAL_ID. Names give elapsed wall milliseconds at display sampling. No score or physical camera feed is embedded. Inspect these frames after the run to document progress, including on timeout.
+
+| Stage | Visual evidence |
+| --- | --- |
+| approach | A bulb or cord segment within the open jaws at pickup range |
+| grasp | Jaws visibly close on the strand with a bulb or cord retained |
+| lift | Strand suspended clear of the ground for at least two seconds |
+| transport | Suspended strand visibly carried to the fir |
+| release | Open jaws withdrawn and strand still supported on branches for at least two seconds |
+| wrap | Supported full turn confirmed from multiple angles with an on-time success verdict |
+
+Record only confirmed stages. Use the earliest convincing images, two or more separated by at least two seconds for lift and release. The last cited image timestamps confirmation. Omitted stages count as unconfirmed. The written explanation should distinguish missing evidence from an observed failure. Example with illustrative filenames, replacing TRIAL_ID and frame names with the actual run values.
+
+```sh
+python3 Tools/benchmark.py review TRIAL_ID "White bulb gripped and suspended against receding ground, later fell." approach=view-000015020-1.png grasp=view-000017040-1.png lift=view-000018100-1.png,view-000021260-1.png
+python3 Tools/benchmark.py report
+```
+
+One review per run. For no confirmed progress, submit an explanation alone. The report shows reviewed runs over total attempts, counts per milestone and median seconds among confirmations. Visual reviews never override timeout, incident flags or final verdict. Compare only groups with equal review coverage. Timing includes pilot and tool latency. These images show sampled evidence and can miss short events.
