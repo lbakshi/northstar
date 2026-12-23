@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 Pi startup | Codex (main) | Investigating zero goals and Pi-local supervised checks | Verify stationary startup before operator-controlled gripper interruption |
+| SO-101 Pi startup | Codex (main) | Pi-local read-only preflight passed, terminal trial cancelled without writes | Attending operator to start and confirm one restrained gripper interruption |
 | SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
 | SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
 | SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
@@ -582,3 +582,9 @@ Staged SSH enable marker and one-time installer on Pi bootfs. Original cmdline b
 ## Pi travel link
 
 The returned card confirmed SSH enablement and USB observer startup. Only 08bb:2902 was logged, with no serial tty or WLAN IPv4 in the recorded samples. No Waveshare connection established. Staged a US 2.4 GHz WPA2 direct hotspot with 10.77.194.1, a link-local fallback and optional saved-network mode. Retained USB networking and paired SSH keys. Bootfs read-back, local key match, ShellCheck and four mock tests passed. Card ejected. Actual boot, radio, DHCP and SSH remain to be verified. No credentials or logs in Git. Carry the private passphrase separately and update the country setting when traveling.
+
+### SO-101 Pi cold start · Codex, main
+
+Matching adapter and calibration on the Pi. Six stationary servos with torque off, positions inside limits and all goals zero. Ordinary motion remains blocked. Added a [separate supervised Pi interruption test](docs/SO101-Supervised-Movement.md#pi-cold-start-interruption-trial) treating the measured-position command as possible actuation. No command to IDs 1–5 except reads. Private traces stay on the Pi.
+
+74 offline tests passed. Pi read-only run passed 72 checks with 12.62 ms peak sample interval. Initial gripper position 1376, proposed endpoint 1393. Terminal challenge expired without approval, zero writes. Actual activation behavior, speed feedback, stopping and release remain unverified. Keep the bench pause for other movement.

@@ -126,6 +126,12 @@ class Session:
         if self.cancelled():
             raise Halt("cancelled", "Operator stop")
 
+    def _inactive_zero(self, name, row):
+        return False
+
+    def _engage(self):
+        self._command(40, 1)
+
     def _validate(self, name, row, stamp):
         active = name == self.name and self.powered
         reason = "preflight" if not self.powered else "feedback"
@@ -133,6 +139,9 @@ class Session:
         # only the selected servo may report torque, movement and nonzero speed.
         checked = dict(row, torque=0, moving=0, speed_raw=0) if active else row
         problems = so101.inspect_joint(self.arm, name, checked)
+        idle_zero = self._inactive_zero(name, row)
+        if idle_zero and problems == ["goal_counts outside saved limits"]:
+            problems = []
         if problems:
             raise Halt(reason, f"{name} {problems[0]}")
         if (row["torque"] != int(active) or row["moving"] not in (0, 1)
@@ -146,7 +155,7 @@ class Session:
         expected = self.expected.setdefault(name, {k: row[k] for k in so101.RAM})
         if any(row[k] != expected[k] for k in so101.RAM):
             raise Halt(reason, f"{name} goal or settings changed")
-        if abs(position - goal) > (MAX_LAG if active else TOL):
+        if not idle_zero and abs(position - goal) > (MAX_LAG if active else TOL):
             raise Halt("tracking" if active else reason, f"{name} goal gap exceeds allowance")
         if abs(row["temperature_c"] - first["temperature_c"]) > 5:
             raise Halt(reason, f"{name} temperature spike")
@@ -334,7 +343,7 @@ class Session:
                 self._command(address, value)
                 self._sweep()
             self.phase = "hold"
-            self._command(40, 1)
+            self._engage()
             self._settle()
             if abs(self.position - self.origin) > TOL:
                 raise Halt("tracking", "Unexpected change on enable")

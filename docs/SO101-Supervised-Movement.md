@@ -83,3 +83,17 @@ printf '%s\n' '{"arm_id":"so101-bench-01","captured_ms":100,"size_px":[640,480],
 ```
 
 Use capture time in monotonic milliseconds and pixels from the upper left, right and down positive. Trace the lid perimeter in order, placing the intended opposing grip edges first–second and third–fourth. The output gives the signed clockwise angle from the tip axis to the line joining those edge midpoints, modulo 180°. Center error is the mean of the four corner coordinates minus the jaw midpoint. The span test is one-dimensional. The reader does no object detection or actuation. A single view cannot establish depth, clearance, contact, physical opening or a grasp.
+
+## Pi cold-start interruption trial
+
+This experimental path covers the single supported Northstar follower observed with six zero goals. It does not change Mac admission rules or qualify other powered trials. Treat a position command as immediate actuation. A [reported STS3215 test](https://github.com/iory/feetech-cli) observed torque enabling on a goal write. Our firmware's behavior is unverified.
+
+Run from the matching checkout on the Pi, with pySerial 3.5, using the identified USB by-id path. The stop loop runs locally. SSH only carries operator interaction. Keep the mechanical restraint and independent cutoff in place even if SSH drops. No software stop time is guaranteed.
+
+```sh
+python3 -B -m adapters.hardware.so101_pi --port "$PORT"
+```
+
+The default Pi command reads 72 register images with no writes. It accepts zero goals only while the corresponding joints remain stationary with torque off, unchanged position and zero goal time. Other configuration, fault, limit and timing checks remain active. Any nonzero goal blocks this specialized startup. Do not cycle power to force eligibility.
+
+For a separately approved interruption trial only, add `--stop-test` in an attended terminal. The operator must review the fresh counts and enter the one-time code. The Pi checks again after approval. Only ID 6 gets writes. After verifying conservative RAM settings it sends the freshly measured position as the first potentially powered goal. It never enables torque against a zero goal. If torque stays off it aborts without a fallback enable. Otherwise it requires stable feedback before starting the existing +1.5° interruption trial. This is a partial step without a return. The last gripper goal may persist after release. No automatic retry or publication. Inspect the Pi's private trace under `~/.local/state/northstar/` and physically verify release before proceeding. A missing or incomplete record means release is unknown.
