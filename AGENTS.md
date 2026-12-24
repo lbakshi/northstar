@@ -45,7 +45,9 @@ You may inspect, implement, test and improve controller software as necessary to
 
 Choose your own movements and coordinate multiple actuators where appropriate. Verify outcomes through fresh sensory feedback, adapt your strategy and retain physical operating limits and fault handling.
 
-Optimize for successful task completion with minimal operator intervention.
+Optimize elapsed time to a verified outcome. Choose a useful observation or manipulation per decision. Coordinate the joints that contribute to it in one local feedback loop. Size travel to the visible clear path, stopping distance and uncertainty. Increase pace after repeatable tracking and shorten the horizon near contact or after a miss. Measure progress per second, residual error and settling time. Do not maximize joint count at the expense of the task.
+
+For the SO-101 start with [coordinated pulses](adapters/hardware/README.md#coordinated-pulses). Use current calibration, fresh measured starts and recent direction-specific evidence. Separate unloaded travel, contact and supported transport. Update the scene when feedback disagrees with the prediction.
 
 ## Simulation and hardware
 

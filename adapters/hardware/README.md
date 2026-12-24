@@ -9,6 +9,7 @@ Use this with the **same assembled follower** on Joshua's and Lakshya's Macs. Th
 | [Wrist scene](so101_wrist_scene.py) | Pairs a new frame with measured joint positions. Estimates camera and gripper geometry. Depth needs translated views and consistent bearings. |
 | [Mac movement](so101_motion.py) | Accepts one unloaded wrist-roll or gripper request per invocation. Measured startup handles the gripper only. |
 | [Pi adapter](so101_pi_read.py) | Selects the identified Waveshare device for the camera and telemetry tools. The Pi gripper controller and session client have been removed. |
+| [Coordinated pulses](#coordinated-pulses) | Pi empty-arm group travel, measured release and optional camera checks. |
 | [Coordinated hold](so101_hold.py) | Computes targets for multiple joints, monitors feedback and measures stopping. Has no motor write path. |
 
 Inspect the deployed version before planning. Use the measured state to choose the next action. When adding a missing capability, test its expected response, stale feedback, cancellation and failure under the relevant load. Retain the controller's physical limits, independent cutoff, interlocks and fault handling. Verify the outcome with fresh telemetry and a new view before relying on it.
@@ -193,3 +194,21 @@ The separate read-only CLI `python3 -m adapters.hardware.so101_wrist_scene --por
 Each process starts empty. Frames stay private on the Pi. Bearings are retained in memory. Estimated feature depth remains unknown without sufficient translation and parallax or when rays are inconsistent. The model rejects baselines below 10 mm, poorly conditioned fits, points behind the camera and residuals above 5 mm or 5 pixels. These are rejection thresholds, not accuracy guarantees. No historic pose or image is used to initialize a session.
 
 Each observation includes nominal projections of the base origin and the two distal inner jaw corners. A point in frame may be occluded. To compare the projections with the latest image, send `{"op":"check_jaws","seq":1,"fixed":[320,390],"moving":[460,390]}` with the actual sequence and observed corner pixels. The example coordinates are illustrative. Positive horizontal gap error means the observed gap is wider than projected. A single frame cannot distinguish lens, mount, joint-zero or jaw-shape errors. The check leaves calibration unchanged.
+
+## Coordinated pulses
+
+Run from the Pi project root with the verified by-id PORT. Keep the camera and twin geometry with this checkout. Use a new observation each time.
+
+```sh
+echo '{"op":"observe"}' | python3 -m adapters.hardware.so101_wrist_scene --port "$PORT" > view.json
+python3 -m adapters.hardware.so101_skills view.json scan 3 0 0 --pace approach > plan.json
+REQUEST=$(python3 -c 'import json;print(json.dumps(json.load(open("plan.json"))["request"]))')
+IMAGE=$(python3 -c 'import json;print(json.load(open("view.json"))["image"])')
+python3 -m adapters.hardware.so101_support --port "$PORT" --empty-pulse "$REQUEST" --reference-image "$IMAGE" --observe-after
+```
+
+This previews. Inspect the image and predicted path. For empty, supported travel with a clear corridor and stable passive endpoint, add `--execute` to the last command. The image comparison checks large tile differences only. It cannot verify clearance. Never use automatic release for a suspended load. SIGUSR1 to this pulse process interrupts forward steps and requests monitored unloading. On a fault keep monitoring support-watch.jsonl and the live process. Do not disconnect or treat a software stop as a brake.
+
+Scan moves the camera, reach moves the midpoint of the inner jaw corners and lift requests positive Z. Inputs are relative upright-base XYZ mm. Geometry is provisional. Review residual and minimum nominal corner height. Supply --floor-mm to reject low paths. For direct articulation use a JSON object with pace, expected (six fresh measured counts by name) and delta (signed counts for each participating joint). Addressed writes share one trajectory but are sequential. Check the actual displacement and outcome before replanning.
+
+Precision, approach and transit allow 20, 54 and 90 counts per axis with minimum 60, 40 and 25 ms group intervals. Motor speed remains 42. Feedback can slow all axes. Pass --history ~/.local/state/northstar/pulse-v1.jsonl to the planner after the first run. It limits the selected pace using recent local results by joint and direction. A miss favors precision, two matching successes permit transit. The local file records errors, load, temperature, current, duration and release status. Raw UTC-correlated trials and images stay private.

@@ -115,3 +115,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Duck lift evidence
 
 [Wrist camera duck pickup](../ledger.md#wrist-camera-duck-pickup) demonstrated a held lift with coordinated elbow and wrist movement. Compare the object against both jaws and stationary background across multiple frames. Resistance alone was inconclusive because the elbow also stalled at its software torque cap. Small goal offsets can carry load. Keep support through set-down, confirm the jaws are empty and check for motion after release. The one-session geometry fit, duty limits and recorded poses are historical observations.
+
+### Coordinated pulse evidence
+
+[Two and three joint pulses](../ledger.md#coordinated-pulse-timing) ended up to four counts short despite full target progression. Compare the measured vector and camera against the prediction before the next pulse. Invalidate stale views even when encoder counts agree. Use the [Pi workflow](../adapters/hardware/README.md#coordinated-pulses) for empty travel.

@@ -6,6 +6,8 @@ Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and
 
 [Autonomous operation](AGENTS.md#autonomous-operation) governs all embodiments. Astra discovers each body from its device descriptions, sensors, telemetry and controller interfaces. Maintain a continuously updated model of the body, surroundings and uncertainty. Choose and coordinate movements, check their effects against fresh observations and adapt until the task is verified. Implement and test missing controller capabilities. Preserve physical operating limits and fault handling while minimizing operator intervention.
 
+Start each manipulation with the [pulse workflow](adapters/hardware/README.md#coordinated-pulses). Choose the next informative view or useful tool displacement, batch compatible joints, then compare measured progress and elapsed time.
+
 For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured positions to update the arm and scene together. Track the difference between a requested target, a measured joint response and a verified task outcome. See [current controller capabilities](adapters/hardware/README.md#controller-capabilities).
 
 ## Work board
@@ -13,7 +15,8 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
-| Coordinated pulses | Codex (main) | Pi controller, embodiment model and session guidance | Measure coordinated travel and stopping |
+| Cutlery sorting | Codex (main) | Mapping workspace | Verify two aligned stacks about 305 mm apart |
+| Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
@@ -998,3 +1001,7 @@ The empty approach now watches all six joints, stops advancing at the selected e
 The Pi session used a separate supervised loop for coordinated travel, interpolating up to five goals in one-count increments between sweeps, with fresh measured starts and stationary checks. Wrist views and fitted geometry guided descent. At 06:54 the duck filled the jaws at 1517 counts against goal 1509. Elbow duty saturated at 80/1000. Temporary RAM caps 110 then 150 enabled lift. At 06:56:28 and 06:56:38 the torso stayed fixed in the jaws as the tile line shifted from the contact view and the shadow separated. Fixed corner height from kinematics increased about 8 to 31 mm, not independently measured. Lowered onto tile, restored 80, opened and eased residual offsets. After 180 unloaded sweeps and 140 passive checks, final camera read at 06:58:40 confirmed unchanged positions 1479/1768/2704/2734/1447/1598 in ID order.
 
 213 Mac hardware tests and 21 focused Pi tests passed for the supported approach changes. The coordinated loop was a session experiment, outside the reusable empty approach CLI. Local private evidence in adapters/hardware/Saved/duck-0549 includes photos.csv, timeline-new.csv, watch logs and loop excerpt. No pending motion. Future sessions need a fresh scene and support assessment.
+
+### Coordinated pulse timing
+
+2026-12-24 UTC, Codex main after 6945b4a. Pi empty arm. Approach requested pan −16 and aperture +54, measured −12 and +50. Transit requested pan −24, roll +24 and aperture +72, measured −21, +22 and +71. First to last aperture writes took 3.10 and 3.66 s. Including engagement and passive checks, 62 total counts in 7.25 s versus 114 in 7.52 s. Different trajectories, both short, both verified off. The bench changed between frames. The Pi rejected the old image during preview. A planning check used the pan miss to reduce pace. 224 Mac tests and 32 focused Pi tests passed. Six-axis scheduling and interruption tested with synthetic feedback. Loaded operation remains separate.

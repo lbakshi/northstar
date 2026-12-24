@@ -34,7 +34,7 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 Astra chooses how to explore, reach, grasp and recover. For a pickup, pair each wrist view with measured joint positions. Update the camera and gripper poses together. If the target is hidden, choose a viewpoint that can reveal it. If depth is uncertain, look for parallax from a different position. Coordinate joints when that helps keep the target visible or the arm clear of obstacles. Verify that the object moves with the jaws and remains held after lifting.
 
-Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for the same arm on either Mac and the [hardware guide](adapters/hardware/README.md#controller-capabilities) for the available interfaces. The six-axis planner generates coordinated targets. Powered execution of those targets and a sustained physical pickup remain unverified.
+Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for the same arm on either Mac and the [hardware guide](adapters/hardware/README.md#controller-capabilities) for the available interfaces. Use [coordinated pulses](adapters/hardware/README.md#coordinated-pulses) to plan several joint changes per observation. The [duck lift](ledger.md#wrist-camera-duck-pickup) used a separate supported loop. The reusable pulse ends unloaded.
 
 Astra’s [stationary training workflow](adapters/hardware/README.md#automatic-training-records) publishes findings and stopped reads to the [ledger](ledger.md) and [physical section of the playbook](docs/SO101-Practice-Playbook.md#physical-session-lessons) together on `main`. Use `git pull --ff-only` on `main` on either Mac. Raw readings and ordinary diagnostics stay local.
 
