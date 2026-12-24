@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 startup and stop evidence | Codex (main) | Distinguish stationary holds from interrupted travel per axis | Fault-inject unintended startup motion and no-travel stops |
 | SO-101 coordinated view and motion | Codex (main) | [Coordinated targets and wrist registration](#coordinated-targets-and-wrist-registration) | Physical engagement and multi-view verification outstanding |
 | SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
 | SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Bench operator to establish mechanical support before physical validation with Codex |
