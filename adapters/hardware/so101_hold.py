@@ -23,14 +23,21 @@ def measured_origin(arm, samples, now_ns):
 
 
 class Hold:
-    """One moving joint with five monitored holds. Each update is one full sweep."""
+    """One moving joint with five monitored joints. Each update is one full sweep."""
 
-    def __init__(self, arm, samples, now_ns, settings):
+    def __init__(self, arm, samples, now_ns, settings, *, isolated=None):
         self.arm = arm
         self.origin = measured_origin(arm, samples, now_ns)
-        self.goals = self.origin.copy()
+        if isolated is not None and isolated not in so101.JOINTS:
+            raise ValueError("Unknown isolated joint")
+        active = so101.JOINTS if isolated is None else (isolated,)
+        if set(settings) != set(active):
+            raise ValueError("Drive limits must match the active joints")
+        self.goals = {n: self.origin[n] for n in active}
+        self.passive = {n: {k: r[k] for k in so101.RAM}
+                        for n, r in samples[-1].items() if n not in active}
         self.settings = {}
-        for name in so101.JOINTS:
+        for name in active:
             limits = settings[name]
             if (set(limits) != {"speed_setting_raw", "torque_limit_raw", "acceleration"}
                     or any(type(v) is not int or v <= 0 for v in limits.values())):
@@ -64,7 +71,7 @@ class Hold:
 
     def request(self, name, delta, now_ns):
         self.watchdog(now_ns)
-        if (self.state != "holding" or name not in so101.JOINTS
+        if (self.state != "holding" or name not in self.goals
                 or type(delta) is not int or not 1 <= abs(delta) <= 20):
             raise ValueError("Expected one held joint and 1–20 signed counts")
         limit = self.arm["joints"][name]
@@ -95,15 +102,24 @@ class Hold:
         if not (0 < dt <= FRESH and 0 <= now_ns-row["received_ns"] <= FRESH):
             self._fail(f"{name}: invalid sample time")
         # Validate identity, status, encoder/goal ranges and lock just as at rest.
-        issues = so101.inspect_joint(self.arm, name, dict(row, torque=0, moving=0, speed_raw=0))
+        passive = name in self.passive
+        checked = row if passive else dict(row, torque=0, moving=0, speed_raw=0)
+        issues = so101.inspect_joint(self.arm, name, checked, allow_unset=passive)
         if issues:
             self._fail(f"{name}: {issues[0]}")
-        if (row["torque"] != 1 or row["moving"] not in (0, 1)
+        if (row["torque"] != int(not passive) or row["moving"] not in (0, 1)
                 or abs(row["speed_raw"]) >= CUTOFF or row["current_raw"] >= 100
                 or not 105 <= row["voltage_decivolts"] <= 130
                 or not 5 <= row["temperature_c"] <= 45
                 or abs(row["temperature_c"] - self.baseline_c[name]) > 5
-                or row["goal_time_raw"] or row["goal_counts"] != self.goals[name]
+                or row["goal_time_raw"]):
+            self._fail(f"{name}: unexpected drive state")
+        if passive:
+            if (row["position_counts"] != self.origin[name]
+                    or any(row[k] != v for k, v in self.passive[name].items())):
+                self._fail(f"{name}: passive joint changed")
+            return True
+        if (row["goal_counts"] != self.goals[name]
                 or any(row[k] != v for k, v in self.settings[name].items())):
             self._fail(f"{name}: unexpected drive state")
         pos = row["position_counts"]

@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 isolated joint hold | Codex (main) | Separate single-axis feedback from whole-arm engagement | Check passive motor drift, goal and torque faults |
+| SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
 | SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Bench operator to establish mechanical support before physical validation with Codex |
 | SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Bench operator and Codex to validate physical mapping and restrained stopping |
 | SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Bench operator and Codex to qualify the physical stop before any session |
@@ -856,3 +856,9 @@ The startup check now screens all six axes. After a nonzero speed at the first t
 Codex · Main · [Controller](adapters/hardware/README.md#six-joint-hold-controller) stages one-axis increments while checking all held joints. A requested stop freezes target progression and measures rest. Tested both signs on all six axes, stop during elbow motion, lost torque on a held axis, unexpected goals, deadline, temperature, stalled actuator and drift on a software bus. 168 offline hardware tests passed on Mac and 13 focused tests passed on Pi. The Pi's separate read-only preview obtained 240 physical readings. Five goals unset and jaw goal mismatched. No physical writes.
 
 Operator reports soft padding underneath the arm. The free travel before contact is unknown. A padded landing does not establish a restrained stop. Software tests start from an emulated powered hold and do not demonstrate engagement or stop capability on the real links. The wrist camera has not located the duck. Next owner is the bench operator for independent support, then Codex and operator for joint-specific validation.
+
+### Isolated wrist feedback
+
+Codex · Main · The wrist-camera search may need flex without powering the shoulder or elbow. The hold generator previously required torque on all six axes. Its explicit single-joint mode now produces targets only for that joint and checks the other five against the initial passive readings. An unchanged passive goal can be zero or differ from the measured position. Drift, changes to RAM settings, torque or speed on a passive axis latch a fault.
+
+171 offline hardware tests passed on Mac and 16 focused tests passed on the Pi software bus, including wrist interruption with a stale passive gripper goal. The separate build matched the local controller checksum. The current camera still faces the planter. No motor writes or physical stop verification. Software integration still requires a measured engagement and local fault response for the selected load.

@@ -156,3 +156,55 @@ class HoldTests(unittest.TestCase):
         self.assertFalse(preview["motion_permitted"])
         self.assertEqual(len(self.bus.packets), 240)
         self.assertTrue(all(p[4] == 2 for p in self.bus.packets))
+
+    def isolate_wrist(self):
+        # A released jaw can retain a stale nonzero goal. Do not overwrite it.
+        _set_word(self.bus.images[6], 42, 2050)
+        samples = [self.read() for _ in range(22)]
+        self.control = hold.Hold(self.arm, samples, self.now,
+                                 {"wrist_flex": self.settings["wrist_flex"]},
+                                 isolated="wrist_flex")
+        wrist = self.bus.images[4]
+        wrist[40] = wrist[41] = 1
+        _set_word(wrist, 42, 2047)
+        _set_word(wrist, 48, 80)
+        for _ in range(21):
+            self.tick()
+        self.assertEqual(self.control.state, "holding")
+
+    def test_isolated_stop(self):
+        self.isolate_wrist()
+        self.assertEqual(set(self.control.goals), {"wrist_flex"})
+        with self.assertRaises(ValueError):
+            self.control.request("elbow_flex", 1, self.now)
+        self.control.request("wrist_flex", 10, self.now)
+        commands = [cmd for _ in range(24) if (cmd := self.tick())]
+        self.assertEqual(commands, [("wrist_flex", n) for n in range(2048, 2054)])
+        self.control.stop(self.now)
+        for _ in range(35):
+            self.assertIsNone(self.tick())
+        self.assertEqual(self.control.state, "stopped")
+        self.assertEqual([i for i,r in self.bus.images.items() if r[40]], [4])
+
+    def test_isolated_faults_before_next_increment(self):
+        for field, value in (("torque", 1), ("goal_counts", 2047), ("speed_raw", 1),
+                             ("position_counts", 2048), ("current_raw", 100),
+                             ("acceleration", 15), ("pending_write", 1), ("fault", 1)):
+            with self.subTest(field=field):
+                self.isolate_wrist()
+                self.control.request("wrist_flex", 10, self.now)
+                for _ in range(3):
+                    self.tick()
+                sample = self.read()
+                sample["shoulder_lift"][field] = value
+                with self.assertRaises(Halt):
+                    self.control.update(sample, self.now)
+                self.assertEqual(self.control.goals["wrist_flex"], 2047)
+                self.assertEqual(self.control.state, "fault")
+                self.bus.images[4][40] = 0
+
+    def test_isolation_must_be_explicit(self):
+        with self.assertRaises(ValueError):
+            hold.Hold(self.arm, self.passive, self.now, {"wrist_flex": self.settings["wrist_flex"]})
+        with self.assertRaises(ValueError):
+            hold.Hold(self.arm, self.passive, self.now, self.settings, isolated="wrist_flex")
