@@ -23,6 +23,24 @@ The default command is `reference`. It checks the [saved calibration](../../docs
 
 The archived pre-calibration CSV is optional and stays local. On a machine that holds the original file, `python3 -m adapters.hardware.so101 audit-sweep /path/to/manual-travel.csv` verifies its checksum, time order, sample count and travel. Only that trace uses `(original + 85 − saved offset) mod 4096`. Never apply this conversion again to live counts. Every joint has 4,096 counts per servo revolution. Link directions, table-relative zeros and tool geometry remain unverified.
 
+## Check a previous Mac startup offline
+
+If Lakshya already has a saved run, he can leave the USB connection alone. In the checkout that recorded the attempt, choose the matching `capture.json` under `adapters/hardware/Saved/observations/` by its timestamp. Replace the example path below. This [file-only check](so101_startup_check.py) neither lists nor opens serial ports. It needs a regular capture file, not a symlink or a device path.
+
+```sh
+python3.11 -B -m adapters.hardware.so101_startup_check "path/to/capture.json"
+```
+
+| Status | Interpretation |
+| --- | --- |
+| `confirmed_unset_rejection` | The ordinary Mac controller recorded a matching inactive zero goal and rejected the request in preflight before any recorded write. |
+| `stationary_unset_only` | The stationary observation found an unset target. It cannot establish why a motion request failed. |
+| `no_unset_evidence` | The movement completed or the stationary observation had no unset goals. |
+| `other_failure` | Check the first local error, including possible communication failures. |
+| `incomplete_capture` | The record could not be validated. Check the file, timestamp and command type. No diagnosis is established. |
+
+The result describes one historical record. It cannot authorize motion or verify current power, support or servo state. A missing stop test can block a request before capture begins. Use only the local terminal error in that case. Keep raw logs private.
+
 ## Optional board inventory
 
 This step needs only the USB board for a port to appear. It cannot check any motor. No need to assemble or move the arm for offline work. On each Mac, install the separate [pinned dependency](requirements.txt) once for USB work.
