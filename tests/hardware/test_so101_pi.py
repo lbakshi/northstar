@@ -213,3 +213,34 @@ class OperatorPrompt(unittest.TestCase):
                     dict(action="stop-test", start_counts=1376, target_counts=1393),
                     lambda: False))
             self.assertEqual(saved, termios.tcgetattr(slave))
+
+
+class TestCoast(unittest.TestCase):
+    def test_delayed_speed_never_converts_failed_release_to_pass(self):
+        from unittest.mock import patch
+        for persistent in (False, True):
+            arm = so101.reference()
+            bus = ColdGripperBus(arm)
+            for image in bus.images.values():
+                _set_word(image, 42, 0)
+            session = pi.ColdGripper(bus, arm, control.capture(arm, pi.TEST, simulation=True),
+                                      now=bus.now, sleep=bus.sleep)
+            decode = so101.decode
+
+            def delayed(data):
+                row = decode(data)
+                if row["id"] == 6 and session.phase in ("release", "coast"):
+                    if session.phase == "release" or persistent:
+                        row["speed_raw"] = 50
+                return row
+
+            with patch.object(so101, "decode", delayed):
+                record = session.run(lambda _: True)
+            self.assertEqual(record["release"], "unconfirmed")
+            self.assertEqual(record["outcome"], "failed")
+            if persistent:
+                self.assertIsNone(record["coast"]["quiet_s"])
+            else:
+                self.assertGreaterEqual(record["coast"]["quiet_s"], control.QUIET_S)
+            release = next(i for i,p in enumerate(bus.packets) if p[4:7] == bytes([3,40,0]))
+            self.assertTrue(all(p[4] == 2 for p in bus.packets[release+1:]))

@@ -8,6 +8,7 @@ Measured engagement treats the first position write as actuation.
 from collections import deque
 from datetime import datetime, timezone
 import time
+import sys
 
 from interfaces.commands.so101 import END_JOINTS, Request
 from . import so101, so101_read
@@ -376,6 +377,39 @@ class Session:
                                              goal_counts=self.expected[self.name]["goal_counts"],
                                              elapsed_s=self.now() - self.start))
 
+    def _observe_coast(self, first):
+        """Read only after a nonzero speed at torque-off. Never qualify a stop."""
+        self.phase = "coast"
+        start = self.now()
+        last_coast = start
+        origin = first["position_counts"]
+        report = self.record["coast"] = dict(peak_excursion_counts=0, quiet_s=None)
+        quiet_since = None
+        previous = origin
+        for _ in range(40):
+            self.sleep(.012)
+            row = so101.decode(so101_read.read_servo(self.stream, self.servo_id))
+            stamp = self.now()
+            self._event(joint=self.name, reading=row)
+            self._check_time(last_coast)
+            last_coast = stamp
+            if (so101.inspect_joint(self.arm, self.name, dict(row, speed_raw=0, moving=0))
+                    or not 105 <= row["voltage_decivolts"] <= 130
+                    or not 5 <= row["temperature_c"] <= 45 or row["current_raw"] >= 100
+                    or abs(row["speed_raw"]) >= CUTOFF or row["moving"] not in (0, 1)):
+                report["invalid_feedback"] = True
+                return
+            pos = row["position_counts"]
+            report["peak_excursion_counts"] = max(report["peak_excursion_counts"], abs(pos-origin))
+            if row["moving"] or row["speed_raw"] or pos != previous:
+                quiet_since = None
+            elif quiet_since is None:
+                quiet_since = stamp
+            elif stamp-quiet_since >= QUIET_S:
+                report["quiet_s"] = stamp-start
+                return
+            previous = pos
+
     def _release(self):
         self.phase = "release"
         self.record["release"] = "unconfirmed"
@@ -385,7 +419,22 @@ class Session:
         self.last = None
         self.received.clear()
         # A failed exchange cannot prove torque off. Require new feedback.
-        self._sweep(cleanup=True)
+        try:
+            self._sweep(cleanup=True)
+        except Halt:
+            last = self.record["trace"][-1]
+            row = last.get("reading", {})
+            if (last.get("joint") == self.name and row.get("torque") == 0
+                    and 0 < abs(row["speed_raw"]) < CUTOFF and not row["fault"]
+                    and not so101.inspect_joint(self.arm, self.name, dict(row, speed_raw=0, moving=0))):
+                try:
+                    if not self.record["simulation"]:
+                        print("Release unconfirmed. Keep clear and use the independent cutoff.",
+                              file=sys.stderr, flush=True)
+                    self._observe_coast(row)
+                except (Halt, RuntimeError, OSError, ValueError) as error:
+                    self.record["coast_error"] = str(error)
+            raise
         start = self.now()
         while self.now() - start < QUIET_S:
             self._sweep(cleanup=True)
