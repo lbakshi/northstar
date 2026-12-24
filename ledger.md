@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive portal | Codex (main) | [Browser verified](#skydive-browser-portal) | Connecting Pi feed and coordinated pilot controls |
+| Skydive portal | Codex (main) | [Browser verified](#skydive-browser-portal) | Pi controller tested offline, connecting portal |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1150,3 +1150,7 @@ The user paused the task. My last observed hold was powered. The Pi was offline 
 ## Skydive browser portal
 
 2026-12-24 · Codex on main. [Skydive](adapters/skydive/README.md) renders the upright MJCF meshes with provisional bench v1 offsets. Chrome loaded 786 local paired observations. Frame 720 highlighted elbow load 150. Synthetic Chrome tests passed for fault, load and temperature flags, tabs, combined pose previews and feed expiry. The file bridge accepted paired input and rejected timing skew. Whoosh geometry is schematic. No Pi producer connected, live physical alignment unverified, no motion route. Next owner is the bench integrator for synchronized wrist and telemetry publication outside the controller loop. Cutlery remains paused.
+
+### Skydive Pi controller
+
+2026-12-24 · Codex. Seven offline register tests passed for the precision group controller, engagement at measured rest, unchanged powered startup, stop, heat, lost link, changed goals and distance limits. No torque release path. Paired Pi offline on Tailscale, USB interface absent, SSH alias timed out. Live bus and optics remain unverified.

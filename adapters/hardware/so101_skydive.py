@@ -1,0 +1,249 @@
+"""Pi-local Skydive session. One serial owner. No release or drive setting writes."""
+from collections import deque
+import base64
+import io
+import json
+from pathlib import Path
+import secrets
+import sys
+import threading
+import time
+
+from . import so101, so101_limits, so101_pi_read
+from .so101_hold import FRESH
+from .so101_pulse import Pulse
+from .so101_return import measured
+from .so101_support import prepare
+from .so101_temperature import TemperatureGate
+from .so101_wrist_trial import _packet
+
+NAMES = so101.JOINTS
+KEYS = ('position_counts', 'goal_counts', 'load_raw', 'temperature_c', 'current_raw')
+LEADS = (8, 16, 18, 9, 8, 8)
+clock = time.monotonic_ns
+
+
+def vector(row, key):
+    return [row[n][key] for n in NAMES]
+
+
+class Pilot:
+    def __init__(self, write):
+        self.arm = so101.reference()
+        self.write = write
+        self.thermal = TemperatureGate()
+        self.history = deque(maxlen=100)
+        self.goals = self.drive = self.previous = self.hold = None
+        self.frames = deque()
+        self.reason = ''
+        self.result = 'Observing'
+        self.state = 'Checking'
+        self.quiet = self.last = self.started = 0
+        self.generation = secrets.token_hex(16)
+
+    def stop(self, reason):
+        self.frames.clear()
+        self.state = 'Stopped'
+        self.reason = self.reason or str(reason)
+        self.generation = ''
+
+    def check(self, row, limits, now):
+        if tuple(row) != tuple(NAMES):
+            raise ValueError('Incomplete sweep')
+        pending = so101_limits.pending(limits, row, self.thermal, lambda _: None)
+        torque = vector(row, 'torque')
+        powered = torque == [1]*6
+        if not powered and (any(torque) or self.goals is not None):
+            raise ValueError('Unexpected torque state')
+        steady = self.previous is not None
+        goals = vector(row, 'goal_counts')
+        drive = vector(row, 'torque_limit_raw')
+        if self.drive is None:
+            self.drive = drive
+            if powered:
+                self.goals = goals
+        if powered != (self.goals is not None) or drive != self.drive or (powered and goals != self.goals):
+            raise ValueError('Target or drive changed')
+        for i, n in enumerate(NAMES):
+            v = row[n]
+            invalid = so101.inspect_joint(self.arm, n, dict(v, torque=0, moving=0, speed_raw=0),
+                                           allow_unset=not powered)
+            if (invalid or v['goal_time_raw'] or v['acceleration'] != 1
+                    or v['speed_setting_raw'] != 42 or not 80 <= drive[i] <= (80,140,150,80,80,80)[i]
+                    or not 105 <= v['voltage_decivolts'] <= 130 or v['current_raw'] >= 100
+                    or abs(v['speed_raw']) >= 200 or v['moving'] not in (0,1)
+                    or not 0 <= now-v['received_ns'] <= FRESH
+                    or powered and abs(v['position_counts']-goals[i]) > LEADS[i]+2):
+                raise ValueError(f'{n} feedback or setup outside bench profile')
+            if self.previous:
+                old = self.previous[n]
+                change = abs(v['position_counts']-old['position_counts'])
+                if change > 3 or not 0 < v['received_ns']-old['received_ns'] <= FRESH:
+                    raise ValueError(f'{n} feedback discontinuity')
+                steady &= not (change or v['moving'] or v['speed_raw'])
+        self.previous = row
+        self.quiet = self.quiet+1 if steady and not pending else 0
+        return powered
+
+    def tick(self, row, limits, now, request, permit):
+        if self.reason:
+            return
+        powered = self.check(row, limits, now)
+        pos = vector(row, 'position_counts')
+        if self.started and now-self.started > 4_000_000_000:
+            raise ValueError('Motion or settling timeout')
+        if self.hold:
+            self.hold.update(row, now)
+            if self.hold.state == 'holding':
+                self.hold = None
+            return
+        if self.frames:
+            if not permit():
+                raise ValueError('Pilot link expired')
+            if self.quiet and now-self.last >= self.interval:
+                target = self.frames[0]
+                if any(abs(target[n]-pos[i]) > LEADS[i] for i,n in enumerate(NAMES)
+                       if n in target and target[n] != self.goals[i]):
+                    if now-self.last > 400_000_000:
+                        raise ValueError('Tracking stalled')
+                    return
+                for i,n in enumerate(NAMES):
+                    if n in target and target[n] != self.goals[i]:
+                        self.send(n, target[n], row, permit)
+                        self.goals[i] = target[n]
+                self.frames.popleft()
+                self.last = now
+                self.quiet = 0
+            return
+        if not powered:
+            self.history.append(row)
+        if request and (not self.quiet or pending):
+            raise ValueError('Motion or thermal pause')
+        if self.quiet < 40 or (not powered and
+                now-self.history[0][NAMES[0]]['received_ns'] < 220_000_000):
+            self.state = 'Settling' if self.started else 'Checking'
+            return
+        self.state = 'Holding' if powered else 'Passive'
+        if self.started:
+            self.result = 'Settled · measured Δ ' + str([v-b for v,b in zip(pos,self.origin)])
+            self.started = 0
+        if not request:
+            return
+        if (request.get('generation') != self.generation or request.get('pose') != pos
+                or request.get('goals') != vector(row,'goal_counts') or not permit()):
+            raise ValueError('Observation changed')
+        self.generation = secrets.token_hex(16)
+        self.started = self.last = now
+        self.origin = pos
+        self.quiet = 0
+        if not powered and request['action'] == 'engage':
+            self.hold = prepare(self.arm, list(self.history), now)
+            self.goals = [self.hold.origin[n] for n in NAMES]
+            if self.goals != pos:
+                raise ValueError('Pose changed before hold')
+            self.state = 'Engaging'
+            for n,v in zip(NAMES,pos):
+                self.send(n,v,row,permit)
+        elif powered and request['action'] == 'move':
+            values = request['delta']
+            if len(values) != 6 or any(type(v) is not int for v in values):
+                raise ValueError('Invalid offsets')
+            delta = {n:v for n,v in zip(NAMES,values) if v}
+            origin = dict(zip(NAMES,self.goals))
+            frames,self.interval = Pulse('precision',delta,origin).plan(self.arm,origin)
+            self.frames.extend(frames)
+            self.state = 'Moving'
+        else:
+            raise ValueError('Wrong drive state')
+        self.result = 'Accepted'
+
+    def send(self, name, value, row, permit):
+        if not permit() or clock()-min(v['received_ns'] for v in row.values()) > FRESH:
+            raise ValueError('Expired group')
+        self.write(name,value)
+
+
+def camera_loop(shared):
+    from picamera2 import Picamera2
+    with Picamera2() as camera:
+        camera.configure(camera.create_video_configuration(
+            main={'size':(800,600),'format':'BGR888'}, controls={'FrameRate':10, 'ExposureValue':-1.0}))
+        camera.start()
+        while True:
+            with camera.captured_request() as request:
+                stamp = request.get_metadata()['SensorTimestamp']
+                age = time.clock_gettime_ns(time.CLOCK_BOOTTIME)-stamp
+                capture = (time.time_ns()-age)//1_000_000
+                image = request.make_image('main').rotate(180)
+            output = io.BytesIO()
+            image.save(output, 'JPEG', quality=80)
+            shared['frame'] = (capture, base64.b64encode(output.getvalue()).decode())
+
+
+def input_loop(shared, stop):
+    try:
+        for line in sys.stdin:
+            msg = json.loads(line)
+            if msg['action'] == 'stop':
+                shared['halt'] = True
+                continue
+            if msg['action'] == 'watch':
+                shared['watch'] = msg['capture']
+            elif 'request' not in shared:
+                shared['request'] = msg
+            else:
+                break
+    finally:
+        stop.set()
+
+
+def output_loop(shared):
+    while True:
+        time.sleep(.08)
+        frame, sample = shared.get('frame'), shared.get('sample')
+        if frame and sample and abs(frame[0]-sample['ms']) <= 250:
+            print(json.dumps(dict(sample, capture=frame[0], jpeg=frame[1])),flush=True)
+
+
+def main():
+    paths = list(Path('/dev/serial/by-id').glob('usb-1a86_USB_Single_Serial_*-if00'))
+    if len(paths) != 1:
+        raise RuntimeError('Expected one Waveshare adapter')
+    device = str(paths[0])
+    import subprocess
+    if subprocess.run(['fuser',device],capture_output=True).returncode != 1:
+        raise RuntimeError('Serial adapter busy')
+    shared = {}
+    stop = threading.Event()
+    with so101_pi_read.open_adapter(device) as port:
+        pilot = Pilot(lambda name,value: _packet(port,42,value,name))
+        for fn,args in [(camera_loop,(shared,)),(input_loop,(shared,stop)),(output_loop,(shared,))]:
+            threading.Thread(target=fn,args=args,daemon=True).start()
+        def permit():
+            now = time.time_ns()//1_000_000
+            return (not stop.is_set() and not shared.get("halt") and 0 <= now-shared.get('watch',0) < 900
+                    and 0 <= now-shared.get('frame',(0,))[0] < 350)
+        while not stop.is_set():
+            limits = {}
+            try:
+                row = measured(port,pilot.arm,clock,limits=limits)
+                ms = time.time_ns()//1_000_000
+                if shared.get('halt'):
+                    pilot.stop('Pilot stop')
+                request = shared.pop('request',None)
+                if request and (not 0 <= ms-request['capture'] < 750 or
+                                pilot.state not in ('Holding','Passive')):
+                    raise ValueError('Stale or busy')
+                pilot.tick(row,limits,clock(),request,permit)
+                shared['sample'] = dict(id=pilot.arm['arm_id'], ms=ms,
+                    row=[vector(row,k) for k in KEYS], faults=list(map(bool,vector(row,'fault'))),
+                    torque=vector(row,'torque'), state=pilot.state, generation=pilot.generation,
+                    result=pilot.reason or pilot.result)
+            except Exception as exc:
+                pilot.stop(exc)
+                print('Stopped:',exc,file=sys.stderr,flush=True)
+                time.sleep(.02)
+
+
+if __name__ == '__main__':
+    main()
