@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | [Offline replay and memory verified](#astra-workspace-replay) | Joshua and Codex to evaluate uncertain depth, identity and unseen motion in simulation. |
+| Astra workspace map | Codex (Joshua, main) | Active perception in simulation underway | Check hidden motion, view selection and a separate read-only comparison in local Skydive practice. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1187,3 +1187,7 @@ This is a scripted scenario with known IDs, depths, dimensions and camera poses.
 ### Skydive outline view
 
 2026-12-24 · Codex on main. Evergreen, cranberry, gold and warm white now frame unfilled silhouettes and hard creases on both bodies. Verified the authenticated peer page in Chrome, including Whoosh switching, disabled offline movement and unavailable replay. Checked recorded J3 warning, desktop and phone layout, browser tests, simulated movement and stop, and access checks. Reload an existing tab to update. No controller changes. The Pi remains offline.
+
+### Astra active perception claim
+
+2026-12-24 · Codex with Joshua, main at `afe61bc`. The [workspace replay](#astra-workspace-replay) supplies camera poses and synthetic depth. Skydive pairs a wrist image with a joint schematic and has no registered tabletop. Add a simulation-only observation loop and side-by-side comparison, available separately from local practice. Keep the physical feed, peers, pilot, controller and existing nine-step example unchanged. All 13 existing workspace tests passed before changes.

@@ -1,20 +1,20 @@
 # Plan
 
-Give Astra a persistent 3D workspace map and exercise it with moving synthetic views of a tabletop on the Mac.
+Let Astra choose a better view when the tabletop map is uncertain and compare what the virtual camera saw with the resulting estimate.
 
 ## Scope
-- In: Timestamped observations in explicit frames, object memory, confidence, edge and obstacle checks, grip evidence, local snapshots and an offline replay.
-- Out: Device access, motor control, Skydive changes, camera calibration, image detection, physical predictions and changes to the SO-101 practice curriculum.
+- In: Synthetic observations, active viewpoint selection, hidden movement, paired replay and a local Skydive practice link.
+- Out: Physical operation, pilot or peer changes, camera calibration, live reconstruction, force sensing and training changes.
 
 ## Action items
-- [x] Check the README, Mac handoff, practice playbook, duck and cutlery evidence, existing observation tests and current work board.
-- [x] Define a simulation observation contract in `interfaces/observations` and an independent map in `coordination/astra`.
-- [x] Retain last-seen geometry through occlusion and restart, surface uncertainty, check swept extents and distinguish supported grip, slip and unknown evidence.
-- [x] Add a deterministic bench scene and local interactive replay in `sim/workspace` using synthetic views and versioned dimensions.
-- [x] Cover frame transforms, stale and invalid data, persistence, hidden handles, obstacles and grip changes in `tests/simulation/test_workspace*.py`.
-- [x] Run the demo headlessly and run `python3.11 -B -m unittest discover -s tests/simulation -p 'test_workspace*.py'` plus the full simulation suite with its pinned dependencies.
-- [x] Document the offline workflow, assumptions and limits in the simulation guide, link it from the README and record evidence and handoff in the ledger.
-- [x] Review staged changes, sync and verify publication on main.
+- [x] Check the workspace replay, Skydive data sources, Mac handoff, playbook, fork incident and 13 baseline workspace tests.
+- [ ] Choose views from remembered evidence and camera geometry in coordination/astra with no access to scene truth.
+- [ ] Simulate an unseen change, update the map only from new observations and recheck edge risk. Handle misses and weak evidence.
+- [ ] Compare synchronized virtual detections and estimated 3D memory in sim/workspace, keeping the original timeline available.
+- [ ] Offer the isolated comparison from local Skydive practice without mixing it with live data.
+- [ ] Test view selection, missed and stale evidence, changed clearance, persistence and isolation. Run workspace, simulation and Skydive checks plus headless desktop and mobile checks.
+- [ ] Update README.md, sim/workspace/README.md, adapters/skydive/README.md and ledger.md with results and limits.
+- [ ] Review staged changes, sync and verify the guarded push to main.
 
 ## Open questions
 - None.
