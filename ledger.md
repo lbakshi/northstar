@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 isolated joint hold | Codex (main) | Separate single-axis feedback from whole-arm engagement | Check passive motor drift, goal and torque faults |
 | SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Bench operator to establish mechanical support before physical validation with Codex |
 | SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Bench operator and Codex to validate physical mapping and restrained stopping |
 | SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Bench operator and Codex to qualify the physical stop before any session |
