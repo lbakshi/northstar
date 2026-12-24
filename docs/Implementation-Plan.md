@@ -1,22 +1,19 @@
 # Plan
 
-Give Astra a supervised SO-101 end-joint step, restrained stop test and measured return on main, verified through the same packet path offline.
+Recognize inactive SO-101 goals at startup and pace gripper targets against fresh measurements so Astra can distinguish a healthy stationary read from readiness to move.
 
 ## Scope
-- In: One unloaded gripper or wrist roll at a time, fresh six-servo feedback, a finite local supervisor, a serial simulator, a synthetic box alignment exercise, paired session lessons and an operator guide. Preserve the [rehearsal](../sim/so101/safety/README.md) as evidence.
-- Out: Live reads, powered trials, camera access, calibration, gravity-bearing commands, autonomous pickup and changing the practice or evaluation sets.
+- In: Stationary observations and evidence, shared gripper tracking, signed sweep boundaries, deterministic packet tests and offline joint rehearsals.
+- Out: Live device access, calibration, automatic alignment, relaxing safety limits, enabling more physical joints or qualifying a lift.
 
 ## Action items
-- [x] Fast-forward main to the completed rehearsal. Check the offline reference, bench lessons, Mac handoff and read-only transport.
-- [x] Claim the main work in the ledger and define one exact, bounded Astra request relative to fresh counts.
-- [x] Simulate addressed register traffic, elapsed time, actuator lag and faults. Exercise complete, stopped and failed lessons with local publication tests.
-- [x] Guard volatile writes, confirm settings and watch every joint. Test stale goals, identity, limits, raw speed, timeouts, lost acknowledgements, cancellation and release.
-- [x] Run the same controller for offline rehearsal and separately approved supervised sessions. Close before saving paired lessons, including on failure.
-- [x] Document bench steps and limitations in the hardware guide, Mac handoff, root README, live playbook and ledger.
-- [x] Verify a separate Astra pilot can choose an unloaded motion and evaluate its feedback through the offline command interface. Prepare the clean main checkout for the operator.
-- [x] Measure a projected jaw and box from supplied pixel coordinates. Test fresh visual corrections on a synthetic wrist only, including adverse responses. Document the limits in the guide and playbook.
-- [x] Run focused tests, hardware and simulation unittest discovery, practice, the rehearsal and coupled Canopy checks. Review staged changes, check whitespace and confirm origin/main.
-- [x] Record Joshua’s live piloting goal in the README and ledger. Check the distinction between Astra’s decisions and scripted demonstrations against the current adapter and its offline tests.
+- [x] Check the Mac handoff, hardware guide, bench and Pi lessons, supervised movement limits, simulation playbook and existing tests.
+- [ ] Represent a stationary zero goal as unset through capture, summary, comparison and lessons. Test invalid and changing readings and keep motion admission separate.
+- [ ] Share bounded gripper feedback waits across controllers. Prevent target reversals within a leg and preserve the initial fault through cleanup.
+- [ ] Exercise cold starts, delayed feedback, stalls, signed sweeps, interruptions, release and blocked axes on the simulated bus.
+- [ ] Run targeted tests, hardware and simulation unittest discovery, the headless practice demo and the safety rehearsal. Review independent link motion and power loss.
+- [ ] Update the hardware guide, Mac handoff, supervised movement guide, playbook and ledger with results, limits and remaining bench checks.
+- [ ] Review staged changes, check whitespace, save checkpoints and verify main upstream.
 
 ## Open questions
 - None.

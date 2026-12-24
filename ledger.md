@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/Implementation-Plan.md) in progress | Codex to verify cold observations, gripper pacing and independent joint simulations. Physical retries paused. |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
 | SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
