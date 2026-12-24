@@ -22,9 +22,18 @@ footer{border-top:1px solid var(--line)}input{accent-color:var(--mint);min-width
 #axes{display:grid;grid-template-columns:repeat(2,1fr);padding:14px;gap:10px}label{display:flex;gap:10px;align-items:center}output{width:4em}
 @media(max-width:950px){#stats{grid-template-columns:repeat(3,1fr)}.grid,#axes{grid-template-columns:1fr}}
 @media(max-width:550px){#stats{grid-template-columns:repeat(2,1fr)}header .end{display:none}button,select{padding:7px}}
+
+#pilot{margin-bottom:15px}
+#offsets{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;padding:0 16px}
+#offsets label{flex-direction:column;align-items:stretch}
+input[type=number]{background:#09141c;color:white;border:1px solid #567080;padding:8px;border-radius:5px;width:100%}
+#stop{background:#992e32;color:white}
+#send{background:#75edc3;color:#0e171e;font-weight:600}
+button:disabled,#send:disabled{opacity:.45;cursor:default}
+#feedback{color:#ffb36d}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
-<header><strong><i>◈</i> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">Whoosh 01</button></nav><small class="end">ASTRA　 /　 READ ONLY</small></header>
+<header><strong><i>◈</i> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">Whoosh 01</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
 <main>
 <div class="row"><h1 id="title">Loading model…</h1><small id="identity"></small>
 <select aria-label="Data source" id="mode" class="end"><option>Replay</option><option>Live</option><option>Practice</option></select></div>
@@ -35,6 +44,16 @@ footer{border-top:1px solid var(--line)}input{accent-color:var(--mint);min-width
 <div class="view"><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
 </div>
+<section hidden id="pilot">
+<div class="row"><h2>Precision pilot</h2><b id="drive"></b><span id="feedback" role="status"></span>
+<button id="stop" class="end">Stop progression</button></div>
+<div id="offsets"></div>
+<div class="row"><small>Signed goal offsets · ±20 counts · 4096 counts / turn</small>
+<button id="zero">Zero offsets</button>
+<label><input type="checkbox" id="clear">Clear path and supported arm verified</label>
+<button id="send" class="end" disabled>Send group</button></div>
+<footer id="receipt">Stop preserves torque. Verify actual motion and the wrist view after each group.</footer>
+</section>
 <section id="servos"><div class="row"><h2>Servo diagnostics</h2><span id="alerts" role="status"></span><small id="status" class="end"></small></div>
 <div id="stats"></div><div id="axes" hidden></div>
 <footer>Load magnitude ≥120 raw · Temperature ≥60°C or &lt;5°C · Display flags only · Δ = goal − measured counts · I = raw current</footer></section>

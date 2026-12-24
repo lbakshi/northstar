@@ -1,0 +1,193 @@
+"""Stream a private Pi session over pinned SSH. Never queue commands across sessions."""
+
+import base64
+import io
+import json
+import os
+from pathlib import Path
+import hashlib
+import subprocess
+import tarfile
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def bundle():
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as archive:
+        for pattern in (
+            "adapters/hardware/so101*.py",
+            "adapters/hardware/so101-northstar-v1.json",
+            "docs/so101/northstar-2026-12-21.reference.json",
+            "interfaces/commands/so101.py",
+        ):
+            for path in ROOT.glob(pattern):
+                archive.add(path, arcname=str(path.relative_to(ROOT)))
+    return buf.getvalue()
+
+
+def ssh(address):
+    args = [
+        "ssh",
+        "-T",
+        "-oBatchMode=yes",
+        "-oStrictHostKeyChecking=yes",
+        "-oConnectTimeout=3",
+        "-oServerAliveInterval=2",
+        "-oServerAliveCountMax=2",
+    ]
+    if address:
+        args += ["-oHostName=" + address, "-oHostKeyAlias=192.168.0.109"]
+    return args + ["pi"]
+
+
+def connect(address):
+    # Versioned private directory, no edits to the running bench checkout.
+    data = bundle()
+    directory = "skydive-" + hashlib.sha256(data).hexdigest()[:20]
+    cmd = ssh(address)
+    setup = (
+        f"umask 077 && mkdir -p {directory} && cd {directory} && tar xf - && "
+        'python3 -B -c "import picamera2,serial,PIL,adapters.hardware.so101_skydive"'
+    )
+    subprocess.run(cmd + [setup], input=data, check=True, timeout=20)
+    return subprocess.Popen(
+        cmd + [f"cd {directory} && python3 -Bu -m adapters.hardware.so101_skydive"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
+
+
+def recent(sample, age=750):
+    now = time.time() * 1000
+    return sample and all(0 <= now - sample[k] < age for k in ("ms", "capture"))
+
+
+class Bridge:
+    def __init__(self, enabled, validate, identity):
+        self.enabled = enabled
+        self.validate = validate
+        self.identity = identity
+        self.lock = threading.Lock()
+        self.sample = self.process = self.used = None
+        self.status = "Connecting to paired Pi"
+        self.halted = False
+        self.observed = {}
+
+    def run(self):
+        while True:
+            addresses = os.environ.get(
+                "SKYDIVE_ADDRESSES", "100.83.106.102,,raspberrypi.local"
+            ).split(",")
+            if (
+                "SKYDIVE_ADDRESSES" not in os.environ
+                and Path("/sbin/ifconfig").exists()
+            ):
+                usb = subprocess.run(["/sbin/ifconfig", "en15"], capture_output=True)
+                if b"inet 10.12.194." in usb.stdout:
+                    addresses.insert(0, "10.12.194.1")
+            for address in addresses:
+                try:
+                    with connect(address) as process:
+                        with self.lock:
+                            self.process = process
+                            self.status = "Connected · awaiting paired observation"
+                        for line in process.stdout:
+                            s = json.loads(line)
+                            if (
+                                s["id"] != self.identity
+                                or not self.validate(s["row"])
+                                or abs(s["capture"] - s["ms"]) > 250
+                                or not recent(s, 2000)
+                                or not base64.b64decode(
+                                    s["jpeg"], validate=True
+                                ).startswith(b"\xff\xd8")
+                            ):
+                                continue
+                            s["image"] = "data:image/jpeg;base64," + s.pop("jpeg")
+                            with self.lock:
+                                s["pilot"] = self.enabled
+                                if self.halted:
+                                    s.update(
+                                        generation="",
+                                        state="Stopped"
+                                        if s["state"] == "Stopped"
+                                        else "Stop requested",
+                                    )
+                                self.observed = {
+                                    t: g
+                                    for t, g in self.observed.items()
+                                    if 0 <= s["capture"] - t < 750
+                                }
+                                self.observed[s["capture"]] = (
+                                    s["generation"],
+                                    s["row"][:2],
+                                )
+                                self.sample = s
+                except (
+                    OSError,
+                    ValueError,
+                    KeyError,
+                    subprocess.SubprocessError,
+                ) as exc:
+                    print("Pi link:", exc, flush=True)
+                finally:
+                    with self.lock:
+                        self.process = self.sample = None
+                        self.status = "Pi unavailable · checking paired SSH routes"
+                time.sleep(2)
+            time.sleep(12)
+
+    def send(self, msg):
+        if not self.process or self.process.poll() is not None:
+            raise ValueError("No controller")
+        self.process.stdin.write(json.dumps(msg).encode() + b"\n")
+        self.process.stdin.flush()
+
+    def command(self, msg):
+        with self.lock:
+            s = self.sample
+            if not self.enabled:
+                raise ValueError("Observation only")
+            action = msg["action"]
+            if action == "stop":
+                self.halted = True
+                self.send(dict(action="stop"))
+                return "Stop sent · check telemetry"
+            if (
+                self.halted
+                or not recent(s)
+                or msg["generation"] != s["generation"]
+                or not 0 <= time.time() * 1000 - msg["capture"] < 750
+                or msg["capture"] not in self.observed
+                or msg["capture"] > s["capture"]
+            ):
+                raise ValueError("Stale or stopped")
+            if action == "watch":
+                self.send(dict(action="watch", capture=msg["capture"]))
+                return "Watching"
+            if (
+                self.observed[msg["capture"]] != (s["generation"], s["row"][:2])
+                or self.used == s["generation"]
+                or not s["generation"]
+                or msg["pose"] != s["row"][0]
+                or msg["goals"] != s["row"][1]
+                or any(s["faults"])
+                or (action, s["state"])
+                not in [("engage", "Passive"), ("move", "Holding")]
+            ):
+                raise ValueError("Reobserve before piloting")
+            if action == "move":
+                v = msg["delta"]
+                if (
+                    not isinstance(v, list)
+                    or len(v) != 6
+                    or not any(v)
+                    or any(type(d) is not int or abs(d) > 20 for d in v)
+                ):
+                    raise ValueError("Use 1–20 counts per moving joint")
+            self.used = s["generation"]
+            self.send(msg)
+            return "Sent · waiting for feedback"

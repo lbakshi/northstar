@@ -3,7 +3,55 @@
 Run `npm ci && npm start` here and open [Skydive](http://127.0.0.1:8765).
 With the server running, `npm test` uses local Chrome and synthetic observations.
 The server binds to loopback. Use a trusted local machine. Anyone with local
-access to this port can see the camera and private replay.
+access to this port can see the camera and private replay. With piloting enabled,
+local processes can command hardware. Do not forward this port.
+
+## Paired Raspberry Pi
+
+From this directory use `npm start -- --pi` for observation or
+`npm start -- --pi --pilot` for explicit physical pilot access. The default
+`npm start` has no SSH connection or actuator access. The Pi needs the paired
+SSH alias `pi`, Python 3, Picamera2, PIL, pyserial, fuser, the wrist camera and
+one Waveshare by-id device. Keep both clocks synchronized.
+
+The bridge retries the paired Tailscale address, SSH alias and raspberrypi.local.
+It also checks the recorded USB link on en15. Override addresses with
+`SKYDIVE_ADDRESSES` (comma-separated). Alternate routes require the same SSH
+host key as the original Pi. The bridge copies controller code and calibration
+into a versioned private directory on that Pi. It never kills another bus owner.
+Verify the previous session's last goals, torque and settings against the new
+observations before any restart movement. A new process cannot prove continuity
+across a gap. Never power-cycle the arm to reconnect the camera.
+
+### Computer use
+
+1. Select SO-101 and Live. Inspect the wrist view, all six torque indicators,
+   measured counts, goal errors, temperature, current and load. Establish the
+   full clear path and support independently where the wrist view is incomplete.
+2. A powered arm starts with readback. **Engage measured hold** is for a stable,
+   supported passive arm with the expected RAM settings. It sends measured goals
+   and can energize the motors. A joining powered session sends no startup goals.
+3. In Holding, fill the signed offsets for the desired joints in a single group.
+   Each increment is relative to the current goal. Verify clearance, select the
+   checkbox and click **Send group** once. The Pi checks the observed start,
+   limits, thermal state and feedback on a shared precision schedule (up to 20
+   counts per joint). Compare the returned measured changes with the new image.
+   Settling alone does not establish placement or contact.
+4. **Stop progression** latches further writes off. It does not brake the arm
+   or release torque. Verify stopped feedback and support locally. A lost feed
+   also inhibits progression after watchdog expiry. Do not rely on network
+   timing for emergency stopping. Inspect and resolve any fault before a fresh
+   session. No automatic command retry or automatic release.
+
+The display drops pairs older than two seconds or over 250 ms apart. Dispatch
+requires a pair under 750 ms old, a Pi frame under 350 ms old and a browser
+watch update referencing a frame under 900 ms old. These are software windows.
+The serial feedback watchdog is separate. Hardware timing remains unverified.
+
+Run `python3 rehearse.py` with Chrome and Pillow installed for an isolated
+browser test using synthetic frames and the six-motor register simulator.
+
+## Data sources
 
 - **Replay** pairs each available photo event in the local hardware
   `Saved/cutlery/history/cutlery/events.jsonl` with its logged readings.
@@ -11,15 +59,15 @@ access to this port can see the camera and private replay.
   Samples between photos and controller stops are omitted.
 - **Practice** previews all six encoder settings together without motion,
   collision checks or dynamics. This is the default without local history.
-- **Live** polls a single local snapshot. From a separate acquisition worker
+- **Live** without SSH polls a single local snapshot. From a separate acquisition worker
   call [publish](publish.py) with the path in `SKYDIVE_SAMPLE` (default
   `adapters/skydive/Saved/sample.json`), arm ID from the device, original UTC
   timestamps, five six-element integer arrays (position counts, goal counts,
   raw load, °C, raw current), six boolean fault flags and JPEG bytes.
   Use motor IDs 1 through 6 in order. Keep file I/O outside the control loop.
   The worker must supply synchronized clocks. Missing data, more than 250 ms
-  skew or ages of two seconds or more cannot refresh the display. No writer
-  is installed on the Pi. The browser never owns the bus or commands hardware.
+  skew or ages of two seconds or more cannot refresh the display. This file source
+  cannot enable piloting.
 
 SO-101 uses [upstream visuals](../../sim/skyarm/upstream) in metres and
 [bench v1](../../sim/so101/twin/bench-v1.json) in the upright Z-up base frame.

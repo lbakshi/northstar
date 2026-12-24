@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive portal | Codex (main) | [Browser verified](#skydive-browser-portal) | Pi controller tested offline, connecting portal |
+| Skydive portal | Codex (main) | [Browser verified](#skydive-browser-portal) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1161,3 +1161,9 @@ A late quiet-window edit in 26c039c referenced a local from the wrong method. Co
 ### Astra workspace map claim
 
 2026-12-24 · Codex with Joshua, main at `9a45cb0`. Build a simulation-only map from synthetic observations under `interfaces/observations`, `coordination/astra`, `sim/workspace` and `tests/simulation`. Use the [fork incident](#cutlery-fall-and-self-assessment) as a regression scenario. Leave the active Skydive, Pi, drone and controller work untouched.
+
+### Skydive pilot rehearsal
+
+2026-12-24 · Codex on main after 1776b0e. [Paired SSH and computer-use pilot](adapters/skydive/README.md) implemented. On the Mac, all 259 hardware-suite tests passed offline. Chrome verified replay, diagnostics, tab changes, practice and live expiry. In the isolated rehearsal, Chrome sent wrist roll +4 and gripper −3 through HTTP and the Pi worker over local pipes. The simulated register bus returned [0, 0, 0, 0, 4, -3] and confirmed the stop. Synthetic camera, no SSH in rehearsal.
+
+The local portal is retrying pinned SSH. Tailscale showed raspberrypi offline, both known SSH addresses timed out, raspberrypi.local did not resolve and en15 was absent. No remote deployment, camera or physical piloting verified. No physical motion requested. Next bench check after connectivity returns is exclusive device ownership, unchanged targets and settings, fresh stationary telemetry, optics and measured latency before any movement. Preserve existing holds. Cutlery stays paused.

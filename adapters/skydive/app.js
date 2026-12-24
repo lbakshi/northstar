@@ -3,7 +3,7 @@ import { OrbitControls } from './orbit.js'
 import { STLLoader } from './loader.js'
 
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout} = await (await fetch('/config')).json()
+const {profile:p, links, frames, scout, pi, physical} = await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
 $('scene').append(renderer.domElement)
@@ -83,15 +83,87 @@ function pose(counts){
     joint.rotateZ(T.MathUtils.degToRad(degrees))
   })
 }
+let sentGeneration='', pilotSession='', watching=false
+const offsets=names.map(name=>{
+  const label=document.createElement('label')
+  label.textContent=name.replace('_',' ')
+  const input=document.createElement('input')
+  Object.assign(input,{type:'number',min:-20,max:20,value:0,required:true})
+  input.oninput=()=>{ $('clear').checked=false; buttons() }
+  label.append(input)
+  $('offsets').append(label)
+  return input
+})
+function zero(){
+  offsets.forEach(input=>input.value=0)
+  $('clear').checked=false
+  buttons()
+}
+$('zero').onclick=zero
+$('clear').onchange=buttons
+function buttons(){
+  const passive=last?.state==='Passive'
+  $('send').textContent=passive?'Engage measured hold':'Send group'
+  $('send').disabled=!(last?.pilot && last.generation && sentGeneration!==last.generation &&
+    $('clear').checked && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
+    (passive || (last.state==='Holding' && offsets.every(i=>i.validity.valid) &&
+      offsets.some(i=>Number(i.value)))))
+  offsets.forEach(input=>input.disabled=passive || !last?.pilot || last.state!=='Holding')
+  $('clear').disabled=!last?.pilot || !last.generation || !['Passive','Holding'].includes(last.state)
+}
+async function post(body){
+  const response=await fetch('/pilot',{method:'POST',headers:{'Content-Type':'application/json',
+    'X-Skydive':'pilot'},body:JSON.stringify(body),signal:AbortSignal.timeout(1000)})
+  const message=await response.text()
+  if(!response.ok) throw Error(message)
+  return message
+}
+$('stop').onclick=async()=>{
+  zero()
+  try{ $('receipt').textContent=await post({action:'stop'}) }
+  catch{ $('receipt').textContent='Stop unconfirmed · check local controller' }
+}
+$('send').onclick=async()=>{
+  buttons()
+  if($('send').disabled) return
+  const {generation,capture,row,state}=last
+  sentGeneration=generation
+  const delta=offsets.map(i=>Number(i.value))
+  zero()
+  try{
+    $('receipt').textContent=await post({action:state==='Passive'?'engage':'move',
+      generation,capture,pose:row[0],goals:row[1],delta})
+  }catch(e){ $('receipt').textContent='Check controller · '+e.message }
+}
+function pilot(sample){
+  const enabled=!!sample?.pilot
+  $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
+  $('stop').disabled=!enabled && !physical
+  $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':'ASTRA　 /　 READ ONLY'
+  if(!enabled || sample.generation!==pilotSession){
+    zero()
+    pilotSession=enabled?sample.generation:''
+  }
+  $('drive').textContent=enabled?sample.state:'Offline'
+  $('feedback').textContent=enabled?sample.result:'Command link unavailable'
+  if(enabled && sample.generation && !watching && !document.hidden){
+    watching=true
+    post({action:'watch',generation:sample.generation,capture:sample.capture})
+      .catch(()=>{}).finally(()=>watching=false)
+  }
+  buttons()
+}
 function show(sample,message='No fresh paired sample'){
   last=sample
+  pilot(sample)
   $('photo').hidden=!sample
   $('empty').hidden=!!sample
   $('empty').textContent=message
   $('stamp').textContent=sample?new Date(sample.ms).toISOString().replace('T',' '):''
   $('stats').replaceChildren()
   $('alerts').textContent=''
-  $('status').textContent=sample?'Raw observations':'Telemetry unavailable'
+  $('status').textContent=sample?.torque?'Torque · '+sample.torque.map(x=>x?'ON':'OFF').join(' / '):
+    sample?'Raw observations':'Telemetry unavailable'
   motors.forEach(m=>m.color.setHex(0x344c62))
   if(!sample){
     $('photo').removeAttribute('src')
@@ -99,6 +171,7 @@ function show(sample,message='No fresh paired sample'){
     return
   }
   $('photo').src=sample.image
+  if(sample.capture) $('stamp').textContent+=' · '+Math.round(Date.now()-sample.capture)+' ms'
   const [counts,goals,raw,temp,current]=sample.row
   pose(counts)
   const warnings=[]
@@ -183,12 +256,17 @@ function fresh(s){
 }
 function offline(){
   arm.visible=false
-  show(null)
+  show(null,pi?'Connecting to paired Pi…':'No fresh paired sample')
+  const token=epoch
+  if(pi) fetch('/link').then(r=>r.json()).then(message=>{
+    if(token===epoch && !last) $('empty').textContent=message
+  }).catch(()=>{})
 }
 setInterval(()=>{
   if(!isScout && $('mode').value==='Live' && last && !fresh(last)) offline()
 },100)
 function select(scoutMode){
+  pilotSession=''
   epoch++
   pause()
   isScout=scoutMode
@@ -223,4 +301,5 @@ if(!frames.length){
   $('mode').options[0].disabled=true
   $('mode').value='Practice'
 }
+if(pi) $('mode').value='Live'
 select(false)

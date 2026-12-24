@@ -1,0 +1,98 @@
+"""Isolated browser-to-register test. No SSH, camera access or hardware ports."""
+
+import base64
+import io
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+
+
+def camera(shared):
+    from PIL import Image
+
+    frame = io.BytesIO()
+    Image.new("RGB", (800, 600), "slategray").save(frame, "JPEG")
+    while True:
+        shared["frame"] = (
+            time.time_ns() // 1_000_000,
+            base64.b64encode(frame.getvalue()).decode(),
+        )
+        time.sleep(0.08)
+
+
+def worker():
+    from adapters.hardware import so101_skydive as sky
+    from sim.so101.serial_bus import Bus, _set_word
+
+    bus = Bus(sky.so101.reference(), deadband_counts=0)
+    for image in bus.images.values():
+        image[40] = image[41] = 1
+        _set_word(image, 48, 80)
+    sky.serve(bus, camera)
+
+
+def rehearse():
+    import server
+    from unittest.mock import patch
+
+    server.CONFIG = dict(
+        profile=server.PROFILE,
+        links=server.geometry(),
+        frames=[],
+        pi=True,
+        physical=True,
+        scout={},
+    )
+    server.LINK = server.bridge.Bridge(True, server.valid, server.PROFILE["arm_id"])
+    with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as http:
+        with subprocess.Popen(
+            [sys.executable, "-u", __file__, "worker"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        ) as child:
+            with patch.object(server.bridge, "connect", return_value=child):
+                threading.Thread(target=server.LINK.run, daemon=True).start()
+                threading.Thread(target=http.serve_forever, daemon=True).start()
+                try:
+                    subprocess.run(
+                        [
+                            "node",
+                            "--input-type=module",
+                            "-e",
+                            """
+import { chromium } from 'playwright-core'
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage()
+  page.setDefaultTimeout(6000)
+  await page.goto('http://127.0.0.1:'+process.argv[1])
+  await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding')
+  await page.getByRole('spinbutton',{name:'wrist roll'}).fill('4')
+  await page.getByRole('spinbutton',{name:'gripper'}).fill('-3')
+  await page.check('#clear')
+  await page.click('#send')
+  await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('[0, 0, 0, 0, 4, -3]'))
+  console.log(await page.textContent('#feedback'))
+  await page.click('#stop')
+  await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Stopped')
+  console.log('Simulated stop confirmed')
+}finally{await browser.close()}
+""",
+                            str(http.server_port),
+                        ],
+                        cwd=HERE,
+                        check=True,
+                        timeout=25,
+                    )
+                finally:
+                    child.terminate()
+                    http.shutdown()
+
+
+if __name__ == "__main__":
+    worker() if sys.argv[1:] == ["worker"] else rehearse()

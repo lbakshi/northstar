@@ -8,6 +8,11 @@ try {
   const errors=[]
   page.on('pageerror',e=>errors.push(e))
   let stream=false
+  const commands=[]
+  await page.route('**/pilot',async route=>{
+    commands.push(route.request().postDataJSON())
+    await route.fulfill({body:'Test receipt'})
+  })
   const sample={
     image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     row:[[1778,1971,2609,2735,978,2090],Array(6).fill(2047),
@@ -15,9 +20,11 @@ try {
     faults:[false,false,false,true,false,false]
   }
   await page.route('**/live',route=>route.fulfill({json:stream?
-    {...sample,ms:Date.now(),capture:Date.now()}:null}))
+    {...sample,ms:Date.now(),capture:Date.now(),faults:Array(6).fill(false),
+     state:'Holding',generation:'offline-test',pilot:true,result:'Test'}:null}))
   await page.route('**/config',async route=>{
     const config=await (await route.fetch()).json()
+    config.pi=false
     config.frames=[{...sample,ms:1000},{...sample,ms:2000}]
     await route.fulfill({json:config})
   })
@@ -30,15 +37,25 @@ try {
   await page.click('#arm')
   await page.selectOption('#mode','Practice')
   const before=await page.locator('canvas').screenshot()
-  await page.locator('label input').first().fill('2200')
+  await page.locator('#axes input').first().fill('2200')
   await page.click('#axes button')
   assert(!before.equals(await page.locator('canvas').screenshot()))
   stream=true
   await page.selectOption('#mode','Live')
   await page.waitForSelector('#photo')
+  await page.locator('#offsets input').first().fill('4')
+  await page.locator('#offsets input').nth(2).fill('-3')
+  await page.check('#clear')
+  await page.click('#send')
+  await page.waitForFunction(()=>document.querySelector('#receipt').textContent==='Test receipt')
+  assert.deepEqual(commands.find(c=>c.action==='move').delta,[4,0,-3,0,0,0])
+  assert.equal(await page.isDisabled('#send'),true)
+  await page.click('#stop')
   stream=false
   await page.waitForSelector('#photo',{state:'hidden'})
   assert.equal(await page.locator('article').count(),0)
+  assert(commands.some(c=>c.action==='stop'))
+  assert(commands.some(c=>c.action==='watch'))
   assert.deepEqual(errors,[])
   console.log('Replay, diagnostics, tabs, practice and live expiry passed')
 } finally {

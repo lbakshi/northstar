@@ -13,41 +13,48 @@ class PilotTests(unittest.TestCase):
         self.now = 0
         for image in self.bus.images.values():
             image[40] = image[41] = 1
-            _set_word(image,48,80)
-        mock = patch.object(sky,'clock',lambda:self.now)
+            _set_word(image, 48, 80)
+        mock = patch.object(sky, "clock", lambda: self.now)
         mock.start()
         self.addCleanup(mock.stop)
 
-    def write(self,name,value):
-        self.writes.append((name,value))
-        image = self.bus.images[sky.NAMES.index(name)+1]
+    def write(self, name, value):
+        self.writes.append((name, value))
+        image = self.bus.images[sky.NAMES.index(name) + 1]
         image[40] = 1
-        _set_word(image,42,value)
-        _set_word(image,56,value)
+        _set_word(image, 42, value)
+        _set_word(image, 56, value)
 
-    def tick(self,request=None,permit=True):
+    def tick(self, request=None, permit=True):
         self.now += 10_000_000
         row, limits = {}, {}
-        for name,image in zip(sky.NAMES,self.bus.images.values()):
-            row[name] = dict(sky.so101.decode(bytes(image)), received_ns=self.now,load_raw=0)
+        for name, image in zip(sky.NAMES, self.bus.images.values()):
+            row[name] = dict(
+                sky.so101.decode(bytes(image)), received_ns=self.now, load_raw=0
+            )
             limits[name] = sky.so101_limits.configured(image)
-        self.pilot.tick(row,limits,self.now,request,lambda:permit)
+        self.pilot.tick(row, limits, self.now, request, lambda: permit)
 
     def ready(self):
         for _ in range(55):
             self.tick()
-        self.assertEqual(self.writes,[])
-        return dict(generation=self.pilot.generation, action='move', delta=[2,-1,0,0,0,0],
-                    pose=[2047]*6,goals=[2047]*6)
+        self.assertEqual(self.writes, [])
+        return dict(
+            generation=self.pilot.generation,
+            action="move",
+            delta=[2, -1, 0, 0, 0, 0],
+            pose=[2047] * 6,
+            goals=[2047] * 6,
+        )
 
     def test_coordinated(self):
         request = self.ready()
         self.tick(request)
         for _ in range(60):
             self.tick()
-        self.assertEqual(self.pilot.state,'Holding')
-        self.assertEqual(self.pilot.goals,[2049,2046,2047,2047,2047,2047])
-        self.assertEqual(len(self.writes),3)
+        self.assertEqual(self.pilot.state, "Holding")
+        self.assertEqual(self.pilot.goals, [2049, 2046, 2047, 2047, 2047, 2047])
+        self.assertEqual(len(self.writes), 3)
         with self.assertRaises(ValueError):
             self.tick(request)
 
@@ -55,12 +62,12 @@ class PilotTests(unittest.TestCase):
         for image in self.bus.images.values():
             image[40] = 0
         request = self.ready()
-        self.assertEqual(self.pilot.state,'Passive')
-        self.tick(dict(request,action='engage'))
+        self.assertEqual(self.pilot.state, "Passive")
+        self.tick(dict(request, action="engage"))
         for _ in range(70):
             self.tick()
-        self.assertEqual(self.pilot.state,'Holding')
-        self.assertEqual(self.writes,list(zip(sky.NAMES,[2047]*6)))
+        self.assertEqual(self.pilot.state, "Holding")
+        self.assertEqual(self.writes, list(zip(sky.NAMES, [2047] * 6)))
 
     def test_disconnect(self):
         self.tick(self.ready())
@@ -70,7 +77,7 @@ class PilotTests(unittest.TestCase):
 
     def test_changed_goal(self):
         request = self.ready()
-        _set_word(self.bus.images[2],42,2046)
+        _set_word(self.bus.images[2], 42, 2046)
         with self.assertRaises(ValueError):
             self.tick(request)
         self.assertFalse(self.writes)
@@ -84,12 +91,65 @@ class PilotTests(unittest.TestCase):
 
     def test_stop(self):
         self.tick(self.ready())
-        self.pilot.stop('pilot stop')
+        self.pilot.stop("pilot stop")
         for _ in range(20):
             self.tick()
         self.assertFalse(self.writes)
 
     def test_excess(self):
         with self.assertRaises(ValueError):
-            self.tick(dict(self.ready(),delta=[21]*6))
+            self.tick(dict(self.ready(), delta=[21] * 6))
         self.assertFalse(self.writes)
+
+
+class BridgeTests(unittest.TestCase):
+    def setUp(self):
+        import io
+        import time
+        from unittest.mock import Mock
+        from adapters.skydive.bridge import Bridge
+
+        self.link = Bridge(True, None, "test")
+        self.link.process = Mock(stdin=io.BytesIO())
+        self.link.process.poll.return_value = None
+        stamp = time.time() * 1000
+        pose = [2000] * 6
+        self.link.sample = dict(
+            ms=stamp,
+            capture=stamp,
+            row=[pose, pose],
+            faults=[False] * 6,
+            state="Holding",
+            generation="session",
+        )
+        self.link.observed[stamp] = ("session", [pose, pose])
+        self.cmd = dict(
+            action="move",
+            pose=pose,
+            goals=pose,
+            delta=[1] * 6,
+            capture=stamp,
+            generation="session",
+        )
+
+    def test_one_dispatch(self):
+        self.link.command(self.cmd)
+        with self.assertRaises(ValueError):
+            self.link.command(self.cmd)
+        self.assertEqual(len(self.link.process.stdin.getvalue().splitlines()), 1)
+
+    def test_stale(self):
+        self.link.sample["ms"] -= 1000
+        with self.assertRaises(ValueError):
+            self.link.command(self.cmd)
+        self.assertFalse(self.link.process.stdin.getvalue())
+
+    def test_stop_is_latched(self):
+        self.link.command(dict(action="stop"))
+        with self.assertRaises(ValueError):
+            self.link.command(self.cmd)
+
+    def test_read_only(self):
+        self.link.enabled = False
+        with self.assertRaises(ValueError):
+            self.link.command(self.cmd)
