@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Ranger Nano 3.3.1 USB checked. Resolve handset interface and verify receiver version |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex evaluating Ranger Nano USB handset routing and two-way test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Elbow load eased](#c018-rolling-mean), reassess clearance before approach |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
