@@ -1,20 +1,19 @@
 # Plan
 
-Build a read-only local 3D view from overlapping camera images so Astra can compare visual evidence with its estimate when teleoperation is available.
+Give Astra an unfamiliar simulated environment and measure whether it can build a useful 3D map by choosing each new view from camera evidence.
 
 ## Scope
-- In: Calibrated JPEG inputs, visual pose estimation, sparse relative geometry, synchronized viewer, Skydive and Whoosh adapters and a synthetic image rehearsal.
-- Out: Hardware access, motion, servo or attitude inputs, assumed metric scale, public streaming and changes to the existing simulation or pilot.
+- In: A procedural virtual scene, an observation-only decision loop, bounded exploration, independent scoring, tests and an offline replay.
+- Out: Pretraining, saved scene priors, Christmas choreography, teleoperation, live feeds, physical commands and changes to the practice curriculum.
 
 ## Action items
-- [x] Inspect the workspace replay, wrist scene, Skydive feed, Whoosh FPV format and bench evidence.
-- [x] Define camera identities, intrinsics, clocks and an image-only boundary.
-- [x] Estimate pose from feature matches, triangulate and reject weak geometry. Preserve a consistent relative frame across subsequent views.
-- [x] Retain recent landmarks, flag inconsistent observations and suggest targeted views for planning without inferring free space.
-- [x] Add a private loopback observer with explicit stale handling and an image and map comparison.
-- [x] Rehearse with rendered JPEGs and test parallax, bad input, scale, multi-camera registration and untrusted telemetry.
-- [x] Check the isolated browser, local connection, existing workspace and Skydive tests. Update guides and ledger with limits and next steps.
-- [x] Review, sync and confirm the guarded main push.
+- [x] Check README, ledger, workspace, camera guide, handoff, playbook and previous vision tests.
+- [ ] Generate varied, repeatable scenes behind a JPEG-only observation boundary.
+- [ ] Select a virtual camera displacement from current image features, sparse coverage and tracking quality. Preserve an empty start and stop on a measured goal or an explicit limit.
+- [ ] Run the loop in sim/workspace, score the finished reconstruction separately and show what changed at each step in an offline replay.
+- [ ] Test scene variation, missing evidence, recovery, clean restarts, objective limits and geometry. Run tests/vision and workspace regression checks.
+- [ ] Check fresh random layouts and the replay headlessly. Document evidence and limitations in README, sim/workspace/README.md and ledger.md.
+- [ ] Review staged changes, sync and verify the guarded main push.
 
 ## Open questions
 - None.

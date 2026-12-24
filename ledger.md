@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | [Camera-only rehearsal passed](#camera-map-rehearsal) | Verify real lens profiles and read-only overlapping camera feeds before physical registration. |
+| Astra workspace map | Codex (Joshua, main) | Autonomous exploration in simulation underway | Check fresh layouts and evidence-driven camera choices. Teleoperation work is on hold pending interface confirmation. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1211,3 +1211,7 @@ The pinned simulation suite passed all 142 tests including 22 workspace tests. A
 ### Camera map handoff
 
 2026-12-24 · Codex with Joshua. Implementation `385746a` verified on main. The [observer guide](adapters/vision/README.md) covers the standalone rehearsal and read-only connection. Installed the pinned Mac environment and generated the synthetic demo under ignored `adapters/vision/Saved`. No live process left running. The next bench integrator needs to confirm the nominal wrist profile against the real optics, provide the FPV lens profile and test common landmarks and timing. Metric registration and use in motion planning remain open. Physical cutlery work stays paused.
+
+### Autonomous exploration claim
+
+2026-12-24 · Codex with Joshua, main at `28905ef`. Keep teleoperation and live inputs on hold. For this offline experiment start with an empty visual map, generate an unfamiliar scene and let Astra choose each observation from image evidence. No pretraining or stored layout. The Christmas story remains a creative proposal. Leave its real space and actions for Astra to discover live.
