@@ -2,6 +2,25 @@
 
 Explore an unfamiliar scene using only virtual camera images, or follow the [fork incident](../../ledger.md#cutlery-fall-and-self-assessment) as a synthetic example. Both exercises run offline with simulated views. Neither opens a device or sends commands.
 
+## Compare optional cameras
+
+Use the same [vision environment](../../adapters/vision/README.md#rehearse-without-a-device). Each setup starts with a new map on the same hidden layout. To repeat a case where an extra angle helped, run this from the repository root.
+
+```sh
+adapters/vision/Saved/venv/bin/python -B -m sim.workspace.camera_survey --seed 3847057189 --save sim/workspace/Saved/camera-surveys/comparison
+```
+
+Open `wrist.html`, `drone.html`, `fixed.html` or `mixed.html` in that directory. **Next** advances one image. Look at the vehicle and camera labels. The wrist chooses the next displacement. Each extra image shows how many landmarks matched and how many it added at that moment. Later evidence can retire points. A stationary repeat may match many points and add none.
+
+- Omit `--seed` for a fresh scene. Use `--seed 3847057186 --count 16` to reproduce the [matched comparison](../../ledger.md#optional-camera-results). The command prints JSON per setup and seed. Only the first seed is saved as HTML when requested.
+- `observations` counts wrist images. Subtract one for wrist steps. `--budget` limits wrist images, including the first. `images` also counts optional inputs. `registered` counts extra views retained as aligned, including views with unresolved matches. Inspect `optional_views` for camera IDs, times, outcomes, rejections and new point counts. `pending_change` blocks a successful stop even when coverage appears full.
+- Pass `--profile PATH` with a copy of [the example profile](camera-survey-v1.json) to vary the rig. A setup names any list of sources, including an empty list. Each camera needs a unique vehicle and camera ID pair and its own intrinsics in pixels. Keep the same identity and calibration across changes of viewpoint. The wrist uses the provisional 53.5° field of view on the [virtual slide](survey-v1.json).
+- In `views`, specify `xyz` in scene units and optional `yaw_deg`, `pitch_deg` and `roll_deg`. Positive yaw looks right and positive pitch looks down. The renderer supports undistorted pinholes, X and Y within ±4 units, Z within ±1.5 and angles within ±30°. These are fixture limits. A fixed view can list several wrist image numbers in `before`. For a moving camera, give successive poses distinct numbers. Gaps simulate missing feeds. Only the simulator reads these schedules and poses.
+
+The [moving survey](camera_survey.py) waits for two registered wrist positions to define the map’s relative scale. It accepts extra images from the third wrist observation onward. The [loop](explore.py) also accepts an `optional(tick, at_ms)` callback returning any number of synthetic exposures since the last wrist image. It needs no list of expected cameras. It ignores late, duplicate, future and conflicting identities. A camera that lacks overlap supplies no new geometry. If the wrist cannot register after a batch, the loop discards that batch and retries the same wrist image against the earlier map.
+
+The survey retains up to five recent keyframes per camera in one map, with a 15-second expiry. It prefers the same camera’s tracks and can match across cameras when needed. The regular observer keeps its existing shared window. The [stationary-wrist test](../../tests/vision/test_camera_survey.py) separately demonstrates that two separated, overlapping fixed cameras can initialize relative depth. Repeated images or a turn in place cannot. These experiments do not model physical arm reach, flight or live synchronization.
+
 ## Autonomous camera exploration
 
 Start with the [vision environment](../../adapters/vision/README.md#rehearse-without-a-device). From the repository root run the survey with a fresh random layout and an empty map.

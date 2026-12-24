@@ -14,6 +14,7 @@ MAX_ERROR_PX = 2.0
 MIN_PARALLAX_DEG = 1.5
 MAX_GAP_MS = 5000
 MEMORY_MS = 15000
+REFERENCE_LIMIT = 5
 
 
 @dataclass
@@ -23,6 +24,7 @@ class Keyframe:
     descriptors: np.ndarray
     focal: float
     at_ms: int
+    source: tuple[str, str]
     pose: np.ndarray | None = None   # first camera to this camera, [R|t]
     tracks: dict | None = None       # keypoint index -> landmark ID
 
@@ -47,7 +49,8 @@ def _features(frame):
     rays = cv.undistortPoints(pixels[:, None], K, np.array(camera.distortion, float)).reshape(-1, 2)
     if not np.isfinite(rays).all():
         raise ValueError("Invalid lens correction")
-    return image, Keyframe(pixels, rays, descriptors[keep], max(camera.fx, camera.fy), frame.at_ms)
+    return image, Keyframe(pixels, rays, descriptors[keep], max(camera.fx, camera.fy), frame.at_ms,
+                           (camera.vehicle_id, camera.camera_id))
 
 
 def _matches(a, b):
@@ -125,8 +128,9 @@ def _track(a, b, matches, landmarks):
 
 class VisualMap:
     """Small rolling keyframe window. Never combine independently scaled pairs."""
-    def __init__(self):
-        self.references = deque(maxlen=5)
+    def __init__(self, *, per_camera_history=False):
+        self.per_camera_history = per_camera_history
+        self.references = deque(maxlen=None if per_camera_history else REFERENCE_LIMIT)
         self.landmarks = {}  # ID -> (xyz, RGB, last seen ms)
         self.serial = 0
         self.views = 0
@@ -138,6 +142,14 @@ class VisualMap:
         self.cameras = {}
         self.latest = -1
 
+    def _remember(self, current):
+        if self.per_camera_history:
+            # Each active source gets a rolling window in the same coordinate frame.
+            indices = [i for i, ref in enumerate(self.references) if ref.source == current.source]
+            if len(indices) >= REFERENCE_LIMIT:
+                del self.references[indices[0]]
+        self.references.append(current)
+
     def _advance(self, frame, image, current):
         if current is None:
             return "need_features", [], []
@@ -146,11 +158,14 @@ class VisualMap:
                                at_ms=frame.at_ms)
             current.pose = np.eye(3, 4)
             current.tracks = {}
-            self.references.append(current)
+            self._remember(current)
             self.last_registered = frame.at_ms
             return "first_view", [], []
 
         references = list(reversed(self.references))
+        if self.per_camera_history:
+            # Prefer continuous tracks. New or returning cameras can still join via any source.
+            references.sort(key=lambda ref: ref.source != current.source)
         if self.dispute:
             anchor, _ = self.dispute
             references = [anchor] + [ref for ref in references if ref is not anchor]
@@ -199,7 +214,7 @@ class VisualMap:
                 if len(recovered) >= 6:
                     self.dispute = None
             if new or changed or frame.at_ms-self.references[-1].at_ms >= 1000:
-                self.references.append(current)
+                self._remember(current)
             return "mapped", errors, rejected
         return "unregistered", [], []
 

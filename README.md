@@ -32,6 +32,8 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Astra’s workspace map
 
+[Compare wrist-only, drone and fixed cameras](sim/workspace/README.md#compare-optional-cameras) on the same simulated scene. Extra cameras can join, leave and return as the wrist explores. The report separates wrist moves, images processed, coverage and surface accuracy.
+
 Try [autonomous camera exploration](sim/workspace/README.md#autonomous-camera-exploration) to watch Astra build a map from scratch in an unfamiliar virtual scene. Each image informs the next camera move. The offline replay shows what Astra saw, how its map changed and why it stopped.
 
 The [camera-only mapper](adapters/vision/README.md) builds a sparse 3D estimate from overlapping JPEGs, remembers landmarks across views and highlights areas that need another look. Its local viewer supports the Skydive wrist feed and Whoosh FPV observations. The seven-frame image rehearsal runs offline. Physical alignment and scale remain unverified.

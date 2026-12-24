@@ -1,11 +1,13 @@
 """Offline autonomous exploration. Only completed runs can be scored against geometry."""
 import argparse
+from copy import deepcopy
 from dataclasses import asdict
 import json
 from math import hypot
 from pathlib import Path
 import secrets
 
+import cv2 as cv
 import numpy as np
 
 from adapters.vision.observer import paired, TEMPLATE
@@ -31,18 +33,63 @@ REASONS = {
 }
 
 
-def explore(capture, budget=DEFAULT_BUDGET):
-    """Request exactly one JPEG per step. No seed, truth, labels or lookahead renders."""
-    world = VisualMap()
+def _optional_views(world, primary, arrivals):
+    """Join fresh optional images to wrist depth. A missed view never commands a move."""
+    wrist = primary.camera.vehicle_id, primary.camera.camera_id
+    records = []
+    for extra in sorted(arrivals, key=lambda f: f.at_ms):
+        camera = extra.camera
+        key = camera.vehicle_id, camera.camera_id
+        record = dict(vehicle_id=key[0], camera_id=key[1], at_ms=extra.at_ms)
+        records.append(record)
+        if (key == wrist or extra.time_source != "synthetic"
+                or not world.clocks[wrist] < extra.at_ms <= primary.at_ms
+                or extra.at_ms <= world.clocks.get(key, -1)):
+            record["status"] = "ignored"
+            continue
+        if world.cameras.get(key, camera) != camera:
+            record["status"] = "calibration_changed"
+            continue
+        previous = world.serial
+        try:
+            view = paired(world, extra)
+        except (ValueError, cv.error):
+            record["status"] = "invalid_image"
+            continue
+        record.update(status=view["status"], new_points=world.serial - previous,
+                      rejected=view["rejected"], pending_change=view["pending_change"],
+                      matched=len(view["pixels"]), snapshot=view)
+    return records
+
+
+def explore(capture, budget=DEFAULT_BUDGET, *, lens=LENS, optional=None):
+    """One primary image per decision. Optional cameras only supply past or current JPEGs."""
+    world = VisualMap(per_camera_history=optional is not None)
     explorer = Explorer(TRAVEL, budget)
     frames = []
     x, y = 0, 0
     while True:
         jpeg = capture(x*STEP, y*STEP)
-        frame = Exposure(LENS, len(frames)*PROFILE["interval_ms"], "synthetic", jpeg)
-        state = paired(world, frame)
+        at_ms = len(frames)*PROFILE["interval_ms"]
+        frame = Exposure(lens, at_ms, "synthetic", jpeg)
+        # Use the first registered wrist pair for the origin and relative scale.
+        arrivals = list(optional(len(frames)+1, at_ms)) if optional is not None and world.views else []
+        trial = deepcopy(world) if arrivals else world
+        extras = _optional_views(trial, frame, arrivals)
+        state = paired(trial, frame)
+        if extras and state["status"] != "mapped":
+            # Do not commit the extra views without confirming wrist tracking.
+            for record in extras:
+                if record["status"] == "mapped":
+                    record.update(status="rolled_back", new_points=0)
+                record.pop("snapshot", None)
+            state = paired(world, frame)
+        else:
+            world = trial
         choice = explorer.choose(frame, state)
         state["survey"] = dict(asdict(choice), slide_steps=[x, y])
+        if extras:
+            state["extra_views"] = extras
         frames.append(state)
         if choice.direction is None:
             return frames
@@ -55,10 +102,15 @@ def score(scene, frames):
     final = frames[-1]
     if final["survey"]["direction"] is not None:
         raise ValueError("Survey still in progress")
-    result = dict(profile=LENS.calibration, reason=final["survey"]["reason"], observations=len(frames),
+    result = dict(profile=frames[0]["calibration"], reason=final["survey"]["reason"],
+                  observations=len(frames), pending_change=final["pending_change"],
                   route=[s["survey"]["direction"] for s in frames[:-1]],
                   cells=final["survey"]["cells"], core=final["survey"]["core"],
                   points=len(final["points"]), median_surface_error=None, p90_surface_error=None)
+    extra = [dict(tick=i, **{k:v for k,v in item.items() if k != "snapshot"})
+             for i, state in enumerate(frames, 1) for item in state.get("extra_views", [])]
+    result.update(images=len(frames)+len(extra), optional_views=extra,
+                  registered=sum(item["status"] == "mapped" for item in extra))
     if not final["points"] or final["epoch"] != 0:
         return result
     # The first registered pair defines the unit of the reconstructed cloud.
@@ -74,6 +126,18 @@ def replay(seed, frames, summary):
     """Reuse the existing offline point-cloud viewer without touching the live interface."""
     snapshots = []
     for i, state in enumerate(frames):
+        notes = []
+        for record in state.get("extra_views", []):
+            view = record.get("snapshot")
+            if view is None:
+                notes.append(f"{record['vehicle_id']}/{record['camera_id']} · "
+                             f"{record['status'].replace('_', ' ')}.")
+                continue
+            detail = (f"{record['matched']} matched points and {record['new_points']} new landmarks."
+                      if record["status"] == "mapped" else "No alignment. Keep the wrist map.")
+            if view["pending_change"]:
+                detail += " Some landmarks still need confirmation."
+            snapshots.append(dict(view, view_advice=f"Optional camera · {detail}"))
         survey = state["survey"]
         action = f"Move {survey['direction']}" if survey["direction"] else "Stop"
         change = survey["cells"] - frames[i-1]["survey"]["cells"] if i else 0
@@ -85,7 +149,9 @@ def replay(seed, frames, summary):
             message += (f" After stopping, the simulator measured a median distance to the nearest "
                         f"surface of {summary['median_surface_error']:.3f} scene units. "
                         f"One camera step spans {STEP} units.")
-        snapshots.append(dict(state, view_advice=message))
+        snapshot = dict(state, view_advice=" ".join([message, *notes]))
+        snapshot.pop("extra_views", None)
+        snapshots.append(snapshot)
     data = json.dumps(snapshots, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
     return (TEMPLATE.replace("Astra / synthetic camera rehearsal", f"Astra / virtual exploration · seed {seed}")
             .replace("Suggested next observation", "Astra’s decision")

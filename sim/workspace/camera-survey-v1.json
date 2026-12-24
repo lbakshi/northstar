@@ -1,0 +1,44 @@
+{
+  "profile": "camera-survey-v1",
+  "wrist": {
+    "vehicle_id": "sim-arm", "camera_id": "wrist", "calibration": "nominal-wrist-v1",
+    "width": 800, "height": 600, "fx": 793.58546, "fy": 793.58546, "cx": 399.5, "cy": 299.5
+  },
+  "sources": {
+    "overhead": {
+      "camera": {
+        "vehicle_id": "sim-scout", "camera_id": "fpv", "calibration": "virtual-fpv-v1",
+        "width": 800, "height": 600, "fx": 625, "fy": 625, "cx": 400, "cy": 300
+      },
+      "views": [
+        {"before": [3], "xyz": [0.55, -0.85, -0.25], "yaw_deg": -4, "pitch_deg": 8, "roll_deg": 4},
+        {"before": [5], "xyz": [-0.7, -1.0, -0.2], "yaw_deg": 6, "pitch_deg": 9, "roll_deg": -6},
+        {"before": [7], "xyz": [-1.35, 0.35, 0.1], "yaw_deg": 10, "pitch_deg": -4}
+      ]
+    },
+    "west": {
+      "camera": {
+        "vehicle_id": "sim-room", "camera_id": "west", "calibration": "virtual-west-v1",
+        "width": 720, "height": 540, "fx": 660, "fy": 660, "cx": 360, "cy": 270
+      },
+      "views": [
+        {"before": [3, 6], "xyz": [-1.15, 0.15, 0.1], "yaw_deg": 9, "pitch_deg": -2}
+      ]
+    },
+    "east": {
+      "camera": {
+        "vehicle_id": "sim-room", "camera_id": "east", "calibration": "virtual-east-v1",
+        "width": 960, "height": 720, "fx": 835, "fy": 835, "cx": 480, "cy": 360
+      },
+      "views": [
+        {"before": [4, 7], "xyz": [1.25, 0.65, -0.4], "yaw_deg": -11, "pitch_deg": -6}
+      ]
+    }
+  },
+  "setups": {
+    "wrist": [],
+    "drone": ["overhead"],
+    "fixed": ["west", "east"],
+    "mixed": ["overhead", "west", "east"]
+  }
+}

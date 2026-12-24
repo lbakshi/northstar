@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | Comparing optional camera views in simulation | Verify a wrist-only baseline and intermittent drone and fixed views on matching layouts. Keep live integration on hold. |
+| Astra workspace map | Codex (Joshua, main) | [Optional camera views compared in simulation](#optional-camera-results) | Investigate conflicting camera matches and depth reliability. Keep live integration on hold. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1231,3 +1231,24 @@ All 23 vision tests and 142 simulation tests passed, including 22 workspace test
 ### Optional camera survey claim
 
 2026-12-24 · Codex with Joshua on main at `ec82814`. Test the wrist camera as the baseline. Let extra images contribute opportunistically without requiring a particular camera count, rig or continuous feed. Keep teleoperation, hardware, training and the Christmas setup outside this experiment.
+
+### Optional camera results
+
+2026-12-24 · Codex with Joshua on main, based on `cba684c`. The [camera survey](sim/workspace/README.md#compare-optional-cameras) compares an empty wrist map with intermittent camera views, using the same scene for every setup. An early comparison on seeds 0–9 showed that sharing five keyframes between all cameras could displace useful wrist evidence. With separate windows and a preference for continuous tracks, the mixed setup went from 9/10 to 10/10 coverage stops and from 7 to 5 median wrist images. The change is opt-in for this simulation. The ordinary observer keeps its existing behavior.
+
+For a fresh comparison, seeds 3847057186–3847057201 used a limit of 14 wrist images per run. Steps and total images below are sums across all 16 runs, including timeouts. The error column is the median of the 16 final 90th-percentile distances to the nearest simulated surface. One wrist step spans 0.5 scene units.
+
+| Views available | Coverage goal | Wrist steps | All images | Error in scene units |
+| --- | ---: | ---: | ---: | ---: |
+| Wrist | 15/16 | 85 | 101 | 0.256 |
+| Wrist and intermittent drone | 16/16 | 60 | 104 | 0.279 |
+| Wrist and two fixed cameras | 15/16 | 79 | 138 | 0.276 |
+| All four cameras | 16/16 | 57 | 130 | 0.285 |
+
+The mixed setup used fewer wrist steps on nine layouts and tied on seven. More angles did not consistently improve depth. Seed `3847057189` illustrates a benefit. The wrist stopped at 19 regions after 14 images. Two drone images alongside five wrist images reached 28 regions. In seed `3847057191`, the fixed pair left an unresolved disagreement after 14 wrist views. The wrist alone reached coverage in eight.
+
+A separate synthetic stress check varied the wrist angle during translation, zero to six extra cameras, focal lengths, positions, roll and arrival times. Across 14 layouts, 156 of 158 extra images aligned. Ten runs reached the goal. Four reached the image limit with unresolved matches despite having enough covered regions. Separately, on seeds 0–5 the mapper with a stationary wrist and a second, separated camera produced 314–420 points. A repeated wrist frame and a changed angle at the same center produced none. The autonomous survey still uses the wrist pair to set its scale.
+
+All 39 vision tests and 142 simulation tests passed. Isolated headless Chrome checked all four replays for seed `3847057189` at 1360 and 390 px, including source changes, paired timestamps, forward/back navigation, matched points and no network requests. The generated HTML stays local. No physical, live, teleoperation or training changes.
+
+**Next for Astra in simulation.** Check how to distinguish an unreliable camera alignment from a real change in the scene. Keep an unresolved area visible until new evidence settles it. Live integration stays on hold.

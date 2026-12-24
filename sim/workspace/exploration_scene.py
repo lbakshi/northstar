@@ -61,7 +61,7 @@ def _texture(width, height, rng, base):
 
 
 class Scene:
-    """A fresh still life observed through JPEGs at camera translation (x, y, 0)."""
+    """A fresh still life observed by translated and angled virtual cameras."""
 
     def __init__(self, seed: int):
         if type(seed) is not int or not 0 <= seed < 2**32:
@@ -86,13 +86,28 @@ class Scene:
             surfaces.append(_Surface(depth, x, y, width, height, image))
         self._surfaces = tuple(sorted(surfaces, key=lambda item: -item.z))
 
+    def _render(self, lens, projection, front=None):
+        frame = np.full((lens.height, lens.width, 3), (24, 32, 39), np.uint8)
+        for surface in self._surfaces:
+            source_height, source_width = surface.image.shape[:2]
+            matrix = projection(surface, source_width, source_height)
+            tile = cv.warpPerspective(surface.image, matrix, (lens.width, lens.height))
+            mask = cv.warpPerspective(np.full((source_height, source_width), 255, np.uint8),
+                                      matrix, (lens.width, lens.height), flags=cv.INTER_NEAREST)
+            visible = mask > 0 if front is None else (mask > 0) & front
+            frame[visible] = tile[visible]
+        encoded, data = cv.imencode(".jpg", frame, [cv.IMWRITE_JPEG_QUALITY, 92])
+        if not encoded:
+            raise RuntimeError("Could not encode synthetic camera frame")
+        return data.tobytes()
+
     def jpeg(self, x: float, y: float) -> bytes:
         if (type(x) not in (int, float) or type(y) not in (int, float)
                 or not math.isfinite(x) or not math.isfinite(y)
                 or not -LIMIT <= x <= LIMIT or not -LIMIT <= y <= LIMIT):
             raise ValueError("Camera translation outside the virtual survey")
-        frame = np.full((HEIGHT, WIDTH, 3), (24, 32, 39), np.uint8)
-        for surface in self._surfaces:
+
+        def projection(surface, source_width, source_height):
             z, cx, cy, width, height = (surface.z, surface.x, surface.y,
                                          surface.width, surface.height)
             corners = np.float32([
@@ -104,18 +119,62 @@ class Scene:
             target = np.empty((4, 2), np.float32)
             target[:, 0] = LENS.cx + LENS.fx * (corners[:, 0] - x) / z
             target[:, 1] = LENS.cy + LENS.fy * (corners[:, 1] - y) / z
-            source_height, source_width = surface.image.shape[:2]
             origin = np.float32([[0, 0], [source_width - 1, 0],
                                  [source_width - 1, source_height - 1], [0, source_height - 1]])
-            matrix = cv.getPerspectiveTransform(origin, target)
-            tile = cv.warpPerspective(surface.image, matrix, (WIDTH, HEIGHT))
-            mask = cv.warpPerspective(np.full((source_height, source_width), 255, np.uint8),
-                                      matrix, (WIDTH, HEIGHT), flags=cv.INTER_NEAREST)
-            frame[mask > 0] = tile[mask > 0]
-        encoded, data = cv.imencode(".jpg", frame, [cv.IMWRITE_JPEG_QUALITY, 92])
-        if not encoded:
-            raise RuntimeError("Could not encode synthetic camera frame")
-        return data.tobytes()
+            return cv.getPerspectiveTransform(origin, target)
+
+        return self._render(LENS, projection)
+
+    def view(self, lens: Camera, xyz, yaw_deg=0, pitch_deg=0, roll_deg=0) -> bytes:
+        """Render a calibrated pinhole view from a scene position.
+
+        X points right, Y down and Z forward. Positive yaw looks right,
+        positive pitch looks down and positive roll turns image right-down.
+        The private scene geometry never enters an observation or decision.
+        """
+        if not isinstance(lens, Camera) or any(lens.distortion):
+            raise ValueError("Expected an undistorted virtual pinhole camera")
+        if (type(xyz) not in (tuple, list) or len(xyz) != 3 or
+                any(type(v) not in (int, float) or not math.isfinite(v) for v in xyz)):
+            raise ValueError("Expected a finite XYZ camera position in scene units")
+        if (not -4 <= xyz[0] <= 4 or not -4 <= xyz[1] <= 4 or
+                not -1.5 <= xyz[2] <= 1.5):
+            raise ValueError("Camera position outside the virtual scene")
+        angles = (yaw_deg, pitch_deg, roll_deg)
+        if any(type(v) not in (int, float) or not math.isfinite(v) for v in angles):
+            raise ValueError("Expected finite yaw, pitch and roll in degrees")
+        if abs(yaw_deg) > 30 or abs(pitch_deg) > 30 or abs(roll_deg) > 30:
+            raise ValueError("Camera angle outside the virtual scene")
+        if lens == LENS and xyz[2] == 0 and angles == (0, 0, 0) and max(abs(xyz[0]), abs(xyz[1])) <= LIMIT:
+            return self.jpeg(xyz[0], xyz[1])
+
+        yaw, pitch, roll = map(math.radians, angles)
+        cy, sy = math.cos(yaw), math.sin(yaw)
+        cp, sp = math.cos(pitch), math.sin(pitch)
+        cr, sr = math.cos(roll), math.sin(roll)
+        yaw_matrix = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+        pitch_matrix = np.array([[1, 0, 0], [0, cp, sp], [0, -sp, cp]])
+        roll_matrix = np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
+        camera_to_world = yaw_matrix @ pitch_matrix @ roll_matrix
+        world_to_camera = camera_to_world.T
+        intrinsic = np.array([[lens.fx, 0, lens.cx], [0, lens.fy, lens.cy], [0, 0, 1]])
+        # Rays pointing behind the camera must never paint a front surface.
+        columns = (np.arange(lens.width) - lens.cx)/lens.fx
+        rows = (np.arange(lens.height) - lens.cy)/lens.fy
+        front = (camera_to_world[2, 0]*columns[None, :]
+                 + camera_to_world[2, 1]*rows[:, None]
+                 + camera_to_world[2, 2]) > 1e-6
+
+        def projection(surface, source_width, source_height):
+            sx, sy = surface.width/(source_width - 1), surface.height/(source_height - 1)
+            left, top = surface.x - surface.width/2, surface.y - surface.height/2
+            relative = np.array([left - xyz[0], top - xyz[1], surface.z - xyz[2]])
+            plane = np.column_stack((world_to_camera[:, 0]*sx,
+                                     world_to_camera[:, 1]*sy,
+                                     world_to_camera @ relative))
+            return intrinsic @ plane
+
+        return self._render(lens, projection, front)
 
     def distance(self, points):
         """Evaluator only. Distance to the nearest finite rectangle in scene units."""
