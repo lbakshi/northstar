@@ -217,12 +217,14 @@ Precision, approach and transit allow 20, 54 and 90 counts per axis with minimum
 
 For the Pi cutlery bench log, pipe the original JSON lines to
 `python3 -m adapters.hardware.so101_temperature`. Keep the original log.
-Only a state of `alarm` indicates sustained high temperature. Each motor
-starts pending at 60 °C and alarms once after strictly more than ten seconds
-of consecutive high readings. A lower sample ends the episode. A reversed
-timestamp or gap over one second breaks continuity and reports coverage loss
-on the next sample. Silence leaves the last state unresolved. These reporting
-settings do not establish safe exposure times or change controller stops.
+The powered cutlery bench pauses target progression on a raw reading of
+60 °C or higher. Each motor alarms when its full ten-second time-weighted
+mean exceeds 70 °C. Each sample contributes until the next receipt, clipped
+to the window. A cool sample alone cannot clear a hot average. The live
+process logs mean_c with motor IDs. Replay from sparse event logs may differ
+from the live gate, which uses every checked sweep. Non-increasing timestamps
+or gaps over one second reset the window and report lost coverage during
+an active episode. A cold start needs ten seconds to form a mean.
 
 The private cutlery bench loop uses TemperatureGate.pending on measured sweeps.
 It keeps targets unchanged while high, logs thermal samples, and requires a
@@ -237,4 +239,4 @@ The [ST-3215-C018 specification](https://www.feetechrc.com/Data/feetechrc/upload
 
 For the powered bench, pass a limits dictionary to so101_return.measured and call so101_limits.pending with the full sweep and a session TemperatureGate before progression. The [decoder](so101_limits.py) intersects registers 13–17 with the 4–14 V envelope, 70 °C thermal boundary and 1000-unit maximum drive. The servo owns thermal shutdown. A reported fault stops the bench immediately. Keep the raw feedback and the hardware fault checks. A RAM drive cap of 150 at register 48 does not measure shaft torque. Do not scale stall torque by this fraction.
 
-The bench retains its tighter supply and current checks, pauses progression at 60 °C and checks tracking separately. Even a single high sample above 70 °C pauses progression. With continuous coverage a high-temperature alarm requires more than ten seconds at or above 60 °C on the same joint. Verify actual thermal conditions independently if readings conflict.
+The bench retains its tighter supply and current checks, pauses progression at 60 °C and checks tracking separately. Even a single high sample above 70 °C pauses progression. The software heat alarm uses the rolling mean described above. Verify actual thermal conditions independently if readings conflict.

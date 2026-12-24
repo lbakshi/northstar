@@ -51,6 +51,6 @@ class C018(unittest.TestCase):
         self.assertTrue(sample(0, 100))
         self.assertFalse(sample(10000000, 38))
         self.assertRaises(ValueError, sample, 20000000, 99, 4)
-        for second in range(1, 12):
+        for second in range(1, 10):
             self.assertTrue(sample(second * 1000000000, 99))
-        self.assertRaises(RuntimeError, sample, 11000000001, 99)
+        self.assertRaises(RuntimeError, sample, 10000000000, 99)

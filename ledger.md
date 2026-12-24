@@ -15,8 +15,8 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex probing Ranger Nano USB CRSF device discovery |
-| SO-101 temperature reporting | Codex (main) | [Correction pending activation](#c018-persistence-correction) | Verify physical temperature before restart |
-| Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Check elbow temperature independently](#c018-live-limits) before authorized recovery |
+| SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
+| Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Elbow load eased](#c018-rolling-mean), reassess clearance before approach |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1059,3 +1059,7 @@ passed. Live transmitter input and return sensor delivery remain unverified.
 ### C018 persistence correction
 
 2026-12-24 UTC. Correction to [live limits](#c018-live-limits). The added 70 °C software exception preempted the shared persistence timer. Restored the shared gate in the updated bench code. Pause on a high sample, alarm after strictly more than ten seconds of continuous high readings per motor. Device fault and coverage checks stay independent. All 242 hardware tests passed. Replay of 285 logged holds after takeover found nine transient events, no sustained alarm, peak reported elbow 140 °C. Actual temperature unknown. Automatic review rejected the live restart. Existing process retains immediate software stop. Updated files on disk only. Verify elbow temperature independently and obtain restart approval. Do not restart from the old bounded script.
+
+### C018 rolling mean
+
+2026-12-24 UTC. Supersedes [persistence correction](#c018-persistence-correction). Operator reported cool servo and authorized restart. Ten-second time-weighted mean above 70 °C per motor now alarms in the private Pi bench. Raw high pauses travel, firmware faults remain immediate. 244 hardware tests passed. Replay of 285 logged holds peaked at 47.46 °C mean. Powered handoff matched positions and goals. Live elbow 76 to 40 °C in 7.5 ms during recovery, no sustained alarm. Two controlled reductions in elbow lead from 18 to 4 left measured positions unchanged. Elbow load magnitude dropped 150 to 40, current raw 10–12 to 1–2, mean 39.9 °C. Still powered. Raw spike cause unresolved. Open jaws, no stack verified. Check physical clearance before another approach.
