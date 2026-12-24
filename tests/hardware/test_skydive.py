@@ -5,6 +5,33 @@ from adapters.hardware import so101_skydive as sky
 from sim.so101.serial_bus import Bus, _set_word
 
 
+class ReaderTests(unittest.TestCase):
+    def test_late_reply_only_drained_after_stop(self):
+        from unittest.mock import Mock
+
+        port = Mock(in_waiting=6)
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        stop.wait.return_value = False
+        pilot = sky.Pilot(Mock())
+
+        def drain():
+            self.assertEqual(pilot.state, "Stopped")
+            self.assertTrue(pilot.reason)
+
+        port.reset_input_buffer.side_effect = drain
+        with (
+            patch.object(sky.threading, "Event", return_value=stop),
+            patch.object(sky.threading, "Thread"),
+            patch.object(sky, "clock", side_effect=[0, 11_000_000_000]),
+            patch.object(sky, "measured", side_effect=RuntimeError("late reply")),
+            patch.object(sky, "Pilot", return_value=pilot),
+        ):
+            sky.serve(port, lambda _: None)
+        port.reset_input_buffer.assert_called_once()
+        pilot.write.assert_not_called()
+
+
 class PilotTests(unittest.TestCase):
     def setUp(self):
         self.writes = []

@@ -198,14 +198,15 @@ class Pilot:
         self.write(name, value)
 
 
-def camera_loop(shared):
+def camera_worker():
+    """Encode off the serial interpreter so JPEG work cannot block feedback."""
     from picamera2 import Picamera2
 
     with Picamera2() as camera:
         camera.configure(
             camera.create_video_configuration(
                 main={"size": (800, 600), "format": "BGR888"},
-                controls={"FrameRate": 10, "ExposureValue": -1.0},
+                controls={"FrameRate": 6, "ExposureValue": -1.0},
             )
         )
         camera.start()
@@ -219,8 +220,21 @@ def camera_loop(shared):
             finally:
                 request.release()
             output = io.BytesIO()
-            image.save(output, "JPEG", quality=80)
-            shared["frame"] = (capture, base64.b64encode(output.getvalue()).decode())
+            image.save(output, "JPEG", quality=68)
+            print(capture, base64.b64encode(output.getvalue()).decode(), flush=True)
+
+
+def camera_loop(shared):
+    import subprocess
+
+    with subprocess.Popen(
+        [sys.executable, "-Bu", "-m", __spec__.name, "--camera"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+    ) as worker:
+        for line in worker.stdout:
+            stamp, jpeg = line.split()
+            shared["frame"] = (int(stamp), jpeg.decode())
 
 
 def input_loop(shared, stop):
@@ -241,16 +255,23 @@ def input_loop(shared, stop):
 
 
 def output_loop(shared):
+    last_frame = None
     while True:
-        time.sleep(0.08)
+        time.sleep(0.025)
         frame, sample = shared.get("frame"), shared.get("sample")
-        if frame and sample and abs(frame[0] - sample["ms"]) <= 250:
+        if (
+            frame
+            and sample
+            and frame[0] != last_frame
+            and abs(frame[0] - sample["ms"]) <= 250
+        ):
             if (
                 sample["state"] in ("Holding", "Passive")
                 and frame[0] < sample["ready_ms"]
             ):
                 continue
             print(json.dumps(dict(sample, capture=frame[0], jpeg=frame[1])), flush=True)
+            last_frame = frame[0]
 
 
 def main():
@@ -276,6 +297,13 @@ def serve(port, camera):
         (output_loop, (shared,)),
     ]:
         threading.Thread(target=fn, args=args, daemon=True).start()
+
+    # Camera import and configuration can stall the first serial sweep.
+    # Start the watchdog window only after the camera is producing frames.
+    deadline = clock() + 10_000_000_000
+    while "frame" not in shared and clock() < deadline:
+        if stop.wait(0.01):
+            return
 
     def permit():
         now = time.time_ns() // 1_000_000
@@ -315,8 +343,16 @@ def serve(port, camera):
         except Exception as exc:
             pilot.stop(exc)
             print("Stopped:", exc, file=sys.stderr, flush=True)
-            time.sleep(0.02)
+            shared.pop("sample", None)
+            time.sleep(0.05)
+            # After a fault, clear late reply bytes only for read-only monitoring.
+            # The stop stays latched and no command is retried.
+            if pilot.reason and port.in_waiting:
+                port.reset_input_buffer()
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--camera"]:
+        camera_worker()
+    else:
+        main()

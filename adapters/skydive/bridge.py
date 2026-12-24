@@ -97,6 +97,11 @@ class Bridge:
                             self.status = "Connected · awaiting paired observation"
                         for line in process.stdout:
                             s = json.loads(line)
+                            # Small clock offsets can exceed LAN transit time.
+                            # Keep original timestamps and all age/skew checks.
+                            ahead = max(s["capture"], s["ms"]) - time.time() * 1000
+                            if 0 < ahead <= 125:
+                                time.sleep(ahead / 1000)
                             if (
                                 s["id"] != self.identity
                                 or not self.validate(s["row"])

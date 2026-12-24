@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 collision planning | Codex (f950, detached → main) | [Post detour verified](#so-101-post-detour) | Connect the wrist JPEG and verify a changed obstacle position. |
-| Skydive portal | Codex (main) | Pi camera startup and read-only recovery underway | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
+| Skydive portal | Codex (main) | [Live feed verified](#skydive-live-hold) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1267,3 +1267,7 @@ All 39 vision tests and 142 simulation tests passed. Isolated headless Chrome ch
 2026-12-24 · Codex f950 on `7c2b6e9` plus the [planner](sim/so101/planning/README.md). Clear endpoints hid a lower-arm crossing. The automatic two-leg detour settled in 2.32 simulated seconds with 1,160 integration steps and no contacts. The empty bench took 1.70 s. A blocked goal and a zero search budget at the crossing produced no execution. The earlier manually chosen demonstration took 3.30 s one way. These are different paths on a synthetic rigid bench.
 
 The search and bench tests cover intermediate contact, a near miss, limits, held aperture, stale feedback and missed tracking. The existing practice and trajectory checks passed. Next owner f950 for wrist evidence, independent scoring and the full suite. No physical alignment or movement.
+
+### Skydive live hold
+
+2026-12-24 23:43 UTC · Codex main after d3ef233. Pi returned on Wi-Fi and Tailscale after operator restart. Verified pinned SSH, one serial owner, stationary powered readings and unchanged targets and drive settings across diagnostic reconnects. Startup and later serial timeouts left late bytes. Drain only after a latched stop for monitoring. Isolated camera work from the serial interpreter, reduced JPEG stream to 6 fps, and wait out small clock leads before the existing freshness checks. No goal or torque writes. In 50 local samples all reported Holding with unchanged positions and goals, no servo faults, 47 distinct frames and oldest image 217 ms. Verified paired wrist image and all six torque indicators in local Chrome. Thirteen targeted checks and isolated browser rehearsal passed. Physical movement remains untested through Skydive. Public sharing off, cutlery paused.
