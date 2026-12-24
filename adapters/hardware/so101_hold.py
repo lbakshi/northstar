@@ -57,6 +57,9 @@ class Hold:
         self.fault = None
         self.excursion = dict.fromkeys(so101.JOINTS, 0)
         self.stop_pose = None
+        self.stop_started_ns = self.stop_confirmed_ns = None
+        self.interrupted = set()
+        self.last_progress_ns = {}
 
     def _fail(self, reason):
         if self.scene is not None:
@@ -95,6 +98,8 @@ class Hold:
         self.scalar = False
         self.deltas = dict(deltas)
         self.start_goals = self.goals.copy()
+        self.start_pose = {n: self.last[n]["position_counts"] for n in deltas}
+        self.last_progress_ns.clear()
         self.steps = max(map(abs, deltas.values()))
         self.step = 0
         self.state = "moving"
@@ -109,10 +114,33 @@ class Hold:
             return
         if self.state == "awaiting_hold":
             self._fail("No established hold")
-        self.state = "stopping"
         self.stop_pose = {n: r["position_counts"] for n, r in self.last.items()}
+        self.stop_started_ns = now_ns
+        if self.state == "moving":
+            for name, delta in self.deltas.items():
+                direction = 1 if delta > 0 else -1
+                travelled = direction * (self.stop_pose[name] - self.start_pose[name])
+                remaining = direction * (self.start_goals[name] + delta - self.stop_pose[name])
+                # Demand recent directed encoder progress and a real interruption.
+                # A stationary companion or a reached endpoint cannot qualify.
+                if (travelled > TOL and remaining > TOL
+                        and name in self.last_progress_ns
+                        and now_ns - self.last_progress_ns[name] <= FRESH):
+                    self.interrupted.add(name)
+        self.state = "stopping"
         self.quiet_since = None
         self.deadline = now_ns + SETTLE_NS
+
+    def stop_evidence(self, now_ns):
+        """Describe only the current hold. Never authorize movement from this report."""
+        self.watchdog(now_ns)
+        if self.state != "stopped":
+            raise ValueError("No stable stop observed")
+        return dict(requested_ns=self.stop_started_ns, confirmed_ns=self.stop_confirmed_ns,
+                    max_excursion_counts=self.excursion.copy(),
+                    interrupted_joints=sorted(self.interrupted),
+                    stationary_only=sorted(set(self.goals) - self.interrupted),
+                    motion_permitted=False)
 
     def _feedback(self, name, row, now_ns):
         prev = self.last[name]
@@ -141,6 +169,15 @@ class Hold:
                 or any(row[k] != v for k, v in self.settings[name].items())):
             self._fail(f"{name}: unexpected drive state")
         pos = row["position_counts"]
+        if self.state == "awaiting_hold" and (
+                pos != self.origin[name] or row["moving"] or row["speed_raw"]):
+            self._fail(f"{name}: movement on engagement")
+        if self.state == "moving" and name in self.deltas:
+            progress = (pos - prev["position_counts"]) * self.deltas[name]
+            if progress > 0:
+                self.last_progress_ns[name] = row["received_ns"]
+            elif progress < 0:
+                self.last_progress_ns.pop(name, None)
         if abs(pos-prev["position_counts"]) > 1+68*dt/1e9 or abs(pos-self.goals[name]) > TOL:
             self._fail(f"{name}: tracking error")
         if self.stop_pose is not None:
@@ -192,6 +229,8 @@ class Hold:
         if any(abs(r["position_counts"]-self.quiet_pose[n]) > 1 for n, r in sample.items()):
             self._fail("Drift during hold")
         if min(r["received_ns"] for r in sample.values())-self.quiet_since >= QUIET:
+            if self.state == "stopping":
+                self.stop_confirmed_ns = now_ns
             self.state = "stopped" if self.stop_pose is not None else "holding"
             self.deadline = None
         return None

@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 startup and stop evidence | Codex (main) | Distinguish stationary holds from interrupted travel per axis | Fault-inject unintended startup motion and no-travel stops |
+| SO-101 startup and stop evidence | Codex (main) | [Startup and stop checks](#per-axis-interruption-evidence) | Physical testing needs a restrained joint and measured engagement |
 | SO-101 coordinated view and motion | Codex (main) | [Coordinated targets and wrist registration](#coordinated-targets-and-wrist-registration) | Physical engagement and multi-view verification outstanding |
 | SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
 | SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Bench operator to establish mechanical support before physical validation with Codex |
@@ -870,3 +870,9 @@ Codex · Main · The wrist-camera search may need flex without powering the shou
 Codex · Main · Supersedes single-axis-only planning. [Hold and Scene](adapters/hardware/README.md#coordinated-targets-and-live-wrist-scene) can advance signed offsets across all six joints on the same clock, freeze together and track the measured pose instead of the requested one. A session starts with no images. Repeated labels across translated views support provisional triangulation. Raw data remains local.
 
 179 offline hardware tests passed on Mac. 24 focused tests passed in the checksum-matched Pi build. Two fresh wrist observations with matching pre/post encoder readings showed the same viewpoint. Four planter bearings were marked. No depth or duck location established. No motor commands issued. Simultaneous physical writes, loaded holding, independent stopping, visual alignment and multi-view depth remain unverified.
+
+### Per-axis interruption evidence
+
+Codex · Main · A stopped group could include active axes that had never moved. Hold now faults on measured travel or speed during engagement. Its stop report separates axes with recent directed encoder progress and remaining travel from the rest. It records maximum observed travel after the stop and checks feedback freshness before reporting. These observations cannot establish braking force or authorize movement.
+
+182 offline hardware tests passed on Mac. 27 focused tests passed on the checksum-matched Pi staging build. Injected startup movement and exercised a group where only the wrist had measurable progress before interruption. No servo writes or powered tests. Physical load support, engagement and stop validation remain open.

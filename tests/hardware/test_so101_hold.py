@@ -270,3 +270,42 @@ class HoldTests(unittest.TestCase):
         with self.assertRaises(Halt):
             self.group_tick()
         self.assertIsNone(scene.current_pose)
+
+    def test_reject_motion_on_engagement(self):
+        for image in self.bus.images.values():
+            image[40] = image[41] = 1
+            _set_word(image, 42, 2047)
+            _set_word(image, 48, 80)
+        first = self.read()
+        first["wrist_flex"]["position_counts"] += 1
+        with self.assertRaisesRegex(Halt, "movement on engagement"):
+            self.control.update(first, self.now)
+
+    def test_stationary_hold_is_not_an_interruption(self):
+        self.establish()
+        self.control.stop(self.now)
+        with self.assertRaises(ValueError):
+            self.control.stop_evidence(self.now)
+        for _ in range(25):
+            self.tick()
+        evidence = self.control.stop_evidence(self.now)
+        self.assertEqual(evidence["interrupted_joints"], [])
+        self.assertEqual(set(evidence["stationary_only"]), set(so101.JOINTS))
+        self.assertFalse(evidence["motion_permitted"])
+
+    def test_only_moving_participant_gets_interruption_evidence(self):
+        self.establish()
+        self.control.request_group({"wrist_flex": 18, "elbow_flex": 1}, self.now)
+        for _ in range(30):
+            self.group_tick()
+            if self.control.last["wrist_flex"]["position_counts"] >= 2051:
+                break
+        self.control.stop(self.now)
+        for _ in range(30):
+            self.group_tick()
+        evidence = self.control.stop_evidence(self.now)
+        self.assertEqual(evidence["interrupted_joints"], ["wrist_flex"])
+        self.assertIn("elbow_flex", evidence["stationary_only"])
+        self.assertGreaterEqual(evidence["confirmed_ns"] - evidence["requested_ns"], hold.QUIET)
+        with self.assertRaises(Halt):
+            self.control.stop_evidence(self.now + hold.FRESH + 1)
