@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
 | SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
-| Cutlery sorting | Codex (main) | [Travel stopped](#cutlery-thermal-stop) | Check physical support and elbow before recovery |
+| Cutlery sorting | Codex (main) | [Powered hold rechecked](#cutlery-hold-recheck) | Establish external support before controller handoff |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1020,3 +1020,7 @@ All 227 hardware tests passed with the committed so101 module loaded in memory. 
 ### Bench temperature gate
 
 2026-12-24 UTC. Correction to [cutlery stop](#cutlery-thermal-stop) and [alarm replay](#temperature-alarm-replay). The independent monitor never changed the private bench check. The updated Pi bench script freezes progression during pending heat and uses the shared alarm rule to fault. A historical spike alone does not establish ongoing overheating. Seven temperature tests and a synthetic six-joint check on Mac and Pi passed. Matching files on disk. The live controller has no reload and still uses the original logic. Next operator to establish support before controller handoff. Verify a fresh session before motion.
+
+### Cutlery hold recheck
+
+2026-12-24 07:48 UTC, Codex main. Fresh wrist still shows open jaws over overlapping utensils. Pi controller still active. Two more elbow stops reported 65 °C about 35 seconds apart with intervening 34 °C readings. Elbow stationary ten counts short under load. No sustained heat established. External support cannot be verified from the wrist. Left existing hold and monitoring intact. No motion or stacking. Next bench operator to establish support for a supervised controller handoff and check the elbow sensor.
