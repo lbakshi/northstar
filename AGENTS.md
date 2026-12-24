@@ -57,6 +57,8 @@ Default to simulation unless the operator requests physical operation. Require e
 
 ## Starting an SO-101 session
 
+- During an authorized task, restart the controller autonomously when needed. Always preserve torque and existing motor targets across a restart whenever the hardware and fault state allow it. Verify exclusive bus ownership, fresh stationary telemetry, unchanged targets, drive settings and all interlocks before resuming motion. If takeover fails, monitor without commanding motion and resolve the cause. Never release a loaded arm just to restart software.
+
 - Start ordinary sessions with the [Mac handoff](docs/SO101-Mac-Handoff.md). For simulation, read the [practice playbook](docs/SO101-Practice-Playbook.md) and observe the current simulator state. Use the reviewed procedure without repeating the curriculum.
 - For the same physical follower on either Mac, read the [hardware guide](adapters/hardware/README.md), [bench lessons](ledger.md#so-101-bench-lessons) and [restart checks](ledger.md#so-101-next-checks). Run `python3 -m adapters.hardware.so101 reference` offline. Read the latest [physical session lessons](docs/SO101-Practice-Playbook.md#physical-session-lessons) and their linked ledger entries. Treat entries as historical evidence. Historical poses and simulation angles are never commands.
 - For physical training, use a [checkout of main tracking origin/main](docs/SO101-Mac-Handoff.md#use-main-on-both-macs) on either Mac. The automatic publisher leaves lessons pending in detached worktrees and on other branches.

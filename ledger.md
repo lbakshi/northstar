@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
 | SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
-| Cutlery sorting | Codex (main) | [Monitor only](#powered-handoff) | Await authorization for another restart |
+| Cutlery sorting | Codex (main) | [Monitor only](#powered-handoff) | Authorized powered restart and autonomous sorting, verify with wrist feedback |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
