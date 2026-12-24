@@ -11,7 +11,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | Bench operator to isolate lead vs servo, then Codex to review replies |
-| SO-101 six-motor diagnostic | Codex (main) | Both full-chain checks at [0160537](https://github.com/lbakshi/northstar/commit/0160537) returned zero bytes from all six IDs | Codex to reconcile both socket checks with [Lakshya’s isolation tree](#so-101-bus-isolation). Keep motion paused. |
+| SO-101 six-motor diagnostic | Codex (main) | [Both Waveshare sockets tested](#so-101-waveshare-socket-checks). Zero reply bytes from all six IDs on each | Lakshya and Joshua to compare a different isolated servo on the same lead, then change only the lead. Motion paused. |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
 | SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
 | SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |
@@ -782,3 +782,24 @@ Opcode 02 reads 0x47 bytes starting at 0x00 (registers 0–70). Expected success
 | 10. Known-good compatible adapter restores replies? | Suspect original adapter or jumper contacts | Verify supply under load and test servo independently |
 
 **Next discriminator is 8.** If instrumented, check for idle high on DATA, then a valid request burst (80 µs for READ, 60 µs for PING at 1 Mbps) and a distinct reply. A persistent low with chain removed points toward board-side loading or drive. A low only with the chain attached implicates downstream loading. TX activity at the bridge but absent on DATA points to jumpers or transmit circuitry. A clean request without reply leaves power, addressing, turnaround or servo faults open. A reply visible on DATA but absent at the host points toward the receive buffer, jumpers, USB bridge or driver.
+
+### SO-101 Waveshare socket checks
+
+2026-12-23 · Codex with Joshua · Mac diagnostic on [0160537](https://github.com/lbakshi/northstar/commit/0160537f061c4b7c8ca874b0d2732b74e1511415)
+
+**Neither white socket returned a single byte.** The Mac recognized the Waveshare Bus Servo Adapter (A) and opened the confirmed USB port for each [private diagnostic](adapters/hardware/README.md#check-all-six-connected-motors). Joshua confirmed the original, independently supported follower, clear workspace, all six servos connected and external 12 V supply attached before each approved pass. Each pass sent one addressed READ per ID at 1 Mbit/s. The serial port closed after each pass. No goal, torque, calibration or other register writes. Raw reports and photos stay local.
+
+| Full chain on the same adapter and lead | IDs attempted | Result |
+| --- | --- | --- |
+| Original white socket | 1–6 | All six timed out with zero bytes |
+| Other white socket after moving the plug | 1–6 | All six timed out with zero bytes |
+
+**What this narrows down.** A single damaged socket is less likely. The [two sockets share the same interface](https://docs.waveshare.com/Bus_Servo_Adapter_A/FAQ). Neither run reached startup goal validation or returned voltage, current, temperature, position, torque or fault data. The startup lock cannot explain the silence. The board, common lead, downstream loading and supply remain possible causes.
+
+**Wiring and power.** The photo showed white, red and black aligned with D, V and G respectively. Joshua confirmed both exposed pins on the A side, consistent with [both jumpers set to B for USB](https://docs.waveshare.com/Bus_Servo_Adapter_A/Product-Wiring-Example). PWR stayed steady with USB removed and external power connected. That establishes power to the board electronics only. Voltage at the servos under load remains unknown.
+
+**Meter history needs clarification.** Joshua relayed Lakshya’s earlier reading of about 0.03 V at idle from D to G with the servo chain disconnected and external power attached. The [earlier handoff](#so-101-bus-isolation) describes USB power alone. Preserve both accounts until the setup is confirmed. D is the data line. The servo supply is V to G. A low idle D reading with the chain removed warrants checking the adapter, but this session had no meter or spare adapter to verify it.
+
+**Next check for Lakshya and Joshua, still untested.** Lakshya recorded silence from the base alone in [04a97c1](https://github.com/lbakshi/northstar/commit/04a97c11cd675188d2dbb524ade4768d894b252f). Continue at step 8 of the [isolation tree](#so-101-bus-isolation). If reach permits, compare the isolated gripper (ID 6) on the same lead used for the base, then on its own wrist-to-gripper lead. A reply only after the lead change implicates the original cable or contacts. Using the gripper and its own lead first bypasses the rest of the arm but changes two variables. Silence on both still leaves board and power unresolved. Only the connected ID is expected to reply.
+
+Keep the arm supported independently. Remove USB and motor power before changing wiring. Never stretch a lead. Confirm the exact setup, clear workspace, port and fresh approval before any further read. Codex can review the results. Keep movement paused under the [restart checks](#so-101-next-checks).
