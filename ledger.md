@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex evaluating Ranger Nano USB handset routing and two-way test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
-| Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Elbow load eased](#c018-rolling-mean), reassess clearance before approach |
+| Cutlery sorting | Codex (main) | [Handle approach](#cutlery-handle-approach) | Verify clearance and near-contact authorization |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1073,3 +1073,7 @@ at 400000, 115200 or 460800 baud. [Firmware and probe](docs/Whoosh.md#radiomaste
 Astra still reported RX loss with telemetry enabled. Two Ranger and thirteen
 Whoosh tests passed. No binding, channel output or confirmed over-air link.
 Next verify receiver firmware and choose a compatible handset path.
+
+### Cutlery handle approach
+
+2026-12-24 UTC. Codex main after 15b4671. Five coordinated moves including shoulder-led descent after unloading the elbow. Powered stationary hold with elbow load raw zero and rolling mean near 38 °C. Handle visible between open jaws in projection. Nominal corner heights 13 and 11 mm. Five-view handle-end triangulation failed consistency and shorter subsets put the endpoint below the modeled plane. Do not infer contact from projection. Automatic review rejected the next descent over table collision risk. No grasp or stack verified. Next check independent side clearance and near-contact approval before further descent.
