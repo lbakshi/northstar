@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex probing Ranger Nano USB CRSF device discovery |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Ranger Nano 3.3.1 USB checked. Resolve handset interface and verify receiver version |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Elbow load eased](#c018-rolling-mean), reassess clearance before approach |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1063,3 +1063,13 @@ passed. Live transmitter input and return sensor delivery remain unverified.
 ### C018 rolling mean
 
 2026-12-24 UTC. Supersedes [persistence correction](#c018-persistence-correction). Operator reported cool servo and authorized restart. Ten-second time-weighted mean above 70 °C per motor now alarms in the private Pi bench. Raw high pauses travel, firmware faults remain immediate. 244 hardware tests passed. Replay of 285 logged holds peaked at 47.46 °C mean. Powered handoff matched positions and goals. Live elbow 76 to 40 °C in 7.5 ms during recovery, no sustained alarm. Two controlled reductions in elbow lead from 18 to 4 left measured positions unchanged. Elbow load magnitude dropped 150 to 40, current raw 10–12 to 1–2, mean 39.9 °C. Still powered. Raw spike cause unresolved. Open jaws, no stack verified. Check physical clearance before another approach.
+
+### Ranger Nano discovery
+
+2026-12-24 UTC · Codex after 1035baf. Operator identified Ranger Nano.
+Read ESP32 application version 3.3.1 (e051b8) via CP2102, no flash writes.
+Three invalid-pin startup messages, cause unknown. No validated CRSF reply
+at 400000, 115200 or 460800 baud. [Firmware and probe](docs/Whoosh.md#radiomaster-ranger-nano).
+Astra still reported RX loss with telemetry enabled. Two Ranger and thirteen
+Whoosh tests passed. No binding, channel output or confirmed over-air link.
+Next verify receiver firmware and choose a compatible handset path.

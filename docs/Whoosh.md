@@ -65,3 +65,20 @@ This confirms the Betaflight feature setting only. Check rx_loss separately.
 For a two-way test, verify fresh channel changes from the transmitter on
 the flight controller and fresh flight-controller sensor values on the radio.
 Receiver link statistics alone cannot demonstrate the second direction.
+
+## RadioMaster Ranger Nano
+
+On macOS, after identifying the module's own serial port, run
+`python3 -B -m adapters.hardware.ranger /dev/cu.usbserial-0001`.
+This queries device information. Exit 1 means no valid transmitter response.
+A reply would establish only local CRSF communication. The diagnostic sends
+no stick, bind or settings packets.
+
+The tested 2.4 GHz module contained ExpressLRS 3.3.1 (e051b8).
+[That release](https://github.com/ExpressLRS/ExpressLRS/blob/3.3.1/src/src/tx_main.cpp)
+reads USB data for AirPort. Its normal handset interface uses the
+[shared module pin](https://github.com/ExpressLRS/targets/blob/master/TX/Radiomaster%20Ranger%20Micro.json).
+For stock firmware use a compatible powered module bay or a correctly
+interfaced half-duplex CRSF bridge. A firmware alternative requires verifying
+receiver compatibility and standalone USB handset support first. USB data
+parsing alone does not demonstrate that the transmitter will start its link.

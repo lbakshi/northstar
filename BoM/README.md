@@ -15,3 +15,9 @@ Quantities are targets. Update the table with exact variants, supplier links, co
 | [Whoosh scout](../docs/Whoosh.md) | ≥3 | One BETAFPVG473_V2 controller verified over USB, saved name AIR65 R | Identify airframe, receiver, video capture and control link |
 
 Track mounts, batteries, compute and other supporting parts separately once selected.
+
+### Whoosh communications
+
+One RadioMaster Ranger Nano reported by operator. ESP32 application strings
+identify ExpressLRS 3.3.1 2.4 GHz TX. [USB discovery](../docs/Whoosh.md#radiomaster-ranger-nano)
+tested. Module-bay interface and receiver firmware remain unverified.
