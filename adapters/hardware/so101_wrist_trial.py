@@ -1,0 +1,87 @@
+"""Pi isolated wrist flex interruption with UTC-correlated encoder trace."""
+import argparse
+import json
+import time
+from pathlib import Path
+from . import so101, so101_read, so101_observe, so101_pi_read
+from .so101_hold import Hold
+
+AXIS = "wrist_flex"
+SET = {48: ("torque_limit_raw", 80), 46: ("speed_setting_raw", 42), 41: ("acceleration", 1)}
+clock = time.monotonic_ns
+
+
+def send(port, address, value):
+    if not ((address in SET and SET[address][1] == value)
+            or (address == 42 and 903 <= value <= 3192)
+            or (address == 40 and value == 0)):
+        raise ValueError("Invalid wrist write")
+    data = value.to_bytes(1 if address in (40, 41) else 2, "little")
+    body = bytes([4, 3+len(data), 3, address])+data
+    packet = b'\xff\xff'+body+bytes([so101_read._checksum(body)])
+    if port.in_waiting or port.write(packet) != len(packet):
+        raise RuntimeError("Ambiguous bus")
+    if so101_read._read_exact(port, 6) != bytes.fromhex("ffff040200f9") or port.in_waiting:
+        raise RuntimeError("Bad wrist ACK")
+
+
+def trial(port, log, execute):
+    arm = so101.reference()
+
+    def read():
+        sample = so101_observe.collect(port, arm)
+        log.append(sample)
+        return sample
+
+    def write(addr, value):
+        log.append(dict(ns=clock(), address=addr, value=value))
+        send(port, addr, value)
+
+    samples = [read()]
+    while clock()-samples[0][AXIS]["received_ns"] < 230000000:
+        samples.append(read())
+    hold = Hold(arm, samples, clock(), {AXIS: dict(SET.values())}, isolated=AXIS)
+    print(hold.origin, samples[-1][AXIS], flush=True)
+    if not execute:
+        return
+    if hold.origin[AXIS] > 3174:
+        raise ValueError("Insufficient margin")
+    for addr, (key, value) in SET.items():
+        hold.watchdog(clock())
+        write(addr, value)
+        row = read()[AXIS]
+        if row[key] != value or row["torque"] or row["position_counts"] != hold.origin[AXIS]:
+            raise RuntimeError("Setup mismatch")
+    hold.watchdog(clock())
+    try:
+        write(42, hold.origin[AXIS])
+        while hold.state != "stopped":
+            group = hold.update(read(), clock())
+            if group:
+                write(42, group[AXIS])
+            if hold.state == "holding":
+                hold.request_interruption({AXIS: 18}, clock())
+        print(hold.stop_evidence(clock()))
+    finally:
+        write(40, 0)
+        start = clock()
+        while clock()-start < 350000000:
+            row = read()[AXIS]
+            if row["torque"] or row["fault"]:
+                raise RuntimeError("Check wrist release")
+        print("Released", row["position_counts"], row["speed_raw"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", required=True)
+    parser.add_argument("--execute", action="store_true")
+    args = parser.parse_args()
+    folder = Path.home()/".local/state/northstar"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    trace = [dict(utc_ns=time.time_ns(), ns=clock(), arm="so101-bench-01")]
+    try:
+        with so101_pi_read.open_adapter(args.port) as stream:
+            trial(stream, trace, args.execute)
+    finally:
+        (folder/f"trial-{trace[0]['utc_ns']}.json").write_text(json.dumps(trace))

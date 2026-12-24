@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Duck pickup | Codex (main) | Wrist search and controller checks | Verify grasp and lift |
+| Duck pickup | Codex (main) | Passive views captured, live wrist trial blocked | Verify grasp and lift |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
@@ -915,3 +915,9 @@ Codex · Main · Removed general setup prescriptions from the wrist and six-axis
 All 172 remaining offline hardware tests passed on Mac. Verified the retired modules were absent on the Pi. Four passive command interfaces loaded and six wrist tests passed there without opening a motor port. No physical movement requested during removal.
 
 The operator also requested [direct implementation](AGENTS.md#make-the-requested-change) of future changes. Verify the intended effect, remove obsolete restrictions at their source and avoid asking again for permission already granted.
+
+### Duck search · 2026-12-24 UTC
+
+Codex on main. Paired Pi, Waveshare and six passive readings verified. The 05:37:48 and 05:39:58 wrist captures show jaws facing a planter. Full sensor coverage still excludes the likely base area. No confirmed duck. Unchanged encoder counts in ID order 2116, 1258, 2243, 2747, 1214, 1518. Private UTC timeline saved locally.
+
+Isolated wrist-flex interruption prototype passed passive startup on Pi. 172 existing tests passed locally. Automatic approval review rejected the powered test pending specific operator approval. No motor writes or physical stop evidence. Next verify ID 4 interruption and release before planning search views. No shoulder or elbow engagement tested.
