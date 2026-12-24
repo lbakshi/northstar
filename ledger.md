@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 collision planning | Codex (f950, detached → main) | [Post detour verified](#so-101-post-detour) | Connect the wrist JPEG and verify a changed obstacle position. |
-| Skydive portal | Codex (main) | [Shared outline view verified](#skydive-outline-view) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
+| Skydive portal | Codex (main) | Pi camera startup and read-only recovery underway | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
