@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 
+from coordination.astra.perception import View
 from coordination.astra.workspace import EDGE_MARGIN_MM, Workspace
 from interfaces.observations.workspace import FRAME
 
@@ -12,26 +13,12 @@ PROFILE = json.loads(Path(__file__).with_name("table-v1.json").read_text())
 
 def observe(objects, vehicle_id, at_ms, camera_mm, yaw_deg, grasp=None):
     """Generate labelled pinhole depth samples. Clip each endpoint independently."""
-    camera = PROFILE["camera"]
-    focal = camera["focal_px"]
-    width, height = camera["size_px"]
+    view = View(vehicle_id, camera_mm, yaw_deg, **PROFILE["camera"])
     angle = math.radians(yaw_deg)
     c, s = math.cos(angle), math.sin(angle)
-    x, y, z = camera_mm
-
-    def sample(p):
-        dx, dy, depth = p[0]-x, p[1]-y, z-p[2]
-        if depth <= 0:
-            return None
-        u = focal * (c*dx+s*dy) / depth
-        v = focal * (s*dx-c*dy) / depth
-        if abs(u) >= width/2 or abs(v) >= height/2:
-            return None
-        return [u*depth/focal, v*depth/focal, depth]
-
     detections = []
     for obj in objects:
-        a, b = sample(obj["a_mm"]), sample(obj["b_mm"])
+        a, b = view.sample(obj["a_mm"]), view.sample(obj["b_mm"])
         if a is not None or b is not None:
             detections.append(dict(id=obj["id"], kind=obj["kind"], radius_mm=obj["radius_mm"],
                                    a_mm=a, b_mm=b, confidence=.96))
@@ -53,13 +40,7 @@ def simulate():
         checks = []
         if proposed is not None:
             checks = scene.preview("Fork A", t, proposed)["checks"]
-        # Table-plane footprint for the viewer only. Elevated objects project differently.
-        w, h = PROFILE["camera"]["size_px"]
-        x, y, z = camera
-        k = z / (2 * PROFILE["camera"]["focal_px"])
-        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-        footprint = [(x+k*(u*c+v*s), y+k*(u*s-v*c))
-                     for u, v in [(-w, -h), (w, -h), (w, h), (-w, h)]]
+        footprint = View("wrist", camera, yaw, **PROFILE["camera"]).footprint()
         steps.append(dict(step, title=title, note=note, checks=checks, footprint_mm=footprint,
                           preview_mm=proposed, edge_margin_mm=EDGE_MARGIN_MM))
 

@@ -80,6 +80,12 @@ faults, missing live readings and the stop control. With no fresh pair the
 reference schematic uses model center counts and explicitly marks the pose
 unknown. This diagram gives no evidence of current clearance.
 
+## Active perception
+
+With Python 3.11 and the local server started without Pi options, choose **SO-101 → Practice → Active perception**. The separate [tabletop comparison](../../sim/workspace/README.md#active-perception) pairs virtual camera samples with Astra’s estimated scene. Switch to **Full scene** to see the simulator’s reference. Use the browser’s Back button to return to Skydive.
+
+The local `/workspace` page generates its own synthetic cases. It reads no recorded frames, makes no pilot requests and is unavailable on Pi and peer servers. Live Skydive still pairs the wrist image with the estimated joint pose. A physical workspace overlay needs a calibrated camera pose, a shared table frame and timestamped object observations tied to each image.
+
 ## Data sources
 
 - **Replay** pairs each available photo event in the local hardware

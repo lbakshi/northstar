@@ -162,7 +162,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local_host():
             return self.send_error(403)
-        if LINK and self.path == "/live":
+        if self.path == "/workspace":
+            if self.remote or LINK is not None or CONFIG.get("pi"):
+                return self.send_error(404)
+            from sim.workspace.active import comparison_html
+
+            payload = comparison_html().encode("utf-8")
+            mime = "text/html; charset=utf-8"
+        elif LINK and self.path == "/live":
             sample = LINK.sample
             payload = json.dumps(
                 sample if bridge.recent(sample, 2000) else None
@@ -196,6 +203,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if "--pi" not in sys.argv:
+        # Local practice imports the observation-only simulation when requested.
+        sys.path.insert(0, str(ROOT))
     scout = json.loads((HERE.parent / "hardware/whoosh-v2.json").read_text())
     CONFIG = dict(
         profile=PROFILE,

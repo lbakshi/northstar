@@ -4,11 +4,31 @@ Use this offline replay to follow the [fork incident](../../ledger.md#cutlery-fa
 
 ## Try it on the Mac
 
-From the repository root with Python 3.11, run the following command. It prints nine JSON snapshots and writes two files under the ignored `Saved` directory. Running it again replaces the same two files.
+From the repository root with Python 3.11, run the following command. It prints nine JSON snapshots and writes three files under the ignored `Saved` directory. Running it again replaces the same three files.
 
 ```sh
 python3.11 -B -m sim.workspace --save sim/workspace/Saved
 ```
+
+## Active perception
+
+Open `sim/workspace/Saved/astra-active.html` locally, or select **Active perception** in [Skydive’s local SO-101 Practice view](../../adapters/skydive/README.md#active-perception). Start with **Rotated**. Step forward once, then switch between **Camera** and **Full scene**.
+
+- **Camera** shows the current synthetic depth detections projected into the image. The tines are visible, but the handle is missing.
+- **Full scene** shows the simulator’s reference for the same timestamp. Drag Astra’s map or choose **Top** to compare the two from the same angle. The reference is for the viewer only.
+- **Astra’s 3D map** keeps the last measured position of each end. Compare the remembered handle with the real position in the simulation. The preview is an 8 mm slide toward negative X. The object list shows the current estimate before the slide.
+
+The first two views are fixed. After that [Astra](../../coordination/astra/perception.py) selects from [unused virtual views](views-v1.json) using the last measurements. It ranks coverage of missing ends first, then coverage of both ends together, then projected pixels per millimetre. For incomplete tracks it prefers a survey covering more of a nine-point table grid. Each selected view produces a new observation. The search ends when both ends are freshly observed with adequate quality or no useful view remains. A miss cannot establish that an object is gone.
+
+| Hidden change | Result of the observation loop |
+| --- | --- |
+| Rotated | A 20° turn around the tines moves the handle outside the detail view. A wider view changes the predicted slide from 8 mm inside the edge to 2.5 mm over it. |
+| Still | The detail view confirms both ends. The slide remains inside the 10 mm warning margin. |
+| Removed | Both requested views miss. Astra retains the last measurements, labels the position unresolved and requests reobservation. |
+
+The [simulation](active.py) supplies labelled points, known camera poses and discrete views. It does not infer depth from pixels, test arm reachability or plan camera motion. Each case has its own clock. The replay contains the simulator reference for comparison. Only sensor frames enter the map’s saved history. No preview issues a command or certifies clearance.
+
+## Scripted replay
 
 Open `sim/workspace/Saved/astra-replay.html` locally. Drag to rotate, select **Top** for a plan view or use the arrow keys to step through time. The blue area is the camera footprint at table height. An elevated point can project differently. The dashed perimeter marks the 10 mm warning margin. The orange fork outline shows a proposed translation. No proposal moves the fork.
 

@@ -32,7 +32,7 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Astra’s workspace map
 
-Run `python3.11 -B -m sim.workspace --save sim/workspace/Saved` for the [offline 3D tabletop replay](sim/workspace/README.md). Follow a hidden fork handle, preview possible overhang and watch a simulated duck lift and slip. The map uses synthetic depth observations. No Pi, hardware, services or browser launch required.
+Run `python3.11 -B -m sim.workspace --save sim/workspace/Saved` for two [offline 3D tabletop replays](sim/workspace/README.md). In `astra-active.html`, compare the simulated camera or full scene with Astra’s memory as it chooses another view of a hidden fork. Open `astra-replay.html` for the scripted sweep, duck lift and slip. Both use synthetic depth observations. No Pi, hardware, service or browser launch required.
 
 ## Stationary SO-101
 

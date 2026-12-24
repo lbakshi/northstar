@@ -3,7 +3,7 @@ import { OrbitControls } from './orbit.js'
 import { STLLoader } from './loader.js'
 
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout, pi, physical} = await (await fetch('/config')).json()
+const {profile:p, links, frames, scout, pi, physical, peer} = await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
 $('scene').append(renderer.domElement)
@@ -402,6 +402,7 @@ function select(scoutMode){
   $('arm').setAttribute('aria-pressed',!isScout)
   $('scout').setAttribute('aria-pressed',isScout)
   $('mode').hidden=$('servos').hidden=isScout
+  $('workspace-link').hidden=isScout || mode!=='Practice' || !!pi || !!peer
   $('axes').hidden=mode!=='Practice'
   $('timeline').hidden=isScout||mode!=='Replay'
   $('title').textContent=isScout?scout.craft_name:'SO-101 follower'

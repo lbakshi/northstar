@@ -4,13 +4,14 @@ import json
 from pathlib import Path
 
 from coordination.astra.workspace import Workspace
+from .active import comparison_html
 from .scenario import PROFILE, simulate
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--save", type=Path, metavar="DIR", help="write the local replay and map")
+    mode.add_argument("--save", type=Path, metavar="DIR", help="write both local replays and the original map")
     mode.add_argument("--inspect", type=Path, metavar="FILE", help="load a saved map")
     parser.add_argument("--at-ms", type=int, help="inspect at or after the final simulation time")
     args = parser.parse_args()
@@ -29,6 +30,7 @@ def main():
         template = Path(__file__).with_name("replay.html").read_text()
         data = json.dumps(steps, allow_nan=False).replace("<", "\\u003c")
         (args.save/"astra-replay.html").write_text(template.replace("__WORKSPACE_JSON__", data))
+        (args.save/"astra-active.html").write_text(comparison_html())
     for step in steps:
         print(json.dumps(step, allow_nan=False))
 

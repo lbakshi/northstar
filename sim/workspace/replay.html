@@ -18,7 +18,7 @@
     .header-note { color: #9baba9; max-width: 27rem; margin: 0; }
     .layout { display: grid; grid-template-columns: minmax(0, 1.68fr) minmax(300px, .72fr); gap: 18px; }
     .panel { border: 1px solid #2a3b3d; border-radius: 18px; background: #111c1f; overflow: hidden; }
-    .panel:first-child { display:flex; flex-direction:column; }
+    .panel[aria-label="3D workspace"] { display:flex; flex-direction:column; }
     .stage { position: relative; flex: 1; min-height: 440px; background: radial-gradient(ellipse at 48% 50%, #223135 0%, #101b1e 66%, #0b1518 100%); }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
     canvas:active { cursor: grabbing; }
@@ -73,29 +73,87 @@
       .header-note { font-size: .82rem; }
       .side-section { padding: 14px; }
     }
+    [hidden] { display:none !important; }
+    .cases, .sources { display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:#0b1719; border:1px solid #344b4b; border-radius:12px; }
+    .cases button, .sources button { background:transparent; color:#b3c9c3; padding:7px 13px; border:0; border-radius:8px; font-size:.86rem; }
+    button[aria-pressed="true"] { background:#235448; color:#c6ffe4; }
+    .compare .header-note { display:none; }
+    .compare .layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .compare .stage { height:clamp(340px,31vw,485px); min-height:0; flex:none; }
+    .compare .side { grid-column:1/-1; display:grid; grid-template-columns:1.25fr 1fr .84fr; min-height:0; }
+    .compare .side-section { border:0; }
+    .compare .side-section + .side-section { border-left:1px solid #293b3e; }
+    .compare .legend { padding:12px 16px; gap:8px 14px; }
+    .compare .pill { font-variant-numeric:tabular-nums; }
+    .compare .side h2 { font-size:1.5rem; }
+    .compare .description { font-size:.92rem; }
+    .compare .object-row { padding:4px 8px; }
+    .compare .object-row strong { display:inline; margin-right:6px; }
+    .compare .object-row small { font-size:.77rem; }
+    .compare .transport { margin-top:14px; }
+    .compare .stage-label strong { color:#a7dccc; }
+    .sources { position:absolute; right:14px; top:14px; }
+    .sources button { font-size:.78rem; padding:6px 9px; }
+    #camera { cursor:default; touch-action:auto; }
+    #summary { color:#c0ccc7; }
+    #estimate { font-variant-numeric:tabular-nums; font-size:1.45rem; letter-spacing:-.03em; margin:6px 0 12px; }
+    #estimate.alert { color:#ffab98; }
+    @media (max-width:980px) {
+      .compare .side { grid-template-columns:1fr 1fr; }
+      .compare .side-section:nth-child(2) { grid-area:2 / 1 / 3 / 3; border:0; border-top:1px solid #293b3e; }
+      .compare .stage-label { left:12px; top:14px; }
+      .sources { top:10px; right:10px; }
+    }
+    @media (max-width:740px) {
+      .compare .layout, .compare .side { display:flex; flex-direction:column; gap:10px; }
+      .compare .stage { height:clamp(255px,68vw,360px); }
+      .compare .side-section + .side-section { border-left:0; border-top:1px solid #293b3e; }
+      .compare .side-section:nth-child(2) { order:3; }
+      .compare .side { gap:0; }
+      .compare .legend { padding:9px 12px; }
+      .compare .stage-label strong { font-size:.68rem; letter-spacing:.05em; }
+      .compare header { padding-bottom:10px; gap:10px; }
+      .compare .transport { margin-top:10px; }
+      .cases { width:100%; }
+      .cases button { flex:1; }
+      .sources button { font-size:.74rem; padding:5px 7px; }
+    }
   </style>
 </head>
 <body>
   <main class="shell">
-    <header><div><div class="topline">Astra / offline simulation</div><h1>Workspace memory</h1></div><p class="header-note">A tabletop replay of observed and remembered positions. Drag to rotate. The blue area shows the camera view at table height.</p></header>
+    <header><div><div class="topline">Astra / offline simulation</div><h1>Workspace memory</h1></div><p class="header-note">A tabletop replay of observed and remembered positions. Drag to rotate. The blue area shows the camera view at table height.</p><div id="cases" class="cases" role="group" aria-label="Hidden change" hidden></div></header>
     <div class="layout">
+      <section class="panel" id="evidence" aria-label="Simulated evidence" hidden>
+        <div class="stage">
+          <canvas id="camera" aria-label="Virtual camera detections"></canvas>
+          <div class="stage-label"><strong id="view-name"></strong><span id="view-time"></span></div>
+          <div class="sources" role="group" aria-label="Compare against">
+            <button id="samples" aria-pressed="true">Camera</button><button id="truth" aria-pressed="false">Full scene</button>
+          </div>
+        </div>
+        <div class="legend" id="summary"></div>
+      </section>
       <section class="panel" aria-label="3D workspace">
-        <div class="stage" id="stage"><canvas id="scene" aria-label="3D tabletop workspace map"></canvas><div class="stage-label"><strong>Table frame · mm</strong><span>50 mm grid · Z up</span></div><div class="view-buttons"><button id="top-view" type="button">Top</button><button id="orbit-view" type="button">Angle</button></div></div>
+        <div class="stage" id="stage"><canvas id="scene" aria-label="3D tabletop workspace map"></canvas><div class="stage-label"><strong id="map-name">Table frame · mm</strong><span id="map-time">50 mm grid · Z up</span></div><div class="view-buttons"><button id="top-view" type="button">Top</button><button id="orbit-view" type="button">Angle</button></div></div>
         <div class="legend"><span><i class="swatch"></i>Observed</span><span><i class="swatch memory"></i>Remembered</span><span><i class="swatch stale"></i>Stale</span><span><i class="swatch edge"></i>Edge &amp; preview</span><span><i class="swatch view"></i>Camera footprint</span></div>
       </section>
       <aside class="panel side" aria-label="Replay details">
         <div class="side-section"><div class="eyebrow" id="clock">Step 01</div><h2 id="title"></h2><p class="description" id="note"></p><div class="meta"><span class="pill" id="grip"></span><span class="pill" id="table-size"></span></div><div class="transport"><button id="prev" type="button" aria-label="Previous step">←</button><input id="timeline" type="range" min="0" value="0" aria-label="Replay step"><button id="next" type="button" aria-label="Next step">→</button></div><div class="step" id="step-count"></div></div>
         <div class="side-section"><h3>Objects in memory</h3><div class="objects" id="objects"></div></div>
-        <div class="side-section"><h3>Map checks</h3><ul id="checks"></ul></div>
+        <div class="side-section"><h3 id="check-title">Map checks</h3><div id="estimate" hidden></div><ul id="checks"></ul></div>
       </aside>
     </div><div class="footer">Simulation replay · saved object estimates are shown after they leave the view · this display does not issue commands</div>
   </main>
   <script>
     // The replay generator replaces this token with escaped JSON once.
-    const frames = __WORKSPACE_JSON__;
+    const replay = __WORKSPACE_JSON__;
+    const active = !Array.isArray(replay);
+    let frames = active ? Object.values(replay)[0] : replay;
+    let reference = false;
     const $ = id => document.getElementById(id);
     const canvas = $('scene');
-    const ctx = canvas.getContext('2d');
+
     const state = { index: 0, yaw: -0.66, pitch: 0.68, dragging: false, lastX: 0, lastY: 0 };
     const colours = { fork: '#b6d8d2', duck: '#eacb77', obstacle: '#c392b7', gripper: '#7cc5e2' };
     const finite = n => typeof n === 'number' && Number.isFinite(n);
@@ -112,10 +170,24 @@
 
     function draw() {
       const f = frames[state.index];
+      drawMap(canvas, f);
+      if (!active) return;
+      if (reference) {
+        drawMap($('camera'), {...f, preview_mm:null,
+          objects:f.reference.map(o=>({...o,status:'observed'}))});
+      } else drawCamera($('camera'), f);
+    }
+    function surface(canvas) {
+      const ctx = canvas.getContext('2d');
       const width = canvas.clientWidth, height = canvas.clientHeight;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      return {ctx, width, height};
+    }
+    function drawMap(canvas, f) {
+      const {ctx, width, height} = surface(canvas);
+      function line(a, b) { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
       const t = f.table_mm, dx = t[2]-t[0], dy = t[3]-t[1];
       const c = Math.abs(Math.cos(state.yaw)), s = Math.abs(Math.sin(state.yaw));
       const scale = Math.min(width*.90/(dx*c + dy*s),
@@ -217,7 +289,116 @@
         ctx.fillStyle = '#eff4ed'; ctx.fillText(o.id, cx, cy); ctx.restore();
       }
     }
-    function line(a, b) { ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+    // Draw only samples from the current exposure. Never fill in a missing endpoint.
+    function drawCamera(canvas, f) {
+      const {ctx, width, height} = surface(canvas);
+      const [w,h] = f.optics.size_px;
+      const scale = Math.min((width-38)/w, (height-84)/h);
+      const cx = width/2, cy = height/2+23;
+      const project = ([x,y,z])=>[cx+scale*f.optics.focal_px*x/z, cy+scale*f.optics.focal_px*y/z];
+      ctx.fillStyle = '#091416'; ctx.strokeStyle = '#477376';
+      ctx.beginPath(); ctx.rect(cx-w*scale/2,cy-h*scale/2,w*scale,h*scale); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.clip();
+      ctx.strokeStyle='#749f9a2b'; ctx.lineWidth=1;
+      for (const k of [-1,1]) {
+        ctx.beginPath(); ctx.moveTo(cx+k*scale*w/6,0); ctx.lineTo(cx+k*scale*w/6,height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0,cy+k*scale*h/6); ctx.lineTo(width,cy+k*scale*h/6); ctx.stroke();
+      }
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='600 12px system-ui';
+      const labels=[];
+      for (const o of f.camera.detections) {
+        const ends=[o.a_mm,o.b_mm].filter(Boolean).map(project);
+        const [a,b]=ends;
+        ctx.strokeStyle=colours[o.kind]; ctx.fillStyle=colours[o.kind];
+        if (b) {
+          ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+        }
+        for (const pt of ends) {
+          ctx.beginPath(); ctx.arc(...pt,5,0,2*Math.PI); ctx.fill();
+          ctx.lineWidth=1; ctx.beginPath(); ctx.arc(...pt,8,0,2*Math.PI); ctx.stroke();
+        }
+        const label=b ? o.id : o.id+' · '+(o.a_mm?'handle':'tines');
+        const x=b?(a[0]+b[0])/2:a[0], y=b?(a[1]+b[1])/2:a[1];
+        const inset=ctx.measureText(label).width/2+6;
+        const lx=clamp(x,cx-w*scale/2+inset,cx+w*scale/2-inset);
+        const ly=[-21,21,-42,42].map(d=>y+d).find(v=>Math.abs(v-cy)<h*scale/2-10 &&
+          labels.every(l=>Math.abs(l.y-v)>20 || Math.abs(l.x-lx)>l.inset+inset));
+        if (ly) labels.push({x:lx,y:ly,label,inset});
+      }
+      for (const {x,y,label,inset} of labels) {
+        ctx.fillStyle='#132528'; ctx.fillRect(x-inset,y-10,2*inset,20);
+        ctx.fillStyle='#eef6f0'; ctx.fillText(label,x,y);
+      }
+      ctx.fillStyle='#bfd3cb';
+      if (!f.camera.detections.length) ctx.fillText('No detections',cx,cy);
+      ctx.restore();
+    }
+
+    function updateComparison(f) {
+      const target = f.objects.find(o=>o.id===f.target);
+      const fresh = f.reason==='observed';
+      const distance = f.projected_edge_mm;
+      const sample = f.camera.detections.find(o=>o.id===f.target);
+      const stamp = f.camera.captured_ms+' ms';
+      text('view-name', reference ? 'Full scene' : f.view+' view');
+      text('view-time',stamp);
+      text('map-time',f.at_ms+' ms · Z up');
+      $('camera').setAttribute('aria-label',reference?'Full simulated scene':'Virtual camera detections');
+      text('summary',reference ? 'Simulator reference only · hidden from Astra' :
+        'Synthetic depth · '+(sample?.a_mm && sample?.b_mm?'Both ends of Fork A':sample?.b_mm?'Only the tines of Fork A':
+        sample?.a_mm?'Only the handle of Fork A':'Fork A outside the observations'));
+      text('check-title','Preview · slide 8 mm left');
+      text('estimate',Math.abs(distance).toFixed(1)+' mm '+(distance<0?'over the edge':'inside the edge'));
+      $('estimate').className=distance<=f.edge_margin_mm?'alert':'';
+      text('grip',fresh?'Both ends observed':'Memory · '+target.age_ms+' ms old');
+      $('grip').className='pill '+(fresh?'good':'alert');
+      text('table-size','No motion');
+      let title, note;
+      if (!state.index) {
+        title='Survey the table';
+        note='Astra sees both ends of Fork A. Step forward to see what happens when the camera moves in on the tines.';
+      } else if (f.request) {
+        title='Next view · '+f.request;
+        note=(sample?.b_mm?'The handle is hidden. ':'Fork A is out of view. ')+
+          (state.index===1?'Astra chooses the closest view expected to show both ends.':
+            'The last view missed. Astra widens the search using the earlier position.');
+      } else if (!fresh) {
+        title='Position unresolved';
+        note='No remaining view covers the last known position. The edge estimate still uses memory. The fork may have moved.';
+      } else {
+        const before=frames[state.index-1].projected_edge_mm;
+        title=Math.abs(before-distance)>.01?'Edge estimate changed':'Position confirmed';
+        note='Both ends are visible again. '+(Math.abs(before-distance)>.01?
+          'The preview changed from '+before.toFixed(1)+' mm inside the edge to '+Math.abs(distance).toFixed(1)+' mm over it.':
+          'The first requested view confirmed the remembered position. The slide remains within the warning margin.');
+      }
+      text('title',title); text('note',note);
+    }
+    if (active) {
+      document.body.classList.add('compare');
+      document.querySelector('h1').textContent='Active perception';
+      text('map-name','Astra’s 3D map');
+      $('cases').hidden=$('evidence').hidden=$('estimate').hidden=false;
+      $('title').setAttribute('aria-live','polite');
+      document.querySelector('.footer').textContent='Offline simulation · Drag the map to rotate. Full scene shows the simulator’s reference. Only camera samples enter Astra’s memory.';
+      for (const [name,steps] of Object.entries(replay)) {
+        const button=document.createElement('button');
+        button.textContent=name;
+        button.setAttribute('aria-pressed',steps===frames);
+        button.onclick=()=>{
+          for (const other of $('cases').children) other.setAttribute('aria-pressed',button===other);
+          frames=steps; select(0);
+        };
+        $('cases').append(button);
+      }
+      for (const id of ['truth','samples']) $(id).onclick=()=>{
+        reference=id==='truth';
+        $('truth').setAttribute('aria-pressed',reference);
+        $('samples').setAttribute('aria-pressed',!reference);
+        render();
+      };
+    }
+
     function text(id, value) { $(id).textContent = value; }
     function render() {
       const f = frames[state.index]; if (!f) return;
@@ -249,6 +430,7 @@
         else notices.push(`Observed in this view · ${f.objects.filter(o=>o.status==='observed').length} of ${f.objects.length}`);
       }
       for (const c of notices) { const item = document.createElement('li'); item.textContent = c; checks.append(item); }
+      if (active) updateComparison(f);
       draw();
     }
     function select(index) { state.index = clamp(index, 0, frames.length-1); render(); }

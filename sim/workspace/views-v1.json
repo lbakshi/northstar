@@ -1,0 +1,9 @@
+{
+  "survey": {"camera_mm": [250, 170, 520], "yaw_deg": 0},
+  "close": {"camera_mm": [190, 135, 108], "yaw_deg": 20},
+  "candidates": {
+    "Right": {"camera_mm": [350, 225, 185], "yaw_deg": 0},
+    "Wide": {"camera_mm": [250, 170, 550], "yaw_deg": 0},
+    "Detail": {"camera_mm": [108, 85, 156], "yaw_deg": 0}
+  }
+}

@@ -64,6 +64,10 @@ class WorkspaceScenario(TestCase):
             self.assertNotIn("__WORKSPACE_JSON__", html)
             self.assertNotIn("<script src", html)
             self.assertIn(steps[1]["title"], html)
+            comparison = (Path(tmp)/"astra-active.html").read_text()
+            self.assertIn("Active perception", comparison)
+            self.assertNotIn("__WORKSPACE_JSON__", comparison)
+            self.assertNotIn("<script src", comparison)
             saved = Path(tmp)/"workspace-v1.json"
             restored = json.loads(run("--inspect", saved, "--at-ms", "4200"))
             self.assertEqual(restored["objects"], steps[-1]["objects"])
