@@ -20,4 +20,4 @@ Track mounts, batteries, compute and other supporting parts separately once sele
 
 One RadioMaster Ranger Nano reported by operator. ESP32 application strings
 identify ExpressLRS 3.3.1 2.4 GHz TX. [USB discovery](../docs/Whoosh.md#radiomaster-ranger-nano)
-verified at 115200 baud with the module remapped to USB. Receiver firmware remains unverified.
+verified at 115200 baud with the module remapped to USB. Paired to AIR65 R with two-way telemetry verified. Receiver version unknown.

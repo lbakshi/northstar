@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | USB CRSF verified. Codex to check pairing and over-air telemetry |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). Repeat after hardware changes |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Probe with wrist images and measured resistance, verify grasp and sorting |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1097,3 +1097,16 @@ Three discovery tests and live diagnostic passed. No pairing yet.
 2026-12-24 UTC 08:16. Codex main clearance recheck after 65f7888. Paired a new stationary image with previous Pi views. Nominal left countertop SIFT matches gave median Z from −21 to −10 mm by baseline. Right patch failed consistency on multiple pairs. Exploratory camera fits at assumed plane Z 0 and +5 mm both gave median absolute coordinate residuals below 0.3 mm but required implausible camera offsets. Neither fit establishes clearance at the lower corner (nominal Z 3.7 mm). No motion or restart. Powered positions unchanged. Next obtain an independent table-level view.
 
 2026-12-24 UTC. Codex main correction to [handle grip checks](#handle-grip-checks). Operator specified wrist camera and servo resistance only and explicitly authorized contact probing. Secondary camera prerequisite withdrawn. Probe in small increments with existing interlocks, distinguish actuator stall from contact and verify each pickup visually.
+
+### Whoosh paired bench link
+
+2026-12-24 UTC · Codex main after 38020cb. Operator approved pairing.
+Immediate binding acknowledged but RX loss persisted. After USB reconnect
+and a 3.2 s transmitter startup allowance the drone cleared RX loss.
+Repeated broadcast discovery sometimes returned no attitude packets despite
+a live link. Space broadcasts two seconds apart after Ranger identification,
+then use local pings once the FC answers. Two final runs restarted the
+Ranger without rebinding. Both saw Betaflight G473 over CRSF and ended with
+103 consecutive clear readings of 141 via USB. Received 61 and 25 attitude
+frames respectively. Four Ranger and thirteen Whoosh tests passed. No stick
+commands, motor actuation or flight test. Receiver version unknown.

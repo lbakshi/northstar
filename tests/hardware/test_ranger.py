@@ -19,3 +19,12 @@ class RangerTests(unittest.TestCase):
         self.assertEqual(discovery_frame(115200), bytes.fromhex("ee042800ea54"))
         reply = bytes.fromhex("ea2129eaee524d2052616e676572204e616e6f00454c525300000000000303011f00e8")
         self.assertEqual(device_name(reply), "RM Ranger Nano")
+
+    def test_link_requires_both_directions(self):
+        from coordination.astra.whoosh import link_confirmed
+        link = {"devices": {"0xc8": "Betaflight 2026.6.0-alpha: G473"}, "attitude_count": 1}
+        self.assertTrue(link_confirmed("RM Ranger Nano", link, 3))
+        self.assertFalse(link_confirmed("RM Ranger Nano", link, 0))
+        self.assertFalse(link_confirmed("RM Ranger Nano", {"link_stats_count": 50}, 10))
+        self.assertFalse(link_confirmed("RM Ranger Nano", dict(link, attitude_count=0), 10))
+        self.assertFalse(link_confirmed(None, link, 3))

@@ -95,3 +95,22 @@ copy. Check the original SHA-256 against
 Write only the original sector at that address, verify readback, restart
 and test with the intended handset. If either comparison fails, stop and
 reassess the current layout.
+
+### Verify the paired link
+
+With the idle Ranger Nano antenna attached, AIR65 flight battery disconnected
+and both devices on their assigned USB cables, run
+
+```sh
+python3 -B -m coordination.astra.whoosh --usb --check-radio /dev/cu.usbserial-0001
+```
+
+This restarts the transmitter and observes both serial links concurrently.
+The probe requires a local Ranger identity, a remote Betaflight reply,
+a CRC-checked attitude frame over radio and at least three consecutive
+USB readings without receiver loss at the end. Discovery switches to local
+pings after the controller replies. Raw attitude is pitch, roll and yaw
+in radians. The timestamp is host receipt time. No binding, channel or motor
+commands are sent. The diagnostic ends after the observation window and
+the module can stop transmitting when handset traffic ends. Do not use
+this test as a flight controller.

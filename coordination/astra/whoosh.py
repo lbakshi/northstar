@@ -43,11 +43,44 @@ def session(profile, sample, source, count, receiver=None):
                 return
 
 
+def link_confirmed(name, link, consecutive):
+    return (name == "RM Ranger Nano" and consecutive >= 3
+            and link.get("devices", {}).get("0xc8", "").startswith("Betaflight ")
+            and link.get("attitude_count", 0) > 0)
+
+
+def check_radio(profile, sample, port):
+    from concurrent.futures import ThreadPoolExecutor
+    from adapters.hardware.ranger import discover
+
+    if sample()["detected_cells"]:
+        raise ValueError("disconnect flight battery for the bench link test")
+    link = {}
+    consecutive = total = 0
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        task = executor.submit(discover, port, 115200, True, link)
+        while not task.done():
+            current = observe(profile, sample, "usb")
+            total += 1
+            if current["telemetry"]["receiver"]["rx_loss"]:
+                consecutive = 0
+            else:
+                consecutive += 1
+            time.sleep(.15)
+        name = task.result()
+    ok = link_confirmed(name, link, consecutive)
+    print(json.dumps(dict(vehicle_id=profile["vehicle_id"], samples=total,
+                          consecutive_rx_clear=consecutive, radio=link,
+                          transmitter=name, two_way_observed=ok)))
+    return ok
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--usb", action="store_true", help="read assigned bench controller")
     parser.add_argument("--receiver", help="external FPV capture device name on macOS")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check-radio", metavar="PORT", help="restart idle Ranger and verify two-way telemetry")
     modes.add_argument("--interactive", action="store_true")
     modes.add_argument("--count", type=int, default=1)
     args = parser.parse_args()
@@ -55,12 +88,16 @@ def main():
         parser.error("count must be 1 to 300")
     if args.receiver is not None and (not args.usb or not args.receiver):
         parser.error("receiver requires USB and a device name")
+    if args.check_radio and (not args.usb or args.receiver):
+        parser.error("radio test requires --usb without video")
     count = None if args.interactive else args.count
     path = Path(__file__).resolve().parents[2] / "adapters/hardware/whoosh-v2.json"
     profile = json.loads(path.read_text())
     if args.usb:
         from adapters.hardware.whoosh import connect
         with connect(profile["port"], profile) as sample:
+            if args.check_radio:
+                sys.exit(0 if check_radio(profile, sample, args.check_radio) else 1)
             session(profile, sample, "usb", count, args.receiver)
     else:
         def synthetic():

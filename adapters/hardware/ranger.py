@@ -8,7 +8,6 @@ import struct
 import termios
 import time
 import tty
-import time
 
 
 def crc8(data):
@@ -20,29 +19,44 @@ def crc8(data):
     return value
 
 
-def device_name(data):
-    # Reject truncated packets, echoes and responses from other nodes.
-    for index in range(len(data) - 1):
-        size = data[index + 1]
-        frame = data[index:index + size + 2]
-        if not 19 <= size <= 62 or len(frame) != size + 2:
+def frames(data):
+    while len(data) >= 4:
+        size = data[1]
+        if data[0] not in (0xC8, 0xEA) or not 2 <= size <= 62:
+            del data[0]
             continue
-        if frame[0] not in (0xC8, 0xEA) or frame[2:5] != b"\x29\xea\xee":
-            continue
+        if len(data) < size + 2:
+            return
+        frame = bytes(data[:size + 2])
         if crc8(frame[2:-1]) != frame[-1]:
+            del data[0]
             continue
-        name, separator, info = frame[5:-1].partition(b"\0")
-        if separator and len(info) == 14 and name and all(32 <= b <= 126 for b in name):
-            return name.decode("ascii")
+        del data[:size + 2]
+        yield frame
+
+
+def identity(frame):
+    if frame[2:4] != b"\x29\xea" or len(frame) < 21:
+        return None
+    name, separator, info = frame[5:-1].partition(b"\0")
+    if separator and len(info) == 14 and name and all(32 <= b <= 126 for b in name):
+        return name.decode("ascii")
     return None
 
 
-def discovery_frame(baud):
-    body = bytes([0x28, 0, 0xEA])
+def device_name(data):
+    for frame in frames(bytearray(data)):
+        if frame[4] == 0xEE and identity(frame):
+            return identity(frame)
+    return None
+
+
+def discovery_frame(baud, local=False):
+    body = bytes([0x28, 0xEE if local else 0, 0xEA])
     return bytes([0xC8 if baud == 460800 else 0xEE, len(body) + 1]) + body + bytes([crc8(body)])
 
 
-def discover(port, baud, restart=False):
+def discover(port, baud, restart=False, link=None):
     fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -61,21 +75,44 @@ def discover(port, baud, restart=False):
                 time.sleep(1.7)
                 termios.tcflush(fd, termios.TCIFLUSH)
             ping = discovery_frame(baud)
-            data = b""
-            deadline = time.monotonic() + 9
+            local_ping = discovery_frame(baud, local=True)
+            next_probe = 0
+            data = bytearray()
+            name = None
+            deadline = time.monotonic() + (25 if link is not None else 9)
             while time.monotonic() < deadline:
-                time.sleep(.006)
-                if os.write(fd, ping) != len(ping):
+                time.sleep(.02 if name else .006)
+                packet = local_ping
+                if not name or time.monotonic() >= next_probe:
+                    packet = ping
+                    next_probe = time.monotonic() + 2
+                if os.write(fd, packet) != len(packet):
                     raise OSError("short device ping")
-                if select.select([fd], [], [], .001)[0]:
+                if select.select([fd], [], [], .012 if name else .001)[0]:
                     chunk = os.read(fd, 4096)
                     if not chunk:
                         raise OSError("radio disconnected")
-                    data = data[-63:] + chunk
-                    name = device_name(data)
-                    if name:
-                        return name
-            return None
+                    data.extend(chunk)
+                    for frame in frames(data):
+                        label = identity(frame)
+                        if label and frame[4] == 0xEE:
+                            name = label
+                            if link is None:
+                                return name
+                        if link is not None:
+                            if label:
+                                link.setdefault("devices", {})[hex(frame[4])] = label
+                                if frame[4] == 0xC8:
+                                    # Keep handset traffic local once the FC has answered.
+                                    ping = local_ping
+                            if frame[2] == 0x1E and len(frame) == 10:
+                                link["attitude_count"] = link.get("attitude_count", 0) + 1
+                                link["attitude_received_ns"] = time.time_ns()
+                                link["pitch_roll_yaw_rad"] = [
+                                    x / 10000 for x in struct.unpack(">hhh", frame[3:-1])]
+                            if frame[2] == 0x14 and len(frame) == 14:
+                                link["link_stats_count"] = link.get("link_stats_count", 0) + 1
+            return name
         finally:
             termios.tcsetattr(fd, termios.TCSANOW, previous)
     finally:
@@ -87,7 +124,9 @@ if __name__ == "__main__":
     parser.add_argument("port")
     parser.add_argument("--baud", type=int, choices=(400000, 115200, 460800), default=115200)
     parser.add_argument("--restart", action="store_true", help="restart an idle Ranger before discovery")
+    parser.add_argument("--link", action="store_true", help="listen for remote devices and attitude for 25 seconds")
     args = parser.parse_args()
-    name = discover(args.port, args.baud, args.restart)
-    print(json.dumps(dict(transmitter=name, baud=args.baud, crsf_reply=name is not None)))
+    link = {} if args.link else None
+    name = discover(args.port, args.baud, args.restart, link)
+    print(json.dumps(dict(transmitter=name, baud=args.baud, crsf_reply=name is not None, link=link)))
     raise SystemExit(0 if name else 1)
