@@ -1,26 +1,13 @@
 import unittest
 
 from adapters.hardware import so101, so101_control as control, so101_pi as pi
-from sim.so101.serial_bus import Bus, _set_word, _word
-
-
-class ColdBus(Bus):
-    energizes = True
-
-    def write(self, packet):
-        if packet[4:6] == bytes([3, 42]) and not self.images[6][40]:
-            self.images[6][40] = 1
-            count = super().write(packet)
-            if not self.energizes:
-                self.images[6][40] = 0
-            return count
-        return super().write(packet)
+from sim.so101.serial_bus import ColdGripperBus, _set_word, _word
 
 
 class TestPi(unittest.TestCase):
     def setUp(self):
         arm = so101.reference()
-        self.bus = b = ColdBus(arm)
+        self.bus = b = ColdGripperBus(arm)
         for image in b.images.values():
             _set_word(image, 42, 0)
         _set_word(b.images[6], 56, 1376)
@@ -107,7 +94,7 @@ class TestPi(unittest.TestCase):
         self.assertEqual(self.writes()[-1][4:7], bytes([3, 40, 0]))
 
     def test_stall_after_two_counts_requires_progress_and_rest_on_one_deadline(self):
-        class Lag(ColdBus):
+        class Lag(ColdGripperBus):
             resume = None
 
             def _advance(self, seconds):
@@ -151,7 +138,7 @@ class TestPi(unittest.TestCase):
         for degrees in (-4, 4):
             for deadband in (0, 1, 2):
                 with self.subTest(degrees=degrees, deadband=deadband):
-                    bus = ColdBus(arm, deadband_counts=deadband)
+                    bus = ColdGripperBus(arm, deadband_counts=deadband)
                     for image in bus.images.values():
                         _set_word(image, 42, 0)
                     record = control.capture(arm, pi.TEST, simulation=True)

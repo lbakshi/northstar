@@ -132,3 +132,29 @@ class Bus:
         result = bytes(self._reply[:count])
         del self._reply[:count]
         return result
+
+
+class ColdGripperBus(Bus):
+    """Synthetic cold boot where a measured ID 6 goal can energize the jaw."""
+
+    energizes = True
+
+    def __init__(self, arm, **kwargs):
+        super().__init__(arm, **kwargs)
+        for image in self.images.values():
+            _set_word(image, 42, 0)
+
+    def write(self, packet):
+        if packet[2] == 6 and packet[4:6] == bytes((3, 42)) and not self.images[6][40]:
+            if _word(packet, 6) != _word(self.images[6], 56):
+                raise ValueError("First goal must match the measured gripper")
+            self.images[6][40] = 1
+            try:
+                count = super().write(packet)
+            except Exception:
+                self.images[6][40] = 0
+                raise
+            if not self.energizes:
+                self.images[6][40] = 0
+            return count
+        return super().write(packet)

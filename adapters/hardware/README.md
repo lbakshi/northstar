@@ -41,6 +41,8 @@ python3.11 -B -m adapters.hardware.so101_startup_check "path/to/capture.json"
 
 The result describes one historical record. It cannot authorize motion or verify current power, support or servo state. A missing stop test can block a request before capture begins. Use only the local terminal error in that case. Keep raw logs private.
 
+The [Mac measured gripper demo](../../docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) separately exercises a synthetic cold start. The ordinary lock stays in place. The first goal in a physical measured start could energize the gripper. This is never a connection check.
+
 ## Optional board inventory
 
 This step needs only the USB board for a port to appear. It cannot check any motor. No need to assemble or move the arm for offline work. On each Mac, install the separate [pinned dependency](requirements.txt) once for USB work.

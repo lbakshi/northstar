@@ -80,6 +80,10 @@ def _motion(observation):
         raise ValueError("Stopped movement requires a local issue")
     evidence = (f"Requested {action} on {joint}. "
                 f"{MOTION_REASONS[reason]}. ")
+    if "startup" in observation:
+        if observation["startup"] != "measured-gripper" or joint != "gripper":
+            raise ValueError("Invalid movement startup type")
+        evidence = "Measured gripper startup requested. " + evidence
     if displacement is not None:
         evidence += f"Observed net encoder displacement was {displacement:+d} counts. "
     if speed is not None:

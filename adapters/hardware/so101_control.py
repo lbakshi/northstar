@@ -1,7 +1,8 @@
 """One supervised, unloaded end-joint request. No port discovery or model I/O.
 
 Feetech WRITE_DATA (3), addressed ACK and the STS register table are linked
-from the hardware guide. Never broadcast, preload a position or write EEPROM.
+from the hardware guide. Never broadcast or write EEPROM.
+Measured engagement treats the first position write as actuation.
 """
 
 from collections import deque
@@ -434,3 +435,42 @@ class Session:
                 except (Exception, KeyboardInterrupt) as exc:
                     failure(self.record, Halt("release", f"Release unconfirmed. {exc}"))
         return self.record
+
+
+class MeasuredGripper(Session):
+    """Zero is never a target. Only ID 6 can receive a write."""
+
+    def __init__(self, stream, arm, request, record, **kwargs):
+        super().__init__(stream, arm, request, record, **kwargs)
+        if self.name != "gripper" or self.servo_id != 6:
+            raise ValueError("Measured startup is for the gripper only")
+        self.engaged = False
+
+    def _inactive_zero(self, name, row):
+        if name == self.name and self.engaged:
+            return False
+        # A released gripper may retain its last target. It must pass the
+        # ordinary saved-range and tracking checks, never the zero exception.
+        aligned = name == self.name and row["goal_counts"] != 0
+        if (row["goal_counts"] and not aligned) or row["torque"] or row["goal_time_raw"]:
+            raise Halt("preflight", f"{name}: expected inactive zero goal")
+        if name in self.baseline and row["position_counts"] != self.baseline[name]["position_counts"]:
+            raise Halt("tracking", f"{name}: moved while inactive")
+        return not aligned
+
+    def _engage(self):
+        # A goal can itself turn torque on. Never enable against the zero goal.
+        self._check_cancel()
+        self._check_time(self.last)
+        if (self.position != self.origin or self.servo_id != 6 or self.engaged
+                or any(self.expected[self.name][key] != value
+                       for key, value in SETTINGS.values())):
+            raise Halt("preflight", "Gripper pose or limits changed")
+        self._event(address=42, value=self.position)
+        self.written = self.engaged = True
+        self.expected[self.name]["goal_counts"] = self.position
+        _write(self.stream, 6, 42, self.position)
+        self.powered = True
+        self._check_time(self.last)
+        # Require actual torque-on feedback before any ramp. No fallback enable.
+        self._sweep()

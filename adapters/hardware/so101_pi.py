@@ -54,41 +54,11 @@ def check_stop(root, arm, port):
     raise ValueError("No recent verified restrained stop on this Pi and adapter")
 
 
-class ColdGripper(control.Session):
-    """Zero is never a target. Only ID 6 can receive a write."""
+class ColdGripper(control.MeasuredGripper):
+    """Use the Pi's fixed restrained interruption request."""
 
     def __init__(self, stream, arm, record, **kwargs):
         super().__init__(stream, arm, TEST, record, **kwargs)
-        self.engaged = False
-
-    def _inactive_zero(self, name, row):
-        if name == self.name and self.engaged:
-            return False
-        # A released gripper may retain its last target. It must pass the
-        # ordinary saved-range and tracking checks, never the zero exception.
-        aligned = name == self.name and row["goal_counts"] != 0
-        if (row["goal_counts"] and not aligned) or row["torque"] or row["goal_time_raw"]:
-            raise control.Halt("preflight", f"{name}: expected inactive zero goal")
-        if name in self.baseline and row["position_counts"] != self.baseline[name]["position_counts"]:
-            raise control.Halt("tracking", f"{name}: moved while inactive")
-        return not aligned
-
-    def _engage(self):
-        # A goal can itself turn torque on. Never enable against the zero goal.
-        self._check_cancel()
-        self._check_time(self.last)
-        if (self.position != self.origin or self.servo_id != 6 or self.engaged
-                or any(self.expected[self.name][key] != value
-                       for key, value in control.SETTINGS.values())):
-            raise control.Halt("preflight", "Gripper pose or limits changed")
-        self._event(address=42, value=self.position)
-        self.written = self.engaged = True
-        self.expected[self.name]["goal_counts"] = self.position
-        control._write(self.stream, 6, 42, self.position)
-        self.powered = True
-        self._check_time(self.last)
-        # Require actual torque-on feedback before any ramp. No fallback enable.
-        self._sweep()
 
 
 class SyncGripper(ColdGripper):
