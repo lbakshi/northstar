@@ -101,6 +101,10 @@ class ControlTests(TestCase):
 
     def test_ack_bytes_and_address_guard(self):
         bus = Bus(self.arm)
+        for servo in range(1, 5):
+            for address, value in ((40, 1), (42, 2047), (48, 80)):
+                with self.assertRaises(ValueError):
+                    control._write(bus, servo, address, value)
         for args in [(1, 40, 1), (254, 40, 0), (6, 40, 128), (5, 40, True),
                      (6, 31, 0), (6, 46, 0), (5, 48, 81), (6, 42, 4096)]:
             with self.assertRaises(ValueError):
@@ -124,6 +128,104 @@ class ControlTests(TestCase):
             self.assertNotEqual(result["outcome"], "complete")
             self.assertEqual(result["release"], "untouched")
             self.assertFalse(writes(bus))
+
+    def test_unset_goals_do_not_authorize_ordinary_enable(self):
+        for servo in (1, 5, 6):
+            bus = Bus(self.arm)
+            word(bus.images[servo], 42, 0)
+            result = self.drive(bus, approve=lambda _: self.fail("Unexpected approval prompt"))
+            self.assertEqual(result["reason"], "preflight")
+            self.assertIn("unset", result["issues"][0])
+            self.assertFalse(writes(bus))
+
+    def test_cold_observation_gets_all_six_without_enabling(self):
+        bus = Bus(self.arm)
+        for image in bus.images.values():
+            word(image, 42, 0)
+        observation = so101.capture(bus, self.arm)
+        self.assertEqual(observation["issues"], [])
+        self.assertEqual([p[2] for p in bus.packets], list(range(1, 7)) * 3)
+        self.assertTrue(all(p[4] == 2 for p in bus.packets))
+        pose = so101.summarize(observation, self.arm)
+        self.assertEqual(pose["review"]["unset_goals"], list(so101.JOINTS))
+        self.assertFalse(pose["motion_permitted"])
+        self.assertEqual(self.drive(bus)["reason"], "preflight")
+        self.assertFalse(writes(bus))
+
+    def test_gripper_waits_for_fresh_rest_before_each_change(self):
+        for sign in (-1, 1):
+            bus = Bus(self.arm, latency_s=.001)
+            # A valid, slightly displaced RAM goal must not produce a first
+            # correction in the opposite direction.
+            word(bus.images[6], 42, 2047 + sign)
+            result = self.drive(bus, action="step", delta=sign * 2)
+            self.assertEqual(result["outcome"], "complete", result["issues"])
+            previous = 2047 + sign
+            for event in result["trace"]:
+                if event.get("joint") == "gripper":
+                    last = event["reading"]
+                if event.get("address") == 42:
+                    self.assertFalse(last["speed_raw"] or last["moving"])
+                    self.assertGreater(sign * (event["value"] - previous), 0)
+                    previous = event["value"]
+            self.assertEqual(previous, result["target_counts"])
+
+    def test_gripper_catches_up_or_fails_without_advancing_a_frozen_target(self):
+        class Delayed(Bus):
+            # Hide progress and busy flags during a brief or sustained stall.
+            def _advance(self, seconds):
+                image = self.images[6]
+                if image[40] and int.from_bytes(image[42:44], "little") >= 2050:
+                    if self.resume is None:
+                        self.resume = self.now() + delay
+                    if self.now() < self.resume:
+                        self._time += seconds
+                        return
+                super()._advance(seconds)
+
+        for delay in (.060, 1.0):
+            bus = Delayed(self.arm, deadband_counts=2)
+            bus.resume = None
+            result = self.drive(bus, action="step")
+            self.assertTrue(any(e.get("wait_for_feedback") for e in result["trace"]))
+            self.assertEqual(result["release"], "verified-off")
+            if delay < .100:
+                self.assertEqual(result["outcome"], "complete", result["issues"])
+            else:
+                self.assertEqual(result["reason"], "tracking")
+                self.assertIn("100 ms", result["issues"][0])
+                self.assertEqual(result["release_gap_counts"], 3)
+                self.assertEqual(max(g for _, a, g in writes(bus) if a == 42), 2050)
+                self.assertFalse(result["endpoints"])
+
+    def test_either_busy_signal_alone_blocks_new_gripper_goals(self):
+        for index in (58, 66):
+            class Busy(Bus):
+                def write(self, packet):
+                    size = super().write(packet)
+                    if packet[2] == 6 and packet[4] == 2 and self.images[6][40]:
+                        if self.images[6][42:44] != (2047).to_bytes(2, "little"):
+                            self._reply[5 + index] = 1
+                            self._reply[-1] = (~sum(self._reply[2:-1])) & 255
+                    return size
+
+            bus = Busy(self.arm)
+            result = self.drive(bus, action="step")
+            self.assertEqual(result["reason"], "tracking")
+            self.assertIn("No verified rest", result["issues"][0])
+            self.assertEqual([g for _, a, g in writes(bus) if a == 42], [2048])
+            self.assertEqual(result["release"], "verified-off")
+
+    def test_release_failure_does_not_erase_the_tracking_stop(self):
+        bus = Inject(self.arm, releasing, lambda b: b._reply.clear())
+        bus.deadband_counts = 80
+        result = self.drive(bus)
+        self.assertEqual(result["first_failure"], "tracking")
+        self.assertEqual(result["reason"], "release")
+        self.assertEqual(result["release"], "unconfirmed")
+        self.assertIn("100 ms", result["issues"][0])
+        self.assertIn("Release unconfirmed", result["issues"][-1])
+        self.assertEqual(writes(bus).count((6, 40, 0)), 1)
 
     def test_stale_goals_electrical_configuration_and_limit_fail_before_any_write(self):
         for servo, address, value in ((2, 42, 1937), (3, 42, 1777), (6, 42, 2050),

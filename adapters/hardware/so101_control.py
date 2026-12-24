@@ -18,6 +18,7 @@ FRESH_S = .030
 QUIET_S = .200
 TOL = 2  # encoder counts
 MAX_LAG = 5
+GRIPPER_WAIT_S = .100
 CUTOFF = 200
 
 
@@ -40,7 +41,12 @@ def failure(record, exc):
     reason = (exc.reason if isinstance(exc, Halt) else
               "cancelled" if isinstance(exc, KeyboardInterrupt) else
               "transport" if isinstance(exc, (OSError, RuntimeError, ValueError)) else "internal")
+    record.setdefault("first_failure", reason)
     record["issues"].append(str(exc) or type(exc).__name__)
+    # Preserve the original stop cause. Unconfirmed release still takes
+    # precedence in the operator-facing result.
+    if len(record["issues"]) > 1 and reason != "release" and record["outcome"] == "failed":
+        return
     record.update(reason=reason, outcome="stopped" if reason == "cancelled" else "failed")
 
 
@@ -114,6 +120,9 @@ class Session:
         self.expected = {}
         self.powered = self.written = self.used = False
         self.phase = "preflight"
+        self.motor_busy = False
+        self.wait_started = None
+        self.release_origin = None
 
     def _event(self, **data):
         self.record["trace"].append(dict(elapsed_s=self.now() - self.start, phase=self.phase, **data))
@@ -133,6 +142,13 @@ class Session:
         self._command(40, 1)
 
     def _gap_error(self, name, position, goal, reason):
+        if self.phase == "release" and name == self.name == "gripper":
+            # A missed endpoint fails the trial. Still verify torque off
+            # for the full window if the other feedback remains valid.
+            if "release_gap_counts" not in self.record:
+                self.record["release_gap_counts"] = goal - position
+                failure(self.record, Halt("tracking", "Gripper release goal mismatch"))
+            return
         raise Halt(reason, f"{name} goal gap exceeds allowance")
 
     def _validate(self, name, row, stamp):
@@ -141,11 +157,12 @@ class Session:
         # Keep every stationary identity, limit and lock check. During motion
         # only the selected servo may report torque, movement and nonzero speed.
         checked = dict(row, torque=0, moving=0, speed_raw=0) if active else row
-        problems = so101.inspect_joint(self.arm, name, checked)
         idle_zero = self._inactive_zero(name, row)
-        if idle_zero and problems == ["goal_counts outside saved limits"]:
-            problems = []
+        problems = so101.inspect_joint(self.arm, name, checked, allow_unset=idle_zero)
         if problems:
+            if (self.phase == "preflight" and row["goal_counts"] == 0
+                    and not so101.inspect_joint(self.arm, name, row, allow_unset=True)):
+                raise Halt(reason, f"{name} goal unset. Ordinary torque enable blocked")
             raise Halt(reason, f"{name} {problems[0]}")
         if (row["torque"] != int(active) or row["moving"] not in (0, 1)
                 or abs(row["speed_raw"]) >= CUTOFF or row["current_raw"] >= 100
@@ -195,7 +212,13 @@ class Session:
         self.previous = stamp, position
         self.record["displacement_counts"] = position - self.record.get("start_counts", origin)
         self.position = position
-        self.quiet = not row["moving"] and not row["speed_raw"] and abs(position - goal) <= TOL
+        self.motor_busy = bool(row["moving"] or row["speed_raw"])
+        self.quiet = not self.motor_busy and abs(position - goal) <= TOL
+        if self.phase == "release" and self.name == "gripper":
+            if self.release_origin is None:
+                self.release_origin = position
+            if abs(position - self.release_origin) > 1:
+                raise Halt("release", "Drift during release verification")
 
     def _sweep(self, *, cleanup=False):
         if not cleanup:
@@ -273,6 +296,36 @@ class Session:
                 return
 
     def _wait_for_feedback(self, previous, goal, stamp):
+        """Pause the gripper ramp, never its watchdogs or the leg deadline."""
+        if self.name != "gripper":
+            return False
+        gap = abs(previous - self.position)
+        if gap > MAX_LAG or abs(goal - previous) > TOL:
+            raise Halt("tracking", "Measured lag or requested step exceeded limit")
+        if self.wait_started is None:
+            if previous == goal:
+                return False
+            # Don't build a five-count backlog just because the motor
+            # briefly reports zero speed. Wait earlier for encoder progress.
+            if not self.motor_busy and gap <= TOL and abs(goal - self.position) <= MAX_LAG:
+                return False
+            self.wait_started = stamp
+            self.wait_gap = gap
+            self._event(wait_for_rest=self.motor_busy, wait_for_feedback=gap > TOL,
+                        gap_counts=gap)
+            return True
+
+        # One bounded wait, even if moving/speed flicker or rounding returns
+        # the old target. A later sample cannot retroactively meet a deadline.
+        elapsed = stamp - self.wait_started
+        if elapsed >= GRIPPER_WAIT_S:
+            detail = "No verified rest" if self.motor_busy else "Gripper did not catch up"
+            raise Halt("tracking", f"{detail} within 100 ms")
+        if (self.motor_busy or abs(goal - self.position) > MAX_LAG
+                or (gap > TOL and gap >= self.wait_gap)):
+            return True
+        self._event(wait_elapsed_s=elapsed, gap_counts=gap)
+        self.wait_started = None
         return False
 
     def _leg(self, target, *, stop_test=False):
@@ -305,6 +358,10 @@ class Session:
             # Same smoothstep as the rehearsal, quantized to motor counts.
             goal = initial + round(distance * u * u * (3 - 2 * u))
             previous = self.expected[self.name]["goal_counts"]
+            # A settled endpoint can be short by up to TOL. Let the new
+            # ramp catch up to that target without briefly reversing it.
+            if (goal - previous) * direction < 0:
+                goal = previous
             if self._wait_for_feedback(previous, goal, now):
                 continue
             ramp_time = candidate_time

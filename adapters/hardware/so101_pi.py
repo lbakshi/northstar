@@ -60,40 +60,6 @@ class ColdGripper(control.Session):
     def __init__(self, stream, arm, record, **kwargs):
         super().__init__(stream, arm, TEST, record, **kwargs)
         self.engaged = False
-        self.motor_busy = False
-        self.busy_since = None
-        self.wait_started = None
-
-    def _wait_for_feedback(self, previous, goal, stamp):
-        # Pause only the ramp clock. Wall time, telemetry and every stop
-        # condition continue to run. Never catch up with a larger step.
-        gap = abs(previous - self.position)
-        if gap > control.MAX_LAG or abs(goal - previous) > control.TOL:
-            raise control.Halt("tracking", "Measured lag or requested step exceeded limit")
-        if self.wait_started is not None and stamp - self.wait_started >= .100:
-            raise control.Halt("tracking", "Gripper did not catch up within 100 ms")
-        # Speed and the moving flag can disagree. Do not advance the
-        # command while either still indicates the previous step is moving.
-        if self.busy_since is not None and stamp - self.busy_since >= .100:
-            raise control.Halt("tracking", "No verified rest within 100 ms")
-        if self.motor_busy and (previous != goal or self.busy_since is not None):
-            if self.busy_since is None:
-                self.busy_since = stamp
-                self._event(wait_for_rest=True, gap_counts=gap)
-            return True
-        self.busy_since = None
-        if self.wait_started is not None and gap >= self.wait_gap:
-            # A shorter sample interval can round back to the old target.
-            # That is not evidence of encoder progress.
-            return True
-        if abs(goal - self.position) <= control.MAX_LAG:
-            self.wait_started = None
-            return False
-        if self.wait_started is None:
-            self.wait_gap = gap
-            self.wait_started = stamp
-            self._event(wait_for_feedback=True, gap_counts=gap)
-        return True
 
     def _inactive_zero(self, name, row):
         if name == self.name and self.engaged:
@@ -106,26 +72,6 @@ class ColdGripper(control.Session):
         if name in self.baseline and row["position_counts"] != self.baseline[name]["position_counts"]:
             raise control.Halt("tracking", f"{name}: moved while inactive")
         return not aligned
-
-    def _gap_error(self, name, position, goal, reason):
-        if self.phase != "release" or name != self.name:
-            return super()._gap_error(name, position, goal, reason)
-        # A stale target still fails the session. Finish observing actual
-        # torque and rest for the whole release window, independently.
-        if "release_gap_counts" not in self.record:
-            self.record["release_gap_counts"] = goal - position
-            self.release_origin = getattr(self, "release_origin", position)
-            control.failure(self.record, control.Halt("tracking", "Gripper release goal mismatch"))
-
-    def _validate(self, name, row, stamp):
-        super()._validate(name, row, stamp)
-        if name == self.name:
-            self.motor_busy = bool(row["moving"] or row["speed_raw"])
-        if name == self.name and self.phase == "release":
-            if not hasattr(self, "release_origin"):
-                self.release_origin = self.position
-            if abs(self.position - self.release_origin) > 1:
-                raise control.Halt("release", "Drift during release verification")
 
     def _engage(self):
         # A goal can itself turn torque on. Never enable against the zero goal.

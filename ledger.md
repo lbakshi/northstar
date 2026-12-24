@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/Implementation-Plan.md) in progress | Codex to verify cold observations, gripper pacing and independent joint simulations. Physical retries paused. |
+| SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/Implementation-Plan.md) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
 | SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
@@ -663,5 +663,13 @@ physical trial. Pairing, live perception and independent stopping remain open.
 ### 2026-12-23 · SO-101 stationary startup · Codex, main
 
 On the synthetic bus, six inactive goals of zero had stopped the Mac reader at ID 1. The stationary reader now preserves these as unset when torque and goal time are zero, position is unchanged and all ordinary stationary checks pass. Observation, comparison and lesson tests cover mixed states, timing, faults and drift. A complete observation still grants no motion. No hardware accessed. Codex is verifying gripper tracking separately. The operator still owns independent support and clearance before any approved bench read.
+
+### 2026-12-23 · Gripper tracking and simulation · Codex, main
+
+With the stationary fix at `dd201a4`, the synthetic Mac reader completed 18 addressed reads and the Pi preflight completed 72 with no writes. Ordinary enable stayed blocked on unset goals. The Mac and Pi now share a 100 ms gripper wait for motion to cease and for progress when lag exceeds two counts. An earlier synthetic pause that only cleared after a five-count backlog now stops at three counts without issuing another target. A separate timed injection after two counts of travel recovered at 30 and 60 ms. At 90 ms it failed to verify rest in time, and at 200 ms it saw no progress before timeout. Both failed trials stopped advancing and verified torque off in simulation.
+
+The old signed four-degree simulated sweep could reverse by one or two counts at each segment boundary. Both signs now advance monotonically for zero, one and two counts of simulated deadband. A confirmed release cannot turn a tracking failure into a successful movement. A lost release acknowledgement retains the first fault and reports unconfirmed torque release.
+
+No hardware access or change to the physical write allowlist. Fresh stationary feedback, independent support and per-axis restrained stop evidence remain prerequisites. See the [playbook](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) and [controller limits](docs/SO101-Supervised-Movement.md#limits-of-the-controller).
 
 ![](docs/images/ledger.png)
