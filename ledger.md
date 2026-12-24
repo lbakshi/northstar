@@ -75,6 +75,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
 | Astra workspace map | Codex (Joshua, main) | Checking camera disagreements in simulation | Test independent angles, conflicting landmarks and camera recovery. Keep live integration on hold. |
+| Camera-only surface reconstruction | Codex (db19, detached → main) | [Wrist replay in progress](sim/workspace/reconstruction/Plan.md) | Verify textured depth first, then matched optional views and held-out errors. Simulation only. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
