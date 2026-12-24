@@ -64,7 +64,7 @@ def main():
             session(profile, sample, "usb", count, args.receiver)
     else:
         def synthetic():
-            return dict(board=profile["board"], firmware=None, transmitter=None,
+            return dict(board=profile["board"], firmware=None, transmitter=None, receiver=None,
                         detected_cells=0, reported_v=0, roll_deg=0, pitch_deg=0, yaw_deg=0)
         session(profile, synthetic, "synthetic", count)
 

@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex checking radio configuration and signal, operator to identify FPV receiver |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Serial CRSF with RX loss. Operator to identify transmitter and video receiver |
 | Duck pickup | Codex (main) | Combined passive-pose hold verified | Measure supported stopping and depth |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
@@ -966,3 +966,12 @@ cleanly. Zero detected cells despite about 0.7 V reported. Configured video
 frequency 5658 MHz, no FPV receiver listed by AVFoundation. Six offline tests
 passed including corrupt packets, command rejection and mocked video. No motor
 or settings writes. Verify live frames and identify radio hardware next.
+
+### Whoosh radio check
+
+On 2643d5a plus receiver changes, two USB sessions showed serial CRSF,
+16 channels and RX loss. The second verified null channel data during loss
+at 36.63 and 39.88 ms per combined sample. Nine offline tests passed.
+AVFoundation still lists no FPV capture hardware. No controller writes
+beyond telemetry queries. Codex to verify channel changes and actual frames
+once radio and capture hardware are available.

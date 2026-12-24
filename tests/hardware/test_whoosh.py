@@ -1,11 +1,12 @@
 import io
 import json
 import socket
+import struct
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from adapters.hardware.whoosh import query
+from adapters.hardware.whoosh import query, receiver_config, receiver_state
 from adapters.hardware.whoosh_video import capture
 from coordination.astra.whoosh import observe, session
 from interfaces.commands.whoosh import validate
@@ -62,3 +63,25 @@ class WhooshTests(unittest.TestCase):
             run.return_value.stdout = b""
             with self.assertRaises(ValueError):
                 capture("Receiver")
+
+    def test_serial_crsf(self):
+        config = receiver_config(struct.pack("<I", 8), bytes([9]))
+        self.assertEqual(config["inputs"], ["serial"])
+        self.assertEqual(config["serial_protocol"], "CRSF")
+        spi = receiver_config(struct.pack("<I", 1 << 25), bytes([9]) + bytes(16))
+        self.assertIsNone(spi["serial_protocol"])
+
+    def test_loss_suppresses_fallback_channels(self):
+        status = bytes(15) + bytes([2, 0, 0, 29]) + struct.pack("<I", 1048580)
+        state = receiver_state(status, bytes(32))
+        self.assertTrue(state["rx_loss"])
+        self.assertEqual(state["channel_count"], 16)
+        self.assertIsNone(state["channels_us"])
+
+    def test_receiver_clear(self):
+        status = bytes(16) + bytes([29]) + bytes(4)
+        state = receiver_state(status, struct.pack("<4H", 1500, 1500, 1500, 885))
+        self.assertFalse(state["rx_loss"])
+        self.assertEqual(state["channels_us"][-1], 885)
+        with self.assertRaises(struct.error):
+            receiver_state(status[:-1], bytes(32))

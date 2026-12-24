@@ -12,7 +12,7 @@ from operator import xor
 
 
 def query(fd, command):
-    if command not in (1, 2, 3, 4, 88, 108, 130):
+    if command not in (1, 2, 3, 4, 36, 44, 88, 101, 105, 108, 130):
         raise ValueError("unsupported telemetry request")
     deadline = time.monotonic() + 0.5
 
@@ -37,6 +37,27 @@ def query(fd, command):
     if receive(1)[0] != reduce(xor, header[3:] + payload):
         raise ValueError("bad MSP checksum")
     return payload
+
+
+def receiver_config(features, config):
+    mask, = struct.unpack("<I", features)
+    inputs = {0: "ppm", 1: "udp", 3: "serial", 13: "pwm", 14: "msp", 25: "spi"}
+    enabled = [name for bit, name in inputs.items() if mask & (1 << bit)]
+    provider = config[0] if "serial" in enabled else None
+    return dict(inputs=enabled, serial_provider_id=provider,
+                spi_provider_id=config[16] if "spi" in enabled else None,
+                serial_protocol="CRSF" if provider == 9 else None)
+
+
+def receiver_state(status, channels):
+    # MSP_STATUS includes a variable number of extra flight mode bytes.
+    offset = 16 + (status[15] & 15)
+    count, flags = struct.unpack_from("<BI", status, offset)
+    if count < 3 or not 8 <= len(channels) <= 64:
+        raise ValueError("invalid receiver status")
+    values = struct.unpack(f"<{len(channels)//2}H", channels)
+    return dict(rx_loss=bool(flags & 4), arming_disable_mask=flags,
+                channel_count=len(values), channels_us=None if flags & 4 else list(values))
 
 
 @contextmanager
@@ -67,10 +88,13 @@ def connect(port, profile):
             video = dict(type_id=kind, band_index=band, channel=channel,
                          configured_mhz=freq, ready=bool(ready), pit_mode=bool(pit))
 
+            radio = receiver_config(query(fd, 36), query(fd, 44))
+
             def sample():
+                state = receiver_state(query(fd, 101), query(fd, 105))
                 cells, voltage = struct.unpack_from("<B8xH", query(fd, 130))
                 roll, pitch, yaw = struct.unpack("<hhh", query(fd, 108))
-                return dict(board=name, firmware=firmware, transmitter=video,
+                return dict(receiver={**radio, **state}, board=name, firmware=firmware, transmitter=video,
                             detected_cells=cells, reported_v=voltage / 100,
                             roll_deg=roll / 10, pitch_deg=pitch / 10, yaw_deg=yaw)
 

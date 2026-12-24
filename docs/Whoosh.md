@@ -39,3 +39,16 @@ ends the session. This path still needs physical validation.
 The first bench controller reported 5658 MHz. Confirm the installed video
 system and receiver before selecting hardware. No radio control bridge has
 been qualified. Physical actuation requires separate operator approval.
+
+## Radio observations
+
+The first controller has serial CRSF selected. This identifies the interface
+between receiver and controller. The over-the-air system remains unknown.
+Each USB sample includes receiver status and channel count. When Betaflight
+reports RX loss, Astra returns null for channels_us because fallback values
+can look like stick inputs. A clear flag alone cannot verify a working link.
+Check channel changes against known transmitter inputs during a separate
+unpowered-motor bench test. No control output is implemented.
+
+Protocol references include Betaflight's [provider IDs](https://github.com/betaflight/betaflight/blob/master/src/main/rx/rx.h)
+and [arming flags](https://github.com/betaflight/betaflight/blob/master/src/main/fc/runtime_config.h).
