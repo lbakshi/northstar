@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex checking direct USB input routing on AIR65 R |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | USB routing verified. Operator to identify radio, Codex to test live control link |
 | SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
 | Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | Resolve elbow resistance before further approach |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1032,3 +1032,12 @@ All 227 hardware tests passed with the committed so101 module loaded in memory. 
 ### Cutlery tracking stop
 
 2026-12-24 UTC, Codex main a90d67f. Authorized restart supersedes [powered handoff](#powered-handoff) approval note. Old monitor exited, its fd check failed on permissions. Verified port free and completed exclusive takeover from fresh live reads matching pre-stop positions and goals after a monitoring gap of about 25 s. No release commanded. Updated validator passed 40 stationary sweeps. Wrist view showed open jaws over overlapping handles. Six-axis request stopped after 14 increments as elbow advanced six and lag reached 18 counts. Raw load 1174 (magnitude 150), current 10–13 versus 3–5 before approach. Fresh frame and stationary telemetry show no verified grasp. Automatic review rejected further group movement due to collision or hardware risk. Hold left powered. Check obstruction and resolve resistance before continuing. No stack made.
+
+### Whoosh USB routing
+
+2026-12-24 UTC · Codex main after 36202a5. Follow-up to [radio check](#whoosh-radio-check).
+The craft itself supplied routing data without a radio model. Serial CRSF only,
+no MSP override listed or assigned, RX loss in 20/20 samples. USB observation
+works. CP2102 still has no confirmed control protocol. Twelve offline tests
+passed. No settings or actuator commands sent. Next identify the transmitter
+interface and verify a live signal.

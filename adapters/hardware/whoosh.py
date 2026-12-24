@@ -12,7 +12,7 @@ from operator import xor
 
 
 def query(fd, command):
-    if command not in (1, 2, 3, 4, 10, 36, 44, 88, 101, 105, 108, 130):
+    if command not in (1, 2, 3, 4, 10, 34, 36, 44, 64, 88, 101, 105, 108, 119, 130):
         raise ValueError("unsupported telemetry request")
     deadline = time.monotonic() + 0.5
 
@@ -56,6 +56,19 @@ def receiver_config(features, config):
                 serial_protocol="CRSF" if provider == 9 else None)
 
 
+def input_routes(boxes, modes, mapping):
+    if not boxes or not modes or len(mapping) < 4 or len(set(mapping[:4])) != 4:
+        raise ValueError("invalid receiver routing")
+    switches = {"arm": [], "msp_override": []}
+    for mode, aux, start, end in struct.iter_unpack("<BBBB", modes):
+        if mode in (0, 50) and start < end:
+            switches["arm" if mode == 0 else "msp_override"].append(
+                dict(aux=aux + 1, start_us=900 + 25 * start, end_us=900 + 25 * end))
+    return dict(msp_override_listed=50 in boxes, switch_ranges=switches,
+                input_channels=dict(zip(("roll", "pitch", "yaw", "throttle"),
+                                        [n + 1 for n in mapping[:4]])))
+
+
 def receiver_state(status, channels):
     # MSP_STATUS includes a variable number of extra flight mode bytes.
     offset = 16 + (status[15] & 15)
@@ -97,6 +110,8 @@ def connect(port, profile):
                          configured_mhz=freq, ready=bool(ready), pit_mode=bool(pit))
 
             radio = receiver_config(query(fd, 36), query(fd, 44))
+
+            radio.update(input_routes(query(fd, 119), query(fd, 34), query(fd, 64)))
 
             def sample():
                 state = receiver_state(query(fd, 101), query(fd, 105))

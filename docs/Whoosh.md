@@ -52,3 +52,10 @@ unpowered-motor bench test. No control output is implemented.
 
 Protocol references include Betaflight's [provider IDs](https://github.com/betaflight/betaflight/blob/master/src/main/rx/rx.h)
 and [arming flags](https://github.com/betaflight/betaflight/blob/master/src/main/fc/runtime_config.h).
+
+At connection Astra queries the receiver input map, mode IDs and switch
+ranges. The one-based input_channels describe the receiver before Betaflight
+remaps it. Do not apply this map again to MSP_RC. The switch ranges describe
+configuration only. They do not establish current switch state or control
+authority. The AIR65 R reported serial input only, with no MSP override
+listed or assigned. USB telemetry still works with this configuration.

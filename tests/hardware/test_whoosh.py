@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from adapters.hardware.whoosh import query, receiver_config, receiver_state, verify_craft
+from adapters.hardware.whoosh import input_routes, query, receiver_config, receiver_state, verify_craft
 from adapters.hardware.whoosh_video import capture
 from coordination.astra.whoosh import observe, session
 from interfaces.commands.whoosh import validate
@@ -92,3 +92,21 @@ class WhooshTests(unittest.TestCase):
             read.assert_called_once_with(5, 10)
             with self.assertRaises(ValueError):
                 verify_craft(5, {"craft_name": "other"})
+
+    def test_usb_routes(self):
+        mapping = bytes([0, 1, 3, 2])
+        modes = bytes([0, 0, 32, 48, 50, 1, 0, 0])
+        route = input_routes(bytes([0, 1]), modes, mapping)
+        self.assertFalse(route["msp_override_listed"])
+        self.assertEqual(route["switch_ranges"]["msp_override"], [])
+        self.assertEqual(route["switch_ranges"]["arm"][0]["start_us"], 1700)
+        self.assertEqual(route["input_channels"]["throttle"], 3)
+        route = input_routes(bytes([0, 50]), bytes([50, 2, 16, 32]), mapping)
+        self.assertTrue(route["msp_override_listed"])
+        self.assertEqual(route["switch_ranges"]["msp_override"][0]["aux"], 3)
+
+    def test_invalid_routing(self):
+        with self.assertRaises(ValueError):
+            input_routes(bytes([0]), bytes(4), bytes(4))
+        with self.assertRaises(struct.error):
+            input_routes(bytes([0]), bytes(3), bytes(range(4)))
