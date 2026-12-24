@@ -1,0 +1,226 @@
+import * as T from 'three'
+import { OrbitControls } from './orbit.js'
+import { STLLoader } from './loader.js'
+
+const $ = id => document.getElementById(id)
+const {profile:p, links, frames, scout} = await (await fetch('/config')).json()
+const names = Object.keys(p.saved)
+const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
+$('scene').append(renderer.domElement)
+renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+const camera = new T.PerspectiveCamera(38,1,.002,8)
+camera.up.set(0,0,1)
+const controls = new OrbitControls(camera,renderer.domElement)
+const grid = new T.GridHelper(2,40,0x597b86,0x394f60)
+grid.rotation.x = Math.PI/2
+const light = new T.DirectionalLight(0xffffff,2.6)
+light.position.set(2,-3,4)
+scene.add(grid,light,new T.HemisphereLight(0xffffff,0xb7cbe5,1.8))
+const arm = new T.Group(), drone = new T.Group()
+scene.add(arm,drone)
+const loader = new STLLoader(), assets = new Map(), joints = [], motors = []
+function mount(parent, node, child){
+  const [w,x,y,z] = node.quat.split(' ').map(Number)
+  child.quaternion.set(x,y,z,w).normalize()
+  child.position.fromArray(node.pos.split(' ').map(Number))
+  parent.add(child)
+  return child
+}
+// MJCF metres, Z up. Each encoder rotates about its local Z after the neutral transform.
+let parent = arm
+for(const [i,link] of links.entries()){
+  parent = mount(parent,link,new T.Group())
+  if(i) joints.push([parent,parent.quaternion.clone()])
+  for(const part of link.parts){
+    const motor = part.mesh.startsWith('sts')
+    const material = new T.MeshStandardMaterial({color:motor?0x344c62:0xdbe7ec})
+    if(motor) motors[i] = material
+    if(!assets.has(part.mesh)) assets.set(part.mesh,loader.loadAsync('/'+part.mesh+'.stl'))
+    const container = parent
+    assets.get(part.mesh).then(g=>mount(container,part,new T.Mesh(g,material)))
+  }
+}
+await Promise.all(assets.values())
+
+// Topology only. No measured scout dimensions in the USB profile.
+function piece(shape,x,y,color){
+  const mesh = new T.Mesh(shape,new T.MeshStandardMaterial({color}))
+  mesh.position.set(x,y,.04)
+  drone.add(mesh)
+}
+piece(new T.BoxGeometry(.09,.18,.064),0,0,0x72edc4)
+for(const x of [-.09,.09]) for(const y of [-.09,.09]){
+  piece(new T.TorusGeometry(.086,.009,12,64),x,y,0xdbe7ec)
+  piece(new T.BoxGeometry(.15,.018,.012),x,y,0x658aa0)
+}
+let isScout=false, timer, epoch=0, last=null
+const draw = ()=>renderer.render(scene,camera)
+function fit(){
+  const box = new T.Box3().setFromObject(isScout?drone:arm)
+  box.getCenter(controls.target)
+  const radius = box.getSize(new T.Vector3()).length()/2
+  camera.position.copy(controls.target).addScaledVector(
+    new T.Vector3(.65,-1,.55).normalize(),radius*3.05/Math.min(camera.aspect,1))
+  controls.update()
+  draw()
+}
+$('reset').onclick=fit
+controls.addEventListener('change',draw)
+new ResizeObserver(()=>{
+  const {clientWidth:w,clientHeight:h}=$('scene')
+  renderer.setSize(w,h,false)
+  camera.aspect=w/h
+  camera.updateProjectionMatrix()
+  fit()
+}).observe($('scene'))
+
+function pose(counts){
+  const a=p.assumptions
+  joints.forEach(([joint,neutral],i)=>{
+    const degrees=a.model_deg_at_center[i]+a.positive_count_direction[i]*
+      (counts[i]-p.center_count)*360/p.counts_per_turn
+    joint.quaternion.copy(neutral)
+    joint.rotateZ(T.MathUtils.degToRad(degrees))
+  })
+}
+function show(sample,message='No fresh paired sample'){
+  last=sample
+  $('photo').hidden=!sample
+  $('empty').hidden=!!sample
+  $('empty').textContent=message
+  $('stamp').textContent=sample?new Date(sample.ms).toISOString().replace('T',' '):''
+  $('stats').replaceChildren()
+  $('alerts').textContent=''
+  $('status').textContent=sample?'Raw observations':'Telemetry unavailable'
+  motors.forEach(m=>m.color.setHex(0x344c62))
+  if(!sample){
+    $('photo').removeAttribute('src')
+    draw()
+    return
+  }
+  $('photo').src=sample.image
+  const [counts,goals,raw,temp,current]=sample.row
+  pose(counts)
+  const warnings=[]
+  names.forEach((name,i)=>{
+    const load=raw[i]&1023
+    const flags=[]
+    if(sample.faults?.[i]) flags.push('fault')
+    if(temp[i]>=60||temp[i]<5) flags.push('temperature')
+    if(load>=120) flags.push('load')
+    const card=document.createElement('article')
+    if(flags.length){
+      motors[i].color.setHex(0xff6518)
+      card.className='hot'
+      warnings.push('J'+(i+1)+' '+flags.join(' + '))
+    }
+    card.innerHTML=`<small>0${i+1}</small>　${name.replace('_',' ')}<br>
+      <b>${temp[i]}°C</b>　Load ${load}
+      <div class="bar"><div style="width:${Math.min(load/1.5,100)}%"></div></div>
+      <small>${counts[i]} ct　Δ ${goals[i]-counts[i]}　I ${current[i]}</small>`
+    $('stats').append(card)
+  })
+  $('alerts').textContent=warnings.join(' · ')
+  draw()
+}
+function replay(){
+  const i=Number($('seek').value)
+  $('index').textContent=(i+1)+' / '+frames.length
+  show(frames[i])
+}
+function pause(){
+  clearInterval(timer)
+  timer=null
+  $('play').textContent='Play'
+}
+$('seek').max=Math.max(0,frames.length-1)
+$('seek').value=0
+$('seek').oninput=replay
+$('play').onclick=()=>{
+  if(timer) return pause()
+  $('play').textContent='Pause'
+  timer=setInterval(()=>{
+    $('seek').value=(Number($('seek').value)+1)%frames.length
+    replay()
+  },650)
+}
+
+const sliders=names.map((name,i)=>{
+  const j=p.saved[name], label=document.createElement('label')
+  label.innerHTML=`${name.replace('_',' ')} <input type="range" min="${j.range_min}" max="${j.range_max}" value="${p.recorded_rest_counts[i]}"><output></output>`
+  $('axes').append(label)
+  const input=label.querySelector('input')
+  input.oninput=()=>label.querySelector('output').value=input.value
+  input.oninput()
+  return input
+})
+const preview=document.createElement('button')
+preview.textContent='Preview combined pose'
+preview.onclick=()=>{pose(sliders.map(s=>Number(s.value)));fit()}
+$('axes').append(preview)
+
+async function poll(token){
+  let sample
+  try{
+    sample=await (await fetch('/live',{signal:AbortSignal.timeout(1200)})).json()
+    if(sample) {
+      const image=new Image()
+      image.src=sample.image
+      await image.decode()
+    }
+  }catch{ sample=null }
+  if(token!==epoch) return
+  if(sample && fresh(sample)){
+    const initial=!last
+    arm.visible=true
+    show(sample)
+    if(initial) fit()
+  }else if(!last || !fresh(last)) offline()
+  setTimeout(()=>poll(token),180)
+}
+function fresh(s){
+  return [s.ms,s.capture].every(t=>Date.now()>=t && Date.now()-t<2000)
+}
+function offline(){
+  arm.visible=false
+  show(null)
+}
+setInterval(()=>{
+  if(!isScout && $('mode').value==='Live' && last && !fresh(last)) offline()
+},100)
+function select(scoutMode){
+  epoch++
+  pause()
+  isScout=scoutMode
+  const mode=$('mode').value
+  $('arm').setAttribute('aria-pressed',!isScout)
+  $('scout').setAttribute('aria-pressed',isScout)
+  $('mode').hidden=$('servos').hidden=isScout
+  $('axes').hidden=mode!=='Practice'
+  $('timeline').hidden=isScout||mode!=='Replay'
+  $('title').textContent=isScout?scout.craft_name:'SO-101 follower'
+  $('identity').textContent=isScout?scout.vehicle_id+' · USB v'+scout.revision:p.arm_id+' · '+mode
+  $('quality').textContent=isScout?'Schematic · no scale':'Provisional alignment'
+  $('model').textContent=isScout?'Airframe':'Joint model'
+  $('sensor').textContent=isScout?'Flight controller':'Wrist camera'
+  $('hint').textContent='Drag to orbit · Scroll to zoom'+(isScout?'':' · Grid 50 mm')
+  drone.visible=isScout
+  grid.visible=!isScout
+  arm.visible=!isScout && mode!=='Live'
+  if(isScout) show(null,scout.board+' · No feed connected')
+  else if(mode==='Replay') replay()
+  else if(mode==='Live'){offline();poll(epoch)}
+  else {
+    show(null,'Practice · Geometry only')
+    preview.click()
+  }
+  if(isScout||arm.visible) fit()
+}
+$('arm').onclick=()=>select(false)
+$('scout').onclick=()=>select(true)
+$('mode').onchange=()=>select(false)
+if(!frames.length){
+  $('mode').options[0].disabled=true
+  $('mode').value='Practice'
+}
+select(false)

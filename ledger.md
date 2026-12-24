@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive portal | Codex (main) | Building | Verify browser twin, diagnostics and body switching offline |
+| Skydive portal | Codex (main) | [Browser verified](#skydive-browser-portal) | Connect paired Pi observations when available |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1146,3 +1146,7 @@ the discovery-only repository diagnostic.
 At 10:45 I had recovered an earlier overhang. I then pushed the lower fork sideways at the tines while the forks were crossed. I treated the crossing as a pivot without verifying where all three handles could travel. My last close view showed tines at about 10:49:59. A status packet was incomplete at 10:50:06 and the controller stopped the pulse. The next view at 10:50:11 was empty. The operator subsequently confirmed the forks fell off. The packet timing alone does not establish the cause. I continued the knife attempt before the pause. The knives remained side by side. Neither stack was completed.
 
 The user paused the task. My last observed hold was powered. The Pi was offline at handoff, so present torque is unknown. I sent Creator Archives a private wrist time-lapse and UTC index through 10:45:02 for the third-person edit. If resumed, survey the entire bench and verify the serial owner and live hold first. Track both ends of every crossed utensil and clearance to the edge before each push. Separate crossings when the other ends disappear from view.
+
+## Skydive browser portal
+
+2026-12-24 · Codex on main. [Skydive](adapters/skydive/README.md) renders the upright MJCF meshes with provisional bench v1 offsets. Chrome loaded 786 local paired observations. Frame 720 highlighted elbow load 150. Synthetic Chrome tests passed for fault, load and temperature flags, tabs, combined pose previews and feed expiry. The file bridge accepted paired input and rejected timing skew. Whoosh geometry is schematic. No Pi producer connected, live physical alignment unverified, no motion route. Next owner is the bench integrator for synchronized wrist and telemetry publication outside the controller loop. Cutlery remains paused.
