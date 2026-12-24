@@ -1,6 +1,6 @@
 """Restore the local measured elbow goal after a latched support check."""
 import time
-from . import so101, so101_observe, so101_read
+from . import so101, so101_observe, so101_read, so101_limits
 from .so101_hold import FRESH
 from .so101_wrist_trial import SET, _packet
 
@@ -64,12 +64,14 @@ def restore(port, log, passive, clock=time.monotonic_ns):
     raise RuntimeError("Return deadline")
 
 
-def measured(port, arm, clock):
+def measured(port, arm, clock, *, limits=None):
     rows = {}
     for n in so101.JOINTS:
         raw = so101_read.read_servo(port, arm["joints"][n]["id"])
         rows[n] = dict(so101.decode(raw), received_ns=clock(),
                        load_raw=int.from_bytes(raw[60:62], "little"))
+        if limits is not None:
+            limits[n] = so101_limits.configured(raw)
     return rows
 
 

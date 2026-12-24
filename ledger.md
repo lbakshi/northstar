@@ -15,8 +15,8 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex checking return telemetry and radio link on AIR65 R |
-| SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
-| Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | Resolve elbow resistance before further approach |
+| SO-101 temperature reporting | Codex (main) | Active on Pi | [Repeated elbow spikes](#c018-live-limits) |
+| Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Check elbow temperature independently](#c018-live-limits) before authorized recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1041,3 +1041,7 @@ no MSP override listed or assigned, RX loss in 20/20 samples. USB observation
 works. CP2102 still has no confirmed control protocol. Twelve offline tests
 passed. No settings or actuator commands sent. Next identify the transmitter
 interface and verify a live signal.
+
+### C018 live limits
+
+2026-12-24 UTC, Codex main. Operator authorized recovery after checking software limits. Read the [Feetech specification](BoM/README.md) sections 5 and 7-11 and confirmed all six servo configurations on Pi. See [limits](adapters/hardware/README.md#c018-hardware-limits). New private bench process checks each live register image. Powered takeover preserved positions and targets across sampled endpoints. No EEPROM changes, motion, drive increases or torque release. All 240 hardware tests passed after reconciling the local 70 °C edit with the 60 °C single-sample screening tests. Hard thermal stop tripped repeatedly including elbow reports of 99 and 100 °C between readings near 38 °C. Camera checks interrupted. Elbow at drive cap 150, lag 18. Actual motor temperature unknown. Obtain independent temperature and check for interference before recovery. No stacking verified.

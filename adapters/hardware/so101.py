@@ -95,6 +95,7 @@ def signed(value, bit):
 
 def temperature_ok(celsius):
     """Northstar operating window. React to each sample, including brief excursions."""
+    # Single-sample screening remains stricter than the C018 shutdown boundary.
     return 5 <= celsius < 60
 
 

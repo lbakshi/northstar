@@ -230,3 +230,11 @@ fresh steady check before further steps. Only the alarm raises a high-temperatur
 exception. Low readings, hardware faults, missing coverage and motion deadlines
 remain independent. Other controllers and initial engagement retain their own
 checks. Replacing files does not reload a running bench session.
+
+### C018 hardware limits
+
+The [ST-3215-C018 specification](https://www.feetechrc.com/Data/feetechrc/upload/file/20240507/6385067068652648096680943.pdf) lists 12 V nominal, 10 kgf·cm rated at 900 mA and 30 kgf·cm stall at 2.7 A. Section 7-11 describes protection behavior. These thresholds do not define a usable arm payload.
+
+For the powered bench, pass a limits dictionary to so101_return.measured and call each returned configuration’s check on the corresponding joint before progression. The [decoder](so101_limits.py) intersects registers 13–17 with the 4–14 V envelope, 70 °C thermal boundary and 1000-unit maximum drive. The bench stops at the boundary. Keep the raw feedback and the hardware fault checks. A RAM drive cap of 150 at register 48 does not measure shaft torque. Do not scale stall torque by this fraction.
+
+The bench retains its tighter supply and current checks, pauses progression at 60 °C and checks tracking separately. A hard thermal stop takes precedence over the transient timer. Verify actual thermal conditions independently if readings conflict.
