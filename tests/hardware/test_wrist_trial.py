@@ -23,6 +23,16 @@ class WristPackets(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             send(port, 40, 0, "wrist_roll")
 
+    def test_stationary_only(self):
+        from adapters.hardware.so101_wrist_trial import stationary_write, trial
+        port = Mock(in_waiting=0)
+        for name in ("shoulder_lift", "elbow_flex"):
+            with self.assertRaises(ValueError):
+                trial(port, [], True, 1, name)
+            with self.assertRaises(ValueError):
+                stationary_write(port, name, 42, 1801, {name: 1800})
+        port.write.assert_not_called()
+
     def test_ack(self):
         port = Mock(in_waiting=0)
         port.write.side_effect = len

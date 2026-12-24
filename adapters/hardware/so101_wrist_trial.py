@@ -12,13 +12,18 @@ SET = {48: ("torque_limit_raw", 80), 46: ("speed_setting_raw", 42), 41: ("accele
 clock = time.monotonic_ns
 
 
-VIEW_AXES = (AXIS, "shoulder_pan", "wrist_roll")
+VIEW_AXES = (AXIS, "shoulder_pan", "wrist_roll", "gripper")
+LOAD_AXES = ("shoulder_lift", "elbow_flex")
 VIEW_JOINTS = so101.reference()["joints"]
 
 
 def send(port, address, value, axis=AXIS):
     if axis not in VIEW_AXES:
         raise ValueError("Not a view axis")
+    _packet(port, address, value, axis)
+
+
+def _packet(port, address, value, axis):
     joint = VIEW_JOINTS[axis]
     motor = joint["id"]
     if not ((address in SET and SET[address][1] == value)
@@ -34,6 +39,12 @@ def send(port, address, value, axis=AXIS):
         raise RuntimeError("Bad wrist ACK")
 
 
+def stationary_write(port, axis, addr, value, origin):
+    if axis not in LOAD_AXES or (addr == 42 and value != origin[axis]):
+        raise ValueError("Only the measured unloaded starting pose is permitted")
+    _packet(port, addr, value, axis)
+
+
 def verify_release(arm, before, samples):
     result = assess(arm, samples)
     if result["issues"]:
@@ -47,7 +58,8 @@ def verify_release(arm, before, samples):
 def trial(port, log, execute, segments=0, axis=AXIS, direction=1):
     arm = so101.reference()
 
-    if axis not in VIEW_AXES or direction not in (-1, 1):
+    stationary = axis in LOAD_AXES
+    if (stationary and segments) or axis not in VIEW_AXES + LOAD_AXES or direction not in (-1, 1):
         raise ValueError("Invalid view request")
     joint = arm["joints"][axis]
     step = 18 * direction
@@ -59,7 +71,10 @@ def trial(port, log, execute, segments=0, axis=AXIS, direction=1):
 
     def write(addr, value):
         log.append(dict(ns=clock(), axis=axis, address=addr, value=value))
-        send(port, addr, value, axis)
+        if stationary:
+            stationary_write(port, axis, addr, value, hold.origin)
+        else:
+            send(port, addr, value, axis)
 
     samples = [read()]
     while clock()-samples[0][axis]["received_ns"] < 230000000:
@@ -68,8 +83,8 @@ def trial(port, log, execute, segments=0, axis=AXIS, direction=1):
     print(hold.origin, samples[-1][axis], flush=True)
     if not execute:
         return
-    scan = segments > 0
-    target = hold.origin[axis] + max(1, segments) * step
+    scan = segments > 0 or stationary
+    target = hold.origin[axis] + (0 if stationary else max(1, segments) * step)
     if not (0 <= segments <= 5 and joint["range_min"] + 5 <= target <= joint["range_max"] - 5):
         raise ValueError("Insufficient margin")
     for addr, (key, value) in SET.items():
@@ -91,7 +106,7 @@ def trial(port, log, execute, segments=0, axis=AXIS, direction=1):
     try:
         write(42, hold.origin[axis])
         # ID 1 is read first. Allow the same engagement latency as ID 4.
-        if axis == "shoulder_pan":
+        if axis == "shoulder_pan" or stationary:
             time.sleep(.003)
         while hold.state != "stopped":
             group = hold.update(read(), clock())
@@ -130,7 +145,7 @@ if __name__ == "__main__":
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--segments", type=int, choices=range(6), default=0,
                         help="18-count scan legs ending at rest. Zero runs an interruption trial.")
-    parser.add_argument("--axis", choices=VIEW_AXES, default=AXIS)
+    parser.add_argument("--axis", choices=VIEW_AXES + LOAD_AXES, default=AXIS)
     parser.add_argument("--direction", type=int, choices=(-1, 1), default=1)
     args = parser.parse_args()
     folder = Path.home()/".local/state/northstar"

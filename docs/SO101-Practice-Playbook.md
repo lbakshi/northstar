@@ -99,3 +99,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Stationary pan scan
 
 [Duck located in wrist view](../ledger.md#duck-located-in-wrist-view) documents the white bird separately from the striped orange figure. Track across jaw occlusion. A centered image alone does not establish reach or contact. Residual scan lead can be reduced toward stable feedback after measured progress. Keep the actual position as the observation.
+
+### Aperture and loaded-axis startup
+
+[Duck aperture and stationary engagement](../ledger.md#duck-aperture-and-stationary-engagement) confirms increasing counts opened this jaw. Cross-check a pan fit using a different axis. A 17-pixel miss on roll invalidated the initial depth. Separate shoulder and elbow engagements at passive rest did not establish a loaded stop. Never apply the isolated scan release sequence to a suspended load.

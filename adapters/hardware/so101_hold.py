@@ -62,6 +62,7 @@ class Hold:
         self.interrupted = set()
         self.windows = {}
         self.trial = False
+        self.deltas = {}
         self.last_progress_ns = {}
 
     def _fail(self, reason):
@@ -212,9 +213,15 @@ class Hold:
         # IDs 1 and 4 stayed stationary at small offsets. Only permit the
         # extra lead until the last step settles. Never count lag as rest.
         if (self.state in ("moving", "settling", "stopping")
-                and name in ("wrist_flex", "shoulder_pan", "wrist_roll")
+                and name in ("wrist_flex", "shoulder_pan", "wrist_roll", "gripper")
                 and len(self.goals) == 1):
-            return MAX_LAG + 1 if name == "shoulder_pan" else min(MAX_LAG, TOL + 2)
+            if name == "shoulder_pan":
+                return MAX_LAG + 1
+            if name == "wrist_flex":
+                if self.deltas.get(name, 0) < 0:
+                    return MAX_LAG + 1
+                return min(MAX_LAG, TOL + 2)
+            return MAX_LAG
         return TOL
 
     def trim_scan(self, now_ns):
