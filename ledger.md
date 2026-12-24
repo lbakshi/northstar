@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 measured startup | Codex (main) | [Offline implementation and testing](docs/Implementation-Plan.md) | Codex to verify a separate Mac gripper option, stop checks and a saved-capture diagnostic. Lakshya can investigate his existing run independently. |
 | SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Lakshya to compare the first error on his Mac. Current cause unconfirmed. Powered retries paused. |
 | SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |
 | SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
