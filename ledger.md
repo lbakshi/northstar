@@ -13,6 +13,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
+| Coordinated pulses | Codex (main) | Pi controller, embodiment model and session guidance | Measure coordinated travel and stopping |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
