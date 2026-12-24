@@ -120,6 +120,8 @@ def _reason(issues):
                 return f"The operator interrupted the read at {name}"
             if detail == "goal_counts changed during read":
                 return f"{name} goal changed during read"
+            if detail == "position_counts changed with unset goal":
+                return f"{name} position changed while its goal was unset"
             if detail.startswith(("Incomplete servo", "Unexpected servo", "Servo packet", "Servo reported")):
                 return f"{name} did not return a valid status packet"
             field = detail.split(":", 1)[0].split(" ", 1)[0]
@@ -150,11 +152,15 @@ def describe(observation, arm):
             for name, joint in pose["joints"].items()
             if joint["spread_counts"]
         ]
+        unset = pose["review"].get("unset_goals", [])
         evidence = f"{count}/18 addressed motor readings across three sequential sweeps."
         if gaps:
             evidence += " Goal gaps in encoder counts were " + ", ".join(gaps) + "."
-        else:
+        elif not unset:
             evidence += " All six goals matched their measured medians."
+        if unset:
+            evidence += (" Stored goals were unset for " + ", ".join(unset)
+                         + ". Tracking gaps are unavailable for these joints.")
         if varied:
             evidence += " Position spread was " + ", ".join(varied) + "."
         else:
@@ -165,6 +171,9 @@ def describe(observation, arm):
         next_check = ("Investigate the listed differences with independent support and fresh approval."
                       if gaps or varied else
                       "Compare another independently supported observation before drawing a conclusion.")
+        if unset:
+            lesson = "The read identified unset goals. These cannot establish tracking or authorize motion."
+            next_check = "Review unset goals and any differences under independent support before further work."
         return dict(outcome="complete", evidence=evidence, lesson=lesson, next_check=next_check)
     reason = _reason(observation.get("issues"))
     return dict(

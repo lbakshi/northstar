@@ -141,6 +141,92 @@ class ObservationTests(TestCase):
         self.assertEqual(result["samples"][1]["shoulder_pan"]["speed_setting_raw"], 43)
         self.assertNotIn("summary", result)
 
+    def test_unset_goal_requires_explicit_stationary_opt_in(self):
+        row = so101.decode(registers(self.arm, 1))
+        row["goal_counts"] = 0
+        self.assertIn("goal_counts outside saved limits", so101.inspect_joint(self.arm, "shoulder_pan", row))
+        self.assertEqual(so101.inspect_joint(self.arm, "shoulder_pan", row, allow_unset=True), [])
+        for change in (dict(torque=1), dict(goal_time_raw=1), dict(position_counts=0),
+                       dict(moving=1), dict(speed_raw=1), dict(fault=1)):
+            with self.subTest(change=change):
+                invalid = dict(row, **change)
+                self.assertTrue(so101.inspect_joint(self.arm, "shoulder_pan", invalid, allow_unset=True))
+
+    def test_capture_preserves_mixed_unset_goal_and_comparison(self):
+        def cold_read(_, servo_id):
+            block = registers(self.arm, servo_id)
+            if servo_id in (1, 6):
+                block[42:44] = bytes(2)
+            return block
+
+        self.read.side_effect = cold_read
+        first = self.observation()
+        self.assertEqual(first["issues"], [])
+        self.assertEqual(first["samples"][0]["gripper"]["goal_counts"], 0)
+        pose = so101.summarize(first, self.arm)
+        self.assertEqual(pose["review"]["unset_goals"], ["shoulder_pan", "gripper"])
+        self.assertEqual(pose["review"]["goal_differs_from_median"], [])
+        self.assertIsNone(pose["joints"]["gripper"]["goal_minus_median_counts"])
+        self.assertEqual(pose["joints"]["gripper"]["ram"]["goal_counts"], 0)
+        second = self.observation("2026-12-22T01:00:00+00:00")
+        for sample in second["samples"]:
+            sample["gripper"]["goal_counts"] = 2052
+        result = so101.compare(pose, second, self.arm)
+        self.assertEqual(result["review"][0]["unset_goals"], ["shoulder_pan", "gripper"])
+        self.assertEqual(result["joints"]["gripper"]["goal_gaps_counts"], [None, 5])
+        self.assertEqual(result["review"][1]["goal_differs_from_median"], ["gripper"])
+        self.assertFalse(result["motion_permitted"])
+
+    def test_unset_goal_drift_stops_capture_and_invalidates_summary(self):
+        calls = 0
+
+        def drifting_read(_, servo_id):
+            nonlocal calls
+            calls += 1
+            block = registers(self.arm, servo_id)
+            if servo_id == 1:
+                block[42:44] = bytes(2)
+                if calls > 6:
+                    block[56:58] = (2048).to_bytes(2, "little")
+            return block
+
+        self.read.side_effect = drifting_read
+        stopped = self.observation()
+        self.assertIn("position_counts changed with unset goal", stopped["issues"][0])
+        self.assertEqual(len(stopped["samples"]), 2)
+        with self.assertRaises(ValueError):
+            so101.summarize(stopped, self.arm)
+        self.read.side_effect = lambda _, servo_id: registers(self.arm, servo_id)
+        complete = self.observation()
+        for sample in complete["samples"]:
+            sample["shoulder_pan"]["goal_counts"] = 0
+        complete["samples"][1]["shoulder_pan"]["position_counts"] += 1
+        with self.assertRaisesRegex(ValueError, "position changed with unset goal"):
+            so101.summarize(complete, self.arm)
+
+    def test_capture_rejects_timed_or_changing_unset_goal(self):
+        for timed in (False, True):
+            with self.subTest(timed=timed):
+                calls = 0
+
+                def invalid_read(_, servo_id):
+                    nonlocal calls
+                    calls += 1
+                    block = registers(self.arm, servo_id)
+                    if servo_id == 1:
+                        block[42:44] = bytes(2)
+                        if timed:
+                            block[44:46] = (1).to_bytes(2, "little")
+                        elif calls > 6:
+                            block[42:44] = (2047).to_bytes(2, "little")
+                    return block
+
+                self.read.side_effect = invalid_read
+                stopped = self.observation()
+                self.assertTrue(stopped["issues"])
+                self.assertIn("goal_counts", stopped["issues"][0])
+                self.assertFalse(stopped["motion_permitted"])
+
     def test_rejects_incomplete_changed_or_unordered_raw_observations(self):
         original = self.observation()
         for change in (lambda o: o["samples"].pop(), lambda o: o["samples"][0].pop("gripper"),
@@ -164,6 +250,7 @@ class ObservationTests(TestCase):
             sample["elbow_flex"].update(position_counts=2609, goal_counts=2339)
         summary = so101.summarize(first, self.arm)
         self.assertFalse(summary["motion_permitted"])
+        self.assertNotIn("unset_goals", summary["review"])
         second = self.observation("2026-12-22T01:00:00+00:00")
         for sample in second["samples"]:
             sample["shoulder_lift"].update(position_counts=1973, speed_setting_raw=70,
@@ -198,6 +285,24 @@ class ObservationTests(TestCase):
                        lambda s: s["joints"]["gripper"].update(median_counts=35),
                        lambda s: s["joints"]["gripper"].update(goal_minus_median_counts=5),
                        lambda s: s["joints"]["gripper"]["ram"].update(acceleration=256)):
+            bad = deepcopy(good)
+            change(bad)
+            with self.assertRaises(ValueError):
+                so101.compare(bad, other, self.arm)
+
+    def test_unset_summary_requires_consistent_review_and_gap(self):
+        raw = self.observation()
+        for sample in raw["samples"]:
+            sample["gripper"]["goal_counts"] = 0
+        good = so101.summarize(raw, self.arm)
+        other = self.observation("2026-12-22T01:00:00+00:00")
+        for change in (
+            lambda pose: pose["review"].pop("unset_goals"),
+            lambda pose: pose["review"]["unset_goals"].clear(),
+            lambda pose: pose["joints"]["gripper"].update(goal_minus_median_counts=-2047),
+            lambda pose: pose["joints"]["gripper"]["ram"].update(goal_time_raw=1),
+            lambda pose: pose["joints"]["gripper"].update(spread_counts=1),
+        ):
             bad = deepcopy(good)
             change(bad)
             with self.assertRaises(ValueError):

@@ -20,9 +20,7 @@ def summarize(arm, samples):
         last = rows[-1]
         goal = last["goal_counts"]
         for r in rows:
-            for problem in so101.inspect_joint(arm, name, r):
-                if problem == "goal_counts outside saved limits" and not r["goal_counts"] and not r["torque"]:
-                    continue
+            for problem in so101.inspect_joint(arm, name, r, allow_unset=True):
                 issues.append(f"{name}: {problem}")
             if not (105 <= r["voltage_decivolts"] <= 130 and 5 <= r["temperature_c"] <= 45
                     and abs(r["temperature_c"] - rows[0]["temperature_c"]) <= 5
@@ -32,6 +30,8 @@ def summarize(arm, samples):
                 issues.append(f"{name}: changed settings")
         if max(positions) - min(positions) > 1:
             issues.append(f"{name}: pose changed across capture")
+        if goal == 0 and len(set(positions)) != 1:
+            issues.append(f"{name}: position changed with unset goal")
         pose[name] = positions[-1]
         gap = goal - positions[-1] if goal else None
         goals[name] = dict(stored_counts=goal, gap_counts=gap,

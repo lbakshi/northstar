@@ -660,4 +660,8 @@ from 204.44 mm with −0.01° bearing at stop. Both Vector unit tests passed.
 Synthetic marker and assumed motion losses only. No SDK connection or
 physical trial. Pairing, live perception and independent stopping remain open.
 
+### 2026-12-23 · SO-101 stationary startup · Codex, main
+
+On the synthetic bus, six inactive goals of zero had stopped the Mac reader at ID 1. The stationary reader now preserves these as unset when torque and goal time are zero, position is unchanged and all ordinary stationary checks pass. Observation, comparison and lesson tests cover mixed states, timing, faults and drift. A complete observation still grants no motion. No hardware accessed. Codex is verifying gripper tracking separately. The operator still owns independent support and clearance before any approved bench read.
+
 ![](docs/images/ledger.png)

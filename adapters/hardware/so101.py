@@ -114,16 +114,20 @@ def decode(data):
                 pending_write=data[64], fault=data[65], moving=data[66], current_raw=word(69))
 
 
-def inspect_joint(arm, name, reading):
+def inspect_joint(arm, name, reading, *, allow_unset=False):
     expected = arm["joints"][name]
     required = {k: expected[k] for k in ("id", "range_min", "range_max", "homing_offset")}
     required.update({k: arm[k] for k in ("model_number", "firmware", "operating_mode", "settings_sha256")})
     required.update(baud_code=0, torque=0, locked=1, fault=0, pending_write=0, moving=0, speed_raw=0)
     problems = [f"{k}: expected {v}, observed {reading[k]}" for k, v in required.items()
                 if reading[k] != v]
-    for key in ("position_counts", "goal_counts"):
-        if not expected["range_min"] <= reading[key] <= expected["range_max"]:
-            problems.append(f"{key} outside saved limits")
+    if not expected["range_min"] <= reading["position_counts"] <= expected["range_max"]:
+        problems.append("position_counts outside saved limits")
+    goal = reading["goal_counts"]
+    if not expected["range_min"] <= goal <= expected["range_max"]:
+        if not (allow_unset and goal == 0 and reading["torque"] == 0
+                and reading["goal_time_raw"] == 0):
+            problems.append("goal_counts outside saved limits")
     return problems
 
 
@@ -150,10 +154,13 @@ def capture(stream, arm):
                 return result
             reading["elapsed_ns"] = time.monotonic_ns() - start
             sample[name] = reading
-            problems = inspect_joint(arm, name, reading)
+            problems = inspect_joint(arm, name, reading, allow_unset=True)
             for field in RAM:
                 if reading[field] != result["samples"][0][name][field]:
                     problems.append(f"{field} changed during read")
+            if (reading["goal_counts"] == 0 and reading["position_counts"]
+                    != result["samples"][0][name]["position_counts"]):
+                problems.append("position_counts changed with unset goal")
             if problems:
                 result["issues"] = [f"{name}: {p}" for p in problems]
                 return result
@@ -171,8 +178,12 @@ def check_record(record, arm):
 
 
 def flags(joints):
-    return dict(goal_differs_from_median=[k for k in JOINTS if joints[k]["goal_minus_median_counts"]],
-                position_varied=[k for k in JOINTS if joints[k]["spread_counts"]])
+    result = dict(goal_differs_from_median=[k for k in JOINTS if joints[k]["goal_minus_median_counts"]],
+                  position_varied=[k for k in JOINTS if joints[k]["spread_counts"]])
+    unset = [k for k in JOINTS if joints[k]["goal_minus_median_counts"] is None]
+    if unset:
+        result["unset_goals"] = unset
+    return result
 
 
 def summarize(observation, arm):
@@ -193,7 +204,7 @@ def summarize(observation, arm):
             row = sample[name]
             if (set(row) != fields or any(type(row[k]) is not int for k in numbers)
                     or any(type(v) is not int for v in row["firmware"])
-                    or inspect_joint(arm, name, row)):
+                    or inspect_joint(arm, name, row, allow_unset=True)):
                 raise ValueError(f"Invalid reading for {name}")
             if row["elapsed_ns"] <= last:
                 raise ValueError("Repeated or unordered receipt time")
@@ -205,9 +216,12 @@ def summarize(observation, arm):
         settings = {field: rows[0][field] for field in RAM}
         if any(r[key] != value for r in rows for key, value in settings.items()):
             raise ValueError(f"{name}: volatile settings changed during read")
+        if settings["goal_counts"] == 0 and len(set(positions)) != 1:
+            raise ValueError(f"{name}: position changed with unset goal")
         middle = statistics.median(positions)
         joints[name] = dict(median_counts=middle, spread_counts=max(positions) - min(positions),
-                            goal_minus_median_counts=settings["goal_counts"] - middle, ram=settings)
+                            goal_minus_median_counts=(None if settings["goal_counts"] == 0 else
+                                                      settings["goal_counts"] - middle), ram=settings)
     result = dict(identity(arm), kind="observed-pose", motion_permitted=False, historical_only=True,
                   captured_utc=observation["captured_utc"], review=flags(joints), joints=joints)
     check_pose(result, arm)
@@ -227,9 +241,12 @@ def check_pose(pose, arm):
         gap = joint["goal_minus_median_counts"]
         spread = joint["spread_counts"]
         if (set(ram) != set(RAM)
-                or any(type(n) is not int for n in (median, spread, gap, *ram.values()))
+                or any(type(n) is not int for n in (median, spread, *ram.values()))
                 or not low <= median <= high or not 0 <= spread <= high - low
-                or not low <= ram["goal_counts"] <= high or gap != ram["goal_counts"] - median
+                or not ((ram["goal_counts"] == 0 and ram["goal_time_raw"] == 0 and gap is None
+                         and spread == 0)
+                        or (low <= ram["goal_counts"] <= high and type(gap) is int
+                            and gap == ram["goal_counts"] - median))
                 or not 0 <= ram["acceleration"] <= 255
                 or any(not 0 <= value <= 65535 for value in ram.values())):
             raise ValueError(f"{name}: invalid pose summary")

@@ -59,6 +59,8 @@ Expect six joints in calibrated encoder counts, the same two profile hashes and 
 | Same assembled arm, independently supported with clear space | With fresh approval for the read, follow the [supervised check](../adapters/hardware/README.md#later-with-supervision-and-independent-support) on each Mac. Verify that the operator has identified the same unit. Use `train` for an Astra session and `observe` for private diagnostics. |
 | Two reviewed observations | [Compare](../adapters/hardware/README.md#compare-and-share-a-lesson) poses, goal gaps, settings and variation. Record what changed, including mechanical setup and power cycles. A comparison cannot certify motion. |
 
+**After power-up**, check `review.unset_goals` in the [stationary report](../adapters/hardware/README.md#later-with-supervision-and-independent-support). An unset target has a `null` tracking gap. Use the measured position for observation only. A complete read can coexist with blocked motion. Never enable torque against a zero goal or write a saved pose to clear a startup check.
+
 **Current shared evidence.** The [physical record](../adapters/hardware/so101-northstar-v1.json) and [bench lessons](../ledger.md#so-101-bench-lessons) cover the original manual travel, empty gripper and unsuccessful approach. At the initial handoff, there was no reviewed pair of Mac observations. Check the playbook for newer evidence. Neither host should restore RAM targets or assume a saved reading describes the arm now.
 
 ## Verify the simulator without a device
