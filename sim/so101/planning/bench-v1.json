@@ -1,0 +1,24 @@
+{
+  "id": "so101-route-v1",
+  "arm_id": "so101-bench-01",
+  "frame": "upright base, +X forward, +Y left, +Z up",
+  "clearance_mm": 5,
+  "sample_sum_deg": 0.4,
+  "scenes": {
+    "direct": {
+      "start_deg": [-28, 0, 0, 0, 0, 0],
+      "goal_deg": [28, 0, 0, 0, 0, 0],
+      "posts": []
+    },
+    "crossing": {
+      "start_deg": [-28, 0, 0, 0, 0, 0],
+      "goal_deg": [28, 0, 0, 0, 0, 0],
+      "posts": [{"x_mm": 205, "y_mm": 0, "radius_mm": 12, "height_mm": 260}]
+    },
+    "blocked": {
+      "start_deg": [-28, 0, 0, 0, 0, 0],
+      "goal_deg": [28, 0, 0, 0, 0, 0],
+      "posts": [{"x_mm": 205, "y_mm": -88, "radius_mm": 18, "height_mm": 260}]
+    }
+  }
+}

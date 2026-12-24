@@ -15,6 +15,10 @@ From the Northstar root, use Python 3.11 and run setup once per checkout. Setup 
 
 The demo moves one joint at a time, reaches high and low, then moves back to neutral under simulation. It prints one JSON result per exercise and stops if a pose misses or ends in contact. The starting posture is the model's zero pose. No physical calibration or previous robot state is loaded.
 
+## Collision-aware motion
+
+After setup, run the [offline route comparison](planning/README.md). The separate planner uses the same measured joint feedback and position actuators on a private copy of the upright arm with a table and obstacles.
+
 ## Practice with feedback
 
 An ordinary session accepts only simulator commands. Start with `observe` and judge the actual readings. On a rejection, missed pose, contact, stale motion response or missing data, stop the exercise and report the evidence. The raw simulator remains open for inspection. Only the [coordinator](#coordinated-astra-practice) accepts the `predict` field and the `next`, `finish` and `stop` operations.

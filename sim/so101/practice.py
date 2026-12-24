@@ -34,8 +34,8 @@ def named(degrees):
 
 
 class Arm:
-    def __init__(self):
-        self.model = mj.MjModel.from_xml_path(str(MODEL))
+    def __init__(self, *, model=None):
+        self.model = mj.MjModel.from_xml_path(str(MODEL)) if model is None else model
         self.data = mj.MjData(self.model)
         self.model_name = self.model.names.split(b"\0", 1)[0].decode()
         # The upstream model uses one position actuator per hinge in joint order.

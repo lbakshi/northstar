@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 collision planning | Codex (f950, detached → main) | [Simulation plan](docs/so101/Collision-Plan.md) | Verify whole-arm routes in MuJoCo, then plan from a simulated wrist exposure. |
+| SO-101 collision planning | Codex (f950, detached → main) | [Post detour verified](#so-101-post-detour) | Connect the wrist JPEG and verify a changed obstacle position. |
 | Skydive portal | Codex (main) | [Shared outline view verified](#skydive-outline-view) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
@@ -1261,3 +1261,9 @@ All 39 vision tests and 142 simulation tests passed. Isolated headless Chrome ch
 ### SO-101 collision planning claim
 
 2026-12-24 · Codex f950, detached from `969cd62`. Own the offline arm planner, scenarios and checks in `coordination/astra`, `sim/so101` and `tests/simulation`. Keep the [arm plan](docs/so101/Collision-Plan.md) separate while the mapping worktree owns the camera disagreement plan and survey. The manual post demo cleared both ways. Automatic selection and wrist integration still need verification. No live interfaces, hardware or training changes.
+
+### SO-101 post detour
+
+2026-12-24 · Codex f950 on `7c2b6e9` plus the [planner](sim/so101/planning/README.md). Clear endpoints hid a lower-arm crossing. The automatic two-leg detour settled in 2.32 simulated seconds with 1,160 integration steps and no contacts. The empty bench took 1.70 s. A blocked goal and a zero search budget at the crossing produced no execution. The earlier manually chosen demonstration took 3.30 s one way. These are different paths on a synthetic rigid bench.
+
+The search and bench tests cover intermediate contact, a near miss, limits, held aperture, stale feedback and missed tracking. The existing practice and trajectory checks passed. Next owner f950 for wrist evidence, independent scoring and the full suite. No physical alignment or movement.
