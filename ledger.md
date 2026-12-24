@@ -12,6 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Pi gripper prompt cleanup | Codex (main) | Removing unused per-action text | Codex to verify cancellation and read-only behavior across modes |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
 | SO-101 wrist projection | Codex (main) | [Jaw projection mismatch](#wrist-camera-projection-check) | Astra to verify the image mapping at distinct measured openings before estimating contact |
 | Astra embodiment and control guidance | Codex (main) | [Autonomous operation](AGENTS.md#autonomous-operation) adopted | Astra to verify task outcomes on the target device |
