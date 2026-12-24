@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Astra | Camera map</title>
+  <style>
+    :root { font: 15px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #e8f0eb; background: #091315; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    button { font: inherit; color: inherit; background: #1b3432; border: 1px solid #46625a; border-radius: 9px; padding: 8px 12px; cursor: pointer; }
+    button:hover:enabled, button[aria-pressed="true"] { background: #28604f; }
+    button:disabled { opacity: .4; cursor: default; }
+    button:focus-visible { outline: 2px solid #9bdfc0; outline-offset: 3px; }
+    .shell { max-width: 1540px; margin: auto; padding: clamp(16px, 3vw, 38px); }
+    .topline { color: #a2cdbf; font-weight: 700; font-size: .73rem; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { font-weight: 650; font-size: clamp(2rem, 4.3vw, 3.7rem); letter-spacing: -.045em; line-height: 1.06; margin: 8px 0 0; }
+    header { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
+    .lead { max-width: 31rem; color: #a4bab1; margin: 0; }
+    .deck { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .panel { border: 1px solid #29423e; border-radius: 17px; overflow: hidden; background: #102021; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 61px; padding: 13px 17px; border-bottom: 1px solid #29423e; }
+    .panel-head strong { font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; }
+    .panel-head span { color: #9ab3a9; font-size: .78rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .stage { height: clamp(330px, min(35vw, 48vh), 560px); position: relative; overflow: hidden; background: radial-gradient(ellipse at center, #203837 0%, #0c1a1c 72%); }
+    .stage img, .stage canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+    .stage img { object-fit: contain; }
+    #photo[hidden], #dots[hidden], #demo-controls[hidden] { display: none; }
+    #dots { pointer-events: none; }
+    #cloud { touch-action: none; cursor: grab; }
+    #cloud:active { cursor: grabbing; }
+    .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: #9cbbb0; padding: 28px; }
+    .empty[hidden] { display: none; }
+    .empty strong { color: #e3eee8; display: block; font-size: 1.15rem; margin-bottom: 6px; }
+    .panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid #29423e; color: #b5c6bf; font-size: .78rem; min-height: 51px; }
+    .advice { background: #152a27; border: 1px solid #315549; border-radius: 13px; padding: 14px 16px; margin-top: 16px; }
+    .advice small { color: #9dc6b2; display: block; font-size: .7rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 5px; }
+    .advice strong { font-weight: 550; }
+    .readout { margin-top: 16px; display: grid; grid-template-columns: 1.6fr repeat(3, minmax(135px, .6fr)); gap: 12px; }
+    .metric { background: #112323; border: 1px solid #2d4640; border-radius: 13px; padding: 14px 16px; min-height: 82px; }
+    .metric small { display: block; color: #95b4a6; font-size: .71rem; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; margin-bottom: 7px; }
+    .metric strong { font-size: 1.04rem; font-weight: 620; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    #status[data-state="mapped"] { color: #9ce6c4; }
+    #status[data-state="pending"] { color: #f0c886; }
+    #status[data-state="empty"] { color: #ffad9d; }
+    .key { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .key span { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 9px; height: 9px; border-radius: 100%; background: #a1e3c2; }
+    .dot.memory { border: 1px dashed #edbe78; background: transparent; width: 11px; height: 11px; }
+    #demo-controls { display: flex; align-items: center; gap: 12px; }
+    #step { min-width: 54px; text-align: center; font-variant-numeric: tabular-nums; }
+    .note { color: #8faea2; font-size: .76rem; margin-top: 14px; }
+    @media (max-width: 850px) { .deck { grid-template-columns: 1fr; } .stage { height: clamp(290px, 55vw, 480px); } .readout { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { header { align-items: start; margin-bottom: 15px; } .stage { height: clamp(255px, 68vw, 350px); } .readout { gap: 8px; } .metric { min-height: 75px; padding: 11px; } .panel-head, .panel-foot { padding-inline: 11px; } .panel-foot { flex-wrap: wrap; } #demo-controls { width: 100%; justify-content: space-between; } }
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header><div><div class="topline" id="source-label">Astra / visual observations</div><h1>Camera map</h1></div><p class="lead">The latest camera image beside a sparse 3D estimate. Both panels update from the same observation.</p></header>
+  <div class="deck">
+    <section class="panel" aria-label="Camera image">
+      <div class="panel-head"><strong>Camera</strong><span id="camera-label">Awaiting image</span></div>
+      <div class="stage" id="image-stage"><img id="photo" alt="Camera observation" hidden><canvas id="dots" aria-label="Matched image points" hidden></canvas><div class="empty" id="image-empty"><strong>No current image</strong>Waiting for a paired observation.</div></div>
+      <div class="panel-foot"><span id="image-caption">Camera pixels only</span><button id="matches" type="button" aria-pressed="true">Matched points</button></div>
+    </section>
+    <section class="panel" aria-label="Sparse 3D estimate">
+      <div class="panel-head"><strong>3D estimate</strong><span id="frame-label">First camera frame · relative scale</span></div>
+      <div class="stage"><canvas id="cloud" aria-label="Orbitable sparse point cloud"></canvas><div class="empty" id="map-empty"><strong>Map unavailable</strong>More views may be needed.</div></div>
+      <div class="panel-foot"><span class="key"><span><i class="dot"></i>Current match</span><span><i class="dot memory"></i>Remembered</span></span><span>Drag to orbit · Scroll to zoom</span></div>
+    </section>
+  </div>
+  <div class="advice"><small>Suggested next observation</small><strong id="view-advice">Awaiting camera evidence</strong></div>
+  <div class="readout">
+    <div class="metric"><small>Observation</small><strong id="status" role="status" data-state="empty">Waiting for a camera pair</strong></div>
+    <div class="metric"><small>Image and map time</small><strong id="stamp">—</strong></div>
+    <div class="metric"><small>Mapped points</small><strong id="point-count">—</strong></div>
+    <div class="metric"><small>Image residual</small><strong id="error">—</strong></div>
+  </div>
+  <div id="demo-controls" hidden><button type="button" id="prev">← Previous</button><span id="step"></span><button type="button" id="next">Next →</button></div>
+  <p class="note">Camera evidence only · Relative scale · Sparse features are not a clearance or contact measurement.</p>
+</main>
+<script>
+  const demo = /*DEMO_JSON*/null;
+  const $ = id => document.getElementById(id);
+  const photo = $('photo'), cloud = $('cloud'), dots = $('dots');
+  const imageEmpty = $('image-empty'), mapEmpty = $('map-empty');
+  const state = {frame:null, image:null, generation:0, yaw:.23, pitch:-.13, zoom:1, drag:false, x:0, y:0, index:0};
+  const finite = n => typeof n === 'number' && Number.isFinite(n);
+  const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
+  const mapped = f => f.status === 'mapped';
+  const valid = f => f && typeof f.vehicle_id === 'string' && typeof f.camera_id === 'string' &&
+    Number.isSafeInteger(f.at_ms) && typeof f.time_source === 'string' &&
+    typeof f.image === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(f.image) &&
+    typeof f.status === 'string' && (f.view_advice === undefined || typeof f.view_advice === 'string') &&
+    (f.calibration === undefined || typeof f.calibration === 'string') && Array.isArray(f.points) && Array.isArray(f.pixels) &&
+    Number.isSafeInteger(f.views) && f.views >= 0 &&
+    f.points.length <= 10000 && f.pixels.length <= 10000 &&
+    f.points.every(p => Array.isArray(p) && p.length === 6 && p.every(finite)) &&
+    f.pixels.every(p => Array.isArray(p) && p.length === 3 && p.every(finite) && Number.isSafeInteger(p[2]) && p[2] >= 0 && p[2] < f.points.length) &&
+    (f.error_px === null || finite(f.error_px));
+  function size(canvas) {
+    const rect=canvas.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+    canvas.width=Math.max(1,Math.round(rect.width*dpr)); canvas.height=Math.max(1,Math.round(rect.height*dpr));
+    const ctx=canvas.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {ctx,w:rect.width,h:rect.height};
+  }
+  function clear(reason) {
+    state.generation++;
+    state.frame=null; state.image=null;
+    photo.hidden=true; photo.removeAttribute('src');
+    dots.hidden=true; size(dots).ctx.clearRect(0,0,dots.clientWidth,dots.clientHeight);
+    imageEmpty.hidden=false; mapEmpty.hidden=false;
+    $('camera-label').textContent='Awaiting image'; $('stamp').textContent='—'; $('point-count').textContent='—'; $('error').textContent='—';
+    $('image-caption').textContent='Camera pixels only'; $('view-advice').textContent='Awaiting camera evidence';
+    $('frame-label').textContent='First camera frame · relative scale';
+    $('status').textContent=reason; $('status').dataset.state='empty';
+    draw();
+  }
+  function isFresh(frame) { return Number.isSafeInteger(frame?.at_ms) && Date.now() >= frame.at_ms && Date.now()-frame.at_ms < 2000; }
+  async function show(frame, live) {
+    if (!valid(frame) || (live && !isFresh(frame))) { clear(live?'No fresh paired observation':'No valid observation'); return; }
+    const generation=++state.generation;
+    const image=new Image(); image.src=frame.image;
+    try { await image.decode(); } catch { if (generation===state.generation) clear('Image unavailable'); return; }
+    if (generation!==state.generation) return;
+    if (live && !isFresh(frame)) { clear('Observation expired'); return; }
+    state.frame=frame; state.image=image;
+    photo.src=frame.image; photo.hidden=false;
+    imageEmpty.hidden=true; mapEmpty.hidden=frame.points.length>0;
+    $('camera-label').textContent=frame.vehicle_id+' / '+frame.camera_id;
+    $('frame-label').textContent='First camera · relative scale · '+(frame.calibration || 'calibration unspecified');
+    $('view-advice').textContent=frame.view_advice || 'Observe from another camera position if the map is incomplete.';
+    $('stamp').textContent=live ? new Date(frame.at_ms).toISOString().replace('T',' ').replace('Z',' UTC')+' · '+frame.time_source : frame.at_ms+' ms · '+frame.time_source;
+    $('point-count').textContent=String(frame.points.length)+(mapped(frame)?' · '+frame.pixels.length+' matched':' · prior views');
+    $('error').textContent=finite(frame.error_px) ? frame.error_px.toFixed(1)+' px median' : 'Unavailable';
+    const labels={mapped:'Mapped from overlapping images',first_view:'First view · awaiting parallax',need_parallax:'More parallax needed',need_features:'Too few matched image features',unregistered:'Camera view unregistered'};
+    $('status').textContent=labels[frame.status] || frame.status;
+    if (frame.pending_change && mapped(frame)) $('status').textContent='Tracking · change needs another view';
+    $('status').dataset.state=mapped(frame) && !frame.pending_change?'mapped':'pending';
+    $('image-caption').textContent=mapped(frame)?frame.views+' views · Current pixel matches':'No current 3D alignment';
+    if(frame.pending_change && mapped(frame) && frame.changes_px.length)
+      $('image-caption').textContent='Orange crosses · inconsistent landmarks';
+    draw(); drawDots();
+  }
+  function drawDots() {
+    const f=state.frame, img=state.image;
+    const visible=!!f && mapped(f) && $('matches').getAttribute('aria-pressed')==='true' && f.pixels.length>0;
+    dots.hidden=!visible; if (!visible) return;
+    const {ctx,w,h}=size(dots); ctx.clearRect(0,0,w,h);
+    const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight);
+    const left=(w-img.naturalWidth*scale)/2, top=(h-img.naturalHeight*scale)/2;
+    for(const [u,v,index] of f.pixels) {
+      const point=f.points[index], x=left+u*scale, y=top+v*scale;
+      ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2);
+      ctx.fillStyle=`rgb(${clamp(point[3],0,255)},${clamp(point[4],0,255)},${clamp(point[5],0,255)})`; ctx.fill();
+      ctx.lineWidth=1.5; ctx.strokeStyle='#e8f8eb'; ctx.stroke();
+    }
+    if (f.pending_change) {
+      ctx.strokeStyle='#ff936c'; ctx.lineWidth=1.8;
+      for(const [u,v] of f.changes_px) {
+        const x=left+u*scale, y=top+v*scale;
+        ctx.beginPath(); ctx.moveTo(x-4,y-4);ctx.lineTo(x+4,y+4);
+        ctx.moveTo(x-4,y+4);ctx.lineTo(x+4,y-4);ctx.stroke();
+      }
+    }
+  }
+  function draw() {
+    const {ctx,w,h}=size(cloud); ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#122426'; ctx.fillRect(0,0,w,h);
+    const f=state.frame; if(!f?.points?.length) return;
+    const points=f.points, fresh=new Set(mapped(f)?f.pixels.map(p=>p[2]):[]);
+    const center=[0,1,2].map(i=>points.reduce((sum,p)=>sum+p[i],0)/points.length);
+    const cy=Math.cos(state.yaw), sy=Math.sin(state.yaw), cp=Math.cos(state.pitch), sp=Math.sin(state.pitch);
+    const placed=points.map((p,index)=>{
+      const x=p[0]-center[0], y=p[1]-center[1], z=p[2]-center[2];
+      const rx=cy*x+sy*z, rz=-sy*x+cy*z, ry=cp*y-sp*rz;
+      return {x:rx,y:ry,z:sp*y+cp*rz,index,p};
+    }).sort((a,b)=>b.z-a.z);
+    // Fit after rotation, discount isolated outliers and keep the zoom control relative.
+    const extents=placed.map(o=>Math.max(Math.abs(o.x)/w,Math.abs(o.y)/h)).sort((a,b)=>a-b);
+    const scale=.43*state.zoom/Math.max(.0001,extents[Math.floor(.985*extents.length)]);
+    ctx.textAlign='left'; ctx.font='11px ui-monospace,monospace';
+    ctx.fillStyle='#a1b7ae'; ctx.fillText('X →   Y ↓   Z forward',17,h-17);
+    for(const o of placed) {
+      const current=fresh.has(o.index), [,,,r,g,b]=o.p;
+      ctx.beginPath(); ctx.arc(w/2+o.x*scale,h/2+o.y*scale,current?3.6:2.6,0,2*Math.PI);
+      if(current) {
+        ctx.fillStyle=`rgb(${clamp(r,0,255)},${clamp(g,0,255)},${clamp(b,0,255)})`; ctx.globalAlpha=.94; ctx.fill();
+      } else {
+        ctx.lineWidth=1; ctx.strokeStyle='#e8bc78'; ctx.globalAlpha=.58; ctx.stroke();
+      }
+    }
+    ctx.globalAlpha=1;
+  }
+  $('matches').onclick=()=>{const button=$('matches');button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');drawDots();};
+  cloud.addEventListener('pointerdown',e=>{state.drag=true;state.x=e.clientX;state.y=e.clientY;cloud.setPointerCapture(e.pointerId);});
+  cloud.addEventListener('pointermove',e=>{if(!state.drag)return;state.yaw+=(e.clientX-state.x)*.008;state.pitch=clamp(state.pitch+(e.clientY-state.y)*.008,-1.4,1.4);state.x=e.clientX;state.y=e.clientY;draw();});
+  for(const event of ['pointerup','pointercancel']) cloud.addEventListener(event,()=>state.drag=false);
+  cloud.addEventListener('wheel',e=>{e.preventDefault();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.001),.35,4);draw();},{passive:false});
+  new ResizeObserver(()=>{draw();drawDots();}).observe(cloud);
+  new ResizeObserver(drawDots).observe(photo);
+  if(Array.isArray(demo) && demo.length) {
+    $('source-label').textContent='Astra / synthetic camera rehearsal';
+    document.querySelector('header').append($('demo-controls'));
+    document.querySelector('.lead').hidden=true;
+    $('demo-controls').hidden=false;
+    const select=i=>{state.index=clamp(i,0,demo.length-1);$('step').textContent=(state.index+1)+' / '+demo.length;$('prev').disabled=state.index===0;$('next').disabled=state.index===demo.length-1;show(demo[state.index],false);};
+    $('prev').onclick=()=>select(state.index-1); $('next').onclick=()=>select(state.index+1); select(0);
+  } else {
+    clear('Waiting for a camera pair');
+    let polling=false;
+    async function poll() {
+      if(polling)return;
+      polling=true;
+      try {
+        const response=await fetch('/frame',{cache:'no-store',signal:AbortSignal.timeout(1500)});
+        if(!response.ok) throw Error('Frame unavailable');
+        await show(await response.json(),true);
+      } catch { clear('No fresh paired observation'); }
+      finally { polling=false; }
+    }
+    poll(); setInterval(poll,400);
+    setInterval(()=>{if(state.frame && !isFresh(state.frame)) clear('Observation expired');},100);
+  }
+</script>
+</body>
+</html>

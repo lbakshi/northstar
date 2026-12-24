@@ -1,0 +1,8 @@
+{
+  "vehicle_id": "so101-bench-01",
+  "camera_id": "wrist",
+  "calibration": "B0033 nominal 53.5° · unverified",
+  "width": 800, "height": 600,
+  "fx": 793.58546, "fy": 793.58546, "cx": 399.5, "cy": 299.5,
+  "distortion": [0, 0, 0, 0, 0]
+}
