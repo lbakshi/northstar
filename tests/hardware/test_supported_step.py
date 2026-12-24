@@ -112,19 +112,28 @@ class StepTests(unittest.TestCase):
             restore(None, [], self.hold.origin, lambda: self.now)
         self.assertEqual(self.writes, [("elbow_flex",2048),("elbow_flex",2047)])
 
-    def approach(self, load=0):
+    def approach(self, load=0, counts=12, axis="elbow_flex"):
         from unittest.mock import patch
         from adapters.hardware.so101_return import advance
         def measured(*args):
             return {n:dict(v,load_raw=load) for n,v in self.read().items()}
         with patch("adapters.hardware.so101_return.measured", measured), \
              patch("adapters.hardware.so101_return._packet", lambda p,a,v,n: self.write(n,v)):
-            return advance(None, [], self.hold.origin, "elbow_flex", 12, lambda: self.now)
+            return advance(None, [], self.hold.origin, axis, counts, lambda: self.now)
 
     def test_approach_rebases_after_settle(self):
         row = self.approach()
         self.assertEqual(row["elbow_flex"]["position_counts"], 2058)
         self.assertEqual(row["elbow_flex"]["goal_counts"], 2058)
+
+    def test_long_approach(self):
+        self.assertEqual(self.approach(counts=54)["elbow_flex"]["position_counts"],2100)
+        with self.assertRaises(ValueError):
+            self.approach(counts=91)
+
+    def test_wrist_return(self):
+        row = self.approach(counts=-90, axis="wrist_flex")
+        self.assertEqual(row["wrist_flex"]["position_counts"],1958)
 
     def test_no_load_release(self):
         with self.assertRaisesRegex(RuntimeError, "unloaded"):
@@ -147,3 +156,17 @@ class StepTests(unittest.TestCase):
             else:
                 with self.assertRaises(ValueError):
                     validate(self.arm, sample, self.hold.origin, 2047, None, self.now)
+
+    def test_coupled_drift_ends_approach(self):
+        from adapters.hardware.so101_return import advance
+        from unittest.mock import patch
+        self.bus.deadband_counts = 3
+        def measured(*args):
+            if len(self.writes) == 4:
+                _set_word(self.bus.images[2], 56, 2049)
+            return {n:dict(v,load_raw=0) for n,v in self.read().items()}
+        with patch("adapters.hardware.so101_return.measured", measured), \
+             patch("adapters.hardware.so101_return._packet", lambda p,a,v,n: self.write(n,v)):
+            row = advance(None, [], self.hold.origin, "elbow_flex", 18, lambda: self.now)
+        self.assertEqual(max(v for n,v in self.writes if n=="elbow_flex"),2051)
+        self.assertEqual(row["shoulder_lift"]["position_counts"],2049)

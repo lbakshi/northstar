@@ -111,3 +111,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Empty approach
 
 [Supported approach toward the duck](../ledger.md#supported-approach-toward-the-duck) recorded positive elbow and shoulder movement. A two-count command produced four counts of elbow travel. A return target did not restore pose. Check actual encoders, duty and wrist view. During a fault stop progression and retain support. The empty approach is not a payload transport or release procedure.
+
+### Duck lift evidence
+
+[Wrist camera duck pickup](../ledger.md#wrist-camera-duck-pickup) demonstrated a held lift with coordinated elbow and wrist movement. Compare the object against both jaws and stationary background across multiple frames. Resistance alone was inconclusive because the elbow also stalled at its software torque cap. Small goal offsets can carry load. Keep support through set-down, confirm the jaws are empty and check for motion after release. The one-session geometry fit, duty limits and recorded poses are historical observations.

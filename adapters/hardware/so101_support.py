@@ -1,5 +1,6 @@
 """Pi six-axis support and bounded return-to-origin checks."""
 import argparse
+import sys
 import json
 from pathlib import Path
 import time
@@ -23,7 +24,7 @@ def prepare(arm, samples, now):
 
 
 def check(port, log, execute, axis=None, approach=0):
-    if axis is not None and axis not in LOAD_AXES:
+    if axis is not None and axis not in LOAD_AXES and not (approach and axis == "wrist_flex"):
         raise ValueError("Expected a supported axis")
     arm = so101.reference()
 
@@ -72,15 +73,18 @@ def check(port, log, execute, axis=None, approach=0):
         # Once a travel write was attempted, never release on an exception.
         # Continue local telemetry until measured origin and goals agree.
         if displaced:
-            print("FAULT: progression stopped, retaining support", flush=True)
+            print("FAULT: progression stopped, retaining support", str(sys.exc_info()[1]), flush=True)
+            path = Path.home()/".local/state/northstar/support-watch.jsonl"
+            if log and "utc_ns" in log[0]:
+                (path.parent/f"trial-{log[0]['utc_ns']}.json").write_text(json.dumps(log))
             while True:
                 try:
                     rows = [so101_observe.collect(port, arm) for _ in range(60)]
                     if monitor_rest(rows, hold.origin, hold.settings):
                         log.extend(rows)
                         break
-                    print(clock(), [(n,r["position_counts"],r["temperature_c"],r["fault"])
-                                    for n,r in rows[-1].items()], flush=True)
+                    with path.open("a") as stream:
+                        print(json.dumps([time.time_ns(), rows[-1]]), file=stream)
                 except (OSError, RuntimeError) as error:
                     print(clock(), str(error), flush=True)
                     time.sleep(.1)
@@ -104,8 +108,8 @@ if __name__ == "__main__":
     parser.add_argument("--execute", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--round-trip", choices=LOAD_AXES)
-    mode.add_argument("--empty-approach", choices=LOAD_AXES)
-    parser.add_argument("--counts", type=int, choices=range(1,19), default=2)
+    mode.add_argument("--empty-approach", choices=(*LOAD_AXES, "wrist_flex"))
+    parser.add_argument("--counts", type=int, choices=[i for i in range(-90,91) if i], default=2)
     args = parser.parse_args()
     folder = Path.home()/".local/state/northstar"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
