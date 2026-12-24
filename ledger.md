@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 six-joint hold controller | Codex (main) | Build a feedback-driven six-axis target and stop controller | Check with current passive readings and fault-injected tests before hardware integration |
 | SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Bench operator and Codex to validate physical mapping and restrained stopping |
 | SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Bench operator and Codex to qualify the physical stop before any session |
 | SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Bench operator owns restrained jaw sync |
