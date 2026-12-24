@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | [Optional camera views compared in simulation](#optional-camera-results) | Investigate conflicting camera matches and depth reliability. Keep live integration on hold. |
+| Astra workspace map | Codex (Joshua, main) | Checking camera disagreements in simulation | Test independent angles, conflicting landmarks and camera recovery. Keep live integration on hold. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1252,3 +1252,7 @@ A separate synthetic stress check varied the wrist angle during translation, zer
 All 39 vision tests and 142 simulation tests passed. Isolated headless Chrome checked all four replays for seed `3847057189` at 1360 and 390 px, including source changes, paired timestamps, forward/back navigation, matched points and no network requests. The generated HTML stays local. No physical, live, teleoperation or training changes.
 
 **Next for Astra in simulation.** Check how to distinguish an unreliable camera alignment from a real change in the scene. Keep an unresolved area visible until new evidence settles it. Live integration stays on hold.
+
+### Camera disagreement claim
+
+2026-12-24 · Codex with Joshua on main at `72f335a`. Use image evidence to decide which views to rely on and when another angle is needed. Compare a misleading camera with a genuine scene change. Preserve the wrist-only path and leave live integration on hold.
