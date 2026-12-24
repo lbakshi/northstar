@@ -24,3 +24,37 @@ class TemperatureReport(unittest.TestCase):
                   [SECOND, "step", [], hold(1, 30)[2]]]
         self.assertEqual(list(transitions(events)), [
             (0, 3, "pending", 0), (SECOND, 3, "transient", 0)])
+
+
+class LiveGate(unittest.TestCase):
+    def setUp(self):
+        from adapters.hardware.so101_temperature import TemperatureGate
+        self.gate = TemperatureGate()
+        self.log = []
+
+    def sample(self, t, temperature, fault=0):
+        row = dict(elbow=dict(id=3, temperature_c=temperature, fault=fault,
+                              received_ns=t))
+        return self.gate.pending(row, self.log.append)
+
+    def test_spike_holds_then_resumes(self):
+        self.assertTrue(self.sample(0, 73))
+        self.assertFalse(self.sample(500_000_000, 33))
+        self.assertEqual([r["elbow"]["temperature_c"] for r in self.log], [73, 33])
+
+    def test_exact_boundary(self):
+        for t in range(11):
+            self.assertTrue(self.sample(t * SECOND, 60))
+        with self.assertRaisesRegex(RuntimeError, "sustained"):
+            self.sample(10 * SECOND + 1, 60)
+
+    def test_hardware_fault_immediate(self):
+        with self.assertRaises(ValueError):
+            self.sample(0, 72, fault=4)
+
+    def test_gap_and_low(self):
+        self.assertTrue(self.sample(0, 60))
+        with self.assertRaisesRegex(RuntimeError, "coverage"):
+            self.sample(SECOND + 1, 31)
+        with self.assertRaises(ValueError):
+            self.sample(SECOND + 2, 4)

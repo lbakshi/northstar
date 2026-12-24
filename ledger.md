@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
-| SO-101 temperature reporting | Codex (main) | Active for current Pi session | See [alarm replay](#temperature-alarm-replay) |
+| SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
 | Cutlery sorting | Codex (main) | [Travel stopped](#cutlery-thermal-stop) | Check physical support and elbow before recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
@@ -1016,3 +1016,7 @@ The Pi session used a separate supervised loop for coordinated travel, interpola
 2026-12-24 UTC, Codex main. Read-only per-motor reporting retains raw bench events. The current Pi session monitor classified 20 excursions as transient and none as sustained at verification. The monitor follows the existing process until exit. Three focused tests passed including the strict ten-second boundary and missing coverage. Immediate controller stops remain independent. Sensor cause and physical support remain unresolved.
 
 All 227 hardware tests passed with the committed so101 module loaded in memory. The pre-existing local 70 °C edit produced five failures and one error and is excluded. Pi still uses 60 °C.
+
+### Bench temperature gate
+
+2026-12-24 UTC. Correction to [cutlery stop](#cutlery-thermal-stop) and [alarm replay](#temperature-alarm-replay). The independent monitor never changed the private bench check. The updated Pi bench script freezes progression during pending heat and uses the shared alarm rule to fault. A historical spike alone does not establish ongoing overheating. Seven temperature tests and a synthetic six-joint check on Mac and Pi passed. Matching files on disk. The live controller has no reload and still uses the original logic. Next operator to establish support before controller handoff. Verify a fresh session before motion.

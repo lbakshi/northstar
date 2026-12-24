@@ -223,3 +223,10 @@ of consecutive high readings. A lower sample ends the episode. A reversed
 timestamp or gap over one second breaks continuity and reports coverage loss
 on the next sample. Silence leaves the last state unresolved. These reporting
 settings do not establish safe exposure times or change controller stops.
+
+The private cutlery bench loop uses TemperatureGate.pending on measured sweeps.
+It keeps targets unchanged while high, logs thermal samples, and requires a
+fresh steady check before further steps. Only the alarm raises a high-temperature
+exception. Low readings, hardware faults, missing coverage and motion deadlines
+remain independent. Other controllers and initial engagement retain their own
+checks. Replacing files does not reload a running bench session.
