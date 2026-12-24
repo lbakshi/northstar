@@ -1,18 +1,20 @@
 # Plan
 
-Record both SO-101 socket checks in the shared ledger alongside Lakshya’s later Pi recovery and gripper findings.
+Give Astra a persistent 3D workspace map and exercise it with moving synthetic views of a tabletop on the Mac.
 
 ## Scope
-- In: The six-motor work-board row, a dated evidence summary, conflicting measurement conditions and the next untested comparison.
-- Out: New hardware access, raw reports, photos, operating changes, controller edits and new tests. Only documentation changes.
+- In: Timestamped observations in explicit frames, object memory, confidence, edge and obstacle checks, grip evidence, local snapshots and an offline replay.
+- Out: Device access, motor control, Skydive changes, camera calibration, image detection, physical predictions and changes to the SO-101 practice curriculum.
 
 ## Action items
-- [x] Read the hardware guide, Mac handoff and updated ledger through Lakshya’s isolation notes at `04a97c1`.
-- [x] Check the two private diagnostic reports against the original follower profile and all six expected IDs.
-- [x] Reconcile the Mac results with the Pi recovery and updated bench priorities through `48c8d62`.
-- [x] Append the socket results, setup observations, limits of the evidence and next bench owner without replacing earlier findings.
-- [x] Check the ledger links, prior entries, privacy and staged whitespace. Run the existing diagnostic tests with `python3.11 -B -m unittest discover -s tests/hardware -p test_so101_diagnose.py`.
-- [x] Publish the handoff and verify the remote main revision.
+- [x] Check the README, Mac handoff, practice playbook, duck and cutlery evidence, existing observation tests and current work board.
+- [ ] Define a simulation observation contract in `interfaces/observations` and an independent map in `coordination/astra`.
+- [ ] Retain last-seen geometry through occlusion and restart, surface uncertainty, check swept extents and distinguish supported grip, slip and unknown evidence.
+- [ ] Add a deterministic bench scene and local interactive replay in `sim/workspace` using synthetic views and versioned dimensions.
+- [ ] Cover frame transforms, stale and invalid data, persistence, hidden handles, obstacles and grip changes in `tests/simulation/test_workspace*.py`.
+- [ ] Run the demo headlessly and run `python3.11 -B -m unittest discover -s tests/simulation -p 'test_workspace*.py'` plus the full simulation suite with its pinned dependencies.
+- [ ] Document the offline workflow, assumptions and limits in the simulation guide, link it from the README and record evidence and handoff in the ledger.
+- [ ] Review staged changes, sync and verify publication on main.
 
 ## Open questions
 - None.

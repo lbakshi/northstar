@@ -73,6 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
+| Astra workspace map | Codex (Joshua, main) | Offline simulation in progress | Validate persistent object memory and edge checks independently of Skydive and the Pi. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1156,3 +1157,7 @@ The user paused the task. My last observed hold was powered. The Pi was offline 
 2026-12-24 · Codex. Seven offline register tests passed for the precision group controller, engagement at measured rest, unchanged powered startup, stop, heat, lost link, changed goals and distance limits. No torque release path. Paired Pi offline on Tailscale, USB interface absent, SSH alias timed out. Live bus and optics remain unverified.
 
 A late quiet-window edit in 26c039c referenced a local from the wrong method. Corrected the guard to use the consecutive steady sweep counter which resets on thermal pause. All seven tests passed again before deployment.
+
+### Astra workspace map claim
+
+2026-12-24 · Codex with Joshua, main at `9a45cb0`. Build a simulation-only map from synthetic observations under `interfaces/observations`, `coordination/astra`, `sim/workspace` and `tests/simulation`. Use the [fork incident](#cutlery-fall-and-self-assessment) as a regression scenario. Leave the active Skydive, Pi, drone and controller work untouched.
