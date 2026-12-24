@@ -59,3 +59,9 @@ remaps it. Do not apply this map again to MSP_RC. The switch ranges describe
 configuration only. They do not establish current switch state or control
 authority. The AIR65 R reported serial input only, with no MSP override
 listed or assigned. USB telemetry still works with this configuration.
+
+Check telemetry_feature_enabled in the receiver object after reconnecting.
+This confirms the Betaflight feature setting only. Check rx_loss separately.
+For a two-way test, verify fresh channel changes from the transmitter on
+the flight controller and fresh flight-controller sensor values on the radio.
+Receiver link statistics alone cannot demonstrate the second direction.

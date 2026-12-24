@@ -110,3 +110,9 @@ class WhooshTests(unittest.TestCase):
             input_routes(bytes([0]), bytes(4), bytes(4))
         with self.assertRaises(struct.error):
             input_routes(bytes([0]), bytes(3), bytes(range(4)))
+
+    def test_air65_return_telemetry(self):
+        before = receiver_config(bytes.fromhex("08004410"), bytes([9]))
+        after = receiver_config(bytes.fromhex("08044410"), bytes([9]))
+        self.assertFalse(before["telemetry_feature_enabled"])
+        self.assertEqual(after, {**before, "telemetry_feature_enabled": True})

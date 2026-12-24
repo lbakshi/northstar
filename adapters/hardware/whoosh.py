@@ -52,6 +52,7 @@ def receiver_config(features, config):
     enabled = [name for bit, name in inputs.items() if mask & (1 << bit)]
     provider = config[0] if "serial" in enabled else None
     return dict(inputs=enabled, serial_provider_id=provider,
+                telemetry_feature_enabled=bool(mask & (1 << 10)),
                 spi_provider_id=config[16] if "spi" in enabled else None,
                 serial_protocol="CRSF" if provider == 9 else None)
 

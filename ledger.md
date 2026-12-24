@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex checking return telemetry and radio link on AIR65 R |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Telemetry enabled. Codex to verify RadioMaster link in both directions |
 | SO-101 temperature reporting | Codex (main) | Active on Pi | [Repeated elbow spikes](#c018-live-limits) |
 | Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Check elbow temperature independently](#c018-live-limits) before authorized recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1045,3 +1045,13 @@ interface and verify a live signal.
 ### C018 live limits
 
 2026-12-24 UTC, Codex main. Operator authorized recovery after checking software limits. Read the [Feetech specification](BoM/README.md) sections 5 and 7-11 and confirmed all six servo configurations on Pi. See [limits](adapters/hardware/README.md#c018-hardware-limits). New private bench process checks each live register image. Powered takeover preserved positions and targets across sampled endpoints. No EEPROM changes, motion, drive increases or torque release. All 240 hardware tests passed after reconciling the local 70 °C edit with the 60 °C single-sample screening tests. Hard thermal stop tripped repeatedly including elbow reports of 99 and 100 °C between readings near 38 °C. Camera checks interrupted. Elbow at drive cap 150, lag 18. Actual motor temperature unknown. Obtain independent temperature and check for interference before recovery. No stacking verified.
+
+### AIR65 R return telemetry
+
+2026-12-24 UTC · Codex main after 5827e6b. RadioMaster reported by operator.
+With zero cells detected and ARM inactive, saved a local diff all backup,
+enabled TELEMETRY via the Betaflight CLI and saved. After reboot the feature
+mask changed from 0x10440008 to 0x10440408. To restore the previous feature
+state disable TELEMETRY and save on this board. No binding or RC changes.
+Astra verified the flag and RX loss in 12/12 observations. Thirteen tests
+passed. Live transmitter input and return sensor delivery remain unverified.
