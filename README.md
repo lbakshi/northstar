@@ -30,6 +30,10 @@ Keep geometry, mass, joints, sensors and available actions in versioned embodime
 
 Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deploy Whoosh cameras and seat the star on the fir. See the [screen-only pilot brief and controls](sim/Canopy/CHRISTMAS.md).
 
+## Astra’s workspace map
+
+Run `python3.11 -B -m sim.workspace --save sim/workspace/Saved` for the [offline 3D tabletop replay](sim/workspace/README.md). Follow a hidden fork handle, preview possible overhang and watch a simulated duck lift and slip. The map uses synthetic depth observations. No Pi, hardware, services or browser launch required.
+
 ## Stationary SO-101
 
 Astra chooses how to explore, reach, grasp and recover. For a pickup, pair each wrist view with measured joint positions. Update the camera and gripper poses together. If the target is hidden, choose a viewpoint that can reveal it. If depth is uncertain, look for parallax from a different position. Coordinate joints when that helps keep the target visible or the arm clear of obstacles. Verify that the object moves with the jaws and remains held after lifting.

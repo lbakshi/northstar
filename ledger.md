@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | Offline simulation in progress | Validate persistent object memory and edge checks independently of Skydive and the Pi. |
+| Astra workspace map | Codex (Joshua, main) | [Offline replay and memory verified](#astra-workspace-replay) | Joshua and Codex to evaluate uncertain depth, identity and unseen motion in simulation. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1175,3 +1175,11 @@ The local portal is retrying pinned SSH. Tailscale showed raspberrypi offline, b
 ### Skydive peer access
 
 2026-12-24 · Codex on main after 98e9857. [Temporary peer gateway and schematic](adapters/skydive/README.md#temporary-peer-access) tested in Chrome. Slate shells, J1–J6 callouts, amber warnings, red faults and explicit missing readings. Offline center-count diagram is a reference only. Public HTTPS login worked. Requests without valid credentials returned 401, wrong-origin command 403, expired watch 409 and an archived wrist photo 404. Remote replay index empty. Credentials and link remain private. Twelve targeted tests passed plus browser checks and simulated wrist and gripper rehearsal. The Pi was still offline. Verify live optics, telemetry and control timing on the bench before physical use. Cutlery remains paused.
+
+### Astra workspace replay
+
+2026-12-24 · Codex with Joshua, main. [Offline map and nine-step replay](sim/workspace/README.md) tested on the Mac with map commit `98e9857` on main through `489fe7f` and the new scenario, viewer and tests. With the fork handle outside the camera view, the proposed 30 mm slide predicted 14 mm overhang. A new view identified possible overlap with a post. Simulated 48 mm co-motion supported the duck lift estimate. A 24 mm relative drop triggered the slip estimate. A fresh process restored all five tracks. All were stale at 6,700 ms.
+
+13 workspace tests passed, including a carrier and three independently identified scout views with a changed mount. All 133 simulation tests passed with the pinned environment. Offline headless Chromium at 1360 × 930 and 390 × 844 verified the nine steps, orbit, top view, keyboard, slider and zero remote requests. Generated HTML, observations and dependencies stay local under ignored Saved directories.
+
+This is a scripted scenario with known IDs, depths, dimensions and camera poses. It has no physical input or control. Neither grip estimates nor geometric warnings establish real contact or clearance. No Skydive, Pi, hardware, flight or practice changes. Next owner Joshua and Codex can test noisy depth, mistaken identities and changes to objects outside the field of view before considering a read-only integration.

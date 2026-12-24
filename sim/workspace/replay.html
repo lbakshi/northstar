@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Astra | Workspace replay</title>
+  <style>
+    :root { font: 15px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #ecefeb; background: #0a1113; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:disabled { opacity: .4; cursor: default; }
+    .shell { max-width: 1480px; margin: auto; padding: clamp(16px, 3vw, 40px); }
+    .topline { color: #a9cfc4; font-size: .76rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    header { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding-bottom: 22px; }
+    h1 { font-size: clamp(2rem, 4.2vw, 3.65rem); line-height: 1.04; letter-spacing: -.045em; margin: 8px 0 0; font-weight: 650; }
+    .header-note { color: #9baba9; max-width: 27rem; margin: 0; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.68fr) minmax(300px, .72fr); gap: 18px; }
+    .panel { border: 1px solid #2a3b3d; border-radius: 18px; background: #111c1f; overflow: hidden; }
+    .panel:first-child { display:flex; flex-direction:column; }
+    .stage { position: relative; flex: 1; min-height: 440px; background: radial-gradient(ellipse at 48% 50%, #223135 0%, #101b1e 66%, #0b1518 100%); }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .stage-label { position: absolute; left: 20px; top: 18px; pointer-events: none; display: grid; gap: 4px; }
+    .stage-label strong { font-size: .76rem; letter-spacing: .13em; text-transform: uppercase; }
+    .stage-label span { color: #a2b0ae; font-size: .83rem; }
+    .view-buttons { position: absolute; right: 18px; top: 18px; display: flex; gap: 7px; }
+    .view-buttons button, .transport button { border: 1px solid #405355; background: #17272b; border-radius: 10px; padding: 8px 12px; }
+    .view-buttons button:hover, .transport button:hover:enabled { background: #2d4446; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 13px 20px; border-top: 1px solid #293b3e; color: #b8c4c0; font-size: .79rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .swatch { width: 16px; height: 5px; border-radius: 4px; background: #69d7b4; }
+    .swatch.memory { border: 1px dashed #ecbd73; background: none; height: 10px; }
+    .swatch.stale { background: #778989; opacity: .65; }
+    .swatch.view { background: #7cc5e244; border: 1px solid #7cc5e2; height: 10px; }
+    .swatch.edge { background: #eb765f; }
+    .side { display: flex; flex-direction: column; min-height: 400px; }
+    .side-section { padding: 18px; border-bottom: 1px solid #293b3e; }
+    .side-section:last-child { border-bottom: none; }
+    .eyebrow { color: #8eaaa3; letter-spacing: .11em; font-size: .72rem; font-weight: 750; text-transform: uppercase; }
+    h2 { margin: 8px 0 7px; font-size: clamp(1.4rem, 2vw, 2rem); letter-spacing: -.03em; line-height: 1.2; }
+    .description { margin: 0; color: #c0ccc7; }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 17px; }
+    .pill { border: 1px solid #435351; border-radius: 100px; padding: 5px 10px; font-size: .76rem; color: #c3d2cc; }
+    .pill.alert { color: #ffd1bf; border-color: #9c584e; background: #4a2b2a; }
+    .pill.good { color: #adf0d3; border-color: #4b8d73; background: #183d35; }
+    h3 { margin: 0 0 12px; font-size: .88rem; font-weight: 650; }
+    .objects { display: grid; gap: 7px; font-variant-numeric: tabular-nums; }
+    .object-row { display: grid; grid-template-columns: 9px minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 9px; background: #1a292c; }
+    .object-row .dot { height: 9px; width: 9px; border-radius: 50%; background: #69d7b4; }
+    .object-row.remembered .dot { background: #ecbd73; }
+    .object-row.stale .dot { background: #778989; }
+    .object-row strong { display: block; font-size: .82rem; overflow-wrap: anywhere; }
+    .object-row small { color: #9caea8; }
+    .distance { font-variant-numeric: tabular-nums; font-size: .75rem; color: #d6e5dc; white-space: nowrap; }
+    .distance.alert { color: #ffad9a; font-weight: 700; }
+    ul { padding-left: 18px; margin: 0; color: #d1dbd5; font-size: .84rem; }
+    li + li { margin-top: 6px; }
+    .transport { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 13px; margin-top: 18px; }
+    .transport input { width: 100%; accent-color: #69d7b4; }
+    .step { font-size: .8rem; color: #a8bbb3; font-variant-numeric: tabular-nums; text-align: center; }
+    .footer { margin-top: 15px; color: #829792; font-size: .76rem; }
+    @media (max-width: 860px) { header { align-items: start; flex-direction: column; } .layout { grid-template-columns: 1fr; } .stage { flex:none; height: min(46vh, 480px); min-height: 300px; } .side { min-height: 0; } }
+    @media (max-width: 520px) {
+      .stage-label { left: 12px; top: 14px; }
+      .stage-label strong { letter-spacing: .06em; font-size: .67rem; }
+      .stage-label span { font-size: .73rem; }
+      .view-buttons { right: 10px; top: 12px; gap: 4px; }
+      .view-buttons button { font-size: .8rem; padding: 8px; }
+      .legend { padding: 10px 12px; gap: 7px 12px; font-size: .73rem; }
+      header { gap: 9px; padding-bottom: 14px; }
+      .header-note { font-size: .82rem; }
+      .side-section { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header><div><div class="topline">Astra / offline simulation</div><h1>Workspace memory</h1></div><p class="header-note">A tabletop replay of observed and remembered positions. Drag to rotate. The blue area shows the camera view at table height.</p></header>
+    <div class="layout">
+      <section class="panel" aria-label="3D workspace">
+        <div class="stage" id="stage"><canvas id="scene" aria-label="3D tabletop workspace map"></canvas><div class="stage-label"><strong>Table frame · mm</strong><span>50 mm grid · Z up</span></div><div class="view-buttons"><button id="top-view" type="button">Top</button><button id="orbit-view" type="button">Angle</button></div></div>
+        <div class="legend"><span><i class="swatch"></i>Observed</span><span><i class="swatch memory"></i>Remembered</span><span><i class="swatch stale"></i>Stale</span><span><i class="swatch edge"></i>Edge &amp; preview</span><span><i class="swatch view"></i>Camera footprint</span></div>
+      </section>
+      <aside class="panel side" aria-label="Replay details">
+        <div class="side-section"><div class="eyebrow" id="clock">Step 01</div><h2 id="title"></h2><p class="description" id="note"></p><div class="meta"><span class="pill" id="grip"></span><span class="pill" id="table-size"></span></div><div class="transport"><button id="prev" type="button" aria-label="Previous step">←</button><input id="timeline" type="range" min="0" value="0" aria-label="Replay step"><button id="next" type="button" aria-label="Next step">→</button></div><div class="step" id="step-count"></div></div>
+        <div class="side-section"><h3>Objects in memory</h3><div class="objects" id="objects"></div></div>
+        <div class="side-section"><h3>Map checks</h3><ul id="checks"></ul></div>
+      </aside>
+    </div><div class="footer">Simulation replay · saved object estimates are shown after they leave the view · this display does not issue commands</div>
+  </main>
+  <script>
+    // The replay generator replaces this token with escaped JSON once.
+    const frames = __WORKSPACE_JSON__;
+    const $ = id => document.getElementById(id);
+    const canvas = $('scene');
+    const ctx = canvas.getContext('2d');
+    const state = { index: 0, yaw: -0.66, pitch: 0.68, dragging: false, lastX: 0, lastY: 0 };
+    const colours = { fork: '#b6d8d2', duck: '#eacb77', obstacle: '#c392b7', gripper: '#7cc5e2' };
+    const finite = n => typeof n === 'number' && Number.isFinite(n);
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+    function point(x, y, z, table, width, height, scale) {
+      const cx = (table[0] + table[2]) / 2;
+      const cy = (table[1] + table[3]) / 2;
+      const dx = x - cx, dy = y - cy;
+      const c = Math.cos(state.yaw), s = Math.sin(state.yaw);
+      const rx = c * dx - s * dy, ry = s * dx + c * dy;
+      return [width / 2 + rx * scale, height / 2 + (-ry * Math.sin(state.pitch) - z * Math.cos(state.pitch)) * scale];
+    }
+
+    function draw() {
+      const f = frames[state.index];
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const t = f.table_mm, dx = t[2]-t[0], dy = t[3]-t[1];
+      const c = Math.abs(Math.cos(state.yaw)), s = Math.abs(Math.sin(state.yaw));
+      const scale = Math.min(width*.90/(dx*c + dy*s),
+        (height-116)/((dx*s + dy*c)*Math.sin(state.pitch) + 100*Math.cos(state.pitch)));
+      const p = (x, y, z=0) => point(x, y, z, t, width, height+50, scale);
+      function outline(inset) {
+        const corners = [[t[0]+inset,t[1]+inset], [t[2]-inset,t[1]+inset],
+                         [t[2]-inset,t[3]-inset], [t[0]+inset,t[3]-inset]];
+        ctx.beginPath();
+        corners.forEach(([x,y], i) => i ? ctx.lineTo(...p(x,y)) : ctx.moveTo(...p(x,y)));
+        ctx.closePath();
+      }
+      outline(0);
+      ctx.fillStyle = '#243639'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#60867e'; ctx.stroke();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(191,222,210,.13)';
+      for (let x = t[0]+50; x < t[2]; x += 50) line(p(x, t[1]), p(x, t[3]));
+      for (let y = t[1]+50; y < t[3]; y += 50) line(p(t[0], y), p(t[2], y));
+      ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#e88a71';
+      outline(f.edge_margin_mm); ctx.stroke(); ctx.restore();
+
+      ctx.save(); outline(0); ctx.clip();
+      ctx.beginPath();
+      f.footprint_mm.forEach(([x,y],i)=> i ? ctx.lineTo(...p(x,y)) : ctx.moveTo(...p(x,y)));
+      ctx.closePath(); ctx.fillStyle = '#7cc5e21c'; ctx.fill(); ctx.strokeStyle = '#7cc5e2'; ctx.stroke();
+      ctx.restore();
+      const labels = [];
+      const objects = [...f.objects].sort((a,b) => a.a_mm[2]+a.b_mm[2]-b.a_mm[2]-b.b_mm[2]);
+      for (const o of objects) {
+        const a = p(...o.a_mm), b = p(...o.b_mm);
+        const r = Math.max(3, o.radius_mm*scale);
+        const color = colours[o.kind];
+        const mx = (a[0]+b[0])/2, my = (a[1]+b[1])/2;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = o.status === 'stale' ? .38 : o.status === 'remembered' ? .75 : 1;
+        ctx.lineWidth = 2*r;
+        ctx.strokeStyle = '#0b161976';
+        line(p(o.a_mm[0],o.a_mm[1]), p(o.b_mm[0],o.b_mm[1]));
+        ctx.strokeStyle = color;
+        if (o.kind === 'gripper') {
+          const [x,y,z] = o.a_mm, end = o.b_mm[1];
+          ctx.lineWidth = Math.max(3,r);
+          line(p(x,y,z),p(x,y,z+28)); line(p(x,end,z),p(x,end,z+28));
+          line(p(x,y,z+28),p(x,end,z+28));
+        } else if (o.kind === 'duck') {
+          ctx.fillStyle = color; ctx.beginPath(); ctx.arc(...a,r,0,2*Math.PI); ctx.fill();
+          ctx.fillStyle = '#fff5c479'; ctx.beginPath(); ctx.arc(a[0]-.2*r,a[1]-.24*r,.55*r,0,2*Math.PI); ctx.fill();
+        } else if (o.kind === 'fork') {
+          const vx = b[0]-a[0], vy = b[1]-a[1], len = Math.hypot(vx,vy) || 1;
+          const ux = vx/len, uy = vy/len;
+          ctx.lineWidth = Math.max(3,1.2*r);
+          line(a,[b[0]-ux*2*r,b[1]-uy*2*r]);
+          ctx.lineWidth = Math.max(1.5,r*.33);
+          for (const k of [-1,0,1]) {
+            const tip = [b[0]-k*uy*r*.8,b[1]+k*ux*r*.8];
+            line([b[0]-ux*2*r,b[1]-uy*2*r],[tip[0]-ux*1.5*r,tip[1]-uy*1.5*r]);
+            line([tip[0]-ux*1.5*r,tip[1]-uy*1.5*r],tip);
+          }
+        } else {
+          line(a,b);
+          ctx.fillStyle = '#ffebff55'; ctx.beginPath(); ctx.arc(...b,r*.8,0,2*Math.PI); ctx.fill();
+        }
+        ctx.restore();
+        if (o.status !== 'observed' && o.seen_ms.includes(f.at_ms)) {
+          const end = o.seen_ms[0]===f.at_ms ? a : b;
+          ctx.beginPath(); ctx.arc(...end,r+2,0,2*Math.PI); ctx.strokeStyle='#69d7b4'; ctx.lineWidth=2; ctx.stroke();
+        }
+        if (o.id === 'Fork A' && f.preview_mm) {
+          const moved = xyz => p(...xyz.map((v,i)=>v+f.preview_mm[i]));
+          const origin = f.preview_mm[0]<0 ? a : b, tip = moved(f.preview_mm[0]<0 ? o.a_mm : o.b_mm);
+          const bearing = Math.atan2(tip[1]-origin[1],tip[0]-origin[0]);
+          ctx.save(); ctx.strokeStyle = '#ff937a'; ctx.lineWidth = 2; ctx.setLineDash([4,4]);
+          line(moved(o.a_mm),moved(o.b_mm)); ctx.setLineDash([]); ctx.lineWidth = 3;
+          line(origin,tip);
+          for (const turn of [-.5,.5]) line(tip,[tip[0]-8*Math.cos(bearing+turn),tip[1]-8*Math.sin(bearing+turn)]);
+          ctx.restore();
+        }
+        const anchor = o.kind === 'fork' ? [a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25] : [mx,my];
+        labels.push({o, anchor, r});
+      }
+      // Position labels after drawing all geometry, with leaders to their anchors.
+      const used = [];
+      ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const {o,anchor:[x,y],r} of labels) {
+        const w = ctx.measureText(o.id).width + 18;
+        const cx = clamp(x, w/2+4, width-w/2-4);
+        const sign = o.kind === 'duck' || o.id === 'Fork A' ? 1 : -1;
+        const rise = o.kind === 'obstacle' ? (o.b_mm[2]-o.a_mm[2])*Math.cos(state.pitch)*scale/2 :
+                     o.kind === 'gripper' ? 28*Math.cos(state.pitch)*scale : 0;
+        const ys = [sign,-sign,2*sign,-2*sign,3*sign,-3*sign].map(k=>y+k*(r+24+rise));
+        const cy = ys.find(v => v>=70 && v<=height-14 &&
+          used.every(box=>Math.abs(v-box.y)>25 || Math.abs(cx-box.x)>(w+box.w)/2+4)) ?? clamp(ys[0],70,height-14);
+        used.push({x:cx,y:cy,w});
+        const stroke = {observed:'#69d7b4',remembered:'#ecbd73',stale:'#778989'}[o.status];
+        ctx.save(); ctx.strokeStyle=stroke;
+        if (o.status !== 'observed') ctx.setLineDash([3,3]);
+        line([cx,cy],[x,y]);
+        ctx.fillStyle = '#0a1618'; ctx.beginPath(); ctx.roundRect(cx-w/2,cy-11,w,22,6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#eff4ed'; ctx.fillText(o.id, cx, cy); ctx.restore();
+      }
+    }
+    function line(a, b) { ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+    function text(id, value) { $(id).textContent = value; }
+    function render() {
+      const f = frames[state.index]; if (!f) return;
+      text('clock', `STEP ${String(state.index+1).padStart(2,'0')} · ${Number(f.at_ms) || 0} MS`);
+      text('title', f.title || 'Workspace'); text('note', f.note || '');
+      text('grip', `Grip · ${f.grip || 'unknown'}`);
+      $('grip').className = `pill ${f.grip === 'slip' ? 'alert' : f.grip === 'held' ? 'good' : ''}`;
+      const t = f.table_mm; text('table-size', `${t[2]-t[0]} × ${t[3]-t[1]} mm table`);
+      $('timeline').max = Math.max(0, frames.length-1); $('timeline').value = state.index;
+      $('prev').disabled = state.index === 0; $('next').disabled = state.index === frames.length-1;
+      text('step-count', `${state.index+1} / ${frames.length}`);
+      const rows = $('objects'); rows.replaceChildren();
+      for (const o of f.objects || []) {
+        const row = document.createElement('div'); row.className = `object-row ${o.status || ''}`;
+        const dot = document.createElement('span'); dot.className = 'dot'; row.append(dot);
+        const info = document.createElement('div'), name = document.createElement('strong'), detail = document.createElement('small');
+        name.textContent = o.id; detail.textContent = `${o.status} · ${Math.round(o.confidence*100)}% · ${o.age_ms} ms`;
+        info.append(name, detail); row.append(info);
+        const dist = document.createElement('span'); dist.className = `distance ${o.edge_mm <= f.edge_margin_mm ? 'alert' : ''}`;
+        dist.textContent = finite(o.edge_mm) ? `${Math.round(o.edge_mm)} mm edge` : 'edge ?'; row.append(dist); rows.append(row);
+      }
+      const checks = $('checks'); checks.replaceChildren();
+      const notices = [...f.checks];
+      if (!notices.length) {
+        const duck = f.objects.find(o=>o.kind==='duck');
+        const stale = f.objects.filter(o=>o.status==='stale');
+        if (duck?.status==='observed') notices.push(`Duck clearance above table · ${Math.round(duck.a_mm[2]-duck.radius_mm)} mm`);
+        if (stale.length) notices.push(`Refresh · ${stale.map(o=>o.id).join(', ')}`);
+        else notices.push(`Observed in this view · ${f.objects.filter(o=>o.status==='observed').length} of ${f.objects.length}`);
+      }
+      for (const c of notices) { const item = document.createElement('li'); item.textContent = c; checks.append(item); }
+      draw();
+    }
+    function select(index) { state.index = clamp(index, 0, frames.length-1); render(); }
+    $('prev').addEventListener('click', () => select(state.index-1));
+    $('next').addEventListener('click', () => select(state.index+1));
+    $('timeline').addEventListener('input', event => select(Number(event.target.value)));
+    $('top-view').addEventListener('click', () => { state.yaw = 0; state.pitch = Math.PI/2; draw(); });
+    $('orbit-view').addEventListener('click', () => { state.yaw = -.66; state.pitch = .68; draw(); });
+    canvas.addEventListener('pointerdown', e => { state.dragging = true; state.lastX = e.clientX; state.lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => { if (!state.dragging) return; state.yaw += (e.clientX-state.lastX)*.008; state.pitch = clamp(state.pitch-(e.clientY-state.lastY)*.008, .12, Math.PI/2); state.lastX=e.clientX; state.lastY=e.clientY; draw(); });
+    canvas.addEventListener('pointerup', () => state.dragging = false);
+    canvas.addEventListener('pointercancel', () => state.dragging = false);
+    document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') select(state.index+1); if (e.key === 'ArrowLeft') select(state.index-1); });
+    new ResizeObserver(draw).observe($('stage'));
+    if (Array.isArray(frames) && frames.length) render();
+  </script>
+</body>
+</html>

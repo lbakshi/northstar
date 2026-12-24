@@ -1,0 +1,12 @@
+{
+  "workspace_id": "astra-table-v1",
+  "table_mm": [0, 0, 500, 340],
+  "camera": {"size_px": [800, 600], "focal_px": 640},
+  "objects": [
+    {"id": "Fork A", "kind": "fork", "a_mm": [24, 75, 8], "b_mm": [190, 135, 8], "radius_mm": 8},
+    {"id": "Fork B", "kind": "fork", "a_mm": [150, 40, 24], "b_mm": [85, 205, 24], "radius_mm": 8},
+    {"id": "Post", "kind": "obstacle", "a_mm": [255, 135, 20], "b_mm": [255, 135, 85], "radius_mm": 20},
+    {"id": "Duck", "kind": "duck", "a_mm": [355, 225, 24], "b_mm": [355, 225, 24], "radius_mm": 24},
+    {"id": "Jaws", "kind": "gripper", "a_mm": [405, 50, 82], "b_mm": [405, 90, 82], "radius_mm": 9}
+  ]
+}
