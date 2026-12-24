@@ -14,7 +14,7 @@ Handle an SO-101 cold start with one supervised gripper request and help Lakshya
 - [x] Test missing consent, drift, stale goals, telemetry faults, silent or partial servo replies, failed engagement, evidence reuse and publication without devices or GitHub. Compare against Lakshya’s ledger update at 1828aa8.
 - [x] Run targeted packet tests, hardware unittest discovery and the offline startup demo. Compare timing and write order.
 - [x] Update the hardware guide, Mac handoff, movement guide, practice playbook and ledger with limits and remaining physical checks.
-- [ ] Review staged changes, check whitespace, save via the ownership guard and verify main.
+- [x] Review staged changes, check whitespace, save via the ownership guard and verify main.
 
 ## Open questions
 - None.
