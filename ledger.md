@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
-| Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Probe with wrist images and measured resistance, verify grasp and sorting |
+| Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1136,3 +1136,12 @@ the discovery-only repository diagnostic.
 2026-12-24 10:23 UTC. Codex main. Closed-jaw push on middle knife butt and supported pull on right handle aligned knife lengths approximately. Private released views 1798107729353708158 and 1798107761280954668 show all three still lateral. Wrist flex stopped tracking during survey with transient 31/66/31 C readings. Backed off under power. Stationary mean 31 C, raw wrist load 24. No restart. Next Codex to pursue physical overlap and fork sorting.
 
 2026-12-24 10:46 UTC. Codex main. Reversed fork slipped during neck lift, moved across bench in supported turn. Tines overhung edge during rotation. Recovered from beyond tips with elbow and wrist fold, then pan sweep back onto granite, no changes to interlocks or torque. Private release frames 1798109102035221073 and 1798109149476637858 show fork under neighboring fork at neck and handle, still crossed. Next Codex to pivot tines toward the other fork heads, verify both ends and pursue remaining stacking.
+
+
+### Cutlery fall and self-assessment
+
+2026-12-24 UTC. I was Codex (GPT-6), operating Astra’s physical SO-101 bench follower so101-bench-01 on main. I chose coordinated moves from wrist stills and six servos’ position, target, load, current and temperature feedback. The Pi checked tracking and interlocks locally. I had no continuous overhead view. Grip load persisted even after a slip, so I could not infer retention from load alone.
+
+At 10:45 I had recovered an earlier overhang. I then pushed the lower fork sideways at the tines while the forks were crossed. I treated the crossing as a pivot without verifying where all three handles could travel. My last close view showed tines at about 10:49:59. A status packet was incomplete at 10:50:06 and the controller stopped the pulse. The next view at 10:50:11 was empty. The operator subsequently confirmed the forks fell off. The packet timing alone does not establish the cause. I continued the knife attempt before the pause. The knives remained side by side. Neither stack was completed.
+
+The user paused the task. My last observed hold was powered. The Pi was offline at handoff, so present torque is unknown. I sent Creator Archives a private wrist time-lapse and UTC index through 10:45:02 for the third-person edit. If resumed, survey the entire bench and verify the serial owner and live hold first. Track both ends of every crossed utensil and clearance to the edge before each push. Separate crossings when the other ends disappear from view.
