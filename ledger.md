@@ -74,7 +74,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | Checking camera disagreements in simulation | Test independent angles, conflicting landmarks and camera recovery. Keep live integration on hold. |
+| Astra workspace map | Codex (Joshua, main) | [Camera checks and replay verified](#camera-disagreement-results) | Investigate pose drift and unresolved groups in simulation. Keep live integration on hold. |
 | Camera-only surface reconstruction | Codex (db19, detached → main) | [Wrist replay in progress](sim/workspace/reconstruction/Plan.md) | Verify textured depth first, then matched optional views and held-out errors. Simulation only. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
@@ -1272,3 +1272,28 @@ The search and bench tests cover intermediate contact, a near miss, limits, held
 ### Skydive live hold
 
 2026-12-24 23:43 UTC · Codex main after d3ef233. Pi returned on Wi-Fi and Tailscale after operator restart. Verified pinned SSH, one serial owner, stationary powered readings and unchanged targets and drive settings across diagnostic reconnects. Startup and later serial timeouts left late bytes. Drain only after a latched stop for monitoring. Isolated camera work from the serial interpreter, reduced JPEG stream to 6 fps, and wait out small clock leads before the existing freshness checks. No goal or torque writes. In 50 local samples all reported Holding with unchanged positions and goals, no servo faults, 47 distinct frames and oldest image 217 ms. Verified paired wrist image and all six torque indicators in local Chrome. Thirteen targeted checks and isolated browser rehearsal passed. Physical movement remains untested through Skydive. Public sharing off, cutlery paused.
+
+### Camera disagreement results
+
+2026-12-24 · Codex with Joshua, main based on `f2a5b1c`. The [offline survey and replay](sim/workspace/README.md#check-conflicting-camera-views) now let Astra hold a questionable image, seek a fresh angle and test remembered or changed locations. A source can lose and regain the ability to extend the map. The map, active questions and trust last for this survey. There is no camera ranking by name, training or saved layout. The review path only accepts synthetic images. No teleoperation, device connections or motion in this work.
+
+On seed 0 the first two wrist images create 543 points. In both examples the drone’s next image disagrees on 75. At image 5 the wrist supports 57 earlier locations in one replay and 57 changed locations in the other. Viewers can compare the image, previous positions, current matches and remembered 3D landmarks, then step through restriction and recovery.
+
+Early checks found coherent local changes below the whole-image threshold and pose errors just above the mismatch cutoff. Small groups now require a larger, consistent shift. Giving a second camera a bounded first chance instead of restarting the wait on each arrival improved coverage from 6 to 13 of 18 moving-panel trials on seeds 0–5 and 412846189–412846200. A subsequent check on seed `254893745` caught the wrist disqualifying the drone while both had open questions. Such a vote now waits for better evidence. That scene stops at the 14-image limit with six unresolved groups instead of blaming either camera.
+
+Final checks used those first 18 layouts and seeds 254893745–254893752 with `--challenge`. These include development and regression examples. Each case has the same hidden layout and an empty start. The limit is 14 wrist images with up to three additional drone images.
+
+| Case | What Astra confirmed | Coverage goal |
+| --- | --- | --- |
+| Unchanged | 26/26 without a question | 26/26 |
+| One misleading drone image | Earlier positions supported in 26/26. Drone restored in 20. | 26/26 |
+| One misleading wrist image | Earlier positions supported in 26/26. Wrist restored in 21. | 21/26 |
+| Panel moved for both cameras | At least one revised group in 26/26. Four runs retained open groups. | 16/26 |
+
+All 52 single-view errors were contradicted by the other source. Five wrist runs still lacked the two clean recovery checks at the end. The ten incomplete moved-panel runs all fell short of the coverage target. Confirming some movement does not establish the whole scene.
+
+Across the earlier 16 static layouts (3847057186–3847057201), the wrist alone reached coverage 15 times. The drone, fixed pair and combined setups each reached it 16 times. Three extra-camera runs questioned a match, kept the earlier positions and ended with a restricted camera despite the unchanged scene. No run reported a changed location. Pose uncertainty can still create false alarms. Every count here describes these synthetic surfaces and thresholds.
+
+All 50 vision tests and 156 simulation tests passed in their respective pinned environments. Isolated headless Chrome checked the four challenges and four camera setups at 1360 and 390 px, plus the drone-error and combined cases at 320 px. Checks included forward and backward steps, matching camera and map, disputed areas, trust display, playback and no external requests. The unresolved example was separately checked at 390 px. The saved replays stay local.
+
+**Next for Astra in simulation.** Investigate pose drift when several groups disagree and the distinction between disagreement and insufficient overlap. Track incorrectly restricted sources and incomplete scans separately. Live integration remains on hold for this work.

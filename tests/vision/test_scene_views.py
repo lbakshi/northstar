@@ -84,6 +84,41 @@ class SceneViewTests(unittest.TestCase):
                                    (24, 32, 39), atol=2)
         self.assertGreater(float(image[:, :500].std()), 10)
 
+    def test_shifted_panel_is_an_independent_scene(self):
+        original = self.scene.jpeg(0, 0)
+        variant = self.scene.shifted(1.2, -.3)
+        again = self.scene.shifted(1.2, -.3)
+        self.assertIsNot(variant, self.scene)
+        self.assertEqual(self.scene.jpeg(0, 0), original)
+        self.assertNotEqual(variant.jpeg(0, 0), original)
+        self.assertEqual(variant.jpeg(0, 0), again.jpeg(0, 0))
+        target = min(self.scene._surfaces[1:],
+                     key=lambda surface: (surface.x / surface.z)**2 +
+                     (surface.y / surface.z)**2)
+        changed = [index for index, (before, after) in enumerate(
+            zip(self.scene._surfaces, variant._surfaces, strict=True)) if before is not after]
+        self.assertEqual(len(changed), 1)
+        before = self.scene._surfaces[changed[0]]
+        after = variant._surfaces[changed[0]]
+        self.assertIs(before, target)
+        self.assertIs(after.image, before.image)
+        self.assertEqual((after.x, after.y, after.z), (before.x + 1.2, before.y - .3, before.z))
+
+    def test_shifted_scene_scoring_uses_current_surfaces(self):
+        target = min(self.scene._surfaces[1:],
+                     key=lambda surface: (surface.x / surface.z)**2 +
+                     (surface.y / surface.z)**2)
+        variant = self.scene.shifted(1.2, -.3)
+        old_center = [[target.x, target.y, target.z]]
+        new_center = [[target.x + 1.2, target.y - .3, target.z]]
+        self.assertAlmostEqual(float(self.scene.distance(old_center)[0]), 0)
+        self.assertGreater(float(self.scene.distance(new_center)[0]), .2)
+        self.assertAlmostEqual(float(variant.distance(new_center)[0]), 0)
+        self.assertGreater(float(variant.distance(old_center)[0]), .2)
+        for bad in ((float('nan'), 0), (0, float('inf')), (True, 0)):
+            with self.subTest(delta=bad), self.assertRaises(ValueError):
+                self.scene.shifted(*bad)
+
     def test_invalid_pose_and_unsupported_distortion(self):
         with self.assertRaisesRegex(ValueError, "undistorted"):
             self.scene.view(replace(LENS, distortion=(.1, 0, 0, 0, 0)), (0, 0, 0))

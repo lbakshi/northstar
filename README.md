@@ -32,6 +32,8 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Astra’s workspace map
 
+[Watch Astra check conflicting views](sim/workspace/README.md#check-conflicting-camera-views) in simulation. Compare the same first sign of movement with a faulty observation and a real change in the virtual scene. The replay shows what each camera saw, what the map retained and which points still need another angle.
+
 [Compare wrist-only, drone and fixed cameras](sim/workspace/README.md#compare-optional-cameras) on the same simulated scene. Extra cameras can join, leave and return as the wrist explores. The report separates wrist moves, images processed, coverage and surface accuracy.
 
 Try [autonomous camera exploration](sim/workspace/README.md#autonomous-camera-exploration) to watch Astra build a map from scratch in an unfamiliar virtual scene. Each image informs the next camera move. The offline replay shows what Astra saw, how its map changed and why it stopped.

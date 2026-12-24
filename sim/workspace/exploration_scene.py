@@ -86,6 +86,22 @@ class Scene:
             surfaces.append(_Surface(depth, x, y, width, height, image))
         self._surfaces = tuple(sorted(surfaces, key=lambda item: -item.z))
 
+    def shifted(self, dx: float, dy: float) -> "Scene":
+        """Return a new scene with one visible panel shifted in the image plane."""
+        if (type(dx) not in (int, float) or type(dy) not in (int, float)
+                or not math.isfinite(dx) or not math.isfinite(dy)):
+            raise ValueError("Expected a finite foreground translation in scene units")
+        foreground = [surface for surface in self._surfaces if surface is not self._surfaces[0]]
+        target = min(foreground, key=lambda surface: (surface.x / surface.z)**2
+                     + (surface.y / surface.z)**2)
+        variant = object.__new__(Scene)
+        variant._surfaces = tuple(
+            _Surface(surface.z, surface.x + dx, surface.y + dy,
+                     surface.width, surface.height, surface.image)
+            if surface is target else surface for surface in self._surfaces
+        )
+        return variant
+
     def _render(self, lens, projection, front=None):
         frame = np.full((lens.height, lens.width, 3), (24, 32, 39), np.uint8)
         for surface in self._surfaces:

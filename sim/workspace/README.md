@@ -2,6 +2,34 @@
 
 Explore an unfamiliar scene using only virtual camera images, or follow the [fork incident](../../ledger.md#cutlery-fall-and-self-assessment) as a synthetic example. Both exercises run offline with simulated views. Neither opens a device or sends commands.
 
+## Check conflicting camera views
+
+Watch the same apparent movement lead to two different decisions. Use the [vision environment](../../adapters/vision/README.md#rehearse-without-a-device) from the repository root.
+
+```sh
+adapters/vision/Saved/venv/bin/python -B -m sim.workspace.camera_survey --challenge --seed 0 --save sim/workspace/Saved/camera-checks
+```
+
+Open the saved replays locally. Use **Play**, **Previous**, **Next** or the arrow keys. Hide matches to see the input alone. Drag the 3D map to rotate it. Filled dots are features matched in this image. Outlines preserve earlier observations. Bright rings mark the earliest open group at its previous positions, projected into the current camera when possible. Crosses mark observed mismatches. A match in a held image can help estimate pose without updating the stored point.
+
+| Replay | What to compare on seed 0 |
+| --- | --- |
+| `extra_error.html` | Image 3 raises a question about 75 landmarks. On image 5 the wrist supports the earlier locations of 57. Images 6 and 8 let the drone earn back the ability to add points. |
+| `scene_change.html` | The same image 3. On image 5 the wrist now corroborates 57 changed positions. Other groups still need checks. |
+| `wrist_error.html` | The wrist supplies the misleading view. A later drone view checks it. |
+| `stable.html` | No injected change. Compare the map and number of views. |
+
+Each run begins empty. The [fixture](camera-survey-v1.json) changes one foreground panel for one image or for every camera from wrist observation three onward. The simulator only gives Astra timestamped images and lens descriptions. It scores the final map against the applicable scene after the stop. The report records each event, the reporting camera, the checking observer, their timing and support. `unresolved` counts open groups. A coverage stop still requires an aligned, unrestricted wrist and no open groups.
+
+### How a camera earns trust
+
+- **Unassessed** means the source has yet to register. **Usable** means the source may contribute to the map. Identity is the vehicle and camera pair. No camera has a permanent priority for resolving contradictions.
+- **Checking** holds a questioned view. At least six matches must miss their projected positions by over four pixels. They must number at least 10% of accepted matches or include six shifts over eight pixels agreeing within two pixels of a common shift. Astra estimates the next pose from other features. It favors a step that keeps the disputed area visible with enough lateral separation.
+- A later view needs more than 1.5° of parallax. Support must cover at least six landmarks and a quarter of the group, with at least twice the opposing support. Astra preserves earlier positions or replaces only the landmarks it can triangulate again. Unsettled groups block completion. A recently active second camera gets first chance for up to 1.5 seconds. A different angle from the same source can settle geometry when alone or after that wait.
+- **Limited** means a different camera supported the earlier map. A view with its own open disagreement cannot disqualify another camera. New measurements from the contradicted camera cannot settle other questions or extend the map. Recovery requires two separated checks against another usable source with at least 18 matches and at most 5% strong rejections. A renewed disagreement restarts recovery. A single fixed camera repeating its image cannot pass both checks.
+
+All thresholds are simulation heuristics. This is temporary map and camera memory for one run. No weights are trained. A disagreement may come from a moving object, a bad match or pose drift. Agreement can also be wrong. The tests assume textured surfaces and an initial overlapping pair. They do not verify physical scale, clearance or synchronization. See [results and limits](../../ledger.md#camera-disagreement-results).
+
 ## Compare optional cameras
 
 Use the same [vision environment](../../adapters/vision/README.md#rehearse-without-a-device). Each setup starts with a new map on the same hidden layout. To repeat a case where an extra angle helped, run this from the repository root.

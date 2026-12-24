@@ -49,6 +49,13 @@
     .dot { width: 9px; height: 9px; border-radius: 100%; background: #a1e3c2; }
     .dot.memory { border: 1px dashed #edbe78; background: transparent; width: 11px; height: 11px; }
     #demo-controls { display: flex; align-items: center; gap: 12px; }
+    #review:not([hidden]) { display: flex; align-items: center; gap: 9px 20px; flex-wrap: wrap; margin: 0 0 15px; font-size: .9rem; }
+    #review strong { margin-right: auto; font-weight: 600; }
+    #review span { overflow-wrap: anywhere; color: #b5c6bf; }
+    #review [data-trust="usable"] { color: #9ce6c4; }
+    #review [data-trust="checking"] { color: #ffc376; }
+    #review [data-trust="limited"] { color: #ffad9d; }
+    #demo-controls { flex-wrap: wrap; }
     #step { min-width: 54px; text-align: center; font-variant-numeric: tabular-nums; }
     .note { color: #8faea2; font-size: .76rem; margin-top: 14px; }
     @media (max-width: 850px) { .deck { grid-template-columns: 1fr; } .stage { height: clamp(290px, 55vw, 480px); } .readout { grid-template-columns: repeat(2, 1fr); } }
@@ -58,6 +65,7 @@
 <body>
 <main class="shell">
   <header><div><div class="topline" id="source-label">Astra / visual observations</div><h1>Camera map</h1></div><p class="lead">The latest camera image beside a sparse 3D estimate. Both panels update from the same observation.</p></header>
+  <div id="review" role="status" hidden></div>
   <div class="deck">
     <section class="panel" aria-label="Camera image">
       <div class="panel-head"><strong>Camera</strong><span id="camera-label">Awaiting image</span></div>
@@ -141,7 +149,38 @@
     $('image-caption').textContent=mapped(frame)?frame.views+' views · Current pixel matches':'No current 3D alignment';
     if(frame.pending_change && mapped(frame) && frame.changes_px.length)
       $('image-caption').textContent='Orange crosses · inconsistent landmarks';
+    if (demo && frame.review) showReview(frame);
     draw(); drawDots();
+  }
+  function showReview(frame) {
+    const review=frame.review, line=$('review'), summary=document.createElement('strong');
+    const labels={check_requested:'Another angle needed', prior_confirmed:'Earlier positions confirmed',
+      change_confirmed:'Map revised', held:'View held back', recovering:'First recovery check passed',
+      restored:'Camera restored'};
+    const event=review.events[0];
+    const matched=new Set(frame.pixels.map(p=>p[2])).size;
+    const memory=frame.points.length-matched;
+    summary.textContent=event ? labels[event.event]+' · '+event.support+' landmarks'
+      : review.unresolved ? 'Checking earlier positions' : !mapped(frame) ? $('status').textContent
+      : frame.survey?.reason==='coverage_reached' ? 'Coverage goal met' : 'Building the map';
+    line.replaceChildren(summary);
+    const cameras=review.cameras.slice();
+    if(review.status==='unassessed') cameras.push({...frame,status:'unassessed'});
+    for(const camera of cameras) {
+      const label=document.createElement('span');
+      label.dataset.trust=camera.status;
+      label.textContent=camera.vehicle_id+' / '+camera.camera_id+' · '+camera.status;
+      line.append(label);
+    }
+    line.hidden=false;
+    $('frame-label').textContent=matched+' matched · '+memory+' remembered';
+    if (review.target_ids?.length && mapped(frame)) {
+      $('image-caption').textContent='Rings show prior positions · Crosses show mismatches';
+    }
+    if (mapped(frame) && review.status==='limited') {
+      $('status').textContent='Aligned · camera restricted';
+      $('status').dataset.state='pending';
+    }
   }
   function drawDots() {
     const f=state.frame, img=state.image;
@@ -157,6 +196,12 @@
       ctx.lineWidth=1.5; ctx.strokeStyle='#e8f8eb'; ctx.stroke();
     }
     if (f.pending_change) {
+      if (demo && f.review) {
+        ctx.strokeStyle='#ffe795'; ctx.lineWidth=1.8;
+        for (const [u,v] of f.review.target_pixels || []) {
+          ctx.beginPath(); ctx.arc(left+u*scale,top+v*scale,5,0,Math.PI*2); ctx.stroke();
+        }
+      }
       ctx.strokeStyle='#ff936c'; ctx.lineWidth=1.8;
       for(const [u,v] of f.changes_px) {
         const x=left+u*scale, y=top+v*scale;
@@ -170,6 +215,7 @@
     ctx.fillStyle='#122426'; ctx.fillRect(0,0,w,h);
     const f=state.frame; if(!f?.points?.length) return;
     const points=f.points, fresh=new Set(mapped(f)?f.pixels.map(p=>p[2]):[]);
+    const disputed=new Set(demo && f.review?.target_ids || []);
     const center=[0,1,2].map(i=>points.reduce((sum,p)=>sum+p[i],0)/points.length);
     const cy=Math.cos(state.yaw), sy=Math.sin(state.yaw), cp=Math.cos(state.pitch), sp=Math.sin(state.pitch);
     const placed=points.map((p,index)=>{
@@ -185,7 +231,9 @@
     for(const o of placed) {
       const current=fresh.has(o.index), [,,,r,g,b]=o.p;
       ctx.beginPath(); ctx.arc(w/2+o.x*scale,h/2+o.y*scale,current?3.6:2.6,0,2*Math.PI);
-      if(current) {
+      if(disputed.size && disputed.has(f.landmark_ids[o.index])) {
+        ctx.lineWidth=2; ctx.strokeStyle='#ffe795'; ctx.globalAlpha=1; ctx.stroke();
+      } else if(current) {
         ctx.fillStyle=`rgb(${clamp(r,0,255)},${clamp(g,0,255)},${clamp(b,0,255)})`; ctx.globalAlpha=.94; ctx.fill();
       } else {
         ctx.lineWidth=1; ctx.strokeStyle='#e8bc78'; ctx.globalAlpha=.58; ctx.stroke();
@@ -206,7 +254,33 @@
     document.querySelector('.lead').hidden=true;
     $('demo-controls').hidden=false;
     const select=i=>{state.index=clamp(i,0,demo.length-1);$('step').textContent=(state.index+1)+' / '+demo.length;$('prev').disabled=state.index===0;$('next').disabled=state.index===demo.length-1;show(demo[state.index],false);};
-    $('prev').onclick=()=>select(state.index-1); $('next').onclick=()=>select(state.index+1); select(0);
+    $('prev').onclick=()=>select(state.index-1); $('next').onclick=()=>select(state.index+1);
+    if (demo[0].review) {
+      const play=document.createElement('button');
+      play.type='button'; play.id='play'; play.textContent='Play';
+      $('demo-controls').prepend(play);
+      let timer;
+      function pause() {
+        clearInterval(timer); timer=null; play.textContent='Play';
+      }
+      play.onclick=()=>{
+        if (timer) return pause();
+        if (state.index===demo.length-1) select(0);
+        play.textContent='Pause';
+        timer=setInterval(()=>{
+          select(state.index+1);
+          if (state.index===demo.length-1) pause();
+        },2000);
+      };
+      for (const id of ['prev','next']) $(id).addEventListener('click',pause);
+      document.addEventListener('keydown',event=>{
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if(event.key==='ArrowLeft') $('prev').click();
+        if(event.key==='ArrowRight') $('next').click();
+      });
+      if(demo.length===1) play.hidden=true;
+    }
+    select(0);
   } else {
     clear('Waiting for a camera pair');
     let polling=false;

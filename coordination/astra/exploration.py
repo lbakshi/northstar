@@ -7,6 +7,7 @@ import cv2 as cv
 import numpy as np
 
 from interfaces.observations.camera import Exposure
+from .camera_review import separated
 
 
 # The central 4x4 cells subtend the initial image. Include a one-cell rim on each side.
@@ -101,7 +102,9 @@ class Explorer:
         mapped = state["status"] == "mapped"
         if state["epoch"] != 0:
             return decide(None, "map_reset")
-        if mapped and not state["pending_change"] and cells >= GOAL and core >= CORE_GOAL:
+        review = state.get("review", {})
+        limited = review.get("status") == "limited"
+        if mapped and not limited and not state["pending_change"] and cells >= GOAL and core >= CORE_GOAL:
             return decide(None, "coverage_reached")
         if self.visits.total() >= self.budget:
             return decide(None, "budget_exhausted")
@@ -154,5 +157,23 @@ class Explorer:
             return (gain(name) + detail[name] + (1.5 if name in focus else 0)
                     - 1.2*self.visits[choices[name]])
 
+        if state["pending_change"] and review.get("targets"):
+            targets = np.asarray(review["targets"])
+            origin = np.asarray(review["center"])
+
+            def recheck(name):
+                # Prefer a new baseline that keeps the questioned features in view.
+                next_center = center + np.array([*STEPS[name], 0])/self.baseline_steps
+                local = (targets-next_center) @ pose[:, :3].T
+                uv = local[:, :2]/np.maximum(local[:, 2:], 1e-6)
+                uv = (uv*(lens.fx, lens.fy) + (lens.cx, lens.cy))/(lens.width, lens.height)
+                margin = np.minimum(uv, 1-uv).min(axis=1)
+                useful = (local[:, 2] > 0) & (margin > .03) & separated(origin, next_center, targets)
+                return (float(useful.mean()) - .2*self.visits[choices[name]],
+                        float(np.median(margin)), rank(name))
+
+            return decide(max(choices, key=recheck), "recheck_change")
         best = max(choices, key=rank)
+        if limited:
+            return decide(best, "recheck_camera")
         return decide(best, "recheck_change" if state["pending_change"] else "extend_coverage")

@@ -11,6 +11,7 @@ import cv2 as cv
 import numpy as np
 
 from adapters.vision.observer import paired, TEMPLATE
+from coordination.astra.camera_review import CameraReview
 from coordination.astra.exploration import Explorer, STEPS, GOAL, GRID, CORE_GOAL
 from coordination.astra.visual_map import VisualMap
 from interfaces.observations.camera import Exposure
@@ -21,6 +22,7 @@ DEFAULT_BUDGET = 14
 REASONS = {
     "seek_parallax": "Keep the most textured available edge in view and seek depth.",
     "extend_coverage": "Look for more 3D detail in sparsely mapped regions.",
+    "recheck_camera": "Check the wrist against independent landmarks from a new position.",
     "recheck_change": "Check inconsistent matches from another angle.",
     "recover_overlap": "Return to the previous viewpoint after losing overlap.",
     "no_visual_anchor": "There was too little image detail to start a map.",
@@ -64,7 +66,7 @@ def _optional_views(world, primary, arrivals):
 
 def explore(capture, budget=DEFAULT_BUDGET, *, lens=LENS, optional=None):
     """One primary image per decision. Optional cameras only supply past or current JPEGs."""
-    world = VisualMap(per_camera_history=optional is not None)
+    world = VisualMap(per_camera_history=optional is not None, review=CameraReview())
     explorer = Explorer(TRAVEL, budget)
     frames = []
     x, y = 0, 0
@@ -111,6 +113,15 @@ def score(scene, frames):
              for i, state in enumerate(frames, 1) for item in state.get("extra_views", [])]
     result.update(images=len(frames)+len(extra), optional_views=extra,
                   registered=sum(item["status"] == "mapped" for item in extra))
+    events = []
+    for tick, state in enumerate(frames, 1):
+        snapshots = [r["snapshot"] for r in state.get("extra_views", []) if "snapshot" in r]
+        for view in [*snapshots, state]:
+            for event in view["review"]["events"]:
+                events.append(dict(event, tick=tick, at_ms=view["at_ms"],
+                                   observer=[view["vehicle_id"], view["camera_id"]]))
+    result.update(review_events=events, cameras=final["review"]["cameras"],
+                  unresolved=final["review"]["unresolved"])
     if not final["points"] or final["epoch"] != 0:
         return result
     # The first registered pair defines the unit of the reconstructed cloud.
@@ -120,6 +131,26 @@ def score(scene, frames):
     result.update(median_surface_error=float(np.median(errors)),
                   p90_surface_error=float(np.percentile(errors, 90)))
     return result
+
+
+def _review_note(state):
+    review = state["review"]
+    messages = {
+        "check_requested": "reported a conflict. Hold this view and check those landmarks.",
+        "prior_confirmed": "was contradicted. Keep the earlier positions.",
+        "change_confirmed": "was corroborated. Update positions from the two views.",
+        "recovering": "agrees again. Check from another position before restoring it.",
+        "restored": "passed both checks and can contribute new points again.",
+        "held": "still disagrees. Keep its measurements out of the map.",
+    }
+    notes = [f"{e['vehicle_id']}/{e['camera_id']} {messages[e['event']]} "
+             f"({e['support']} landmarks)" for e in review["events"]]
+    if review["unresolved"]:
+        notes.append("Disagreement still open.")
+    limited = [c["vehicle_id"]+"/"+c["camera_id"] for c in review["cameras"] if c["status"] == "limited"]
+    if limited:
+        notes.append("Restricted cameras · " + ", ".join(limited) + ".")
+    return " ".join(notes)
 
 
 def replay(seed, frames, summary):
@@ -135,9 +166,7 @@ def replay(seed, frames, summary):
                 continue
             detail = (f"{record['matched']} matched points and {record['new_points']} new landmarks."
                       if record["status"] == "mapped" else "No alignment. Keep the wrist map.")
-            if view["pending_change"]:
-                detail += " Some landmarks still need confirmation."
-            snapshots.append(dict(view, view_advice=f"Optional camera · {detail}"))
+            snapshots.append(dict(view, view_advice=f"Optional camera · {detail} {_review_note(view)}".strip()))
         survey = state["survey"]
         action = f"Move {survey['direction']}" if survey["direction"] else "Stop"
         change = survey["cells"] - frames[i-1]["survey"]["cells"] if i else 0
@@ -149,7 +178,7 @@ def replay(seed, frames, summary):
             message += (f" After stopping, the simulator measured a median distance to the nearest "
                         f"surface of {summary['median_surface_error']:.3f} scene units. "
                         f"One camera step spans {STEP} units.")
-        snapshot = dict(state, view_advice=" ".join([message, *notes]))
+        snapshot = dict(state, view_advice=" ".join([message, *notes, _review_note(state)]).strip())
         snapshot.pop("extra_views", None)
         snapshots.append(snapshot)
     data = json.dumps(snapshots, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")

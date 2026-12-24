@@ -13,7 +13,7 @@ from .explore import DEFAULT_BUDGET, explore, replay, score
 PROFILE_PATH = Path(__file__).with_name("camera-survey-v1.json")
 
 
-def survey(scene, profile, sources, budget=DEFAULT_BUDGET):
+def survey(scene, profile, sources, budget=DEFAULT_BUDGET, *, scene_at=None):
     """Keep mounts and availability in simulation. Only timed images enter explore()."""
     wrist = Camera(**profile["wrist"])
     identities = {(wrist.vehicle_id, wrist.camera_id)}
@@ -36,12 +36,45 @@ def survey(scene, profile, sources, budget=DEFAULT_BUDGET):
 
     def arrivals(tick, at_ms):
         for camera, pose in schedule.get(tick, ()):
-            yield Exposure(camera, at_ms, "synthetic", scene.view(camera, **pose))
+            current = scene_at(tick, camera) if scene_at else scene
+            yield Exposure(camera, at_ms, "synthetic", current.view(camera, **pose))
+
+    step = 0
 
     def capture(x, y):
-        return scene.view(wrist, (x, y, 0))
+        nonlocal step
+        step += 1
+        current = scene_at(step, wrist) if scene_at else scene
+        return current.view(wrist, (x, y, 0))
 
     return explore(capture, budget, lens=wrist, optional=arrivals)
+
+
+CHECKS = ("stable", "extra_error", "wrist_error", "scene_change")
+
+
+def challenge(scene, profile, case, budget=DEFAULT_BUDGET):
+    """Inject an apparent or actual shift, hidden from the mapper and view selector."""
+    if case not in CHECKS:
+        raise ValueError("Unknown disagreement case")
+    settings = profile["check"]
+    source = settings["source"]
+    extra = dict(profile["sources"][source], views=settings["views"])
+    fixture = dict(profile, sources={source: extra})
+    witness = Camera(**extra["camera"])
+    moved = scene.shifted(*settings["shift_xy"])
+
+    def scene_at(tick, camera):
+        if case == "scene_change" and tick >= 3:
+            return moved
+        if tick == 3 and ((case == "extra_error" and camera == witness)
+                          or (case == "wrist_error" and camera != witness)):
+            return moved
+        return scene
+
+    frames = survey(scene, fixture, [source], budget, scene_at=scene_at)
+    truth = moved if case == "scene_change" and len(frames) >= 3 else scene
+    return frames, score(truth, frames)
 
 
 def main():
@@ -50,6 +83,7 @@ def main():
     parser.add_argument("--seed", type=int, help="first scene seed, random by default")
     parser.add_argument("--count", type=int, default=1, help="number of consecutive seeds")
     parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET, help="maximum wrist images per setup")
+    parser.add_argument("--challenge", action="store_true", help="compare bad views with a real shift")
     parser.add_argument("--save", type=Path, metavar="DIRECTORY", help="save a replay per setup for the first seed")
     args = parser.parse_args()
     seed = secrets.randbits(32) if args.seed is None else args.seed
@@ -59,11 +93,14 @@ def main():
     for offset in range(args.count):
         current = (seed + offset) % 2**32
         scene = Scene(current)
-        for name, sources in profile["setups"].items():
+        for name in CHECKS if args.challenge else profile["setups"]:
             if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
                 parser.error("use letters, digits, hyphens or underscores in setup names")
-            frames = survey(scene, profile, sources, args.budget)
-            result = score(scene, frames)
+            if args.challenge:
+                frames, result = challenge(scene, profile, name, args.budget)
+            else:
+                frames = survey(scene, profile, profile["setups"][name], args.budget)
+                result = score(scene, frames)
             print(json.dumps(dict(seed=current, rig=profile["profile"], setup=name, **result),
                              allow_nan=False), flush=True)
             if args.save and offset == 0:

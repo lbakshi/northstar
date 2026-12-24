@@ -103,23 +103,28 @@ def _triangulate(a, b, pairs):
     return [(pairs[k], xyz[k], errors[k]) for k in np.flatnonzero(valid)]
 
 
-def _track(a, b, matches, landmarks):
+def _track(a, b, matches, landmarks, disputed=()):
     pairs = [(i,j) for i,j in matches if a.tracks.get(i) in landmarks]
     if len(pairs) < MIN_TRACKS:
         return None
     xyz = np.array([landmarks[a.tracks[i]][0] for i,_ in pairs])
     rays = np.array([b.rays[j] for _,j in pairs])
-    ok, r, t, _ = cv.solvePnPRansac(xyz, rays, np.eye(3), None, iterationsCount=150,
+    # Never fit the checking camera's pose to the very points it must verify.
+    stable = np.array([a.tracks[i] not in disputed for i, _ in pairs])
+    if stable.sum() < MIN_TRACKS:
+        return None
+    ok, r, t, _ = cv.solvePnPRansac(xyz[stable], rays[stable], np.eye(3), None, iterationsCount=150,
                                      reprojectionError=MAX_ERROR_PX/b.focal, flags=cv.SOLVEPNP_EPNP)
     if not ok:
         return None
     pose = np.column_stack((cv.Rodrigues(r)[0], t))
     errors = _error(pose, xyz, rays, b.focal)
     good = np.flatnonzero(errors <= MAX_ERROR_PX)
-    if len(good) < max(MIN_TRACKS, .5*len(pairs)):
+    anchors = good[stable[good]]
+    if len(anchors) < max(MIN_TRACKS, .5*stable.sum()):
         return None
     # A few nearby matches do not justify extrapolating pose across the image.
-    if min(np.ptp(rays[good], axis=0)) < .10:
+    if min(np.ptp(rays[anchors], axis=0)) < .10:
         return None
     tracks = {pairs[k][1]: a.tracks[pairs[k][0]] for k in good}
     rejected = [(a.tracks[i], j) for (i,j), e in zip(pairs, errors) if e > 2*MAX_ERROR_PX]
@@ -128,7 +133,8 @@ def _track(a, b, matches, landmarks):
 
 class VisualMap:
     """Small rolling keyframe window. Never combine independently scaled pairs."""
-    def __init__(self, *, per_camera_history=False):
+    def __init__(self, *, per_camera_history=False, review=None):
+        self.review = review
         self.per_camera_history = per_camera_history
         self.references = deque(maxlen=None if per_camera_history else REFERENCE_LIMIT)
         self.landmarks = {}  # ID -> (xyz, RGB, last seen ms)
@@ -166,6 +172,9 @@ class VisualMap:
         if self.per_camera_history:
             # Prefer continuous tracks. New or returning cameras can still join via any source.
             references.sort(key=lambda ref: ref.source != current.source)
+        if self.review:
+            references.sort(key=lambda ref: (ref.source in self.review.limited,
+                                              ref.source == current.source and self.review.blocked(current.source)))
         if self.dispute:
             anchor, _ = self.dispute
             references = [anchor] + [ref for ref in references if ref is not anchor]
@@ -180,7 +189,8 @@ class VisualMap:
                 current.pose, pairs = initial
                 current.tracks, errors, rejected = {}, [], []
             else:
-                tracked = _track(ref, current, pairs, self.landmarks)
+                disputed = self.review.disputed_ids() if self.review else ()
+                tracked = _track(ref, current, pairs, self.landmarks, disputed)
                 if tracked is None:
                     continue
                 current.pose, current.tracks, errors, rejected = tracked
@@ -189,14 +199,26 @@ class VisualMap:
             # A moving patch can mimic disparity. Establish a new reference before
             # accepting additional depth there, and keep the stable background.
             changed = len(rejected) >= max(6, .1*len(current.tracks))
-            new = [] if changed else _triangulate(ref, current, pairs)
+            hold, replacements = changed, []
+            if self.review and self.views:
+                hold, replacements = self.review.inspect(ref, current, self.landmarks, rejected)
+            new = [] if hold or replacements else _triangulate(ref, current, pairs)
             if not self.views and len(new) < MIN_MATCHES:
                 return "need_parallax", [], []
-            for key, _ in rejected:
+            if not self.review:
+                for key, _ in rejected:
+                    self.landmarks.pop(key, None)
+            if not self.review or not hold:
+                for key in current.tracks.values():
+                    xyz, rgb, _ = self.landmarks[key]
+                    self.landmarks[key] = xyz, rgb, frame.at_ms
+            for key, j, xyz, error in replacements:
                 self.landmarks.pop(key, None)
-            for key in current.tracks.values():
-                xyz, rgb, _ = self.landmarks[key]
-                self.landmarks[key] = xyz, rgb, frame.at_ms
+                self.serial += 1
+                u, v = current.pixels[j].astype(int)
+                self.landmarks[self.serial] = xyz, image[v,u,::-1].tolist(), frame.at_ms
+                current.tracks[j] = self.serial
+                errors.append(error)
             for (i,j), xyz, error in new:
                 self.serial += 1
                 u, v = current.pixels[j].astype(int)
@@ -206,6 +228,11 @@ class VisualMap:
             self.views = self.views+1 if self.views else 2
             self.last_registered = frame.at_ms
             # Keep a translation baseline even during a stationary sequence.
+            if self.review:
+                self.review.last_seen[current.source] = frame.at_ms
+                if replacements or (not hold and (new or frame.at_ms-self.references[-1].at_ms >= 1000)):
+                    self._remember(current)
+                return "mapped", errors, rejected
             if changed:
                 self.dispute = current, {j for _, j in rejected}
             elif self.dispute and ref is self.dispute[0]:
@@ -221,6 +248,10 @@ class VisualMap:
     def observe(self, frame: Exposure):
         camera = frame.camera
         key = camera.vehicle_id, camera.camera_id
+        if self.review:
+            if frame.time_source != "synthetic":
+                raise ValueError("Camera review is simulation only")
+            self.review.events.clear()
         if self.cameras.get(key, camera) != camera:
             raise ValueError("Camera calibration changed within a session")
         if frame.at_ms < self.latest or frame.at_ms <= self.clocks.get(key, -1):
@@ -239,6 +270,8 @@ class VisualMap:
             self.landmarks.clear()
             self.last_registered = None
             self.views = 0
+            if self.review:
+                self.review = type(self.review)()
             self.epoch += 1
             self.dispute = None
         self.landmarks = {k:p for k,p in self.landmarks.items() if frame.at_ms-p[2] <= MEMORY_MS}
@@ -262,6 +295,9 @@ class VisualMap:
                      changes_px=conflicts, pending_change=self.dispute is not None,
                      pose=current.pose.tolist() if linked else None,
                      error_px=float(np.median(errors)) if errors else None)
+        if self.review:
+            state["review"] = self.review.report(key, camera, current if linked else None)
+            state["pending_change"] = bool(self.review.pending)
         state.update(view_plan(state, camera.width, camera.height))
         return state
 
