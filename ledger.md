@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 collision planning | Codex (f950, detached → main) | [Simulation plan](docs/so101/Collision-Plan.md) | Verify whole-arm routes in MuJoCo, then plan from a simulated wrist exposure. |
 | Skydive portal | Codex (main) | [Shared outline view verified](#skydive-outline-view) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
@@ -1256,3 +1257,7 @@ All 39 vision tests and 142 simulation tests passed. Isolated headless Chrome ch
 ### Camera disagreement claim
 
 2026-12-24 · Codex with Joshua on main at `72f335a`. Use image evidence to decide which views to rely on and when another angle is needed. Compare a misleading camera with a genuine scene change. Preserve the wrist-only path and leave live integration on hold.
+
+### SO-101 collision planning claim
+
+2026-12-24 · Codex f950, detached from `969cd62`. Own the offline arm planner, scenarios and checks in `coordination/astra`, `sim/so101` and `tests/simulation`. Keep the [arm plan](docs/so101/Collision-Plan.md) separate while the mapping worktree owns the camera disagreement plan and survey. The manual post demo cleared both ways. Automatic selection and wrist integration still need verification. No live interfaces, hardware or training changes.
