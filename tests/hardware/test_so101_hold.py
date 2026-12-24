@@ -184,7 +184,24 @@ class HoldTests(unittest.TestCase):
                 if cmd:
                     targets.append(cmd["wrist_flex"])
                     _set_word(self.bus.images[4], 42, targets[-1])
-        self.assertEqual(targets, [2048, 2049, 2050])
+        self.assertEqual(targets, [2048, 2049, 2050, 2051])
+
+    def test_wrist_last_step_is_not_instantaneous(self):
+        self.isolate_wrist()
+        self.control.request("wrist_flex", 4, self.now)
+        for _ in range(28):
+            sample = self.read()
+            sample["wrist_flex"]["position_counts"] = 2047
+            cmd = self.control.update(sample, self.now)
+            if cmd:
+                _set_word(self.bus.images[4], 42, cmd[1])
+        self.assertEqual(self.control.state, "settling")
+        self.assertIsNone(self.control.quiet_since)
+        for i in range(30):
+            sample = self.read()
+            sample["wrist_flex"]["position_counts"] = min(2051, 2048+i//2)
+            self.assertIsNone(self.control.update(sample, self.now))
+        self.assertEqual(self.control.state, "holding")
 
     def test_isolated_stop(self):
         self.isolate_wrist()

@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Duck pickup | Codex (main) | ID 4 stopped · passive temperature faults | Resolve ID 5 and 6 telemetry before scan |
+| Duck pickup | Codex (main) | Bench figures visible at 3123 | Verify identity and clearance from a second angle |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
@@ -935,3 +935,9 @@ Automatic review rejected a powered retry after this fault. In 800 subsequent pa
 2026-12-24 UTC · Codex on main. At 05:50 ID 4 accepted 2749 but remained at 2747 until timeout. With three counts of isolated moving lead and unchanged stop tolerance, 05:51:24 interruption succeeded from 2748 to 2755. Peak post-request travel one count, quiet at 53 ms, confirmed at 256 ms. At 05:52 ID 5 reported 40 °C during engagement before any scan increment. Release verified. At 05:52:51 the camera still faced the planter. No confirmed duck. UTC timeline and frames private.
 
 2,000 paired passive reads per ID showed spikes in both full and single-register readings, including ID 5 at 29/40 and ID 6 at 44/31 °C. Cause unresolved. Next owner Codex to isolate telemetry faults before continuing powered search. 176 hardware tests passed on the interruption change and 27 hold tests passed after adding optional scan segments. Segment execution unverified.
+
+### Downward scan at the planter
+
+2026-12-24 UTC · Codex main. Three-count lag stalled ID 4. Limit isolated moving lead to four counts and wait for the last step to settle before counting quiet time. At 05:56:49 immediate release during settling coasted two counts. At 05:59:47 an interruption released with three counts of coast. Ordinary scans now end at rest separately from interruption trials. At 06:00:43 the five-leg scan from 2998 released at 3087 without drift. At 06:01 a two-count sample jump during travel triggered release and further motion to 3123. Passive checks confirmed rest. The two-count stop threshold is not a bound on travel after torque loss.
+
+The Pi used concurrent temperature changes with the scan code. Register 13 read 70 on all six. Passive spikes persisted with polling delays, which also consumed watchdog margin. Removed delays. 179 hardware tests passed before the final scan changes and 28 hold tests after. Camera shows figurines, metal arch and cable. Orange figure unconfirmed. Codex to check another angle and avoid the arch. Private UTC traces on Pi.

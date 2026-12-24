@@ -55,9 +55,12 @@ def trial(port, log, execute, segments=0):
     print(hold.origin, samples[-1][AXIS], flush=True)
     if not execute:
         return
-    if not 0 <= segments <= 5 or hold.origin[AXIS] + segments * 18 > 3174:
+    scan = segments > 0
+    if not 0 <= segments <= 5 or hold.origin[AXIS] + max(1, segments) * 18 > 3192:
         raise ValueError("Insufficient margin")
     for addr, (key, value) in SET.items():
+        if samples[-1][AXIS][key] == value:
+            continue
         hold.watchdog(clock())
         write(addr, value)
         row = read()[AXIS]
@@ -81,11 +84,13 @@ def trial(port, log, execute, segments=0):
                 if segments:
                     hold.request_group({AXIS: 18}, clock())
                     segments -= 1
+                elif scan:
+                    hold.stop(clock())
                 else:
                     hold.request_interruption({AXIS: 18}, clock())
         evidence = hold.stop_evidence(clock())
         log.append(dict(stop=evidence))
-        if AXIS not in evidence["interrupted_joints"]:
+        if not scan and AXIS not in evidence["interrupted_joints"]:
             raise RuntimeError("No measured wrist interruption")
         print(evidence)
     finally:
@@ -104,7 +109,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True)
     parser.add_argument("--execute", action="store_true")
-    parser.add_argument("--segments", type=int, choices=range(6), default=0)
+    parser.add_argument("--segments", type=int, choices=range(6), default=0,
+                        help="18-count scan legs ending at rest. Zero runs an interruption trial.")
     args = parser.parse_args()
     folder = Path.home()/".local/state/northstar"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)

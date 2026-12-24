@@ -202,14 +202,16 @@ class Hold:
         if (self.state == "moving" and name not in self.deltas
                 and abs(pos-self.quiet_pose[name]) > 1):
             self._fail(f"{name}: held joint drift")
+        if self.state == "settling" and (pos != prev["position_counts"] or abs(pos-self.goals[name]) > TOL):
+            return False
         return not row["moving"] and not row["speed_raw"]
 
     def _lead(self, name):
-        # ID 4 stayed stationary at a two-count offset. Only permit the
-        # extra count while stepping the isolated wrist.
-        if (self.state == "moving" and name == "wrist_flex"
+        # ID 4 stayed stationary at two and three counts of offset. Only permit the
+        # extra lead until the last step settles. Never count lag as rest.
+        if (self.state in ("moving", "settling") and name == "wrist_flex"
                 and len(self.goals) == 1):
-            return min(MAX_LAG, TOL + 1)
+            return min(MAX_LAG, TOL + 2)
         return TOL
 
     def update(self, sample, now_ns):
@@ -246,7 +248,7 @@ class Hold:
             self.next_step = now_ns + STEP_NS
             if self.step == self.steps:
                 self.state = "settling"
-                self.deadline = now_ns + SETTLE_NS
+                self.deadline = now_ns + (700_000_000 if set(self.goals) == {"wrist_flex"} else SETTLE_NS)
             return next(iter(group.items())) if self.scalar else group
         for n, window in self.windows.items():
             window.observe(sample[n])

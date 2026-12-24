@@ -91,3 +91,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Wrist response at the planter
 
 [Wrist interruption and temperature pairs](../ledger.md#wrist-interruption-and-temperature-pairs) records a stationary two-count offset and one successful interruption with three counts of lead. One count of stopping travel applies only to that run. The subsequent scan halted before travel on passive wrist-roll telemetry. Preserve fault checks and resolve the repeated passive spikes before further motion.
+
+### Downward scan and release
+
+[Downward scan at the planter](../ledger.md#downward-scan-at-the-planter) shows why a normal scan needs a settled endpoint. A successful one-count interruption did not predict three counts of coast on a later release. Check passive position and speed after every release. Never credit a stationary endpoint as an interrupted motion.
