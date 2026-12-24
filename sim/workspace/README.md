@@ -1,8 +1,29 @@
 # Astra’s 3D workspace map
 
-Use this offline replay to follow the [fork incident](../../ledger.md#cutlery-fall-and-self-assessment) as a synthetic example. The script uses invented dimensions and views. It reads no camera, servo, Pi or Skydive data and has no command interface.
+Explore an unfamiliar scene using only virtual camera images, or follow the [fork incident](../../ledger.md#cutlery-fall-and-self-assessment) as a synthetic example. Both exercises run offline with simulated views. Neither opens a device or sends commands.
 
-## Try it on the Mac
+## Autonomous camera exploration
+
+Start with the [vision environment](../../adapters/vision/README.md#rehearse-without-a-device). From the repository root run the survey with a fresh random layout and an empty map.
+
+```sh
+adapters/vision/Saved/venv/bin/python -B -m sim.workspace.explore --save sim/workspace/Saved/exploration.html
+```
+
+Open `sim/workspace/Saved/exploration.html` locally. **Next** shows the image that resulted from Astra’s previous decision. Toggle **Matched points** to examine the image or drag the cloud to see which points Astra remembers. The decision includes the change in supported regions since the last view. Regions can lose support as landmarks leave memory. The last frame adds the simulator’s independent accuracy check when a map exists.
+
+The command prints a JSON summary including the seed, camera profile, route, stop reason and errors. Omit `--save` for JSON only. Use `--seed 2868598774` to repeat the [example run](../../ledger.md#autonomous-camera-exploration). Use `--budget 2` to try a short run. The default is 14 images and the accepted range is 1–40.
+
+### How Astra chooses
+
+1. The [scene](exploration_scene.py) varies the depths, positions, dimensions and textures of six overlapping panels in front of a background. The [virtual camera](survey-v1.json) faces forward on a two-axis slide. It starts at the center and can translate three steps either way on each axis. X points right, Y down and Z forward. Each requested step spans 0.5 scene units. The simulation clock advances 250 ms per image.
+2. The [runner](explore.py) renders only the requested JPEG. The [explorer](../../coordination/astra/exploration.py) uses that image, its calibration, the [visual map](../../coordination/astra/visual_map.py) and its own step history. It receives no starting map, seed, object labels, supplied depth, true pose or previews. First it seeks a textured edge for an overlapping view. Then it estimates which direction can reveal more detail using the map’s pose, visible depths, weak regions and previous visits. Lost overlap prompts a return and a different choice where possible.
+3. The initial image spans the central 4 × 4 cells of a 6 × 6 grid of viewing directions. A cell needs reconstructed points in at least three distinct 8 × 8 pixel bins projected into that first camera. Astra stops at 24 supported cells including 12 central ones, with a registered view and no pending change. A blank start, lost tracking, a map reset, exhausted viewpoints or an observation limit can end the run without reaching the goal.
+4. Only after stopping, the simulator converts the final map from first-baseline units using the simulated distance between the first registered pair. It reports the median and 90th percentile of distances to the nearest finite surface in scene units. A wrong point can still be near another surface. This score cannot establish correspondence, map completeness or clearance.
+
+This is a short, static, textured simulation. Astra uses no training or saved route. The coverage goal is an observation heuristic. The exercise does not model arm reach, flight, camera drift, real-time performance or safe motion. It runs offline and leaves the [seven-view camera regression](camera_rehearsal.py) and supplied-depth replays intact.
+
+## Try the tabletop replays on the Mac
 
 From the repository root with Python 3.11, run the following command. It prints nine JSON snapshots and writes three files under the ignored `Saved` directory. Running it again replaces the same three files.
 

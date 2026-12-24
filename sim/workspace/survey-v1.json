@@ -1,0 +1,16 @@
+{
+  "camera": {
+    "vehicle_id": "sim-slide-01",
+    "camera_id": "survey",
+    "calibration": "survey-v1",
+    "width": 800,
+    "height": 600,
+    "fx": 650,
+    "fy": 650,
+    "cx": 400,
+    "cy": 300
+  },
+  "travel_steps_each_way": 3,
+  "step_scene_units": 0.5,
+  "interval_ms": 250
+}

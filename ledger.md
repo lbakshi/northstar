@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | Autonomous exploration in simulation underway | Check fresh layouts and evidence-driven camera choices. Teleoperation work is on hold pending interface confirmation. |
+| Astra workspace map | Codex (Joshua, main) | [Autonomous camera exploration verified in simulation](#autonomous-camera-exploration) | Check depth reliability across views. Keep teleoperation on hold pending interface confirmation. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1215,3 +1215,15 @@ The pinned simulation suite passed all 142 tests including 22 workspace tests. A
 ### Autonomous exploration claim
 
 2026-12-24 · Codex with Joshua, main at `28905ef`. Keep teleoperation and live inputs on hold. For this offline experiment start with an empty visual map, generate an unfamiliar scene and let Astra choose each observation from image evidence. No pretraining or stored layout. The Christmas story remains a creative proposal. Leave its real space and actions for Astra to discover live.
+
+### Autonomous camera exploration
+
+2026-12-24 · Codex with Joshua on main, based on `c91b6be`. The [new survey](sim/workspace/README.md#autonomous-camera-exploration) starts empty. Astra chooses one step at a time on a virtual camera slide. Only the simulator sees the generated geometry. The first camera’s initial field and a surrounding band define the angular coverage goal. The independent surface check runs after the final decision.
+
+All 20 fresh layouts reached the coverage goal in 4–12 images, with a median of 6. The runs used all four initial directions and 18 distinct routes. The first layout, seed `2868598774`, went down twice, left twice and up twice. It ended at 25/36 regions including 16/16 central, with 1,288 points in seven views. With a two-view limit the same scene stopped at 14/36 with `budget_exhausted`. Seed `4225571451` also started down twice, then turned right.
+
+Coverage alone can be misleading. Across runs the median of the per-run median distances to the nearest simulated surface was 0.100 scene units. The range was 0.009–0.461 for a camera step of 0.5. Seed `111888534` reached 24 regions in five views with a 90th-percentile error of 0.963. A nearby surface can hide incorrect matches. These static textured scenes establish neither metric registration nor clearance.
+
+All 23 vision tests and 142 simulation tests passed, including 22 workspace tests. Checks covered opposite image edges, opposite gaps in remembered coverage, blank frames, recovery, repeated views, independent scoring and bounded stops. Isolated headless Chrome at 1360 and 390 px replayed all seven views, toggled matches and stepped back with no network requests. The generated HTML stays under ignored `sim/workspace/Saved`.
+
+**Next for Astra in simulation.** Check whether independent camera angles can flag an unreliable reconstruction before stopping. Leave teleoperation and live inputs on hold until Lakshya confirms the available interfaces. No physical access, actuation, pretraining, Christmas scene mapping or choreography.

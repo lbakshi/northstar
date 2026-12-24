@@ -32,6 +32,8 @@ Open [Christmas.command](sim/Canopy/Christmas.command) to fly the carrier, deplo
 
 ## Astra’s workspace map
 
+Try [autonomous camera exploration](sim/workspace/README.md#autonomous-camera-exploration) to watch Astra build a map from scratch in an unfamiliar virtual scene. Each image informs the next camera move. The offline replay shows what Astra saw, how its map changed and why it stopped.
+
 The [camera-only mapper](adapters/vision/README.md) builds a sparse 3D estimate from overlapping JPEGs, remembers landmarks across views and highlights areas that need another look. Its local viewer supports the Skydive wrist feed and Whoosh FPV observations. The seven-frame image rehearsal runs offline. Physical alignment and scale remain unverified.
 
 Run `python3.11 -B -m sim.workspace --save sim/workspace/Saved` for two [offline 3D tabletop replays](sim/workspace/README.md). In `astra-active.html`, compare the simulated camera or full scene with Astra’s memory as it chooses another view of a hidden fork. Open `astra-replay.html` for the scripted sweep, duck lift and slip. Both use synthetic depth observations. No Pi, hardware, service or browser launch required.
