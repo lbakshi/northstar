@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
 | SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
-| Cutlery sorting | Codex (main) | [Monitor only](#powered-handoff) | Authorized powered restart and autonomous sorting, verify with wrist feedback |
+| Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | Resolve elbow resistance before further approach |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1028,3 +1028,7 @@ All 227 hardware tests passed with the committed so101 module loaded in memory. 
 ### Powered handoff
 
 2026-12-24 UTC, Codex main. Correction to [hold recheck](#cutlery-hold-recheck). One Pi process restart without torque or goal writes preserved measured positions and targets across the observed gap. Continuous support during the gap was not measured. Elbow reported 62 °C during validation and 34 °C 12 ms later. The private bench launcher entered read-only monitoring with no command loop. No sorting. Local validator now restarts the 40-sweep qualification window on transient heat while retaining the bench alarm. Four takeover tests and seven temperature tests passed. Corrected code not deployed. Automatic review rejected further live handoff work under the one-restart limit. Next owner needs approval for another restart, monitor-specific launch checks and fresh validation.
+
+### Cutlery tracking stop
+
+2026-12-24 UTC, Codex main a90d67f. Authorized restart supersedes [powered handoff](#powered-handoff) approval note. Old monitor exited, its fd check failed on permissions. Verified port free and completed exclusive takeover from fresh live reads matching pre-stop positions and goals after a monitoring gap of about 25 s. No release commanded. Updated validator passed 40 stationary sweeps. Wrist view showed open jaws over overlapping handles. Six-axis request stopped after 14 increments as elbow advanced six and lag reached 18 counts. Raw load 1174 (magnitude 150), current 10–13 versus 3–5 before approach. Fresh frame and stationary telemetry show no verified grasp. Automatic review rejected further group movement due to collision or hardware risk. Hold left powered. Check obstruction and resolve resistance before continuing. No stack made.
