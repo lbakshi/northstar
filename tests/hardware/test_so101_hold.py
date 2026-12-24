@@ -208,3 +208,65 @@ class HoldTests(unittest.TestCase):
             hold.Hold(self.arm, self.passive, self.now, {"wrist_flex": self.settings["wrist_flex"]})
         with self.assertRaises(ValueError):
             hold.Hold(self.arm, self.passive, self.now, self.settings, isolated="wrist_flex")
+
+    def group_tick(self):
+        cmd = self.control.update(self.read(), self.now)
+        if cmd:
+            for n, v in cmd.items():
+                _set_word(self.bus.images[self.arm["joints"][n]["id"]], 42, v)
+        return cmd
+
+    def test_coordinated_six_axes(self):
+        self.establish()
+        moves = dict(zip(so101.JOINTS, [20, -10, 7, -20, 15, 2]))
+        self.control.request_group(moves, self.now)
+        groups = [c for _ in range(130) if (c := self.group_tick())]
+        self.assertEqual(len(groups), 20)
+        for i, group in enumerate(groups, 1):
+            self.assertEqual(group, {n: 2047 + round(v*i/20) for n,v in moves.items()})
+        self.assertEqual(self.control.state, "holding")
+
+    def test_stop_group(self):
+        self.establish()
+        self.control.request_group({"elbow_flex": 16, "wrist_flex": -12}, self.now)
+        for _ in range(28):
+            self.group_tick()
+        frozen = self.control.goals.copy()
+        self.control.stop(self.now)
+        for _ in range(36):
+            self.assertIsNone(self.group_tick())
+        self.assertEqual(self.control.goals, frozen)
+        self.assertEqual(self.control.state, "stopped")
+
+    def test_group_cannot_partially_advance(self):
+        self.establish()
+        with self.assertRaises(ValueError):
+            self.control.request_group({"elbow_flex": 8, "gripper": 21}, self.now)
+        self.assertEqual(self.control.state, "holding")
+        self.control.request_group({"elbow_flex": 8, "wrist_flex": 8}, self.now)
+        for _ in range(3):
+            self.group_tick()
+        frame = self.read()
+        frame["elbow_flex"]["moving"] = 1
+        self.assertIsNone(self.control.update(frame, self.now))
+        self.assertEqual(self.control.goals, self.control.origin)
+        self.assertEqual(self.group_tick(), {"elbow_flex": 2048, "wrist_flex": 2048})
+
+    def test_live_pose_uses_measured_progress_not_goals(self):
+        from adapters.hardware.so101_wrist_scene import Scene
+        scene = Scene(self.arm)
+        self.control = hold.Hold(self.arm, self.passive, self.now, self.settings, scene=scene)
+        initial = scene.current_pose["eye_mm"]
+        self.establish()
+        self.control.request_group({"wrist_flex": 10, "shoulder_pan": -15}, self.now)
+        for _ in range(4):
+            self.group_tick()
+        self.assertNotEqual(self.control.goals, scene.current_pose["measured_counts"])
+        self.assertEqual(initial, scene.current_pose["eye_mm"])
+        for _ in range(25):
+            self.group_tick()
+        self.assertNotEqual(initial, scene.current_pose["eye_mm"])
+        self.bus.images[4][40] = 0
+        with self.assertRaises(Halt):
+            self.group_tick()
+        self.assertIsNone(scene.current_pose)

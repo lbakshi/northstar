@@ -23,9 +23,9 @@ def measured_origin(arm, samples, now_ns):
 
 
 class Hold:
-    """One moving joint with five monitored joints. Each update is one full sweep."""
+    """Coordinated increments with feedback from every joint. Each update is one full sweep."""
 
-    def __init__(self, arm, samples, now_ns, settings, *, isolated=None):
+    def __init__(self, arm, samples, now_ns, settings, *, isolated=None, scene=None):
         self.arm = arm
         self.origin = measured_origin(arm, samples, now_ns)
         if isolated is not None and isolated not in so101.JOINTS:
@@ -45,6 +45,11 @@ class Hold:
             self.settings[name] = dict(limits)
         self.last = {k: dict(v) for k, v in samples[-1].items()}
         self.baseline_c = {n: r["temperature_c"] for n, r in self.last.items()}
+        self.scene = scene
+        if scene is not None:
+            if scene.arm != self.arm:
+                raise ValueError("Scene and controller must use the same arm profile")
+            scene.track(self.last)
         self.clock = now_ns
         self.state = "awaiting_hold"
         self.quiet_since = self.quiet_pose = None
@@ -54,6 +59,8 @@ class Hold:
         self.stop_pose = None
 
     def _fail(self, reason):
+        if self.scene is not None:
+            self.scene.current_pose = None
         self.state = "fault"
         self.fault = self.fault or reason
         raise Halt("feedback", self.fault)
@@ -70,15 +77,26 @@ class Hold:
         self.clock = now_ns
 
     def request(self, name, delta, now_ns):
+        self.request_group({name: delta}, now_ns)
+        self.scalar = True
+
+    def request_group(self, deltas, now_ns):
+        """Signed encoder offsets on one common clock. Validate before committing."""
         self.watchdog(now_ns)
-        if (self.state != "holding" or name not in self.goals
-                or type(delta) is not int or not 1 <= abs(delta) <= 20):
-            raise ValueError("Expected one held joint and 1–20 signed counts")
-        limit = self.arm["joints"][name]
-        target = self.goals[name]+delta
-        if not limit["range_min"]+MAX_LAG <= target <= limit["range_max"]-MAX_LAG:
-            raise ValueError("Outside joint margin")
-        self.name, self.target = name, target
+        if self.state != "holding" or not isinstance(deltas, dict) or not deltas:
+            raise ValueError("Expected a nonempty group from a verified hold")
+        for name, delta in deltas.items():
+            if name not in self.goals or type(delta) is not int or not 1 <= abs(delta) <= 20:
+                raise ValueError("Expected active joints and 1–20 signed counts")
+            limit = self.arm["joints"][name]
+            target = self.goals[name] + delta
+            if not limit["range_min"]+MAX_LAG <= target <= limit["range_max"]-MAX_LAG:
+                raise ValueError("Outside joint margin")
+        self.scalar = False
+        self.deltas = dict(deltas)
+        self.start_goals = self.goals.copy()
+        self.steps = max(map(abs, deltas.values()))
+        self.step = 0
         self.state = "moving"
         self.next_step = now_ns + STEP_NS
         self.deadline = now_ns + 1_400_000_000
@@ -129,36 +147,40 @@ class Hold:
             self.excursion[name] = max(self.excursion[name], abs(pos-self.stop_pose[name]))
             if self.excursion[name] > TOL:
                 self._fail(f"{name}: excessive stopping travel")
-        if (self.state == "moving" and name != self.name
+        if (self.state == "moving" and name not in self.deltas
                 and abs(pos-self.quiet_pose[name]) > 1):
             self._fail(f"{name}: held joint drift")
         return not row["moving"] and not row["speed_raw"]
 
     def update(self, sample, now_ns):
-        """Return (joint, target count) only for a new increment, otherwise None."""
+        """Return a target dict for a group, a pair for request(), or None."""
         self.watchdog(now_ns)
         try:
             if set(sample) != set(so101.JOINTS):
                 self._fail("Incomplete sample")
             rest = {n: self._feedback(n, sample[n], now_ns) for n in so101.JOINTS}
             self.last = {n: dict(r) for n, r in sample.items()}
+            if self.scene is not None:
+                self.scene.track(self.last)
         except (KeyError, TypeError, ValueError):
             self._fail("Malformed sample")
         if self.state == "moving":
-            if any(not v for k, v in rest.items() if k != self.name):
+            if any(not v for k, v in rest.items() if k not in self.deltas):
                 self._fail("Held joint moving")
-            if now_ns < self.next_step or not rest[self.name]:
+            if now_ns < self.next_step or not all(rest.values()):
                 return None
-            goal = self.goals[self.name]
-            new = goal + (1 if self.target > goal else -1)
-            if abs(new - sample[self.name]["position_counts"]) > TOL:
+            # All axes share progress. Commit no partial vector if any would lag.
+            group = {n: self.start_goals[n] + round(d * (self.step+1) / self.steps)
+                     for n, d in self.deltas.items()}
+            if any(abs(v - sample[n]["position_counts"]) > TOL for n, v in group.items()):
                 return None
-            self.goals[self.name] = new
+            self.goals.update(group)
+            self.step += 1
             self.next_step = now_ns + STEP_NS
-            if new == self.target:
+            if self.step == self.steps:
                 self.state = "settling"
                 self.deadline = now_ns + SETTLE_NS
-            return self.name, new
+            return next(iter(group.items())) if self.scalar else group
         if not all(rest.values()):
             if self.state in ("stopped", "holding"):
                 self._fail("Lost verified hold")

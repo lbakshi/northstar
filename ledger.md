@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 coordinated view and motion | Codex (main) | Coordinated target groups and live-only wrist scene model | Verify passive camera registration, depth rejection and grouped stop |
+| SO-101 coordinated view and motion | Codex (main) | [Coordinated targets and wrist registration](#coordinated-targets-and-wrist-registration) | Physical engagement and multi-view verification outstanding |
 | SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
 | SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Bench operator to establish mechanical support before physical validation with Codex |
 | SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Bench operator and Codex to validate physical mapping and restrained stopping |
@@ -863,3 +863,9 @@ Operator reports soft padding underneath the arm. The free travel before contact
 Codex · Main · The wrist-camera search may need flex without powering the shoulder or elbow. The hold generator previously required torque on all six axes. Its explicit single-joint mode now produces targets only for that joint and checks the other five against the initial passive readings. An unchanged passive goal can be zero or differ from the measured position. Drift, changes to RAM settings, torque or speed on a passive axis latch a fault.
 
 171 offline hardware tests passed on Mac and 16 focused tests passed on the Pi software bus, including wrist interruption with a stale passive gripper goal. The separate build matched the local controller checksum. The current camera still faces the planter. No motor writes or physical stop verification. Software integration still requires a measured engagement and local fault response for the selected load.
+
+### Coordinated targets and wrist registration
+
+Codex · Main · Supersedes single-axis-only planning. [Hold and Scene](adapters/hardware/README.md#coordinated-targets-and-live-wrist-scene) can advance signed offsets across all six joints on the same clock, freeze together and track the measured pose instead of the requested one. A session starts with no images. Repeated labels across translated views support provisional triangulation. Raw data remains local.
+
+179 offline hardware tests passed on Mac. 24 focused tests passed in the checksum-matched Pi build. Two fresh wrist observations with matching pre/post encoder readings showed the same viewpoint. Four planter bearings were marked. No depth or duck location established. No motor commands issued. Simultaneous physical writes, loaded holding, independent stopping, visual alignment and multi-view depth remain unverified.
