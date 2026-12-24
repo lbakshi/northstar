@@ -1,17 +1,20 @@
 import unittest
 
-from adapters.hardware import so101, so101_control as control, so101_pi as pi
+from adapters.hardware import so101, so101_control as control
+from interfaces.commands.so101 import Request
 from sim.so101.serial_bus import ColdGripperBus, _set_word, _word
 
+TEST = Request("gripper", "stop-test", 1.5)
 
-class TestPi(unittest.TestCase):
+
+class MeasuredGripperTests(unittest.TestCase):
     def setUp(self):
         arm = so101.reference()
         self.bus = b = ColdGripperBus(arm)
         for image in b.images.values():
             _set_word(image, 42, 0)
         _set_word(b.images[6], 56, 1376)
-        self.session = pi.ColdGripper(b, arm, control.capture(arm, pi.TEST, simulation=True),
+        self.session = control.MeasuredGripper(b, arm, TEST, control.capture(arm, TEST, simulation=True),
                                       now=b.now, sleep=b.sleep)
 
     def writes(self):
@@ -117,8 +120,8 @@ class TestPi(unittest.TestCase):
                 bus = Lag(arm)
                 for image in bus.images.values():
                     _set_word(image, 42, 0)
-                record = control.capture(arm, pi.TEST, simulation=True)
-                result = pi.ColdGripper(bus, arm, record, now=bus.now, sleep=bus.sleep).run(lambda _: True)
+                record = control.capture(arm, TEST, simulation=True)
+                result = control.MeasuredGripper(bus, arm, TEST, record, now=bus.now, sleep=bus.sleep).run(lambda _: True)
                 self.assertIsNotNone(bus.resume)
                 self.assertEqual(result["release"], "verified-off")
                 self.assertTrue(all(p[2] == 6 for p in bus.packets if p[4] == 3))
@@ -133,87 +136,6 @@ class TestPi(unittest.TestCase):
                     self.assertFalse(any(e.get("address") == 42 and e["elapsed_s"] >= waits[0]["elapsed_s"]
                                          for e in result["trace"]))
 
-    def test_signed_multisegment_sweep_tracks_from_engagement(self):
-        arm = so101.reference()
-        for degrees in (-4, 4):
-            for deadband in (0, 1, 2):
-                with self.subTest(degrees=degrees, deadband=deadband):
-                    bus = ColdGripperBus(arm, deadband_counts=deadband)
-                    for image in bus.images.values():
-                        _set_word(image, 42, 0)
-                    record = control.capture(arm, pi.TEST, simulation=True)
-                    stop = {
-                        "captured_utc": record["captured_utc"],
-                        "finished_s": bus.now(),
-                        "trace": [
-                            {"phase": "release", "joint": name,
-                             "reading": {"position_counts": _word(bus.images[joint["id"]], 56)}}
-                            for name, joint in arm["joints"].items()
-                        ],
-                    }
-                    session = pi.Sweep(bus, arm, record, degrees, stop,
-                                       now=bus.now, sleep=bus.sleep)
-                    result = session.run(lambda _: True)
-
-                    self.assertTrue(result["simulation"])
-                    self.assertEqual(result["outcome"], "complete", result["issues"])
-                    self.assertEqual(result["reason"], "settled", result["issues"])
-                    self.assertEqual(result["release"], "verified-off")
-                    self.assertTrue(all(image[40] == 0 for image in bus.images.values()))
-                    writes = [packet for packet in bus.packets if packet[4] == 3]
-                    self.assertEqual({packet[2] for packet in writes}, {6})
-                    self.assertEqual(writes[-1][5:7], bytes((40, 0)))
-
-                    origin = result["start_counts"]
-                    target = result["target_counts"]
-                    direction = 1 if degrees > 0 else -1
-                    waypoints = pi.waypoints(origin, pi.travel_counts(degrees),
-                                             arm["joints"]["gripper"])
-                    self.assertGreater(len(waypoints), 1)
-                    self.assertEqual([e["goal_counts"] for e in result["endpoints"]], waypoints)
-                    for endpoint, waypoint in zip(result["endpoints"], waypoints):
-                        self.assertLessEqual(abs(endpoint["measured_counts"] - waypoint), control.TOL)
-
-                    ramp = [e for e in result["trace"]
-                            if e["phase"] == "out" and e.get("address") == 42]
-                    goals = [e["value"] for e in ramp]
-                    self.assertTrue(goals)
-                    for previous, goal in zip([origin, *goals], goals):
-                        self.assertGreater((goal - previous) * direction, 0,
-                                           (previous, goal, waypoints, deadband))
-                    self.assertEqual(goals[-1], target)
-                    lower, upper = sorted((origin, target))
-                    self.assertTrue(all(lower <= goal <= upper for goal in goals))
-                    self.assertTrue(all(arm["joints"]["gripper"]["range_min"] <= goal <=
-                                        arm["joints"]["gripper"]["range_max"] for goal in goals))
-                    last_gripper_reading = None
-                    for event in result["trace"]:
-                        if event.get("joint") == "gripper":
-                            last_gripper_reading = event["reading"]
-                        elif event["phase"] == "out" and event.get("address") == 42:
-                            self.assertIsNotNone(last_gripper_reading)
-                            self.assertEqual(last_gripper_reading["moving"], 0)
-                            self.assertEqual(last_gripper_reading["speed_raw"], 0)
-
-
-class OperatorPrompt(unittest.TestCase):
-    def test_cancel_and_restore_terminal(self):
-        import os
-        import pty
-        import termios
-        from unittest.mock import patch
-        master, slave = pty.openpty()
-        with os.fdopen(master, 'wb') as output, os.fdopen(slave) as terminal:
-            saved = termios.tcgetattr(slave)
-            def cancel(*args, **kwargs):
-                self.assertIn("lowercase g", args[0])
-                os.write(output.fileno(), b'x')
-            with patch.object(pi.sys, 'stdin', terminal), patch('builtins.print', cancel):
-                self.assertFalse(pi.approve_gripper(
-                    dict(action="stop-test", start_counts=1376, target_counts=1393),
-                    lambda: False))
-            self.assertEqual(saved, termios.tcgetattr(slave))
-
 
 class TestCoast(unittest.TestCase):
     def test_delayed_speed_never_converts_failed_release_to_pass(self):
@@ -223,7 +145,7 @@ class TestCoast(unittest.TestCase):
             bus = ColdGripperBus(arm)
             for image in bus.images.values():
                 _set_word(image, 42, 0)
-            session = pi.ColdGripper(bus, arm, control.capture(arm, pi.TEST, simulation=True),
+            session = control.MeasuredGripper(bus, arm, TEST, control.capture(arm, TEST, simulation=True),
                                       now=bus.now, sleep=bus.sleep)
             decode = so101.decode
 

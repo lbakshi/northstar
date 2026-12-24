@@ -8,7 +8,7 @@ Use this with the **same assembled follower** on Joshua's and Lakshya's Macs. Th
 | --- | --- |
 | [Wrist scene](so101_wrist_scene.py) | Pairs a new frame with measured joint positions. Estimates camera and gripper geometry. Depth needs translated views and consistent bearings. |
 | [Mac movement](so101_motion.py) | Accepts one unloaded wrist-roll or gripper request per invocation. Measured startup handles the gripper only. |
-| [Pi controller](so101_pi.py) | Runs a gripper stop test, recovery, sweep or [persistent session](#persistent-gripper-session). Its stop test covers ID 6 only. |
+| [Pi adapter](so101_pi_read.py) | Selects the identified Waveshare device for the camera and telemetry tools. The Pi gripper controller and session client have been removed. |
 | [Coordinated hold](so101_hold.py) | Computes targets for multiple joints, monitors feedback and measures stopping. Has no motor write path. |
 
 Inspect the deployed version before planning. Use the measured state to choose the next action. When adding a missing capability, test its expected response, stale feedback, cancellation and failure under the relevant load. Retain the controller's physical limits, independent cutoff, interlocks and fault handling. Verify the outcome with fresh telemetry and a new view before relying on it.
@@ -169,24 +169,6 @@ For this optional comparison, give each reviewed summary a new dated filename un
 On the paired Pi, run `python3 -B -m adapters.hardware.so101_observe --port "$PORT"` with the identified USB by-id path and the Pi controller dependencies. This captures a private still with three rounds of six joint reads on each side. The camera window brackets the camera command, not the exact exposure. Samples cannot detect motion that starts and ends between observations. Raw data stays under `~/.local/state/northstar/observation-*`.
 
 The planning origin is recomputed from the latest observed encoder counts. Faults, changing settings, unstable readings or mismatched calibration suppress the origin. Stored targets remain separate. A zero goal is classified as unset for this calibrated arm. Stale targets remain visible even with a usable pose. No observation clears a motion fault or authorizes movement. Verify that the jaws and task are visible before using the image for planning.
-
-## Persistent gripper session
-
-Experimental, unloaded ID 6 only. The Pi controller option `--session-deg` accepts a signed 1–12° extent from the measured start. The allowed interval lies between that start and the signed endpoint. The [Pi session](so101_pi.py) checks the pose and recent stop evidence. Its operator prompt covers support, clearance, empty jaws and access to the cutoff. The entire return path must remain clear. The default is still read-only.
-
-Once engaged, the controller holds between actions and continuously checks all six motors. It accepts any number of actions in a 60 s session, subject to the remaining stop qualification window. Idle timeout is 15 s. These are experimental software bounds. The controller can neither guarantee a release during a power or transport failure nor detect obstacles from pixels.
-
-The Pi prints the private session folder. From the same Pi account, Astra uses
-`python3 -B -m adapters.hardware.so101_session FOLDER OPERATION` with the following operations.
-
-| Operation | Behavior |
-| --- | --- |
-| `observe` | Capture a wrist JPEG between two matching six-motor position samples. Return its Pi path, monotonic capture window, motor readings, encoder frame, arm identity, interval and revision. Read the JPEG before deciding. A busy response has no new observation. |
-| `move --offset-counts N` | Request an integer offset from session start. The adapter uses the last observation. The controller rejects an old revision, changed position, observation older than 10 s or out-of-range offset. Acceptance only acknowledges receipt. Observe again to verify the new revision and measured result. |
-| `finish` or `cancel` | Return to the measured starting position and keep holding. During a move, cancel stops the ramp, checks settling and then returns. Other requests during a move or return receive busy. |
-| `end` | From idle, return to start and attempt verified torque release. Check the final session result. |
-
-Faults, operator interrupt and timeouts skip automatic return and attempt release. A failed release is unconfirmed. Keep the independent cutoff available. The socket trusts the local Pi account. Camera capture runs outside the servo loop. The camera client checks matching poses, while the controller checks observation freshness and motor state. Neither verifies what Astra saw or whether the path is physically clear. Keep session files private. This is a bench diagnostic, not an automatic training publisher.
 
 ## Six-joint hold controller
 

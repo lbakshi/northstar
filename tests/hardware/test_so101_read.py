@@ -3,9 +3,31 @@
 import sys
 from types import SimpleNamespace
 from unittest import TestCase, main
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from adapters.hardware import so101_read as transport
+from adapters.hardware import so101_pi_read
+
+
+class PiAdapter(TestCase):
+    def test_selects_only_identified_adapter_without_opening_it(self):
+        device = SimpleNamespace(vid=0x1a86, pid=0x55d3, serial_number="TEST", device="/dev/ttyACM0")
+        ports = SimpleNamespace(comports=lambda: [device])
+        constructor = Mock()
+        path = "/dev/serial/by-id/usb-1a86_USB_Single_Serial_TEST-if00"
+        with patch.dict(sys.modules, {"serial": SimpleNamespace(Serial=constructor),
+                                      "serial.tools": SimpleNamespace(list_ports=ports)}), \
+                patch.object(so101_pi_read.os.path, "realpath", return_value=device.device):
+            with self.assertRaises(ValueError):
+                so101_pi_read.open_adapter(path.replace("TEST", "OTHER"))
+            constructor.assert_not_called()
+            port = so101_pi_read.open_adapter(path)
+        constructor.assert_called_once_with(None, 1_000_000, timeout=.010, write_timeout=.010,
+                                            exclusive=True)
+        self.assertEqual(port.port, path)
+        self.assertFalse(port.dtr or port.rts)
+        port.open.assert_not_called()
+        port.write.assert_not_called()
 
 
 def packet(servo_id=1, status=0, data=None):

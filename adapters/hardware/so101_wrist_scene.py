@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-from . import so101, so101_observe, so101_pi
+from . import so101, so101_observe, so101_pi_read
 
 ROOT = Path(__file__).resolve().parents[2]
 WIDTH, HEIGHT = 800, 600
@@ -212,7 +212,7 @@ def main():
         try:
             msg = json.loads(line)
             if msg == {"op": "observe"}:
-                with so101_pi.open_adapter(args.port) as stream:
+                with so101_pi_read.open_adapter(args.port) as stream:
                     result = scene.observe(stream, folder/f"live-{time.monotonic_ns()}.jpg")
             elif isinstance(msg, dict) and msg.get("op") == "mark":
                 result = scene.mark(msg["seq"], msg["name"], msg["u"], msg["v"])

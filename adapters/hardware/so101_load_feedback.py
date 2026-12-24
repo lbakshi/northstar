@@ -1,7 +1,7 @@
 """Read-only six-axis startup and load feedback. Historical travel is not a stopping bound."""
 import argparse
 import json
-from adapters.hardware import so101, so101_observe, so101_pi
+from adapters.hardware import so101, so101_observe, so101_pi_read
 from adapters.hardware.so101_control import FRESH_S, QUIET_S, MAX_LAG
 
 
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True)
     arm = so101.reference()
-    with so101_pi.open_adapter(parser.parse_args().port) as stream:
+    with so101_pi_read.open_adapter(parser.parse_args().port) as stream:
         samples = [so101_observe.collect(stream, arm) for _ in range(40)]
     report = assess(arm, samples)
     print(json.dumps(report))

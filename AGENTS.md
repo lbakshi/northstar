@@ -1,5 +1,15 @@
 # Working together on Northstar
 
+## Make the requested change
+
+When the user asks for a change, implement it and verify the result. Start authorized, reversible work immediately. A request to remove something means delete it from the requested scope, including obsolete callers, launchers, tests and instructions. Do not rename it, hide it, move it elsewhere or introduce a replacement that has the same effect.
+
+Treat previous agent decisions as revisable. If the user identifies an accidental safeguard or restriction, trace what it actually controls. Remove unnecessary restrictions at their source. Distinguish software defaults, historical notes and actual physical limits. Never present an agent preference as a device requirement.
+
+Use the authorization already given for the task. Ask only when a material ambiguity, required approval or real external dependency prevents progress. If a constraint blocks part of the request, explain it once, finish the remaining work and state precisely what changed. Revisit the constraint when the facts change.
+
+Verify the behavior the user cares about on the intended target. For removals, check that the old path is gone and that unrelated functionality still works. Report repository, deployment and physical results separately when they differ.
+
 ## Before each task
 
 After syncing, every agent must read [README.md](README.md) and [ledger.md](ledger.md) before choosing, claiming, delegating, starting or resuming Northstar work, even in an existing session. In blinded evaluations, only the coordinator reads these files.

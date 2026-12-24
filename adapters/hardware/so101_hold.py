@@ -280,7 +280,7 @@ if __name__ == "__main__":
     import argparse
     import json
     import time
-    from .so101_pi import open_adapter
+    from .so101_pi_read import open_adapter
     parser = argparse.ArgumentParser(description="Read-only six-joint hold preview")
     parser.add_argument("--port", required=True)
     arm = so101.reference()

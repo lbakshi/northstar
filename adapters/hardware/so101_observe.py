@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import time
 
-from . import so101, so101_pi, so101_read
+from . import so101, so101_pi_read, so101_read
 from .so101_control import TOL
 
 
@@ -59,7 +59,7 @@ def main():
     folder = Path(tempfile.mkdtemp(dir=root, prefix="observation-"))
     image = folder / "frame.jpg"
     utc = datetime.now(timezone.utc).isoformat()
-    with so101_pi.open_adapter(args.port) as stream:
+    with so101_pi_read.open_adapter(args.port) as stream:
         samples = [collect(stream, arm) for _ in range(3)]
         before = time.monotonic_ns()
         subprocess.run(["rpicam-still", "-n", "-t", "850", "--width", "640",

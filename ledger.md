@@ -12,7 +12,8 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Pi gripper prompt cleanup | Codex (main) | Removing unused per-action text | Codex to verify cancellation and read-only behavior across modes |
+| Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
+| Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
 | SO-101 wrist projection | Codex (main) | [Jaw projection mismatch](#wrist-camera-projection-check) | Astra to verify the image mapping at distinct measured openings before estimating contact |
 | Astra embodiment and control guidance | Codex (main) | [Autonomous operation](AGENTS.md#autonomous-operation) adopted | Astra to verify task outcomes on the target device |
@@ -22,7 +23,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
 | SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Astra to verify engagement, holding and fault response under load |
 | SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Astra to validate physical mapping and stopping under load |
-| SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Astra to verify the gripper stop and measured release for the active session |
+| SO-101 persistent gripper | Codex (main) | [Persistent session retired](#pi-gripper-controller-removal) | Operator owns the replacement |
 | SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Astra to compare fresh jaw position and goal before synchronization |
 | SO-101 six-motor diagnostic | Codex (main) | [Both sockets on the original Mac setup](#so-101-waveshare-socket-checks) returned zero bytes from all six IDs | See [later Pi recovery](#so-101-pi-bus-recovery). Bench operator to preserve the working setup and review [stop requirements](#replacement-board-baseline). |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](adapters/hardware/so101_motion.py) tested offline | Astra to compare current telemetry with the [Pi recovery](#so-101-pi-bus-recovery) |
@@ -622,7 +623,7 @@ The returned card confirmed SSH enablement and USB observer startup. Only 08bb:2
 
 ### SO-101 Pi cold start · Codex, main
 
-Matching adapter and calibration on the Pi. Six stationary servos with torque off, positions inside limits and all goals zero. Ordinary motion remains blocked. Added a [separate supervised Pi interruption test](adapters/hardware/so101_pi.py) treating the measured-position command as possible actuation. No command to IDs 1–5 except reads. Private traces stay on the Pi.
+Matching adapter and calibration on the Pi. Six stationary servos with torque off, positions inside limits and all goals zero. Ordinary motion remains blocked. Added a separate Pi interruption test treating the measured-position command as possible actuation. No command to IDs 1–5 except reads. Private traces stay on the Pi.
 
 74 offline tests passed. Pi read-only run passed 72 checks with 12.62 ms peak sample interval. Initial gripper position 1376, proposed endpoint 1393. Terminal challenge expired without approval, zero writes. Actual activation behavior, speed feedback, stopping and release remain unverified.
 
@@ -716,7 +717,7 @@ Verified `336acd46a66ba11b1642e3d6faf28472d5d0dd2f` with 30 targeted safety test
 
 **Basic movement is the priority.** On the [ordinary Mac controller](adapters/hardware/so101_control.py), one unset goal, even on an idle motor, can stop the whole request before any write. Look for `<joint> goal unset. Ordinary torque enable blocked` in `issues` with reason `preflight` and release `untouched`. This check runs on every new request. Waiting cannot clear it. A failed request never resumes.
 
-**What we know.** The Pi cold start previously found six motors responding with torque off and goals of zero. The [stationary reader](adapters/hardware/README.md#stationary-observations) can report stable inactive zeros in `review.unset_goals`. It does not initialize the servos. Ordinary motion still requires valid in-range targets within two counts of the measured positions on all six, along with the other safety checks. The [separate Pi gripper trial](adapters/hardware/so101_pi.py) does not unlock the Mac.
+**What we know.** The Pi cold start previously found six motors responding with torque off and goals of zero. The [stationary reader](adapters/hardware/README.md#stationary-observations) can report stable inactive zeros in `review.unset_goals`. It does not initialize the servos. Ordinary motion still requires valid in-range targets within two counts of the measured positions on all six, along with the other safety checks. The former Pi gripper trial does not unlock the Mac.
 
 **Lakshya’s next check.** Compare the existing command, checkout revision and first error with that signature. A USB failure, missing servo reply or different controller needs separate diagnosis. We have not confirmed the cause of the current Mac failure. Keep raw captures local. Two [offline tests](tests/hardware/test_so101_control.py) passed on the revision above. They reproduce 18 addressed reads with six unset goals and a blocked ordinary request with zero writes.
 
@@ -829,7 +830,7 @@ The [interrupted gripper trial](#pi-delayed-gripper-feedback) occurred on the re
 
 ### Persistent gripper adapter
 
-Codex · Main · Added an opt-in [Pi session](adapters/hardware/README.md#persistent-gripper-session) for successive unloaded jaw commands. The return reference is the measured engagement position. Ordinary task completion or cancellation returns there under feedback and retains torque. Ending releases after return. Faults and expiry attempt release without a return. Initial engineering bounds are 60 s total and 15 s idle. No action count cap. Other joints remain observation-only.
+Codex · Main · Added an opt-in Pi session for successive unloaded jaw commands. The return reference is the measured engagement position. Ordinary task completion or cancellation returns there under feedback and retains torque. Ending releases after return. Faults and expiry attempt release without a return. Initial engineering bounds are 60 s total and 15 s idle. No action count cap. Other joints remain observation-only.
 
 153 hardware tests passed offline on the Mac. All nine session tests passed on the Pi using the software bus, including 16 moves in one engagement, cancellation in motion, idle and total expiry, command rejection and a local socket client with a substituted camera. Staged separately with matching controller hashes. No physical actuation, concurrent real camera timing, loaded holding or successful physical stop demonstrated. Synchronization and physical stop qualification remained open.
 
@@ -905,3 +906,11 @@ The nominal base origin was about 78° off axis. Sampling each joint independent
 ### Controller scope and feedback
 
 Codex · Main · Removed general setup prescriptions from the wrist and six-axis planning guidance. The Mac flags and Pi operator prompts describe those specific interfaces. The [six-axis generator](adapters/hardware/so101_hold.py) produces targets only. The [motor writer](adapters/hardware/so101_control.py) accepts IDs 5 and 6, and the Pi interruption test selects ID 6. A fresh passive wrist observation showed the planter, five unset targets and a gripper discrepancy. No duck sighting or motor writes. Physical stop behavior under load remains unverified.
+
+### Pi gripper controller removal
+
+2026-12-23 · Codex · Main · The operator chose to write a replacement. Deleted the Pi gripper controller, persistent session client and five local launchers. Removed their executable modules from all 17 identified Pi builds. The [Pi adapter selector](adapters/hardware/so101_pi_read.py) keeps the camera and read-only tools independent of that controller. The Mac adapter, calibration, private captures and shared feedback logic remain intact. Earlier Pi operating instructions describe retired builds.
+
+All 172 remaining offline hardware tests passed on Mac. Verified the retired modules were absent on the Pi. Four passive command interfaces loaded and six wrist tests passed there without opening a motor port. No physical movement requested during removal.
+
+The operator also requested [direct implementation](AGENTS.md#make-the-requested-change) of future changes. Verify the intended effect, remove obsolete restrictions at their source and avoid asking again for permission already granted.
