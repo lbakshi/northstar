@@ -12,6 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 controller scope | Codex (main) | Checking residual guidance against the actual adapter interfaces | Codex to reconcile the handoff with the measured capabilities |
 | SO-101 wrist projection | Codex (main) | [Jaw projection mismatch](#wrist-camera-projection-check) | Astra to verify the image mapping at distinct measured openings before estimating contact |
 | Astra embodiment and control guidance | Codex (main) | [Autonomous operation](AGENTS.md#autonomous-operation) adopted | Astra to verify task outcomes on the target device |
 | SO-101 interruption trials | Codex (main) | [Stop window measured](#measured-interruption-windows) | Astra to measure wrist response and travel after interruption |
