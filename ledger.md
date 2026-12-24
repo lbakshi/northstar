@@ -10,7 +10,8 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/Implementation-Plan.md) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
+| SO-101 joint accuracy | Codex (main) | [18 simulated misses](#so-101-joint-accuracy-handoff) confirmed in the saved report | Codex to isolate moving and held joint errors in simulation. Powered retries paused. |
+| SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
 | SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
@@ -673,5 +674,13 @@ The old signed four-degree simulated sweep could reverse by one or two counts at
 No hardware access or change to the physical write allowlist. Fresh stationary feedback, independent support and per-axis restrained stop evidence remain prerequisites. See the [playbook](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) and [controller limits](docs/SO101-Supervised-Movement.md#limits-of-the-controller).
 
 Verified the code in `1e189022b08488c212bec67445c22e56030d5209` with 111 offline hardware tests and 111 simulation tests. The nine headless practice exercises all reached their targets without contact. The separate MuJoCo 3.4.0 safety rehearsal rejected all five invalid startups and had no unauthorized restart across 12 interruptions. Encoder checks passed all 30 out-and-back pairs, but only 12 passed independent link checks. Backlash, flex and combined cases accounted for the 18 misses. Power loss and loss of hold both caused table contact. The bench operator and Codex must verify the original assembly and independent support before any separately approved stationary observation. No powered retry, deployment to the Pi or lift qualification.
+
+### SO-101 joint accuracy handoff
+
+2026-12-23 · Codex, main at `8ae8827`. The startup and gripper fixes are on main. Rechecked the saved [simulation report](sim/so101/safety/README.md#scripted-comparisons) for Lakshya. All 30 out-and-back pairs passed encoder checks. Rigid and variable-delay runs passed all 12 independent link checks. All six pairs missed in each of three models, with peak errors of 0.5290° for backlash, 0.2547° for flex and 0.7542° for both together.
+
+The scorer checks all six joints against the motor targets. The model allows play and flex between the encoders and the shoulder and elbow links. A wrist trial can therefore fail because a joint meant to hold still is off target. These results do not diagnose the physical arm or its supply.
+
+Next, Codex will separate moving and held joint errors and compare corrections against the same intended link targets and 0.25° limit. Simulation only. No correction has been validated yet. Keep powered retries paused.
 
 ![](docs/images/ledger.png)
