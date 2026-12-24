@@ -10,8 +10,9 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | Bench operator to isolate lead vs servo, then Codex to review replies |
-| SO-101 six-motor diagnostic | Codex (main) | [Both Waveshare sockets tested](#so-101-waveshare-socket-checks). Zero reply bytes from all six IDs on each | Lakshya and Joshua to compare a different isolated servo on the same lead, then change only the lead. Motion paused. |
+| SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Bench operator and Codex to qualify the physical stop before any session |
+| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Bench operator owns restrained jaw sync |
+| SO-101 six-motor diagnostic | Codex (main) | [Both sockets on the original Mac setup](#so-101-waveshare-socket-checks) returned zero bytes from all six IDs | See [later Pi recovery](#so-101-pi-bus-recovery). Bench operator to preserve the working setup and review [stop requirements](#replacement-board-baseline). |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
 | SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
 | SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |
@@ -745,6 +746,25 @@ Lakshya can follow the [Mac handoff](docs/SO101-Mac-Handoff.md#moving-between-ma
 
 The [synthetic tests](tests/hardware/test_so101_diagnose.py) cover all 64 combinations of responding and silent IDs, packet integrity and lateness, interrupted scans, consent and private reports. All 142 hardware tests passed offline, including 12 diagnostic tests. No real port opened. No electrical cause established. Lakshya owns the next supervised local diagnostic after fresh confirmation of the assembly, independent support, workspace clearance, exact port and permission. Review the IDs and any flagged feedback before a separate stationary observation. Keep motion paused under the [restart checks](#so-101-next-checks).
 
+### SO-101 Pi bus recovery
+
+2026-12-24 UTC · Codex · Follower on the replacement Waveshare originally supplied with the leader. This updates the [isolation tree](#so-101-bus-isolation) for the Pi only. Preserve the separate Mac socket results.
+
+Both adapters reported USB 1a86:55d3, bcdDevice 4.45 and CDC ACM. The replacement initially also accepted USB requests with no replies. The operator reported reconnecting 12 V immediately before recovery. No firmware, EEPROM, calibration or target changes. Power contact, startup state and wiring remain hypotheses. This sequence does not establish either board as faulty.
+
+The Pi ran 500 addressed sweeps at 1 Mbps with the replacement board. All 3,000 register reads succeeded in 15.85 s. Median read time 1.083 ms, p99 1.236 ms, maximum 2.303 ms. Separate USB trace showed six successful eight-byte OUT and six 77-byte IN completions using the same requests as before. ID 1 returned the prefix `FF FF 01 49 00 03 0A 00 09 03 01 00`. Model 777, firmware 3.10 and saved configuration matched on every axis. All positions stable within this run, torque off, no reported faults, all goals zero. No physical motion test. Wrist camera not enumerated at the check. Operator owns camera work.
+
+| Joint | Counts | V | °C |
+| --- | ---: | ---: | ---: |
+| Shoulder pan | 2118 | 12.7–12.8 | 22–23 |
+| Shoulder lift | 873 | 12.7–12.8 | 23–25 |
+| Elbow | 2338 | 12.7–12.8 | 22–23 |
+| Wrist flex | 2747 | 12.7–12.8 | 22–24 |
+| Wrist roll | 2448 | 12.5–12.8 | 23–29 |
+| Gripper | 1962 | 11.7–12.7 | 23–36 |
+
+Gripper temperature reported 23 → 36 → 23 °C within 13.3 ms. A separate voltage sample showed 12.7 → 11.7 → 12.7 V within 114.2 ms. Transients warrant investigation. No independent rail measurement. Shoulder lift was 25 counts below calibrated minimum 898 throughout. Do not replay this pose or seed all six goals. Prior measured-goal writes energized the gripper. Next step is passive shoulder and startup review before any powered trial.
+
 ### SO-101 bus isolation
 
 2026-12-23 · Codex · Mac and Pi handoff
@@ -783,9 +803,27 @@ Opcode 02 reads 0x47 bytes starting at 0x00 (registers 0–70). Expected success
 
 **Next discriminator is 8.** If instrumented, check for idle high on DATA, then a valid request burst (80 µs for READ, 60 µs for PING at 1 Mbps) and a distinct reply. A persistent low with chain removed points toward board-side loading or drive. A low only with the chain attached implicates downstream loading. TX activity at the bridge but absent on DATA points to jumpers or transmit circuitry. A clean request without reply leaves power, addressing, turnaround or servo faults open. A reply visible on DATA but absent at the host points toward the receive buffer, jumpers, USB bridge or driver.
 
+### Pi delayed gripper feedback
+
+2026-12-24 UTC · Codex · Older Pi controller on replacement adapter advanced the target to 1521 while the jaw reported 1516. The next change to 1518 in 11.86 ms exceeded the elapsed-time check. Release unconfirmed during the trial, later verified stationary with all torque flags off. No successful stop demonstrated. Delayed reporting versus real motion is unresolved.
+
+Based on a9b69c3, tightened proposed gripper lead to three counts and require the current gap to return to two or less before resuming. Existing 100 ms wait, speed, elapsed-time and release checks remain. 144 hardware tests passed offline. Staged separately on Pi with matching controller checksum. Normal passive preflight blocked at 1518 vs 1521. Read-only sync inspection passed at 29 °C and zero speed. No powered retry. The next step requires a supervised synchronization and fresh stop test before claiming physical improvement.
+
+### Replacement board baseline
+
+Codex · Main · For current bus diagnosis, disregard pre-swap articulation errors as evidence of a present communications fault. The original Waveshare setup failed to return servo replies. Communication recovered on the replacement after reconnecting 12 V, with [3,000 successful reads](#so-101-pi-bus-recovery). The boards have yet to be compared under matched power and wiring. The cause remains unknown.
+
+The [interrupted gripper trial](#pi-delayed-gripper-feedback) occurred on the replacement. The latest Pi record reviewed (03:53:07 UTC on 2026-12-24) was a read-only sync inspection. It did not verify release under power. Next steps are restrained synchronization and a separate supervised stop test before a sweep.
+
+### Persistent gripper adapter
+
+Codex · Main · Added an opt-in [Pi session](adapters/hardware/README.md#persistent-gripper-session) for successive unloaded jaw commands. The return reference is the measured engagement position. Ordinary task completion or cancellation returns there under feedback and retains torque. Ending releases after return. Faults and expiry attempt release without a return. Initial engineering bounds are 60 s total and 15 s idle. No action count cap. Other joints remain observation-only.
+
+153 hardware tests passed offline on the Mac. All nine session tests passed on the Pi using the software bus, including 16 moves in one engagement, cancellation in motion, idle and total expiry, command rejection and a local socket client with a substituted camera. Staged separately with matching controller hashes. No physical actuation, concurrent real camera timing, loaded holding or successful physical stop demonstrated. Bench operator and Codex own restrained synchronization and stop qualification before physical session validation.
+
 ### SO-101 Waveshare socket checks
 
-2026-12-23 · Codex with Joshua · Mac diagnostic on [0160537](https://github.com/lbakshi/northstar/commit/0160537f061c4b7c8ca874b0d2732b74e1511415)
+2026-12-23 PST · Codex with Joshua · Original adapter · Mac revision [0160537](https://github.com/lbakshi/northstar/commit/0160537f061c4b7c8ca874b0d2732b74e1511415)
 
 **Neither white socket returned a single byte.** The Mac recognized the Waveshare Bus Servo Adapter (A) and opened the confirmed USB port for each [private diagnostic](adapters/hardware/README.md#check-all-six-connected-motors). Joshua confirmed the original, independently supported follower, clear workspace, all six servos connected and external 12 V supply attached before each approved pass. Each pass sent one addressed READ per ID at 1 Mbit/s. The serial port closed after each pass. No goal, torque, calibration or other register writes. Raw reports and photos stay local.
 
@@ -794,12 +832,12 @@ Opcode 02 reads 0x47 bytes starting at 0x00 (registers 0–70). Expected success
 | Original white socket | 1–6 | All six timed out with zero bytes |
 | Other white socket after moving the plug | 1–6 | All six timed out with zero bytes |
 
-**What this narrows down.** A single damaged socket is less likely. The [two sockets share the same interface](https://docs.waveshare.com/Bus_Servo_Adapter_A/FAQ). Neither run reached startup goal validation or returned voltage, current, temperature, position, torque or fault data. The startup lock cannot explain the silence. The board, common lead, downstream loading and supply remain possible causes.
+**What this narrows down.** A single damaged socket is less likely. The [two sockets share the same interface](https://docs.waveshare.com/Bus_Servo_Adapter_A/FAQ). The diagnostic issues no motion request. Neither pass returned voltage, current, temperature, position, torque or fault data. The startup lock cannot explain the silence. The board, common lead, downstream loading and supply remain possible causes.
 
 **Wiring and power.** The photo showed white, red and black aligned with D, V and G respectively. Joshua confirmed both exposed pins on the A side, consistent with [both jumpers set to B for USB](https://docs.waveshare.com/Bus_Servo_Adapter_A/Product-Wiring-Example). PWR stayed steady with USB removed and external power connected. That establishes power to the board electronics only. Voltage at the servos under load remains unknown.
 
 **Meter history needs clarification.** Joshua relayed Lakshya’s earlier reading of about 0.03 V at idle from D to G with the servo chain disconnected and external power attached. The [earlier handoff](#so-101-bus-isolation) describes USB power alone. Preserve both accounts until the setup is confirmed. D is the data line. The servo supply is V to G. A low idle D reading with the chain removed warrants checking the adapter, but this session had no meter or spare adapter to verify it.
 
-**Next check for Lakshya and Joshua, still untested.** Lakshya recorded silence from the base alone in [04a97c1](https://github.com/lbakshi/northstar/commit/04a97c11cd675188d2dbb524ade4768d894b252f). Continue at step 8 of the [isolation tree](#so-101-bus-isolation). If reach permits, compare the isolated gripper (ID 6) on the same lead used for the base, then on its own wrist-to-gripper lead. A reply only after the lead change implicates the original cable or contacts. Using the gripper and its own lead first bypasses the rest of the arm but changes two variables. Silence on both still leaves board and power unresolved. Only the connected ID is expected to reply.
+**Untested isolation option for the original setup.** The [isolation tree](#so-101-bus-isolation) records that the base alone was silent. We proposed comparing the isolated gripper (ID 6) on the same lead used for the base, then on its own lead if it reaches without strain. Changing both the servo and lead at once cannot identify which made the difference. Neither comparison ran on this Mac. There is no need to dismantle a working setup to complete the historical test.
 
-Keep the arm supported independently. Remove USB and motor power before changing wiring. Never stretch a lead. Confirm the exact setup, clear workspace, port and fresh approval before any further read. Codex can review the results. Keep movement paused under the [restart checks](#so-101-next-checks).
+**Later Pi evidence takes precedence.** The [replacement adapter initially gave no replies either](#so-101-pi-bus-recovery). After 12 V was reconnected the Pi received all 3,000 replies. Power contact, wiring and startup conditions were not held constant. The Mac results do not establish a defective adapter or a present Pi communication failure. The [later gripper stop](#pi-delayed-gripper-feedback) remains unqualified. Follow the [replacement board handoff](#replacement-board-baseline) and [restart checks](#so-101-next-checks). Any future wiring change requires independent support and both USB and motor power removed. Each read requires fresh confirmation of the setup, clearance, port and operator approval.

@@ -83,3 +83,7 @@ The final two increments of the six-count trial were preceded by raw speed 50. T
 ### Restrained jaw result on 8af3f64
 
 One interrupted six-count move held at 1390 through release with a two-count residual. Start planning from the measured 1390. This result covers the jaw alone. Shoulder and elbow still require independent support and stop validation before lifting.
+
+### Delayed jaw feedback on the replacement adapter
+
+The older Pi build reached a five-count lead before two counts arrived in 11.86 ms. The rate guard tripped. The first release sample still reported speed 50 with torque off. Later stationary reads cannot qualify that stop. Keep the rate check and cap proposed gripper ramp lead at three counts, including after any wait. A two-count jump can still trip the guard. Check the deployed revision before relying on the pacing rule. See [Pi feedback handoff](../ledger.md#pi-delayed-gripper-feedback).

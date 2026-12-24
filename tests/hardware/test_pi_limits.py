@@ -56,8 +56,29 @@ class GripperPacing(unittest.TestCase):
             session.position = 2000
             self.assertTrue(session._wait_for_feedback(2000 + 5*sign, 2000 + 6*sign, 0))
             session.position += sign
-            self.assertFalse(session._wait_for_feedback(2000 + 5*sign, 2000 + 6*sign, .015))
+            self.assertTrue(session._wait_for_feedback(2000 + 5*sign, 2000 + 6*sign, .015))
+            session.position += 2*sign
+            self.assertFalse(session._wait_for_feedback(2000 + 5*sign, 2000 + 6*sign, .045))
             self.assertIsNone(session.wait_started)
+
+    def test_delayed_jaw_cannot_accumulate_five_counts(self):
+        r = self.session
+        r.position = 1516
+        self.assertFalse(r._wait_for_feedback(1518, 1519, 0))
+        self.assertTrue(r._wait_for_feedback(1519, 1520, .012))
+        self.assertTrue(r._wait_for_feedback(1519, 1520, .060))
+        r.position = 1518
+        r.motor_busy = True
+        self.assertTrue(r._wait_for_feedback(1519, 1520, .072))
+        r.motor_busy = False
+        self.assertFalse(r._wait_for_feedback(1519, 1520, .084))
+
+    def test_two_count_increment_waits_before_exceeding_lead(self):
+        r = self.session
+        r.position = 1516
+        self.assertTrue(r._wait_for_feedback(1518, 1520, 0))
+        with self.assertRaises(control.Halt):
+            r._wait_for_feedback(1518, 1520, .100)
 
     def test_never_defer_a_limit_violation(self):
         self.session.position = 1378
@@ -124,4 +145,6 @@ class BusyGripper(unittest.TestCase):
         r.motor_busy = False
         self.assertTrue(r._wait_for_feedback(1386, 1387, .02))
         r.position = 1382
-        self.assertFalse(r._wait_for_feedback(1386, 1387, .03))
+        self.assertTrue(r._wait_for_feedback(1386, 1387, .03))
+        r.position = 1384
+        self.assertFalse(r._wait_for_feedback(1386, 1387, .06))

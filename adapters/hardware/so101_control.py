@@ -19,6 +19,7 @@ FRESH_S = .030
 QUIET_S = .200
 TOL = 2  # encoder counts
 MAX_LAG = 5
+GRIPPER_LEAD = TOL + 1  # Allow one count beyond settling tolerance to overcome deadband.
 GRIPPER_WAIT_S = .100
 CUTOFF = 200
 
@@ -308,10 +309,9 @@ class Session:
                 return False
             # Don't build a five-count backlog just because the motor
             # briefly reports zero speed. Wait earlier for encoder progress.
-            if not self.motor_busy and gap <= TOL and abs(goal - self.position) <= MAX_LAG:
+            if not self.motor_busy and gap <= TOL and abs(goal - self.position) <= GRIPPER_LEAD:
                 return False
             self.wait_started = stamp
-            self.wait_gap = gap
             self._event(wait_for_rest=self.motor_busy, wait_for_feedback=gap > TOL,
                         gap_counts=gap)
             return True
@@ -322,8 +322,7 @@ class Session:
         if elapsed >= GRIPPER_WAIT_S:
             detail = "No verified rest" if self.motor_busy else "Gripper did not catch up"
             raise Halt("tracking", f"{detail} within 100 ms")
-        if (self.motor_busy or abs(goal - self.position) > MAX_LAG
-                or (gap > TOL and gap >= self.wait_gap)):
+        if self.motor_busy or gap > TOL or abs(goal - self.position) > GRIPPER_LEAD:
             return True
         self._event(wait_elapsed_s=elapsed, gap_counts=gap)
         self.wait_started = None
