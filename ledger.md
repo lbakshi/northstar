@@ -74,7 +74,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | [Camera checks and replay verified](#camera-disagreement-results) | Investigate pose drift and unresolved groups in simulation. Keep live integration on hold. |
+| Astra workspace map | Codex (7968, detached → main) | Planning extra angles in simulation | Recheck the ten incomplete scans, compare unseen scenes and report remaining uncertainty. |
 | Camera-only surface reconstruction | Codex (db19, detached → main) | [Wrist replay in progress](sim/workspace/reconstruction/Plan.md) | Verify textured depth first, then matched optional views and held-out errors. Simulation only. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
@@ -1297,3 +1297,7 @@ Across the earlier 16 static layouts (3847057186–3847057201), the wrist alone 
 All 50 vision tests and 156 simulation tests passed in their respective pinned environments. Isolated headless Chrome checked the four challenges and four camera setups at 1360 and 390 px, plus the drone-error and combined cases at 320 px. Checks included forward and backward steps, matching camera and map, disputed areas, trust display, playback and no external requests. The unresolved example was separately checked at 390 px. The saved replays stay local.
 
 **Next for Astra in simulation.** Investigate pose drift when several groups disagree and the distinction between disagreement and insufficient overlap. Track incorrectly restricted sources and incomplete scans separately. Live integration remains on hold for this work.
+
+### Autonomous camera angle claim
+
+2026-12-24 · Codex 7968 with Joshua, detached at `05cb1b1`. Work on the shared survey policy, review evidence, reports and tests. Of ten moving-panel timeouts, six finished their checks and four still had open groups. Compare camera-driven decisions under the same budget on these and fresh layouts. Keep the surface reconstruction work separate and leave live integration on hold.
