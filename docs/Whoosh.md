@@ -68,17 +68,30 @@ Receiver link statistics alone cannot demonstrate the second direction.
 
 ## RadioMaster Ranger Nano
 
-On macOS, after identifying the module's own serial port, run
-`python3 -B -m adapters.hardware.ranger /dev/cu.usbserial-0001`.
-This queries device information. Exit 1 means no valid transmitter response.
-A reply would establish only local CRSF communication. The diagnostic sends
-no stick, bind or settings packets.
+The bench Nano now uses USB for handset CRSF (RX GPIO 3, TX GPIO 1).
+Its normal module bay connection is inactive. On this Mac with the antenna
+attached and flight battery disconnected, check the assigned port and run
 
-The tested 2.4 GHz module contained ExpressLRS 3.3.1 (e051b8).
-[That release](https://github.com/ExpressLRS/ExpressLRS/blob/3.3.1/src/src/tx_main.cpp)
-reads USB data for AirPort. Its normal handset interface uses the
-[shared module pin](https://github.com/ExpressLRS/targets/blob/master/TX/Radiomaster%20Ranger%20Micro.json).
-For stock firmware use a compatible powered module bay or a correctly
-interfaced half-duplex CRSF bridge. A firmware alternative requires verifying
-receiver compatibility and standalone USB handset support first. USB data
-parsing alone does not demonstrate that the transmitter will start its link.
+```sh
+python3 -B -m adapters.hardware.ranger /dev/cu.usbserial-0001 --restart
+```
+
+Restart pulses RTS to leave automatic Wi-Fi mode. Use it only on the idle
+module. Discovery sends broadcast pings during baud detection and can start
+radio transmission. It never sends channels or binding commands. A response
+identifies the local transmitter. Check RX loss separately on the drone.
+
+### Restore the bay
+
+The private, Git-ignored adapters/hardware/Saved/ranger-nano folder on this
+Mac holds original-17a000.bin and usb-17a000.bin. These are complete copies
+of the only affected 4096-byte sector, not a whole-device image. Keep them
+with this particular Ranger Nano 3.3.1 e051b8. The sector also includes
+the end of the application and private options. Never share it or transplant
+it to another firmware build. Before restoration, identify the same unit
+and read sector 0x17a000 with esptool. Require an exact match with the USB
+copy. Check the original SHA-256 against
+`03aeaf7301c493cd431f3fb4a07fb5874f13030617024d8ca83578f4d1c0f4a3`.
+Write only the original sector at that address, verify readback, restart
+and test with the intended handset. If either comparison fails, stop and
+reassess the current layout.

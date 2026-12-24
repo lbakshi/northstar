@@ -8,6 +8,7 @@ import struct
 import termios
 import time
 import tty
+import time
 
 
 def crc8(data):
@@ -36,7 +37,12 @@ def device_name(data):
     return None
 
 
-def discover(port, baud):
+def discovery_frame(baud):
+    body = bytes([0x28, 0, 0xEA])
+    return bytes([0xC8 if baud == 460800 else 0xEE, len(body) + 1]) + body + bytes([crc8(body)])
+
+
+def discover(port, baud, restart=False):
     fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -45,13 +51,23 @@ def discover(port, baud):
             tty.setraw(fd)
             # macOS IOSSIOSPEED uses a 32-bit speed.
             fcntl.ioctl(fd, 0x80045402, struct.pack("I", baud))
-            body = b"\x28\xee\xea"
-            ping = bytes([0xC8 if baud == 460800 else 0xEE, 5]) + body + bytes([crc8(body)])
+            if restart:
+                # Restart out of automatic Wi-Fi mode with boot selection deasserted.
+                for flag, action in ((termios.TIOCM_DTR, termios.TIOCMBIC),
+                                     (termios.TIOCM_RTS, termios.TIOCMBIS)):
+                    fcntl.ioctl(fd, action, struct.pack("I", flag))
+                time.sleep(.15)
+                fcntl.ioctl(fd, termios.TIOCMBIC, struct.pack("I", termios.TIOCM_RTS))
+                time.sleep(1.7)
+                termios.tcflush(fd, termios.TCIFLUSH)
+            ping = discovery_frame(baud)
             data = b""
-            for _ in range(20):
+            deadline = time.monotonic() + 9
+            while time.monotonic() < deadline:
+                time.sleep(.006)
                 if os.write(fd, ping) != len(ping):
                     raise OSError("short device ping")
-                if select.select([fd], [], [], .1)[0]:
+                if select.select([fd], [], [], .001)[0]:
                     chunk = os.read(fd, 4096)
                     if not chunk:
                         raise OSError("radio disconnected")
@@ -69,8 +85,9 @@ def discover(port, baud):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port")
-    parser.add_argument("--baud", type=int, choices=(400000, 115200, 460800), default=460800)
+    parser.add_argument("--baud", type=int, choices=(400000, 115200, 460800), default=115200)
+    parser.add_argument("--restart", action="store_true", help="restart an idle Ranger before discovery")
     args = parser.parse_args()
-    name = discover(args.port, args.baud)
+    name = discover(args.port, args.baud, args.restart)
     print(json.dumps(dict(transmitter=name, baud=args.baud, crsf_reply=name is not None)))
     raise SystemExit(0 if name else 1)

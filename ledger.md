@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex evaluating Ranger Nano USB handset routing and two-way test |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | USB CRSF verified. Codex to check pairing and over-air telemetry |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle approach](#cutlery-handle-approach) | Verify clearance and near-contact authorization |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1077,3 +1077,15 @@ Next verify receiver firmware and choose a compatible handset path.
 ### Cutlery handle approach
 
 2026-12-24 UTC. Codex main after 15b4671. Five coordinated moves including shoulder-led descent after unloading the elbow. Powered stationary hold with elbow load raw zero and rolling mean near 38 °C. Handle visible between open jaws in projection. Nominal corner heights 13 and 11 mm. Five-view handle-end triangulation failed consistency and shorter subsets put the endpoint below the modeled plane. Do not infer contact from projection. Automatic review rejected the next descent over table collision risk. No grasp or stack verified. Next check independent side clearance and near-contact approval before further descent.
+
+### Ranger USB handset correction
+
+2026-12-24 UTC · Codex main after 62c367a. Correction to [discovery](#ranger-nano-discovery).
+The earlier probe encoded length 5 instead of 4. Its timeouts cannot by
+themselves establish routing. The actual flash layout showed 13/13.
+Operator approved USB reassignment and confirmed antenna and battery state.
+Backed up the affected sector locally, changed only RX/TX to 3/1 and
+verified full sector readback. [Restore procedure](docs/Whoosh.md#restore-the-bay).
+Corrected broadcast pings returned 854 valid Ranger replies at 115200 while
+76/76 drone samples showed RX loss. Read 31 parameter entries including Bind.
+Three discovery tests and live diagnostic passed. No pairing yet.
