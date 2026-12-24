@@ -1,6 +1,17 @@
 # Observing the Northstar SO-101
 
-Use this with the **same assembled follower** on Joshua's and Lakshya's Macs. The [Mac handoff](../../docs/SO101-Mac-Handoff.md) covers checkout and prior lessons. Run commands from the repository root with Python 3.11. The stationary `so101` adapter has no motion, torque, reset, calibration or register-write command. The separate [supervised movement adapter](../../docs/SO101-Supervised-Movement.md) defaults to simulation. It has been tested offline with synthetic replies. A live board and the second Mac are still unverified.
+Use this with the **same assembled follower** on Joshua's and Lakshya's Macs. The [Mac handoff](../../docs/SO101-Mac-Handoff.md) covers checkout and prior lessons. Run commands from the repository root with Python 3.11. The stationary `so101` adapter has no motion, torque, reset, calibration or register-write command. Follow [Autonomous operation](../../AGENTS.md#autonomous-operation) when working toward a task.
+
+## Controller capabilities
+
+| Interface | What the current implementation does |
+| --- | --- |
+| [Wrist scene](so101_wrist_scene.py) | Pairs a new frame with measured joint positions. Estimates camera and gripper geometry. Depth needs translated views and consistent bearings. |
+| [Mac movement](so101_motion.py) | Accepts one unloaded wrist-roll or gripper request per invocation. Measured startup handles the gripper only. |
+| [Pi controller](so101_pi.py) | Runs a gripper stop test, recovery, sweep or [persistent session](#persistent-gripper-session). Its stop test covers ID 6 only. |
+| [Coordinated hold](so101_hold.py) | Computes targets for multiple joints, monitors feedback and measures stopping. Has no motor write path. |
+
+Inspect the deployed version before planning. Use the measured state to choose the next action. When adding a missing capability, test its expected response, stale feedback, cancellation and failure under the relevant load. Retain the controller's physical limits, independent cutoff, interlocks and fault handling. Verify the outcome with fresh telemetry and a new view before relying on it.
 
 ## Start offline
 
@@ -18,7 +29,7 @@ The default command is `reference`. It checks the [saved calibration](../../docs
 | --- | --- |
 | The [hand sweep](../../ledger.md#so-101-follower-calibration) covered 2,586 samples per joint in 111.055 s. Saved limits sit 34 counts inside each observed end, or 57 for wrist roll. | Compare the six saved offsets and limits in the calibrated encoder frame. The observed extremes are outside the saved limits. Neither set gives physical clearance from a desk. |
 | The supported empty gripper went 2090 → 2129 → 2091 with a maximum endpoint error of one count. | Evidence for one unloaded test only. Grip strength, jaw width, slip and payload remain unknown. |
-| [Two torque releases](../../ledger.md#so-101-box-3) were followed by 423 counts of elbow travel and 137 counts of shoulder travel. The previous speed triggers were −200 and +200 in servo units. | Keep powered work paused. A small requested step did not bound the fall. Retain the speed cutoff. Never replay a previous hold or use torque release as a proven controlled stop. |
+| [Two torque releases](../../ledger.md#so-101-box-3) were followed by 423 counts of elbow travel and 137 counts of shoulder travel. The previous speed triggers were −200 and +200 in servo units. | A small requested step did not bound the fall. Retain the speed cutoff. Never replay a previous hold or use torque release as a proven controlled stop. |
 | Historical shoulder and elbow goals were 110 and 270 counts below their resting positions. Temperature outliers were unresolved. | Check actual positions, goals and settings afresh. Preserve abnormal readings with timing. A zero speed sample cannot rule out earlier motion. |
 
 The archived pre-calibration CSV is optional and stays local. On a machine that holds the original file, `python3 -m adapters.hardware.so101 audit-sweep /path/to/manual-travel.csv` verifies its checksum, time order, sample count and travel. Only that trace uses `(original + 85 − saved offset) mod 4096`. Never apply this conversion again to live counts. Every joint has 4,096 counts per servo revolution. Link directions, table-relative zeros and tool geometry remain unverified.
@@ -41,7 +52,7 @@ python3.11 -B -m adapters.hardware.so101_startup_check "path/to/capture.json"
 
 The result describes one historical record. It cannot authorize motion or verify current power, support or servo state. A missing stop test can block a request before capture begins. Use only the local terminal error in that case. Keep raw logs private.
 
-The [Mac measured gripper demo](../../docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) separately exercises a synthetic cold start. The ordinary lock stays in place. The first goal in a physical measured start could energize the gripper. This is never a connection check.
+The [Mac measured gripper demo](so101_motion.py) separately exercises a synthetic cold start. The ordinary lock stays in place. The first goal in a physical measured start could energize the gripper. This is never a connection check.
 
 ## Optional board inventory
 
@@ -60,8 +71,8 @@ adapters/hardware/Saved/venv/bin/python -m adapters.hardware.so101 ports
 Use `diagnose` for **one local communication check** when a missing reply would stop `observe`. Leave the six motors connected. This is separate from Astra training. No movement, torque changes, calibration, retries, pose generation or publication.
 
 1. On the Mac connected to the Waveshare, follow [Start offline](#start-offline) and [Optional board inventory](#optional-board-inventory). Identify the exact USB callout on this Mac. Close other serial clients. USB alone cannot power the servos.
-2. **Stop here unless the bench operator freshly confirms** the original calibrated 12 V follower, secure mount, independent support against a fall, a clear workspace, the selected port and approval for this read. The operator manages external power. Opening a port can affect control lines. The flags only record these confirmations.
-3. From the repository root, replace the placeholder with the confirmed port. Keep powered motion paused regardless of the result.
+2. The Mac diagnostic requires the original 12 V follower, secure mounting and support, clearance, the identified port and read permission. Supply flags only for conditions that are true. Opening a port can affect control lines.
+3. From the repository root, replace the placeholder with the confirmed port. A successful diagnostic establishes communication only.
 
 ```sh
 adapters/hardware/Saved/venv/bin/python -m adapters.hardware.so101 diagnose \
@@ -80,11 +91,11 @@ The command sends one addressed READ of registers 0–70 per ID, in order from 1
 
 The diagnostic flags values outside the controller’s 10.5–13.0 V or 5–45 °C checks, raw current of 100 or more, and any nonzero goal gap for review. These are screening rules. Do not use them to set the supply. A 6/6 count includes `review` rows. Exit 0 means six `read` rows, 1 means review or failure, and 130 means interruption during the scan.
 
-**If all six are silent**, there is no measured motor voltage. Check the shared power and data path before investigating startup. If some reply, note exactly which IDs responded and the first change along the chain. This alone cannot distinguish a cable failure from a servo or supply issue. Share only the revision, ID outcomes and a redacted issue summary. The [supervised observation](#later-with-supervision-and-independent-support) still requires separate approval and stops at the first problem.
+**If all six are silent**, there is no measured motor voltage. Check the shared power and data path before investigating startup. If some reply, note exactly which IDs responded and the first change along the chain. This alone cannot distinguish a cable failure from a servo or supply issue. Share only the revision, ID outcomes and a redacted issue summary. The [stationary reader](#stationary-observations) stops at the first problem.
 
-## Later, with supervision and independent support
+## Stationary observations
 
-**Do not run this step on an unsupported arm or in a cramped workspace.** Both operators must use the original assembly. The bench operator must verify the mount, support the links independently against gravity, confirm a clear area, identify the board, and explicitly approve this read for the current session. Only the operator manages hardware and power. Keep other serial clients closed. Opening the port can affect [RTS and DTR lines](https://pyserial.readthedocs.io/en/latest/pyserial_api.html#serial.Serial.open) even though software requests both low. An operator's confirmation cannot be inferred from connection or a previous session.
+The Mac commands below take the selected port and explicit attestations of support and read permission. Verify the device, workspace and actual setup before supplying those flags. Keep other serial clients closed. Opening the port can affect [RTS and DTR lines](https://pyserial.readthedocs.io/en/latest/pyserial_api.html#serial.Serial.open) even though software requests both low.
 
 For **Astra training**, the following template takes one stationary reading session and automatically shares its findings. For a private diagnostic only, replace `train` with `observe`. Replace the placeholder with this Mac's identified port. The flags record the operator's confirmation. They cannot sense support or grant permission.
 
@@ -183,7 +194,7 @@ Faults, operator interrupt and timeouts skip automatic return and attempt releas
 
 The control loop requires explicit per-axis drive settings and immediate feedback from an independently established powered hold. No limits for loaded operation have been qualified. The loop checks addressed feedback for every joint, increments each participating target by at most one count per 40 ms and checks that the next sweep echoes the target. Stop freezes progression and observes all six joints for at least 200 ms. The stopped state is terminal. A fault latches an exception. Neither state commands a release. A latched software error cannot arrest physical movement.
 
-The bench still needs independent restraint against collapse, measured physical joint directions, a validated engagement procedure and a separate watchdog for process or bus failure before a live integration. No unattended operation. The passive preview and software bus tests do not establish braking under gravity or grip under load.
+For live integration, measure physical joint directions and engagement, verify restraint against collapse during stop tests and provide a separate watchdog for process or bus failure. The present controller has no unattended mode. The passive preview and software bus tests do not establish braking under gravity or grip under load.
 
 For an isolated test, supply `isolated="wrist_flex"` to `Hold` with only the selected joint's drive settings. Keep all six readings in every sweep. Only the selected joint may report torque and receive generated targets. The other five must stay at the measured pose with unchanged RAM and torque off. This mode does not implement physical engagement.
 

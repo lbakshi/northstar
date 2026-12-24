@@ -1,6 +1,6 @@
 # SO-101 offline bench twin
 
-**Use this twin to compare simulated movements. Absolute gripper position remains provisional.** The recorded encoder sweep verifies the saved count ranges. Applying the assumed link angles to the last resting snapshot places the tool point 4.45 mm below the model table. Keep the [physical bench pause](../../../ledger.md#so-101-box-3) in effect.
+**Use this twin to compare simulated movements. Absolute gripper position remains provisional.** The recorded encoder sweep verifies the saved count ranges. Applying the assumed link angles to the last resting snapshot places the tool point 4.45 mm below the model table. Use [fresh measurements](../../../ledger.md#so-101-next-checks) for physical control.
 
 The twin loads a private copy of the [upright arm](../../skyarm/upstream/arm.xml) and adds a horizontal plane at Z = 0. It has no hardware, camera, aircraft or training interface. The [practice session](../README.md) still uses the original model. These studies use scripted calculations and MuJoCo dynamics. They do not score Astra.
 

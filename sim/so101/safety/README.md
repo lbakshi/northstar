@@ -1,6 +1,6 @@
 # SO-101 simulated bench rehearsal
 
-**Astra returned an unloaded wrist to its starting count in both directions. Power loss still caused a fall in both comparisons.** Keep [physical work paused](../../../ledger.md#so-101-next-checks). This experimental controller has no device mode. It cannot support an arm without power.
+**Astra returned an unloaded wrist to its starting count in both directions. Power loss still caused a fall in both comparisons.** This experimental controller has no device mode. It cannot support an arm without power.
 
 ## Reproduce locally
 
@@ -153,4 +153,4 @@ Both impacts occurred 678 ms after loss of power. No catch, reset or restored po
 - The 2° step, 4° maximum displacement per joint from authorization and ±60° envelope inside saved, joint and actuator limits keep this experiment local. A cubic target ramp limits speed to 6°/s and acceleration to 30°/s². The 2 s deadline allows a small ramp and settling. Goal readback must agree with the recent command within 0.05°. A 0.5° tracking cutoff separates intervention from the stricter 0.25° completion criterion.
 - With credible feedback and power, a stop decelerates the current reference at 30°/s² and fixes the resulting target. The hold is only marked measured after the settling window. A simultaneous feedback or authority failure cancels further outputs. These bounds apply to simulated commands and observations. They cannot bound gravity-driven travel.
 
-**Next owner** — the bench operator must establish independent support against torque loss. Keep powered retries paused pending separate operator approval, fresh six-joint identity, calibration, pose, goal and fault checks, restrained stop verification and resolution of the unexplained speed readings. Never replay simulated poses on the bench. Codex can separately test motion history at new simulated poses where the load direction changes.
+For hardware, follow [Autonomous operation](../../../AGENTS.md#autonomous-operation) and verify [stopping under the actual load](../../../ledger.md#so-101-next-checks). Never replay simulated poses on the bench.

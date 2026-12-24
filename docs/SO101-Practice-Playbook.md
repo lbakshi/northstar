@@ -36,27 +36,23 @@ A reproduced B and C's observation from a new start. The first attempts on V01 a
 
 ## Synthetic overhead alignment
 
-In the [separate image-plane exercise](SO101-Supervised-Movement.md#box-alignment-without-a-camera), use the new landmark measurement after each simulated wrist step. With a one-count deadband, an initial ±3.1° angular error fell in magnitude to 1.254° and then 0.112°. The script stopped after one step on a repeated frame, reversed direction or stalled motor. A displaced lid needs a different approach. The exercise assumes a centered box and a fixed overhead view. It does not test the real camera, joint axes, closure or lift.
+In the [separate image-plane exercise](../sim/so101/box_alignment.py), use the new landmark measurement after each simulated wrist step. With a one-count deadband, an initial ±3.1° angular error fell in magnitude to 1.254° and then 0.112°. The script stopped after one step on a repeated frame, reversed direction or stalled motor. A displaced lid needs a different approach. The exercise assumes a centered box and a fixed overhead view. It does not test the real camera, joint axes, closure or lift.
 
-## Before any physical study
+## Applying the lessons to hardware
 
-The [bench restart checks](../ledger.md#so-101-next-checks) remain open. The model lacks a table, measured backlash, cable routing and real torque-loss behavior. Simulation targets must never be replayed on the bench. A separate operator-approved study would need to establish the following.
-
-- Which measured encoder directions and offsets correspond to supported physical joint poses?
-- What independent support prevents a fall if torque disappears, and how will a restrained controlled stop be verified?
-- How do timed position changes compare with speed readings, and what clearance and jaw opening can be measured independently?
+Follow [Autonomous operation](../AGENTS.md#autonomous-operation). Measure which joint directions, jaw opening and tool pose agree with the camera. Isolate an actuator when learning its effect, then coordinate actuators as the task requires. Track position, speed and clearance during the action and check the [stop response](../ledger.md#so-101-next-checks) against actual travel. Simulation angles are never physical commands.
 
 For further simulation practice, sample new starting poses near a change of slope. Track peak joint excursions and compare first attempts with corrections on fresh cases. Keep unseen goals out of shared lessons.
 
 ## Offline startup and tracking checks
 
-The [stationary reader](../adapters/hardware/README.md#later-with-supervision-and-independent-support) can read all six inactive zero goals on the synthetic bus. Start from fresh measured feedback. An unset goal gives no tracking evidence. Never use the historical jaw counts below as a new command.
+The [stationary reader](../adapters/hardware/README.md#stationary-observations) can read all six inactive zero goals on the synthetic bus. Start from fresh measured feedback. An unset goal gives no tracking evidence. Never use the historical jaw counts below as a new command.
 
-In [gripper simulations](SO101-Supervised-Movement.md#gripper-feedback-pacing), a short delay recovered after measured progress and rest. Longer delays stopped the trial. Target reversals at segment boundaries disappeared in both directions with zero to two counts of simulated deadband. A frozen jaw or a persistent three-count miss still fails. These tests cannot diagnose friction, contact or power on the real jaw.
+In [gripper simulations](../adapters/hardware/so101_control.py), a short delay recovered after measured progress and rest. Longer delays stopped the trial. Target reversals at segment boundaries disappeared in both directions with zero to two counts of simulated deadband. A frozen jaw or a persistent three-count miss still fails. These tests cannot diagnose friction, contact or power on the real jaw.
 
-The [measured Mac startup demo](SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) reached a simulated gripper interruption with five untouched idle motors. An unset ordinary goal still blocked motion. Missing torque feedback or a lost first goal acknowledgement stopped the measured trial without a second position command. A missing servo reply during initial checks blocked all writes. A stationary observation cannot stand in for a measured stop or fresh approval. These packet tests say nothing about physical clearance or actual torque.
+The [measured Mac startup demo](../adapters/hardware/so101_motion.py) reached a simulated gripper interruption with five untouched idle motors. An unset ordinary goal still blocked motion. Missing torque feedback or a lost first goal acknowledgement stopped the measured trial without a second position command. A missing servo reply during initial checks blocked all writes. A stationary observation cannot stand in for a measured stop or fresh approval. These packet tests say nothing about physical clearance or actual torque.
 
-The separate [load-axis rehearsal](../sim/so101/safety/README.md#scripted-comparisons) still found acceptable encoders with unacceptable link error, and both simulated power losses caused table contact. Keep the physical pause and require independent support, clearance and joint-specific stop verification.
+The separate [load-axis rehearsal](../sim/so101/safety/README.md#scripted-comparisons) still found acceptable encoders with unacceptable link error, and both simulated power losses caused table contact. These results do not establish physical stopping performance.
 
 Check the held joints when interpreting a miss. In the [joint accuracy experiment](../sim/so101/safety/README.md#joint-accuracy-experiment), seven of 18 missed pairs had an accurate moving joint. The elbow was off target in all 18. Two extra simulated adjustments recovered those pairs only under matching assumptions about mechanical play. The wrong assumption spoiled all 12 previously passing pairs. Identical startup counts can hide different link angles. Keep link accuracy unverified without independent evidence of the mechanism. These adjustments belong only to the offline study.
 
@@ -64,13 +60,13 @@ Check the held joints when interpreting a miss. In the [joint accuracy experimen
 
 These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.
 
-The separate [supervised controller](SO101-Supervised-Movement.md) also records end-joint attempts here. Its interruption test measures encoder travel after goal updates cease. Verify support, stopping, speed and clearance independently. A simulated outcome never counts as a physical lesson.
+The separate [supervised controller](../adapters/hardware/so101_motion.py) also records end-joint attempts here. Its interruption test measures encoder travel after goal updates cease. Verify support, stopping, speed and clearance independently. A simulated outcome never counts as a physical lesson.
 
 Each [stationary training session](../adapters/hardware/README.md#automatic-training-records) appends an entry here and in the ledger. Read the linked evidence and any later corrections together. A complete read means three sequential sweeps. A stopped read can contain fewer samples. A signed goal gap is the stored goal minus the measured median in encoder counts. Verify findings against fresh evidence. The operator and Astra own the next check.
 
 ### Pi gripper tracking review
 
-A one-count increase would have exceeded the five-count lag allowance on five of 31 recorded outward samples. The first group showed subsequent encoder progress. The trace ended before the second group could establish recovery. Both configured servo dead zones were one count. A larger mechanical deadband remains unproven. Use the [pacing checks](SO101-Supervised-Movement.md#gripper-feedback-pacing) as an offline diagnostic until qualified on the supported arm. No stop qualification or pickup resulted from this review.
+A one-count increase would have exceeded the five-count lag allowance on five of 31 recorded outward samples. The first group showed subsequent encoder progress. The trace ended before the second group could establish recovery. Both configured servo dead zones were one count. A larger mechanical deadband remains unproven. Use the [pacing checks](../adapters/hardware/so101_control.py) as an offline diagnostic until qualified on the supported arm. No stop qualification or pickup resulted from this review.
 
 ### Pi attended synchronization and interrupted step
 
@@ -82,7 +78,7 @@ The final two increments of the six-count trial were preceded by raw speed 50. T
 
 ### Restrained jaw result on 8af3f64
 
-One interrupted six-count move held at 1390 through release with a two-count residual. Start planning from the measured 1390. This result covers the jaw alone. Shoulder and elbow still require independent support and stop validation before lifting.
+One interrupted six-count move held at 1390 through release with a two-count residual. Use a fresh measurement for the next plan. This result covers the jaw alone. Shoulder and elbow still require independent support and stop validation before lifting.
 
 ### Delayed jaw feedback on the replacement adapter
 

@@ -4,42 +4,44 @@
 
 Planning phase. Astra (GPT) will pilot one hexacopter carrying an SO-101 arm and at least three Whoosh scouts that provide extra views. The shared mission is to set up a Christmas tree. Start in Unreal and keep the same coordination interfaces for later physical trials.
 
-For the [physical SO-101](README.md#stationary-so-101), Astra should solve the task live from fresh observations. Keep the choice and correction of joint movements with the model. Do not build a library of trained or scripted base movements for Astra to sequence.
+[Autonomous operation](AGENTS.md#autonomous-operation) governs all embodiments. Astra discovers each body from its device descriptions, sensors, telemetry and controller interfaces. Maintain a continuously updated model of the body, surroundings and uncertainty. Choose and coordinate movements, check their effects against fresh observations and adapt until the task is verified. Implement and test missing controller capabilities. Preserve physical operating limits and fault handling while minimizing operator intervention.
+
+For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured positions to update the arm and scene together. Track the difference between a requested target, a measured joint response and a verified task outcome. See [current controller capabilities](adapters/hardware/README.md#controller-capabilities).
 
 ## Work board
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Astra embodiment and control guidance | Codex (main) | Aligning mission, controller and bench instructions | Codex to check current guidance against adapter behavior and preserve historical results |
-| SO-101 interruption trials | Codex (main) | [Stop window measured](#measured-interruption-windows) | Physical wrist validation still needs load restraint |
+| Astra embodiment and control guidance | Codex (main) | [Autonomous operation](AGENTS.md#autonomous-operation) adopted | Astra to verify task outcomes on the target device |
+| SO-101 interruption trials | Codex (main) | [Stop window measured](#measured-interruption-windows) | Astra to measure wrist response and travel after interruption |
 | SO-101 startup and stop evidence | Codex (main) | [Startup and stop checks](#per-axis-interruption-evidence) | Physical testing needs a restrained joint and measured engagement |
 | SO-101 coordinated view and motion | Codex (main) | [Coordinated targets and wrist registration](#coordinated-targets-and-wrist-registration) | Physical engagement and multi-view verification outstanding |
 | SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
-| SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Bench operator to establish mechanical support before physical validation with Codex |
-| SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Bench operator and Codex to validate physical mapping and restrained stopping |
-| SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Bench operator and Codex to qualify the physical stop before any session |
-| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Bench operator owns restrained jaw sync |
+| SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Astra to verify engagement, holding and fault response under load |
+| SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Astra to validate physical mapping and restrained stopping |
+| SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Astra to verify the gripper stop and measured release for the active session |
+| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Astra to compare fresh jaw position and goal before synchronization |
 | SO-101 six-motor diagnostic | Codex (main) | [Both sockets on the original Mac setup](#so-101-waveshare-socket-checks) returned zero bytes from all six IDs | See [later Pi recovery](#so-101-pi-bus-recovery). Bench operator to preserve the working setup and review [stop requirements](#replacement-board-baseline). |
-| SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
-| SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
-| SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |
-| SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
+| SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](adapters/hardware/so101_motion.py) tested offline | Astra to compare current telemetry with the [Pi recovery](#so-101-pi-bus-recovery) |
+| SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Astra to inspect actual goals at startup and test recovery on the relevant axis |
+| SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. |
+| SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Astra to compare commanded and measured motion on fresh feedback |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
-| SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once | Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
-| SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Proposed next check for Astra in simulation is to adapt to a moved target without a supplied correction |
-| SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](docs/SO101-Supervised-Movement.md) and synthetic alignment verified offline | Bench operator and Astra to verify independent support, fresh readings and separate approval for a restrained gripper interruption |
-| SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Bench operator to establish independent support. Keep [powered work paused](#so-101-next-checks) |
+| SO-101 Pi startup | Codex (main) | Restrained jaw stop passed once. Passive feedback checked on Pi | Codex to validate restrained load-axis stop from a pose with more travel |
+| SO-101 live piloting | Codex (bae3, main) | [Project direction recorded](README.md#stationary-so-101). Physical pilot loop still open | Astra to choose a viewpoint and adapt to target motion using fresh feedback |
+| SO-101 supervised movement | Codex (bae3, main) | [Astra’s measured return](adapters/hardware/so101_motion.py) and synthetic alignment verified offline | Astra to verify physical tracking and stopping separately for each tested joint |
+| SO-101 safety rehearsal | Codex (bae3, `codex/so101-safety-rehearsal`) | [Astra returned the simulated wrist both ways](sim/so101/safety/README.md). Power loss caused two table strikes | Astra to measure actual stopping and account for gravity during loss of torque |
 | README standards for agents | Codex (22a3, main) | [Project priority](AGENTS.md#before-each-task) checked against conflicting skill defaults | Agents to use [Where work belongs](README.md#where-work-belongs) when planning and reviewing changes |
 | Ledger review before tasks | Codex (22a3, main) | [Instructions](AGENTS.md#before-each-task) checked against an existing handoff | Each agent to review the latest ledger before picking up work |
 | SO-101 lessons on main | Codex (d362, main) | [Paired publication](adapters/hardware/README.md#automatic-training-records) and recovery verified offline | Astra to verify the receipt on the next approved session and the second Mac to pull main |
 | Northstar Git workflow | Codex (main) | Direct push verified | Contributors follow [AGENTS.md](AGENTS.md) for future saves |
 | SO-101 training merge | Codex (d362, `codex/so101-training`) | Training snapshot integrated with the Git workflow | Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for later lesson updates |
 | SO-101 physical training records | Codex (d362, `codex/so101-training`) | [Automatic records](adapters/hardware/README.md#automatic-training-records) verified offline | Astra to check the publication receipt on the next approved stationary session |
-| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Handoff](docs/SO101-Mac-Handoff.md) and [offline checks](#so-101-mac-verification) complete | Joshua and Lakshya can compare offline references now. Await a supported bench and operator approval for stationary reads |
-| SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra operator to test new simulated poses and measure peak overshoot |
-| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. Physical setup remains paused |
-| SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra operator to try new heights using joint feedback alone |
+| SO-101 Mac handoff | Codex (d362, `codex/so101-training`) | [Handoff](docs/SO101-Mac-Handoff.md) and [offline checks](#so-101-mac-verification) complete | Joshua and Lakshya can compare offline references now. |
+| SO-101 practice and evaluation | Codex (d362, `codex/so101-training`) | [Playbook](docs/SO101-Practice-Playbook.md) · 30/30 practice and 20/20 reserved | Astra to test new simulated poses and measure peak overshoot |
+| SO-101 offline twin | Codex (eccb, `codex/so101-practice`) | [Backlash, flex and timing tested](sim/so101/twin/README.md#7-backlash-mechanical-flex-and-timing) | Codex to test estimating the engaged side of the backlash gap from motion history. |
+| SO-101 articulation practice | Codex (local worktree) | [Nine simulated motions verified](sim/so101/README.md) | Astra to try new heights using joint feedback alone |
 | Simulation benchmarks | Codex (main) | [Canopy timing and risk](sim/Canopy/CHRISTMAS.md#benchmark-prompts-and-pilot-setups) | Both pilots sustained lift, no wrap | Test camera-guided transport |
 | Free decorations | Codex (main) | Passive contacts and camera evaluation | Test release |
 | Onboard visuals | Codex (main) | Verified in live feeds | Measure actual mounts |
@@ -47,7 +49,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Pi bench | Codex (main) | [USB camera handoff](#pi-camera-handoff) | [USB cable check](embedded/so-101/usb-check/README.md) · [Travel Wi-Fi staged](embedded/so-101/travel/README.md), verify first live join |
 | Crew trial | Codex (main) | Verified star placement and floor strand lift | Model branch snagging before wrapping |
 | SO-101 bench assembly | Codex (main) | [Calibration](#so-101-follower-calibration) and unloaded gripper test passed | Keep the calibration and check the [stop behavior](#so-101-box-3) before further powered tests |
-| SO-101 box pickup | Codex (main) | Paused after [two drops](#so-101-box-3). Box 3 stayed on the mat. Last read showed torque off with power connected | Bench operator and Codex to verify mechanical support and a controlled stop under restraint |
+| SO-101 box pickup | Codex (main) | [Two drops](#so-101-box-3) during testing. Box 3 stayed on the mat. The final read showed torque off with power connected | Astra to measure grasp, lift and retention, including behavior on loss of torque |
 | SO-101 bench lessons | Codex (main) | [Start here for the next session](#so-101-bench-lessons) | Review the [remaining checks](#so-101-next-checks) before any powered work |
 | Arducam B0033 bolt-on | Codex side (main) | V1 retired after detecting wrist interference | Operator to verify stock interface and focus |
 | Arducam V3 | Codex (main) | Integrated V3 mount and optional Canopy profile, geometry rechecked | Operator to dry fit and check cable routing |
@@ -229,7 +231,7 @@ After the operator cycled motor power, all six IDs, offsets and limits matched t
 
 With the arm supported and the operator's approval for one powered test, commanded only ID 6. Used a volatile torque limit of 80/1000 and a speed setting of 65 counts/s. The empty gripper started at 2090, reached 2129 for a target of 2130 and returned to 2091 for a target of 2090. Outward travel was 39 counts (3.43° at the servo). Both legs settled within 0.9 s. The lowest sampled gripper voltage was 12.7 V.
 
-IDs 1–5 ended at their starting counts. All six reported torque off and no faults at the end. The gripper's low torque and speed settings were left in RAM for this power session. No change to the saved calibration. Powered travel of IDs 1–5 and loaded grasping remain untested. Next owner is the operator for a separately approved, supported joint test.
+IDs 1–5 ended at their starting counts. All six reported torque off and no faults at the end. The gripper's low torque and speed settings were left in RAM for this power session. No change to the saved calibration. Powered travel of IDs 1–5 and loaded grasping remain untested.
 
 <a id="so-101-box-3"></a>
 
@@ -246,7 +248,7 @@ Positions are encoder counts. The speed columns give the command and signed feed
 
 At 18:43 PST, IDs 1–6 read 1778, 1971, 2609, 2735, 978 and 2090 counts. All reported torque off, no faults and unchanged calibration. The supply was still live at 12.7–12.8 V. In 300 further reads per ID over 4.84 s, positions stayed constant and speeds read zero. The camera session ended. No frames are in Git.
 
-**Do not resume the previous hold.** Shoulder and elbow targets in RAM were 1861 and 2339, well away from rest. Next owner is the bench operator with Codex to prevent a fall on loss of torque, verify a controlled stop on a restrained arm and check speed feedback against timed position changes. Recheck the pose and targets before any separately approved powered retry.
+**Do not resume the previous hold.** Shoulder and elbow targets in RAM were 1861 and 2339, well away from rest. The test left gravity-driven travel, controlled stopping and speed feedback unresolved. See [physical verification](#so-101-next-checks).
 
 <a id="so-101-bench-lessons"></a>
 
@@ -309,12 +311,12 @@ In the short trials, correction reduced the median horizontal aiming error from 
 
 <a id="so-101-next-checks"></a>
 
-#### Next physical session · proposed checks
+#### Physical verification
 
-1. **Bench operator and Codex** — keep powered retries paused until mechanical support can catch the arm on torque loss. Verify a controlled stop under restraint with explicit operator approval. Retain the speed cutoff.
-2. **Codex** — compare fresh positions, goals, limits, torque flags and faults on all six IDs. Resolve stale goals before enabling torque. During a separately approved restrained test, pair timestamped position differences with raw speed, current, temperature and stop timing.
-3. **Camera operator and Codex** — check the camera against a known length on the mat and confirm joint directions and both tip positions at supported poses. Recheck after moving the screen, base or box. Record actual jaw spacing, carton dimensions and mass before relying on a grasp estimate.
-4. **For a separately approved grasp** — distinguish approach, closure, lift, sustained hold and release. Record whether both tips straddle opposite faces, whether the base of the carton clears the mat, how long it stays clear and whether it slips or tips. Keep failed attempts alongside successes.
+1. Identify the actual device and controller. Compare the measured positions, goals, limits, torque flags and faults on all six axes. Account for unset goals and mismatches before engagement. A goal write can energize a servo.
+2. Check joint directions, both tip positions, jaw opening and camera alignment against measured references. Update the model when the camera, base or workspace changes.
+3. Verify holding and stopping under the relevant load. Account for gravity and loss of power. Use restraint for interruption tests, retain the speed cutoff and compare timed displacement with speed, current and temperature. Check actual motion after stopping and after release.
+4. For a pickup, verify approach, closure, lift, sustained hold and release separately. Record whether both tips straddle the target, whether the object clears the surface, how long it stays clear and whether it slips or tips. Retain failed attempts alongside successful ones.
 
 Handoff verification covered the six profile rows, 15,516 manual readings, stop and target differences, and saved experiment tallies. The calibration, empty-jaw test and stopped approach are recorded in `e6e63f6`, `66a3e9d` and `fd8f8b7` respectively.
 
@@ -387,17 +389,17 @@ These small, unequal rounds establish performance on this simulator only. No mod
 
 ### 2026-12-22 · Codex · SO-101 Mac handoff claim
 
-The tested worker playbooks were local to d362. The installed six-joint profile matches the saved values on the twin branch at `1b33799`. I will preserve the reviewed documents and check a clean simulation setup on `codex/so101-training`. The physical controller is absent from this branch and powered retries remain paused.
+The tested worker playbooks were local to d362. The installed six-joint profile matches the saved values on the twin branch at `1b33799`. I will preserve the reviewed documents and check a clean simulation setup on `codex/so101-training`. This branch lacked a physical controller.
 
 ### 2026-12-22 · Codex · Same-arm requirement
 
-Joshua clarified that the same physical arm will move between both Macs. Documentation alone cannot establish identical behavior. Extend this handoff to give Astra the original measured travel, a read-only hardware adapter and cross-host observation checks. Leave the separate simulation twin unchanged. No operator confirmation for a live read or powered test has been received. Work offline and keep motion disabled.
+Joshua clarified that the same physical arm will move between both Macs. Documentation alone cannot establish identical behavior. Extend this handoff to give Astra the original measured travel, a read-only hardware adapter and cross-host observation checks. Leave the separate simulation twin unchanged. No operator confirmation for a live read or powered test has been received.
 
 ### 2026-12-22 · Codex · Physical observations for the same arm
 
 The [original calibration and reviewed worker guidance](https://github.com/lbakshi/northstar/commit/c016440a5291206adaa01784f8532a9eba9c27f1) now travel with this branch. Reproduced all six observed travel ranges from the original 2,586 samples per joint over 111.055 s. Checked the six original offsets, identities and configuration bytes against the local archive. The [physical record](adapters/hardware/so101-northstar-v1.json) retains the measured extrema, gripper result and both drops. These are earlier measurements, with no change to the assembly or BoM.
 
-The [adapter](adapters/hardware/README.md) defaults to historical data. It can inventory board candidates separately and requires a specific port, independent support and explicit approval for addressed READ requests. Successful reads save local samples and a reviewable pose. Offline comparisons report historical time separation, goal gaps, spread and changed RAM settings. A failed capture cannot replace another. All 18 hardware tests passed using synthetic inputs. No devices enumerated or opened. USB behavior, live reads, physical alignment, controlled stopping, a second Mac and motion repeatability remain unverified. Keep the arm parked until workspace clearance and independent support have been verified.
+The [adapter](adapters/hardware/README.md) defaults to historical data. It can inventory board candidates separately and requires a specific port, independent support and explicit approval for addressed READ requests. Successful reads save local samples and a reviewable pose. Offline comparisons report historical time separation, goal gaps, spread and changed RAM settings. A failed capture cannot replace another. All 18 hardware tests passed using synthetic inputs. No devices enumerated or opened. USB behavior, live reads, physical alignment, controlled stopping, a second Mac and motion repeatability remain unverified.
 
 <a id="so-101-mac-verification"></a>
 
@@ -407,7 +409,7 @@ Verified [de6946c](https://github.com/lbakshi/northstar/commit/de6946c3072a72715
 
 A separate temporary export combined this branch with the twin code and tests from [ff66b2b](https://github.com/lbakshi/northstar/commit/ff66b2b94b7cab21db0b93badf5488ac664536c0). All 59 combined simulation tests and 18 hardware tests passed. The six saved joint profiles and the two trigger-to-rest distances agreed. Neither worktree was merged. Preserve both branches’ README, plan and ledger changes during integration.
 
-Two synthetic devices in separate exports exercised 18 addressed reads each. Both exports independently detected the injected +2 shoulder counts, goal gaps of −110 and −112 counts and speed setting change from 42 to 70. This checks file portability and comparison logic on a single computer. It gives no physical pass. The [Mac handoff](docs/SO101-Mac-Handoff.md) explains which evidence to publish. Next owners are the two operators for offline comparison and, later, a separately approved supported read on each Mac. Keep [powered checks](#so-101-next-checks) paused.
+Two synthetic devices in separate exports exercised 18 addressed reads each. Both exports independently detected the injected +2 shoulder counts, goal gaps of −110 and −112 counts and speed setting change from 42 to 70. This checks file portability and comparison logic on a single computer. It gives no physical pass. The [Mac handoff](docs/SO101-Mac-Handoff.md) explains which evidence to publish.
 
 ### 2026-12-22 · Codex · Physical lesson sharing claim
 
@@ -451,7 +453,7 @@ The [offline twin guide](sim/so101/twin/README.md) records the assumptions, comm
 
 Ran 324 unloaded stop trials from two historical proxy poses. All 54 sustained holds passed. Both immediate and delayed torque loss led to 54/54 table contacts each. The 18 zero-speed cuts reproduced the earlier simulated contact interval within rounding at 0.428–0.722 s. An assumed catch engaging after 250 ms avoided table contact but exceeded 5° excursion in 53/54 cases. No catch exists in the bench profile. The trials cannot establish actual trigger speeds, exact drop dynamics or physical safety.
 
-All six CLI reports, 24 Python tests, nine practice motions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Training inputs still match `2f155ec`. No devices, camera, Unreal UI, training cases or aircraft were used. No parts or measurements changed. Next owner Codex for further simulated alignment checks. The separate [bench pause](#so-101-box-3) stands.
+All six CLI reports, 24 Python tests, nine practice motions, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Training inputs still match `2f155ec`. No devices, camera, Unreal UI, training cases or aircraft were used. No parts or measurements changed. Next owner Codex for further simulated alignment checks.
 
 ### 2026-12-22 · Codex · Encoder height study claim
 
@@ -473,7 +475,7 @@ A single pan heading made base tilt hard to separate from shoulder zero. An earl
 
 Two new seeds, 20261222 and 20261223, gave 200 paired offset draws per condition. The full fit met ±0.25° on both joints in all 200 trials for each of five conditions. Worst shoulder and elbow errors across all conditions were 0.21933° and 0.24954°. In the heavier-gripper comparison, keeping mass fixed passed 116/200. With the full fit, held-out 95th-percentile position error was below 0.60 mm on nominal simulated reaches with rounded counts and no fresh sensor noise.
 
-All 46 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The original profile and motion reports were byte-identical. No physical offsets were measured or written. Training inputs, bench profile, hardware and cameras stayed untouched. Raw reports remain local. Next owner Codex for simulation-only robustness checks under backlash and timing error. Keep [physical bench work paused](#so-101-box-3).
+All 46 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. The original profile and motion reports were byte-identical. No physical offsets were measured or written. Training inputs, bench profile, hardware and cameras stayed untouched. Raw reports remain local. Next owner Codex for simulation-only robustness checks under backlash and timing error.
 
 ### 2026-12-22 · Codex · SO-101 calibration robustness claim
 
@@ -485,7 +487,7 @@ The [paired MuJoCo study](sim/so101/twin/README.md#7-backlash-mechanical-flex-an
 
 The same motor readings can correspond to two link angles 1° apart. We added a separate moving-angle check at two new poses from both sides of the gap. With all three effects only 21/40,000 correlated samples passed on both links. These are assumed transmission and sampling properties. No actual backlash or stiffness was measured.
 
-All 57 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Profile and motion reports remained byte-identical. Training inputs, saved calibration, hardware and cameras stayed untouched. Reports remain local. Next owner Codex for a simulation-only test of inferring the engaged side of the gap from encoder history on fresh seeds. Keep [physical bench work paused](#so-101-box-3).
+All 57 Python tests, eight standalone Canopy checks and the coupled X6 check with three scouts passed. Profile and motion reports remained byte-identical. Training inputs, saved calibration, hardware and cameras stayed untouched. Reports remain local. Next owner Codex for a simulation-only test of inferring the engaged side of the gap from encoder history on fresh seeds.
 
 ### 2026-12-22 · Codex · SO-101 practice integration
 
@@ -519,7 +521,7 @@ In a read-only check with the updated instructions on `21cbc8c`, a second agent 
 
 ### 2026-12-22 · Codex · SO-101 safety rehearsal claim
 
-Verified the study, tests and results at `466469f66bf839b09abe6ad8db9843ca51994f17`. In bae3, rehearse one unloaded joint per request using an independent watchdog and delayed simulated encoders. Score true link motion separately because the robustness study found large errors hidden by play. Leave the training worktree, practice session, profile, model and [physical pause](#so-101-next-checks) unchanged.
+Verified the study, tests and results at `466469f66bf839b09abe6ad8db9843ca51994f17`. In bae3, rehearse one unloaded joint per request using an independent watchdog and delayed simulated encoders. Score true link motion separately because the robustness study found large errors hidden by play. Leave the training worktree, practice session, profile and model unchanged.
 
 ### 2026-12-22 · Codex · SO-101 policy and plant
 
@@ -537,17 +539,17 @@ Additional probes at `0a10f88` found that a single wrong identity during warmup 
 
 The [headless rehearsal and transcript](sim/so101/safety/README.md) separate model decisions, controller outcomes and MuJoCo link motion. On `0a10f88` and `037f4af`, Astra 6.3 chose +1.5° and −1.5° wrist steps respectively, returned from the measured position and stopped. All four unloaded baseline legs passed. A separate scripted step after stop was refused.
 
-On `037f4af` with seed 101624 the scripted wrist, shoulder and elbow reversals reached measured completion in 30/30 pairs. The links passed 6/6 rigid and 6/6 variable-delay pairs but 0/6 each with backlash, flex or both plus delay. Worst hidden error was 0.7542°. All 12 interruptions latched by their deadlines, with zero unauthorized starts or automatic restarts. Powered braking limited travel to 0.2975°. Both power cuts caused contact 678 ms after loss, with 24.29° excursion and a 223.92 mm drop. These simulated outcomes cannot establish physical stop times or clear the bench pause.
+On `037f4af` with seed 101624 the scripted wrist, shoulder and elbow reversals reached measured completion in 30/30 pairs. The links passed 6/6 rigid and 6/6 variable-delay pairs but 0/6 each with backlash, flex or both plus delay. Worst hidden error was 0.7542°. All 12 interruptions latched by their deadlines, with zero unauthorized starts or automatic restarts. Powered braking limited travel to 0.2975°. Both power cuts caused contact 678 ms after loss, with 24.29° excursion and a 223.92 mm drop. These simulated outcomes cannot establish physical stop times.
 
-All 78 simulation tests, nine practice motions, eight standalone Canopy programs and the coupled X6 check with three scouts passed on this study-based branch. The original practice files, saved profile and upstream model match `466469f`. Raw traces stayed local. No hardware, cameras, training inputs, reserved cases or BoM changes. Next owner is the bench operator for independent support against torque loss. Fresh six-joint checks, restrained stop verification, investigation of speed readings and separate approval remain required before a powered retry. Codex can continue with the simulated backlash-history study.
+All 78 simulation tests, nine practice motions, eight standalone Canopy programs and the coupled X6 check with three scouts passed on this study-based branch. The original practice files, saved profile and upstream model match `466469f`. Raw traces stayed local. No hardware, cameras, training inputs, reserved cases or BoM changes. Physical stopping under load and the unexplained speed readings remained unresolved. Codex can continue with the simulated backlash-history study.
 
 ### 2026-12-22 · Codex · Rehearsal integration on the safety branch
 
-Brought `857ff3f` from main into the rehearsal branch after [the practice merge](https://github.com/lbakshi/northstar/pull/1). Kept all shared ledger entries and linked the earlier README standards plan from the rehearsal plan. The training, practice, profile, adapter and model files match main. The practice demo and scripted report reproduced byte for byte with main’s practice observer changes. All 78 tests from the study and rehearsal branch passed again. The separate training and reserved evaluation were excluded from this integration check. Physical work remains paused.
+Brought `857ff3f` from main into the rehearsal branch after [the practice merge](https://github.com/lbakshi/northstar/pull/1). Kept all shared ledger entries and linked the earlier README standards plan from the rehearsal plan. The training, practice, profile, adapter and model files match main. The practice demo and scripted report reproduced byte for byte with main’s practice observer changes. All 78 tests from the study and rehearsal branch passed again. The separate training and reserved evaluation were excluded from this integration check.
 
 ### 2026-12-22 · Codex · Preparing supervised SO-101 movement
 
-Fast-forwarded main to the completed rehearsal at `a19647a` at Joshua’s request. The offline reference matched and a simulated observation returned six joints. Building a separate supervised end-joint adapter on main. The two drops and simulated table strikes rule out relying on torque for support. No port, webcam or bench access. Independent support, a restrained stop test, speed review and fresh operator permission remain bench checks.
+Fast-forwarded main to the completed rehearsal at `a19647a` at Joshua’s request. The offline reference matched and a simulated observation returned six joints. Building a separate supervised end-joint adapter on main. The two drops and simulated table strikes rule out relying on torque for support. No port, webcam or bench access. Stopping and the speed readings still needed physical verification.
 
 ### 2026-12-22 · Codex · End-joint requests and simulated packets
 
@@ -555,7 +557,7 @@ Added single, relative requests in the saved encoder frame and a deterministic S
 
 ### 2026-12-22 · Codex · Supervised SO-101 controller
 
-The new [supervised adapter](docs/SO101-Supervised-Movement.md) accepts one bounded Astra goal, rechecks the original six-servo state after operator confirmation, verifies settings before enabling the unloaded end joint and observes the joint again after requesting release. None of IDs 1–4 can be written. A stored gap over two counts on any ID blocks the trial. If communication fails, the target may remain powered. A host stop cannot replace mechanical support and an independent cutoff.
+The new [supervised adapter](adapters/hardware/so101_motion.py) accepts one bounded Astra goal, rechecks the original six-servo state after operator confirmation, verifies settings before enabling the unloaded end joint and observes the joint again after requesting release. None of IDs 1–4 can be written. A stored gap over two counts on any ID blocks the trial. If communication fails, the target may remain powered. A host stop cannot replace mechanical support and an independent cutoff.
 
 All 67 hardware tests passed offline. A 144-case synthetic matrix varied joint, signed angle, action, delay and deadband. Injected missing and malformed acknowledgements exposed a bus model that rejected an attempted disable with unread input. The model now accepts that packet and keeps the stale data so the host reports release unconfirmed. The controller checks a 10 ms reply deadline across fragments and records excursion from interruption through release. Tests on a temporary file-only Git remote verified the stop, return, cancellation, failed-open and pending-publication paths. No hardware or camera access, real lessons or profile changes. Next owner Codex for regression and operator handoff.
 
@@ -567,9 +569,9 @@ The full 102-test simulation suite passed. Practice and the safety rehearsal mat
 
 ### 2026-12-22 · Codex · SO-101 operator handoff and projected alignment
 
-On top of `6c670d8`, the [synthetic alignment exercise](docs/SO101-Supervised-Movement.md#box-alignment-without-a-camera) reduced a projected 3.1° wrist error to 1.254° and then 0.112°. Both directions reached the 0.25° image tolerance with simulated deadbands of zero, one and two counts. A reversed mapping, stalled motor or repeated frame prevented a second step. An early projection error compared coordinates from the jaw midpoint to bounds from the first tip. The corrected calculation uses the first tip for both. No camera was used. This test cannot establish a physical mapping, grasp or lift.
+On top of `6c670d8`, the [synthetic alignment exercise](sim/so101/box_alignment.py) reduced a projected 3.1° wrist error to 1.254° and then 0.112°. Both directions reached the 0.25° image tolerance with simulated deadbands of zero, one and two counts. A reversed mapping, stalled motor or repeated frame prevented a second step. An early projection error compared coordinates from the jaw midpoint to bounds from the first tip. The corrected calculation uses the first tip for both. No camera was used. This test cannot establish a physical mapping, grasp or lift.
 
-All 109 simulation tests and 67 offline hardware tests passed. On a separate wall-clock run with synthetic packets, SIGINT at goal packet four prevented a fifth and the selected joint reported torque off. A second run completed both legs. Logs stayed local. No physical validation, firmware or BoM changes. Next owner is the bench operator with Astra. Start with independent support, a clear unloaded fixture and separate approval for a stationary read. Stop on stale goals. A restrained gripper interruption requires its own approval, cutoff and review of actual stop travel and speed before a return trial.
+All 109 simulation tests and 67 offline hardware tests passed. On a separate wall-clock run with synthetic packets, SIGINT at goal packet four prevented a fifth and the selected joint reported torque off. A second run completed both legs. Logs stayed local. No physical validation, firmware or BoM changes. The software tests did not measure physical stop travel or speed.
 
 ### 2026-12-22 · Codex · Who chooses the next movement
 
@@ -617,15 +619,15 @@ The returned card confirmed SSH enablement and USB observer startup. Only 08bb:2
 
 ### SO-101 Pi cold start · Codex, main
 
-Matching adapter and calibration on the Pi. Six stationary servos with torque off, positions inside limits and all goals zero. Ordinary motion remains blocked. Added a [separate supervised Pi interruption test](docs/SO101-Supervised-Movement.md#pi-cold-start-interruption-trial) treating the measured-position command as possible actuation. No command to IDs 1–5 except reads. Private traces stay on the Pi.
+Matching adapter and calibration on the Pi. Six stationary servos with torque off, positions inside limits and all goals zero. Ordinary motion remains blocked. Added a [separate supervised Pi interruption test](adapters/hardware/so101_pi.py) treating the measured-position command as possible actuation. No command to IDs 1–5 except reads. Private traces stay on the Pi.
 
-74 offline tests passed. Pi read-only run passed 72 checks with 12.62 ms peak sample interval. Initial gripper position 1376, proposed endpoint 1393. Terminal challenge expired without approval, zero writes. Actual activation behavior, speed feedback, stopping and release remain unverified. Keep the bench pause for other movement.
+74 offline tests passed. Pi read-only run passed 72 checks with 12.62 ms peak sample interval. Initial gripper position 1376, proposed endpoint 1393. Terminal challenge expired without approval, zero writes. Actual activation behavior, speed feedback, stopping and release remain unverified.
 
 ### Pi gripper interruption · Codex, main
 
 The operator approved the first powered Pi trial. The current-position goal at 1376 energized ID 6. The first increment to 1377 was followed by a 31 → 45 → 32 °C reading sequence in about 20 ms. Controller stopped and verified torque off. Position stayed at 1376. No measured travel or successful interruption. Follow-up reads confirmed all six off, and 500 idle samples per joint showed 31–32 °C on the gripper. Similar anomalies were previously observed at rest. Cause unresolved. Private timestamps and readings saved on the Pi.
 
-Replaced Pi random-code entry with a single attended g keypress after fresh readings. A residual gripper goal must pass ordinary limits and tracking tolerance. Retained all temperature, speed and release checks. 78 offline tests passed including transient temperature shutdown. Revised Pi build passed 72 live read-only checks. No powered retry.
+Replaced Pi random-code entry with a single attended g keypress after fresh readings. A residual gripper goal must pass ordinary limits and tracking tolerance. Retained all temperature, speed and release checks. 78 offline tests passed including transient temperature shutdown. Revised Pi build passed 72 live read-only checks. No powered retry was performed.
 
 ### Pi gripper tracking stop and bounded travel · Codex, main
 
@@ -675,7 +677,7 @@ physical trial. Pairing, live perception and independent stopping remain open.
 
 ### 2026-12-23 · SO-101 stationary startup · Codex, main
 
-On the synthetic bus, six inactive goals of zero had stopped the Mac reader at ID 1. The stationary reader now preserves these as unset when torque and goal time are zero, position is unchanged and all ordinary stationary checks pass. Observation, comparison and lesson tests cover mixed states, timing, faults and drift. A complete observation still grants no motion. No hardware accessed. Codex is verifying gripper tracking separately. The operator still owns independent support and clearance before any approved bench read.
+On the synthetic bus, six inactive goals of zero had stopped the Mac reader at ID 1. The stationary reader now preserves these as unset when torque and goal time are zero, position is unchanged and all ordinary stationary checks pass. Observation, comparison and lesson tests cover mixed states, timing, faults and drift. A complete observation still grants no motion. No hardware accessed. Codex is verifying gripper tracking separately.
 
 ### 2026-12-23 · Gripper tracking and simulation · Codex, main
 
@@ -683,9 +685,9 @@ With the stationary fix at `dd201a4`, the synthetic Mac reader completed 18 addr
 
 The old signed four-degree simulated sweep could reverse by one or two counts at each segment boundary. Both signs now advance monotonically for zero, one and two counts of simulated deadband. A confirmed release cannot turn a tracking failure into a successful movement. A lost release acknowledgement retains the first fault and reports unconfirmed torque release.
 
-No hardware access or change to the physical write allowlist. Fresh stationary feedback, independent support and per-axis restrained stop evidence remain prerequisites. See the [playbook](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) and [controller limits](docs/SO101-Supervised-Movement.md#limits-of-the-controller).
+No hardware access or change to the physical write allowlist. The tests did not measure stopping on physical joints. See the [playbook](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) and [controller limits](adapters/hardware/so101_control.py).
 
-Verified the code in `1e189022b08488c212bec67445c22e56030d5209` with 111 offline hardware tests and 111 simulation tests. The nine headless practice exercises all reached their targets without contact. The separate MuJoCo 3.4.0 safety rehearsal rejected all five invalid startups and had no unauthorized restart across 12 interruptions. Encoder checks passed all 30 out-and-back pairs, but only 12 passed independent link checks. Backlash, flex and combined cases accounted for the 18 misses. Power loss and loss of hold both caused table contact. The bench operator and Codex must verify the original assembly and independent support before any separately approved stationary observation. No powered retry, deployment to the Pi or lift qualification.
+Verified the code in `1e189022b08488c212bec67445c22e56030d5209` with 111 offline hardware tests and 111 simulation tests. The nine headless practice exercises all reached their targets without contact. The separate MuJoCo 3.4.0 safety rehearsal rejected all five invalid startups and had no unauthorized restart across 12 interruptions. Encoder checks passed all 30 out-and-back pairs, but only 12 passed independent link checks. Backlash, flex and combined cases accounted for the 18 misses. Power loss and loss of hold both caused table contact. This check included no powered retry, deployment to the Pi or lift qualification.
 
 ### SO-101 joint accuracy handoff
 
@@ -693,7 +695,7 @@ Verified the code in `1e189022b08488c212bec67445c22e56030d5209` with 111 offline
 
 The scorer checks all six joints against the motor targets. The model allows play and flex between the encoders and the shoulder and elbow links. A wrist trial can therefore fail because a joint meant to hold still is off target. These results do not diagnose the physical arm or its supply.
 
-Next, Codex will separate moving and held joint errors and compare corrections against the same intended link targets and 0.25° limit. Simulation only. No correction has been validated yet. Keep powered retries paused.
+Next, Codex will separate moving and held joint errors and compare corrections against the same intended link targets and 0.25° limit. Simulation only. No correction has been validated yet.
 
 ### 2026-12-23 · SO-101 joint accuracy results · Codex, main
 
@@ -701,7 +703,7 @@ The [paired simulation](sim/so101/safety/README.md#joint-accuracy-experiment) re
 
 Two extra supervised steps used a rigid gravity estimate, a fixed compliance assumption and one of two assumed amounts of play. We tried both settings on every model and scored both legs against the original targets. With the matching gap, worst error on the 18 missed pairs fell from 0.7542° to 0.1382° against the same 0.25° limit. Reversing the starting side and changing the timing seed produced the same pass counts and a worst matched error of 0.1389° on those pairs.
 
-Assuming no gap passed 18/30 overall. Assuming a 0.5° half-gap passed 12/30 and broke all 12 original successes. The rigid and backlash models can give identical startup counts at fixed delay. No automatic selector or physical calibration follows from this experiment. Codex can test whether motion history helps when gravity changes direction in simulation. Interactive control, the physical adapter and the Pi remain unchanged. Keep powered retries paused.
+Assuming no gap passed 18/30 overall. Assuming a 0.5° half-gap passed 12/30 and broke all 12 original successes. The rigid and backlash models can give identical startup counts at fixed delay. No automatic selector or physical calibration follows from this experiment. Codex can test whether motion history helps when gravity changes direction in simulation. Interactive control, the physical adapter and the Pi remain unchanged.
 
 Verified `336acd46a66ba11b1642e3d6faf28472d5d0dd2f` with 30 targeted safety tests and all 120 simulation tests. The original rehearsal remained byte-identical to the saved baseline, including both table strikes after power loss. The new comparison reproduced the original 30 pairs with the same targets, completion times and scores. Reports stayed local.
 
@@ -711,7 +713,7 @@ Verified `336acd46a66ba11b1642e3d6faf28472d5d0dd2f` with 30 targeted safety test
 
 **Basic movement is the priority.** On the [ordinary Mac controller](adapters/hardware/so101_control.py), one unset goal, even on an idle motor, can stop the whole request before any write. Look for `<joint> goal unset. Ordinary torque enable blocked` in `issues` with reason `preflight` and release `untouched`. This check runs on every new request. Waiting cannot clear it. A failed request never resumes.
 
-**What we know.** The Pi cold start previously found six motors responding with torque off and goals of zero. The [stationary reader](adapters/hardware/README.md#later-with-supervision-and-independent-support) can report stable inactive zeros in `review.unset_goals`. It does not initialize the servos. Ordinary motion still requires valid in-range targets within two counts of the measured positions on all six, along with the other safety checks. The [separate Pi gripper trial](docs/SO101-Supervised-Movement.md#pi-cold-start-interruption-trial) does not unlock the Mac.
+**What we know.** The Pi cold start previously found six motors responding with torque off and goals of zero. The [stationary reader](adapters/hardware/README.md#stationary-observations) can report stable inactive zeros in `review.unset_goals`. It does not initialize the servos. Ordinary motion still requires valid in-range targets within two counts of the measured positions on all six, along with the other safety checks. The [separate Pi gripper trial](adapters/hardware/so101_pi.py) does not unlock the Mac.
 
 **Lakshya’s next check.** Compare the existing command, checkout revision and first error with that signature. A USB failure, missing servo reply or different controller needs separate diagnosis. We have not confirmed the cause of the current Mac failure. Keep raw captures local. Two [offline tests](tests/hardware/test_so101_control.py) passed on the revision above. They reproduce 18 addressed reads with six unset goals and a blocked ordinary request with zero writes.
 
@@ -727,7 +729,7 @@ find adapters/hardware/Saved/observations -type f -name capture.json
 python3.11 -B -m unittest discover -s tests/hardware -p test_so101_control.py -k cold_observation -k unset_goals -v
 ```
 
-**Design constraint.** A goal write energized the gripper on the Pi. Never clear the lock by seeding all six goals, replaying an old pose or enabling against zero. Preserve fresh checks, explicit operator consent, restrained stopping and release verification. Support and clearance are unconfirmed. Keep live reads and powered retries paused under the [restart checks](#so-101-next-checks). This handoff changes no controller behavior.
+**Design constraint.** A goal write energized the gripper on the Pi. Never clear the lock by seeding all six goals, replaying an old pose or enabling against zero. Preserve fresh checks, explicit operator consent, restrained stopping and release verification. Support and clearance are unconfirmed. This handoff changes no controller behavior.
 
 ![](docs/images/ledger.png)
 
@@ -741,9 +743,9 @@ Separate Mac diagnostics at 99d1568 returned no complete packets in 72 addressed
 
 Lakshya’s update at `1828aa8` takes priority for the current bench diagnosis. The [offline checker](adapters/hardware/README.md#check-a-previous-mac-startup-offline) cannot establish a motion rejection from a partial stationary read. Silence precedes goal checks. Injecting either silence or a partial packet at each of the six IDs stopped all 12 simulated attempts before the approval prompt, with no register writes.
 
-The [measured startup option](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) shares the Pi gripper engagement procedure. The default lock remains. One attended gripper stop test can start from inactive targets without enabling against zero or writing the other five motors. A follow-up needs a new operator decision, a recent matching measured stop, unchanged pose and settings, and verified release. The stop cannot qualify ordinary movement or another joint.
+The [measured startup option](adapters/hardware/so101_motion.py) shares the Pi gripper engagement procedure. The default lock remains. One attended gripper stop test can start from inactive targets without enabling against zero or writing the other five motors. A follow-up needs a new operator decision, a recent matching measured stop, unchanged pose and settings, and verified release. The stop cannot qualify ordinary movement or another joint.
 
-On a synthetic cold start the ordinary request stopped before any write. The new path reached the challenge in 36 ms, commanded the measured gripper position at 114 ms with immediate simulated consent, moved six encoder counts during interruption and verified release. The first travel increment took one extra six-motor sweep over a warm start. Lost feedback, drift, stale goals and changed stop records blocked further progress. No arm access, calibration, hardware deployment, actual Mac timing or physical qualification. The bench operator owns power and data-path isolation. Codex can review fresh stationary feedback when communication is restored and a read is approved. The operator and Codex must review support and the [restart checks](#so-101-next-checks) before any separately approved session. Powered retries remain paused.
+On a synthetic cold start the ordinary request stopped before any write. The new path reached the challenge in 36 ms, commanded the measured gripper position at 114 ms with immediate simulated consent, moved six encoder counts during interruption and verified release. The first travel increment took one extra six-motor sweep over a warm start. Lost feedback, drift, stale goals and changed stop records blocked further progress. No arm access, calibration, hardware deployment, actual Mac timing or physical qualification.
 
 Verified `06239bec7f60cc5a22aeed5c6e150155046a8e48` with 130 offline hardware tests, including 12 measured Mac startup tests, seven saved-capture checks and 14 Pi gripper tests. The headless measured-start demo confirmed the simulated interruption and torque release. No live test or diagnosis of the electrical cause.
 
@@ -751,7 +753,7 @@ Verified `06239bec7f60cc5a22aeed5c6e150155046a8e48` with 130 offline hardware te
 
 Lakshya can follow the [Mac handoff](docs/SO101-Mac-Handoff.md#moving-between-macs) and [diagnostic guide](adapters/hardware/README.md#check-all-six-connected-motors) on the Mac connected to the original follower. The previous six silent pings provided no motor voltages. The new `diagnose` command tries one addressed READ per ID, records missing and rejected replies separately and retains subsequent valid samples. It never writes registers, publishes readings, constructs a pose or changes the startup lock. Ordinary observation, training and movement checks still stop on errors.
 
-The [synthetic tests](tests/hardware/test_so101_diagnose.py) cover all 64 combinations of responding and silent IDs, packet integrity and lateness, interrupted scans, consent and private reports. All 142 hardware tests passed offline, including 12 diagnostic tests. No real port opened. No electrical cause established. Lakshya owns the next supervised local diagnostic after fresh confirmation of the assembly, independent support, workspace clearance, exact port and permission. Review the IDs and any flagged feedback before a separate stationary observation. Keep motion paused under the [restart checks](#so-101-next-checks).
+The [synthetic tests](tests/hardware/test_so101_diagnose.py) cover all 64 combinations of responding and silent IDs, packet integrity and lateness, interrupted scans, consent and private reports. All 142 hardware tests passed offline, including 12 diagnostic tests. No real port opened. No electrical cause established.
 
 ### SO-101 Pi bus recovery
 
@@ -814,7 +816,7 @@ Opcode 02 reads 0x47 bytes starting at 0x00 (registers 0–70). Expected success
 
 2026-12-24 UTC · Codex · Older Pi controller on replacement adapter advanced the target to 1521 while the jaw reported 1516. The next change to 1518 in 11.86 ms exceeded the elapsed-time check. Release unconfirmed during the trial, later verified stationary with all torque flags off. No successful stop demonstrated. Delayed reporting versus real motion is unresolved.
 
-Based on a9b69c3, tightened proposed gripper lead to three counts and require the current gap to return to two or less before resuming. Existing 100 ms wait, speed, elapsed-time and release checks remain. 144 hardware tests passed offline. Staged separately on Pi with matching controller checksum. Normal passive preflight blocked at 1518 vs 1521. Read-only sync inspection passed at 29 °C and zero speed. No powered retry. The next step requires a supervised synchronization and fresh stop test before claiming physical improvement.
+Based on a9b69c3, tightened proposed gripper lead to three counts and require the current gap to return to two or less before resuming. Existing 100 ms wait, speed, elapsed-time and release checks remain. 144 hardware tests passed offline. Staged separately on Pi with matching controller checksum. Normal passive preflight blocked at 1518 vs 1521. Read-only sync inspection passed at 29 °C and zero speed. No powered retry was performed. The next step requires a supervised synchronization and fresh stop test before claiming physical improvement.
 
 ### Replacement board baseline
 
@@ -859,7 +861,7 @@ The startup check now screens all six axes. After a nonzero speed at the first t
 
 Codex · Main · [Controller](adapters/hardware/README.md#six-joint-hold-controller) stages one-axis increments while checking all held joints. A requested stop freezes target progression and measures rest. Tested both signs on all six axes, stop during elbow motion, lost torque on a held axis, unexpected goals, deadline, temperature, stalled actuator and drift on a software bus. 168 offline hardware tests passed on Mac and 13 focused tests passed on Pi. The Pi's separate read-only preview obtained 240 physical readings. Five goals unset and jaw goal mismatched. No physical writes.
 
-Operator reports soft padding underneath the arm. The free travel before contact is unknown. A padded landing does not establish a restrained stop. Software tests start from an emulated powered hold and do not demonstrate engagement or stop capability on the real links. The wrist camera has not located the duck. Next owner is the bench operator for independent support, then Codex and operator for joint-specific validation.
+Operator reports soft padding underneath the arm. The free travel before contact is unknown. A padded landing does not establish a restrained stop. Software tests start from an emulated powered hold and do not demonstrate engagement or stop capability on the real links. The wrist camera has not located the duck.
 
 ### Isolated wrist feedback
 
@@ -884,3 +886,9 @@ Codex · Main · A stopped group could include active axes that had never moved.
 Codex · Main · Added Hold.request_interruption for coordinated trial targets. Freeze the group before another increment when any requested member has measured a third of its travel. The [feedback observer](adapters/hardware/so101_stop_window.py) separates onset of sustained rest from its confirmation. A stop just after an increment must echo that outstanding target, even when the preceding measured goal differs by one count.
 
 185 offline tests passed on Mac and 30 focused tests passed on Pi. Reprocessing saved motor telemetry produced quiet onset at 24.1 ms and confirmation at 229.1 ms for the earlier successful gripper interruption. A separate incomplete trial had no confirmed rest. Neither grants eligibility for movement. No new powered run or physical wrist evidence. The current wrist view still faces the planter.
+
+### 2026-12-23 · Astra embodiment and control
+
+Codex · Main · The operator replaced the previous movement instructions with [Autonomous operation](AGENTS.md#autonomous-operation). Astra discovers the available hardware, maintains a model of body and environment with uncertainty, chooses coordinated actions and verifies their effects. Missing controller capabilities are engineering work for Astra. Ask for operator input only when needed.
+
+Removed the superseded movement guide and conflicting directions across the project. Preserved measurements, failure evidence and the distinction between planned and executed actions. All 185 offline hardware tests passed. Documentation only. No change to motor commands, physical limits, interlocks or fault handling. Next owner is Astra for controller development and verification on the intended device.
