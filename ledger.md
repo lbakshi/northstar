@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 interruption trials | Codex (main) | Measure controlled stopping from the telemetry stream | Check real recorded stop and run fault cases |
 | SO-101 startup and stop evidence | Codex (main) | [Startup and stop checks](#per-axis-interruption-evidence) | Physical testing needs a restrained joint and measured engagement |
 | SO-101 coordinated view and motion | Codex (main) | [Coordinated targets and wrist registration](#coordinated-targets-and-wrist-registration) | Physical engagement and multi-view verification outstanding |
 | SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
