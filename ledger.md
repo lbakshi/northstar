@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
 | SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
-| Cutlery sorting | Codex (main) | [Powered hold rechecked](#cutlery-hold-recheck) | Establish external support before controller handoff |
+| Cutlery sorting | Codex (main) | [Monitor only](#powered-handoff) | Await authorization for another restart |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1024,3 +1024,7 @@ All 227 hardware tests passed with the committed so101 module loaded in memory. 
 ### Cutlery hold recheck
 
 2026-12-24 07:48 UTC, Codex main. Fresh wrist still shows open jaws over overlapping utensils. Pi controller still active. Two more elbow stops reported 65 °C about 35 seconds apart with intervening 34 °C readings. Elbow stationary ten counts short under load. No sustained heat established. External support cannot be verified from the wrist. Left existing hold and monitoring intact. No motion or stacking. Next bench operator to establish support for a supervised controller handoff and check the elbow sensor.
+
+### Powered handoff
+
+2026-12-24 UTC, Codex main. Correction to [hold recheck](#cutlery-hold-recheck). One Pi process restart without torque or goal writes preserved measured positions and targets across the observed gap. Continuous support during the gap was not measured. Elbow reported 62 °C during validation and 34 °C 12 ms later. The private bench launcher entered read-only monitoring with no command loop. No sorting. Local validator now restarts the 40-sweep qualification window on transient heat while retaining the bench alarm. Four takeover tests and seven temperature tests passed. Corrected code not deployed. Automatic review rejected further live handoff work under the one-restart limit. Next owner needs approval for another restart, monitor-specific launch checks and fresh validation.
