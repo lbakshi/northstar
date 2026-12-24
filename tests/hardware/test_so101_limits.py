@@ -12,11 +12,11 @@ class C018(unittest.TestCase):
             self.assertEqual(row["settings_sha256"], arm["settings_sha256"])
             limits = so101_limits.configured(raw)
             self.assertEqual(limits, so101_limits.Limits(40, 140, 70, 1000))
-            limits.check(row)
-            for field, value in (("temperature_c", 70), ("fault", 1),
+            limits.check_electrical(row)
+            for field, value in (("fault", 1),
                                  ("voltage_decivolts", 39), ("voltage_decivolts", 141),
                                  ("torque_limit_raw", 1001)):
-                self.assertRaises(ValueError, limits.check, dict(row, **{field: value}))
+                self.assertRaises(ValueError, limits.check_electrical, dict(row, **{field: value}))
 
     def test_intersect(self):
         raw = registers(so101.reference(), 3)
@@ -36,4 +36,21 @@ class C018(unittest.TestCase):
             rows = measured(None, arm, lambda: 42, limits=limits)
         self.assertEqual(list(limits), list(so101.JOINTS))
         for name, row in rows.items():
-            limits[name].check(row)
+            limits[name].check_electrical(row)
+
+    def test_bench_spike_and_sustained_heat(self):
+        from adapters.hardware.so101_temperature import TemperatureGate
+        raw = registers(so101.reference(), 3)
+        limits = {"elbow": so101_limits.configured(raw)}
+        gate = TemperatureGate()
+
+        def sample(t, temperature, fault=0):
+            row = dict(so101.decode(raw), received_ns=t, temperature_c=temperature, fault=fault)
+            return so101_limits.pending(limits, {"elbow": row}, gate, lambda _: None)
+
+        self.assertTrue(sample(0, 100))
+        self.assertFalse(sample(10000000, 38))
+        self.assertRaises(ValueError, sample, 20000000, 99, 4)
+        for second in range(1, 12):
+            self.assertTrue(sample(second * 1000000000, 99))
+        self.assertRaises(RuntimeError, sample, 11000000001, 99)

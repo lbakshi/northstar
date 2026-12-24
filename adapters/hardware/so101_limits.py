@@ -17,12 +17,10 @@ class Limits:
         if type(value) is not int or not 0 <= value <= self.maximum_drive:
             raise ValueError("drive exceeds servo configuration")
 
-    def check(self, row):
+    def check_electrical(self, row):
         self.check_drive(row["torque_limit_raw"])
         if not self.minimum_dv <= row["voltage_decivolts"] <= self.maximum_dv:
             raise ValueError("C018 supply outside configured limits")
-        if row["temperature_c"] >= self.shutdown_c:
-            raise ValueError("C018 thermal boundary")
         if row["fault"]:
             raise ValueError("servo fault")
 
@@ -37,3 +35,12 @@ def configured(raw):
     if low >= high or not temperature or not drive:
         raise ValueError("invalid C018 configuration")
     return Limits(low, high, temperature, drive)
+
+
+def pending(limits, rows, gate, record):
+    """Check electrical faults immediately. Only the shared gate times heat."""
+    for name, row in rows.items():
+        limits[name].check_electrical(row)
+        if limits[name].shutdown_c < 60 and row["temperature_c"] >= limits[name].shutdown_c:
+            raise ValueError("unexpected lower servo thermal limit")
+    return gate.pending(rows, record)

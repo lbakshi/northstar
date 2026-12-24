@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Telemetry enabled. Codex to verify RadioMaster link in both directions |
-| SO-101 temperature reporting | Codex (main) | Active on Pi | [Repeated elbow spikes](#c018-live-limits) |
+| SO-101 temperature reporting | Codex (main) | [Correction pending activation](#c018-persistence-correction) | Verify physical temperature before restart |
 | Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Check elbow temperature independently](#c018-live-limits) before authorized recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
@@ -1055,3 +1055,7 @@ mask changed from 0x10440008 to 0x10440408. To restore the previous feature
 state disable TELEMETRY and save on this board. No binding or RC changes.
 Astra verified the flag and RX loss in 12/12 observations. Thirteen tests
 passed. Live transmitter input and return sensor delivery remain unverified.
+
+### C018 persistence correction
+
+2026-12-24 UTC. Correction to [live limits](#c018-live-limits). The added 70 °C software exception preempted the shared persistence timer. Restored the shared gate in the updated bench code. Pause on a high sample, alarm after strictly more than ten seconds of continuous high readings per motor. Device fault and coverage checks stay independent. All 242 hardware tests passed. Replay of 285 logged holds after takeover found nine transient events, no sustained alarm, peak reported elbow 140 °C. Actual temperature unknown. Automatic review rejected the live restart. Existing process retains immediate software stop. Updated files on disk only. Verify elbow temperature independently and obtain restart approval. Do not restart from the old bounded script.
