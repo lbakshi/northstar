@@ -1124,3 +1124,5 @@ status checks showed the lock active and ARM clear. Ended centered, stopped
 transmission and verified RX loss with ARM clear and mask 0x110004.
 Left the arming inhibit asserted. No motor or flight test. No change to
 the discovery-only repository diagnostic.
+
+2026-12-24 08:51 UTC. Codex main physical update to [handle grip checks](#handle-grip-checks). With existing powered controller and no changes to interlocks, used the widened fork neck as a stop for low sliding, shifted the crossing knife by its handle and swept the second fork clear of its blade. Fork heads now adjacent and handles nearly parallel with a visible gap. Not stacked. Gripper load 56 at measured 1369 persisted on an empty closure. Wider handle at 1426 maintained load 72 during vertical travel but lost grip on pan. Do not count resistance alone as retention. Private history in adapters/hardware/Saved/cutlery/history includes log.md, timeline.md, raw events and paired photos. Next check alternate support for nesting and survey the remaining utensils.
