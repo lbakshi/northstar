@@ -11,7 +11,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | Bench operator to isolate lead vs servo, then Codex to review replies |
-| SO-101 six-motor diagnostic | Codex (main) | [Read all six IDs with the chain connected](adapters/hardware/README.md#check-all-six-connected-motors). Verified offline | Lakshya to confirm support, clearance and port before approving one private read. No powered movement. |
+| SO-101 six-motor diagnostic | Codex (main) | Both full-chain checks at [0160537](https://github.com/lbakshi/northstar/commit/0160537) returned zero bytes from all six IDs | Codex to reconcile both socket checks with [Lakshya’s isolation tree](#so-101-bus-isolation). Keep motion paused. |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
 | SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
 | SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |

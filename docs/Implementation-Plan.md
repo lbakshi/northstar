@@ -1,20 +1,17 @@
 # Plan
 
-Give Lakshya a local SO-101 diagnostic that reads all six connected servo IDs in one pass and distinguishes missing replies from reported problems.
+Record both SO-101 socket checks in the shared ledger so the next bench session can continue from Lakshya’s isolation tree.
 
 ## Scope
-- In: A supervised Mac diagnostic, one addressed READ per ID, a local report, synthetic tests and a bench handoff.
-- Out: Live hardware access during development, commissioning, motion, calibration, training, publishing readings and changes to startup or ordinary observation checks.
+- In: The six-motor work-board row, a dated evidence summary, conflicting measurement conditions and the next untested comparison.
+- Out: New hardware access, raw reports, photos, operating changes, controller edits and new tests. Only documentation changes.
 
 ## Action items
-- [x] Check the Mac handoff, hardware guide, ledger, saved profile, transport and observation tests on main.
-- [x] Add an explicit diagnostic command with fresh operator confirmations and the existing USB port and baud restrictions.
-- [x] Isolate missing, truncated, unexpected and faulted replies. Preserve verified telemetry and distinguish interrupted or unattempted IDs.
-- [x] Present per-joint findings locally without creating a pose, a training record or motion approval.
-- [x] Test transmitted bytes, missing consent, silence, mixed replies, stale data, interruption and report privacy with synthetic serial streams.
-- [x] Run targeted diagnostic tests and `python3.11 -B -m unittest discover -s tests/hardware` offline. Recheck existing stop behavior.
-- [x] Update the hardware guide, Mac handoff and ledger with the command, diagnostic limits and next bench owner.
-- [x] Review the staged changes and whitespace, publish through the ownership guard and verify main.
+- [x] Read the hardware guide, Mac handoff and updated ledger through Lakshya’s isolation notes at `04a97c1`.
+- [x] Check the two private diagnostic reports against the original follower profile and all six expected IDs.
+- [ ] Append the socket results, setup observations, limits of the evidence and next bench owner without replacing earlier findings.
+- [ ] Check the ledger links, prior entries, privacy and staged whitespace. Run the existing diagnostic tests with `python3.11 -B -m unittest discover -s tests/hardware -p test_so101_diagnose.py`.
+- [ ] Publish the handoff and verify the remote main revision.
 
 ## Open questions
 - None.
