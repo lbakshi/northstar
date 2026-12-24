@@ -308,13 +308,20 @@ def main(argv=None):
         "csv", type=Path)
     commands.add_parser("ports", help="List macOS USB callout names without opening them")
     for command, description in (
+        ("diagnose", "Check all six connected IDs once, including those after a timeout"),
         ("observe", "Read the supported arm for a local diagnostic only"),
         ("train", "Stationary read with automatic ledger and playbook publication"),
     ):
         live = commands.add_parser(command, allow_abbrev=False, help=description)
-        live.add_argument("--port", required=True)
+        live.add_argument("--port", required=True, action="append" if command == "diagnose" else "store")
         live.add_argument("--supported", action="store_true", required=True)
         live.add_argument("--approve-read", action="store_true", required=True)
+        if command == "diagnose":
+            live.add_argument("--original-arm", action="store_true", required=True,
+                              help="Confirm the original calibrated Northstar follower")
+            live.add_argument("--clear", action="store_true", required=True,
+                              help="Confirm independent support and clear workspace")
+            live.add_argument("--json", action="store_true", help="Print the local report as JSON")
     commands.add_parser("sync-lessons", help="Retry pending training updates without a device")
     review = commands.add_parser("record-lesson", help="Publish a reviewed session finding from JSON on stdin")
     review.add_argument("session")
@@ -329,6 +336,12 @@ def main(argv=None):
         result = audit_sweep(args.csv, arm)
     elif args.command == "ports":
         result = {"usb_callout_candidates": so101_read.usb_ports(), "motion_permitted": False}
+    elif args.command == "diagnose":
+        from . import so101_diagnose
+
+        if len(args.port) != 1:
+            parser.error("Confirm exactly one diagnostic port")
+        return so101_diagnose.run(args.port[0], arm, as_json=args.json)
     elif args.command in ("observe", "train"):
         result = observe(args.port, arm, training=args.command == "train")
     elif args.command in ("sync-lessons", "record-lesson"):

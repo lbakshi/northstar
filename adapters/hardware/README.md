@@ -55,6 +55,33 @@ adapters/hardware/Saved/venv/bin/python -m adapters.hardware.so101 ports
 
 `ports` lists macOS USB callout candidates with vendor and product metadata. It never opens a port or probes a motor. Compare the lists before and after the board is connected. Other USB serial devices can also appear. If the operator cannot positively identify the board, stop. Never guess, auto-select a device or reuse another Mac's device path.
 
+## Check all six connected motors
+
+Use `diagnose` for **one local communication check** when a missing reply would stop `observe`. Leave the six motors connected. This is separate from Astra training. No movement, torque changes, calibration, retries, pose generation or publication.
+
+1. On the Mac connected to the Waveshare, follow [Start offline](#start-offline) and [Optional board inventory](#optional-board-inventory). Identify the exact USB callout on this Mac. Close other serial clients. USB alone cannot power the servos.
+2. **Stop here unless the bench operator freshly confirms** the original calibrated 12 V follower, secure mount, independent support against a fall, a clear workspace, the selected port and approval for this read. The operator manages external power. Opening a port can affect control lines. The flags only record these confirmations.
+3. From the repository root, replace the placeholder with the confirmed port. Keep powered motion paused regardless of the result.
+
+```sh
+adapters/hardware/Saved/venv/bin/python -m adapters.hardware.so101 diagnose \
+  --port /dev/cu.REPLACE_WITH_CONFIRMED_PORT --original-arm --supported --clear --approve-read
+```
+
+The command sends one addressed READ of registers 0–70 per ID, in order from 1 to 6 at 1 Mbit/s. The table shows volts, °C, raw current, position and stored goal in encoder counts, torque flag and fault byte. A blank is unknown. The private JSON file under `adapters/hardware/Saved/diagnostics/` includes the UTC start, elapsed nanoseconds, decoded fields including speed and moving flag, and per-ID issues. Voltage in JSON is in tenths of a volt. Add `--json` to print that format instead of the table. Keep raw results local.
+
+| Result | How to interpret it |
+| --- | --- |
+| `read` | One decoded sample with no flagged differences. This cannot establish stable voltage under load or safe movement. |
+| `review` | Decoded sample with a reference mismatch, state warning, unusual telemetry or target discrepancy. A zero goal has no tracking gap. One sample cannot confirm a startup rejection. |
+| `silent` / `partial` | Zero bytes or an incomplete packet by timeout. Later IDs still get their turn. |
+| `invalid_reply` / `status_error` / `invalid_data` | Rejected framing, ID, length, checksum, extra bytes, servo status or register data. Never treat the rejected bytes as another motor’s feedback. |
+| `io_error` / `interrupted` | Lost transport, unsolicited input or operator stop. Remaining IDs show `not_attempted`. |
+
+The diagnostic flags values outside the controller’s 10.5–13.0 V or 5–45 °C checks, raw current of 100 or more, and any nonzero goal gap for review. These are screening rules. Do not use them to set the supply. A 6/6 count includes `review` rows. Exit 0 means six `read` rows, 1 means review or failure, and 130 means interruption during the scan.
+
+**If all six are silent**, there is no measured motor voltage. Check the shared power and data path before investigating startup. If some reply, note exactly which IDs responded and the first change along the chain. This alone cannot distinguish a cable failure from a servo or supply issue. Share only the revision, ID outcomes and a redacted issue summary. The [supervised observation](#later-with-supervision-and-independent-support) still requires separate approval and stops at the first problem.
+
 ## Later, with supervision and independent support
 
 **Do not run this step on an unsupported arm or in a cramped workspace.** Both operators must use the original assembly. The bench operator must verify the mount, support the links independently against gravity, confirm a clear area, identify the board, and explicitly approve this read for the current session. Only the operator manages hardware and power. Keep other serial clients closed. Opening the port can affect [RTS and DTR lines](https://pyserial.readthedocs.io/en/latest/pyserial_api.html#serial.Serial.open) even though software requests both low. An operator's confirmation cannot be inferred from connection or a previous session.

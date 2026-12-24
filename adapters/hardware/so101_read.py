@@ -21,17 +21,33 @@ def _checksum(fields):
     return (~sum(fields)) & 0xFF
 
 
-def _read_exact(stream, size):
+class ReplyTimeout(TimeoutError):
+    """Distinguish silence from a truncated reply without accepting partial data."""
+
+    def __init__(self, received):
+        super().__init__("Incomplete servo status packet")
+        self.received = received
+
+
+class InvalidReply(RuntimeError):
+    """The request was sent, but the response cannot supply telemetry."""
+
+
+class StatusError(InvalidReply):
+    """A checksum-verified packet reported a servo error."""
+
+
+def _read_exact(stream, size, *, preceding=0):
     result = bytearray()
     deadline = time.monotonic() + 2.0
     while len(result) < size:
         if time.monotonic() >= deadline:
-            raise TimeoutError("Incomplete servo status packet")
+            raise ReplyTimeout(preceding + len(result))
         chunk = stream.read(size - len(result))
         if not chunk:
-            raise TimeoutError("Incomplete servo status packet")
+            raise ReplyTimeout(preceding + len(result))
         if len(chunk) > size - len(result):
-            raise RuntimeError("Overlong servo status packet")
+            raise InvalidReply("Overlong servo status packet")
         result.extend(chunk)
     return bytes(result)
 
@@ -48,17 +64,17 @@ def read_servo(stream, servo_id):
         raise OSError("Incomplete READ packet write")
     header = _read_exact(stream, 4)
     if header[:2] != b"\xff\xff" or header[2] != servo_id:
-        raise RuntimeError("Unexpected servo packet header or ID")
+        raise InvalidReply("Unexpected servo packet header or ID")
     if header[3] != REGISTER_COUNT + 2:
-        raise RuntimeError("Unexpected servo packet length")
-    tail = _read_exact(stream, REPLY_LENGTH - 4)
+        raise InvalidReply("Unexpected servo packet length")
+    tail = _read_exact(stream, REPLY_LENGTH - 4, preceding=len(header))
     packet = header + tail
     if packet[-1] != _checksum(packet[2:-1]):
-        raise RuntimeError("Servo packet checksum mismatch")
+        raise InvalidReply("Servo packet checksum mismatch")
     if packet[4]:
-        raise RuntimeError(f"Servo reported status error {packet[4]}")
+        raise StatusError(f"Servo reported status error {packet[4]}")
     if getattr(stream, "in_waiting", 0):
-        raise RuntimeError("Extra bytes after servo response")
+        raise InvalidReply("Extra bytes after servo response")
     return packet[5:-1]
 
 
