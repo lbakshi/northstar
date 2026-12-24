@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | [Active perception replay verified](#astra-active-perception-replay) | Joshua and Codex to test pose and depth errors, then evaluate calibrated read-only camera registration. |
+| Astra workspace map | Codex (Joshua, main) | Camera-only reconstruction underway | Verify image matching, uncertainty and read-only inputs from Skydive and Whoosh with synthetic JPEGs. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1197,3 +1197,7 @@ This is a scripted scenario with known IDs, depths, dimensions and camera poses.
 2026-12-24 · Codex with Joshua, main based on `c5e29a8`. [Active perception](sim/workspace/README.md#active-perception) pairs virtual camera detections or a viewer-only reference with Astra’s map. Two fixed views establish the task. Astra chooses the next view from its evidence. After an unseen rotation, a detail view missed the fork handle and a wider view revised the predicted 8 mm slide from 8 mm inside to 2.5 mm over the edge. A stationary fork needed one extra view. A removed fork stayed unresolved after two. The original nine-step replay remains available.
 
 The pinned simulation suite passed all 142 tests including 22 workspace tests. All 12 offline Skydive hardware-suite tests passed. Isolated headless Chrome verified the comparison at 1360, 768, 390 and 320 px widths, including the original replay and no network requests from the standalone pages. The local portal check passed with synthetic data on a separate loopback port, including the Practice link, view changes, stop and feed expiry. Route tests rejected Pi and peer access. No hardware, public deployment or live camera integration. The simulation supplies identities, depth and poses. Next, test errors in those inputs before comparing a physical wrist image with a registered estimate. Servo effort alone remains insufficient evidence of contact.
+
+### Camera-only mapping claim
+
+2026-12-24 · Codex with Joshua, main at `0c7e131`. The [active replay](#astra-active-perception-replay) starts from synthetic depth. The physical [handle checks](#handle-grip-checks) paired a wrist image with resistance. For the new visual map use images and camera calibration only. Keep the observer separate from motion control and from the simulation map. Use synthetic inputs to verify the connection without opening physical feeds.
