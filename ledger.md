@@ -12,6 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Whoosh USB integration | Codex (drone, main) | Connecting BETAFPVG473_V2 to Astra | Verify telemetry, video path and control boundaries |
 | Duck pickup | Codex (main) | Combined passive-pose hold verified | Measure supported stopping and depth |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
