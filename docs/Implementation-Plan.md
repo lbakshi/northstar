@@ -13,7 +13,7 @@ Recognize inactive SO-101 goals at startup and pace gripper targets against fres
 - [x] Exercise cold starts, delayed feedback, stalls, signed sweeps, interruptions, release and blocked axes on the simulated bus.
 - [x] Run targeted tests, hardware and simulation unittest discovery, the headless practice demo and the safety rehearsal. Review independent link motion and power loss.
 - [x] Update the hardware guide, Mac handoff, supervised movement guide, playbook and ledger with results, limits and remaining bench checks.
-- [ ] Review staged changes, check whitespace, save checkpoints and verify main upstream.
+- [x] Review staged changes, check whitespace, save checkpoints and verify main upstream.
 
 ## Open questions
 - None.

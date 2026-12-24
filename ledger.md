@@ -672,4 +672,6 @@ The old signed four-degree simulated sweep could reverse by one or two counts at
 
 No hardware access or change to the physical write allowlist. Fresh stationary feedback, independent support and per-axis restrained stop evidence remain prerequisites. See the [playbook](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) and [controller limits](docs/SO101-Supervised-Movement.md#limits-of-the-controller).
 
+Verified the code in `1e189022b08488c212bec67445c22e56030d5209` with 111 offline hardware tests and 111 simulation tests. The nine headless practice exercises all reached their targets without contact. The separate MuJoCo 3.4.0 safety rehearsal rejected all five invalid startups and had no unauthorized restart across 12 interruptions. Encoder checks passed all 30 out-and-back pairs, but only 12 passed independent link checks. Backlash, flex and combined cases accounted for the 18 misses. Power loss and loss of hold both caused table contact. The bench operator and Codex must verify the original assembly and independent support before any separately approved stationary observation. No powered retry, deployment to the Pi or lift qualification.
+
 ![](docs/images/ledger.png)
