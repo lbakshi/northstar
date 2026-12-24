@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Lakshya to compare the first error on his Mac. Current cause unconfirmed. Powered retries paused. |
 | SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |
 | SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
@@ -692,5 +693,27 @@ Two extra supervised steps used a rigid gravity estimate, a fixed compliance ass
 Assuming no gap passed 18/30 overall. Assuming a 0.5° half-gap passed 12/30 and broke all 12 original successes. The rigid and backlash models can give identical startup counts at fixed delay. No automatic selector or physical calibration follows from this experiment. Codex can test whether motion history helps when gravity changes direction in simulation. Interactive control, the physical adapter and the Pi remain unchanged. Keep powered retries paused.
 
 Verified `336acd46a66ba11b1642e3d6faf28472d5d0dd2f` with 30 targeted safety tests and all 120 simulation tests. The original rehearsal remained byte-identical to the saved baseline, including both table strikes after power loss. The new comparison reproduced the original 30 pairs with the same targets, completion times and scores. Reports stayed local.
+
+### SO-101 startup lock
+
+2026-12-23 · Codex, main at `99d1568` · Handoff to Lakshya
+
+**Basic movement is the priority.** On the [ordinary Mac controller](adapters/hardware/so101_control.py), one unset goal, even on an idle motor, can stop the whole request before any write. Look for `<joint> goal unset. Ordinary torque enable blocked` in `issues` with reason `preflight` and release `untouched`. This check runs on every new request. Waiting cannot clear it. A failed request never resumes.
+
+**What we know.** The Pi cold start previously found six motors responding with torque off and goals of zero. The [stationary reader](adapters/hardware/README.md#later-with-supervision-and-independent-support) can report stable inactive zeros in `review.unset_goals`. It does not initialize the servos. Ordinary motion still requires valid in-range targets within two counts of the measured positions on all six, along with the other safety checks. The [separate Pi gripper trial](docs/SO101-Supervised-Movement.md#pi-cold-start-interruption-trial) does not unlock the Mac.
+
+**Lakshya’s next check.** Compare the existing command, checkout revision and first error with that signature. A USB failure, missing servo reply or different controller needs separate diagnosis. We have not confirmed the cause of the current Mac failure. Keep raw captures local. Two [offline tests](tests/hardware/test_so101_control.py) passed on the revision above. They reproduce 18 addressed reads with six unset goals and a blocked ordinary request with zero writes.
+
+**On the connected Mac, use existing files first.** No second serial client is needed. In the checkout used for that attempt, find its timestamp under `adapters/hardware/Saved/observations/`. Inspect `motion-*/capture.json` locally for `captured_utc`, `action`, `reason`, `issues` and `release`. For a stationary observation, look in its adjacent `pose.json` for `review.unset_goals`. A stationary zero alone does not prove a motion rejection. A missing capture is inconclusive. A missing restrained stop test can block the command before the port opens. Share only the revision, command type and first error with identifying details removed.
+
+These commands run from the repository root without opening the port. The test uses synthetic replies even if the board is connected.
+
+```sh
+git rev-parse --short HEAD
+find adapters/hardware/Saved/observations -type f -name capture.json
+python3.11 -B -m unittest discover -s tests/hardware -p test_so101_control.py -k cold_observation -k unset_goals -v
+```
+
+**Design constraint.** A goal write energized the gripper on the Pi. Never clear the lock by seeding all six goals, replaying an old pose or enabling against zero. Preserve fresh checks, explicit operator consent, restrained stopping and release verification. Support and clearance are unconfirmed. Keep live reads and powered retries paused under the [restart checks](#so-101-next-checks). This handoff changes no controller behavior.
 
 ![](docs/images/ledger.png)
