@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from . import so101, so101_read, so101_observe, so101_pi_read
 from .so101_hold import Hold
+from .so101_load_feedback import assess
 
 AXIS = "wrist_flex"
 SET = {48: ("torque_limit_raw", 80), 46: ("speed_setting_raw", 42), 41: ("acceleration", 1)}
@@ -23,6 +24,16 @@ def send(port, address, value):
         raise RuntimeError("Ambiguous bus")
     if so101_read._read_exact(port, 6) != bytes.fromhex("ffff040200f9") or port.in_waiting:
         raise RuntimeError("Bad wrist ACK")
+
+
+def verify_release(arm, before, samples):
+    result = assess(arm, samples)
+    if result["issues"]:
+        raise RuntimeError("Release feedback: " + ", ".join(result["issues"]))
+    for name, position in result["measured_counts"].items():
+        if position != before[name]["position_counts"]:
+            raise RuntimeError(f"{name}: displacement across release")
+    return result["measured_counts"]
 
 
 def trial(port, log, execute):
@@ -61,15 +72,21 @@ def trial(port, log, execute):
                 write(42, group[AXIS])
             if hold.state == "holding":
                 hold.request_interruption({AXIS: 18}, clock())
-        print(hold.stop_evidence(clock()))
+        evidence = hold.stop_evidence(clock())
+        log.append(dict(stop=evidence))
+        if AXIS not in evidence["interrupted_joints"]:
+            raise RuntimeError("No measured wrist interruption")
+        print(evidence)
     finally:
         write(40, 0)
         start = clock()
+        released = []
         while clock()-start < 350000000:
-            row = read()[AXIS]
+            released.append(read())
+            row = released[-1][AXIS]
             if row["torque"] or row["fault"]:
                 raise RuntimeError("Check wrist release")
-        print("Released", row["position_counts"], row["speed_raw"])
+        print("Released", verify_release(arm, hold.last, released))
 
 
 if __name__ == "__main__":

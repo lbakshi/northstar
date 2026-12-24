@@ -21,3 +21,27 @@ class WristPackets(unittest.TestCase):
         port.read.return_value = bytes.fromhex("ffff060200f7")
         with self.assertRaises(RuntimeError):
             send(port, 42, 2047)
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_release_requires_continuous_stationary_feedback(self):
+        from adapters.hardware import so101
+        from adapters.hardware.so101_wrist_trial import verify_release
+        from sim.so101.serial_bus import Bus
+
+        arm = so101.reference()
+        bus = Bus(arm)
+        samples = [{n: dict(so101.decode(bytes(bus.images[i])), received_ns=t)
+                    for i, n in enumerate(so101.JOINTS, 1)}
+                   for t in range(0, 310000000, 10000000)]
+        before = samples[0]
+        verify_release(arm, before, samples)
+        for key, value in [('speed_raw', 50), ('torque', 1), ('position_counts', 2049)]:
+            row = samples[5]['wrist_flex']
+            original = row[key]
+            row[key] = value
+            with self.assertRaises(RuntimeError):
+                verify_release(arm, before, samples)
+            row[key] = original
+        with self.assertRaises(RuntimeError):
+            verify_release(arm, before, samples[:4])

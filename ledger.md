@@ -921,3 +921,5 @@ The operator also requested [direct implementation](AGENTS.md#make-the-requested
 Codex on main. Paired Pi, Waveshare and six passive readings verified. The 05:37:48 and 05:39:58 wrist captures show jaws facing a planter. Full sensor coverage still excludes the likely base area. No confirmed duck. Unchanged encoder counts in ID order 2116, 1258, 2243, 2747, 1214, 1518. Private UTC timeline saved locally.
 
 Isolated wrist-flex interruption prototype passed passive startup on Pi. 172 existing tests passed locally. Automatic approval review rejected the powered test pending specific operator approval. No motor writes or physical stop evidence. Next verify ID 4 interruption and release before planning search views. No shoulder or elbow engagement tested.
+
+At 05:44 UTC Codex verified unchanged passive startup on the Pi with revised release checks. Require a measured interruption and continuous stationary feedback on all axes after release. Three focused tests passed including simulated speed, torque, displacement and short observation failures. No powered result. Automatic review requires direct chat confirmation for the ID 4 trial.
