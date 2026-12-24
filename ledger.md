@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Telemetry enabled. Codex to verify RadioMaster link in both directions |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex probing Ranger Nano USB CRSF device discovery |
 | SO-101 temperature reporting | Codex (main) | [Correction pending activation](#c018-persistence-correction) | Verify physical temperature before restart |
 | Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | [Check elbow temperature independently](#c018-live-limits) before authorized recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
