@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | USB routing verified. Operator to identify radio, Codex to test live control link |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex checking return telemetry and radio link on AIR65 R |
 | SO-101 temperature reporting | Codex (main) | Monitor live, bench update on disk | [Activate after supported restart](#bench-temperature-gate) |
 | Cutlery sorting | Codex (main) | [Tracking stop](#cutlery-tracking-stop) | Resolve elbow resistance before further approach |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
