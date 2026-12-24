@@ -8,10 +8,10 @@ Give Astra a persistent 3D workspace map and exercise it with moving synthetic v
 
 ## Action items
 - [x] Check the README, Mac handoff, practice playbook, duck and cutlery evidence, existing observation tests and current work board.
-- [ ] Define a simulation observation contract in `interfaces/observations` and an independent map in `coordination/astra`.
-- [ ] Retain last-seen geometry through occlusion and restart, surface uncertainty, check swept extents and distinguish supported grip, slip and unknown evidence.
+- [x] Define a simulation observation contract in `interfaces/observations` and an independent map in `coordination/astra`.
+- [x] Retain last-seen geometry through occlusion and restart, surface uncertainty, check swept extents and distinguish supported grip, slip and unknown evidence.
 - [ ] Add a deterministic bench scene and local interactive replay in `sim/workspace` using synthetic views and versioned dimensions.
-- [ ] Cover frame transforms, stale and invalid data, persistence, hidden handles, obstacles and grip changes in `tests/simulation/test_workspace*.py`.
+- [x] Cover frame transforms, stale and invalid data, persistence, hidden handles, obstacles and grip changes in `tests/simulation/test_workspace*.py`.
 - [ ] Run the demo headlessly and run `python3.11 -B -m unittest discover -s tests/simulation -p 'test_workspace*.py'` plus the full simulation suite with its pinned dependencies.
 - [ ] Document the offline workflow, assumptions and limits in the simulation guide, link it from the README and record evidence and handoff in the ledger.
 - [ ] Review staged changes, sync and verify publication on main.
