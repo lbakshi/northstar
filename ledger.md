@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 interruption trials | Codex (main) | Measure controlled stopping from the telemetry stream | Check real recorded stop and run fault cases |
+| SO-101 interruption trials | Codex (main) | [Stop window measured](#measured-interruption-windows) | Physical wrist validation still needs load restraint |
 | SO-101 startup and stop evidence | Codex (main) | [Startup and stop checks](#per-axis-interruption-evidence) | Physical testing needs a restrained joint and measured engagement |
 | SO-101 coordinated view and motion | Codex (main) | [Coordinated targets and wrist registration](#coordinated-targets-and-wrist-registration) | Physical engagement and multi-view verification outstanding |
 | SO-101 isolated joint hold | Codex (main) | [Isolated feedback tested](#isolated-wrist-feedback) | Physical engagement and stopping remain unverified |
@@ -877,3 +877,9 @@ Codex · Main · Supersedes single-axis-only planning. [Hold and Scene](adapters
 Codex · Main · A stopped group could include active axes that had never moved. Hold now faults on measured travel or speed during engagement. Its stop report separates axes with recent directed encoder progress and remaining travel from the rest. It records maximum observed travel after the stop and checks feedback freshness before reporting. These observations cannot establish braking force or authorize movement.
 
 182 offline hardware tests passed on Mac. 27 focused tests passed on the checksum-matched Pi staging build. Injected startup movement and exercised a group where only the wrist had measurable progress before interruption. No servo writes or powered tests. Physical load support, engagement and stop validation remain open.
+
+### Measured interruption windows
+
+Codex · Main · Added Hold.request_interruption for coordinated trial targets. Freeze the group before another increment when any requested member has measured a third of its travel. The [feedback observer](adapters/hardware/so101_stop_window.py) separates onset of sustained rest from its confirmation. A stop just after an increment must echo that outstanding target, even when the preceding measured goal differs by one count.
+
+185 offline tests passed on Mac and 30 focused tests passed on Pi. Reprocessing saved motor telemetry produced quiet onset at 24.1 ms and confirmation at 229.1 ms for the earlier successful gripper interruption. A separate incomplete trial had no confirmed rest. Neither grants eligibility for movement. No new powered run or physical wrist evidence. The current wrist view still faces the planter.

@@ -309,3 +309,37 @@ class HoldTests(unittest.TestCase):
         self.assertGreaterEqual(evidence["confirmed_ns"] - evidence["requested_ns"], hold.QUIET)
         with self.assertRaises(Halt):
             self.control.stop_evidence(self.now + hold.FRESH + 1)
+
+    def test_automatic_interruption(self):
+        self.establish()
+        self.control.request_interruption({"wrist_flex": 18, "elbow_flex": -18}, self.now)
+        groups = []
+        for _ in range(100):
+            prior = self.control.state
+            cmd = self.group_tick()
+            if cmd:
+                self.assertEqual(prior, "moving")
+                groups.append(cmd)
+        evidence = self.control.stop_evidence(self.now)
+        self.assertEqual(evidence["interrupted_joints"], ["elbow_flex", "wrist_flex"])
+        self.assertLess(len(groups), 18)
+        self.assertGreaterEqual(len(groups), 6)
+        for row in evidence["windows"].values():
+            self.assertTrue(row["sustained_rest"])
+            self.assertGreaterEqual(row["confirmed_at_ms"] - row["quiet_at_ms"], 200)
+
+    def test_stop_window_requires_echo(self):
+        self.establish()
+        self.control.request("wrist_flex", 12, self.now)
+        for _ in range(4):
+            self.tick()
+        self.control.stop(self.now)
+        _set_word(self.bus.images[4], 42, 2047)
+        with self.assertRaises(Halt):
+            self.tick()
+
+    def test_no_tiny_interruption(self):
+        self.establish()
+        with self.assertRaises(ValueError):
+            self.control.request_interruption({"wrist_flex": 2}, self.now)
+        self.assertEqual(self.control.state, "holding")

@@ -5,6 +5,7 @@ per-axis settings, and a local watchdog. Passive samples are never authorization
 All positions are saved encoder counts. Times use the Pi monotonic clock in ns.
 """
 from . import so101, so101_load_feedback
+from .so101_stop_window import StopWindow
 from .so101_control import CUTOFF, FRESH_S, MAX_LAG, QUIET_S, TOL, Halt
 
 FRESH = int(FRESH_S * 1e9)
@@ -59,6 +60,8 @@ class Hold:
         self.stop_pose = None
         self.stop_started_ns = self.stop_confirmed_ns = None
         self.interrupted = set()
+        self.windows = {}
+        self.trial = False
         self.last_progress_ns = {}
 
     def _fail(self, reason):
@@ -96,6 +99,7 @@ class Hold:
             if not limit["range_min"]+MAX_LAG <= target <= limit["range_max"]-MAX_LAG:
                 raise ValueError("Outside joint margin")
         self.scalar = False
+        self.trial = False
         self.deltas = dict(deltas)
         self.start_goals = self.goals.copy()
         self.start_pose = {n: self.last[n]["position_counts"] for n in deltas}
@@ -107,6 +111,14 @@ class Hold:
         self.deadline = now_ns + 1_400_000_000
         self.quiet_since = None
 
+    def request_interruption(self, deltas, now_ns):
+        """End the entire group on the first measured third of any requested leg."""
+        if not isinstance(deltas, dict) or any(type(v) is not int or abs(v) < 9
+                                               for v in deltas.values()):
+            raise ValueError("Need enough travel to distinguish an interruption")
+        self.request_group(deltas, now_ns)
+        self.trial = True
+
     def stop(self, now_ns):
         """Freeze goal progression. Do not snap back to origin or drop torque."""
         self.watchdog(now_ns)
@@ -116,6 +128,8 @@ class Hold:
             self._fail("No established hold")
         self.stop_pose = {n: r["position_counts"] for n, r in self.last.items()}
         self.stop_started_ns = now_ns
+        self.windows = {n: StopWindow(now_ns, self.last[n], pending_goal=self.goals[n])
+                        for n in self.goals}
         if self.state == "moving":
             for name, delta in self.deltas.items():
                 direction = 1 if delta > 0 else -1
@@ -136,7 +150,8 @@ class Hold:
         self.watchdog(now_ns)
         if self.state != "stopped":
             raise ValueError("No stable stop observed")
-        return dict(requested_ns=self.stop_started_ns, confirmed_ns=self.stop_confirmed_ns,
+        windows = {n: w.report() for n, w in self.windows.items()}
+        return dict(windows=windows, requested_ns=self.stop_started_ns, confirmed_ns=self.stop_confirmed_ns,
                     max_excursion_counts=self.excursion.copy(),
                     interrupted_joints=sorted(self.interrupted),
                     stationary_only=sorted(set(self.goals) - self.interrupted),
@@ -204,12 +219,19 @@ class Hold:
         if self.state == "moving":
             if any(not v for k, v in rest.items() if k not in self.deltas):
                 self._fail("Held joint moving")
+            if self.trial and any(3 * abs(sample[n]["position_counts"] - self.start_pose[n])
+                                  >= abs(d) for n, d in self.deltas.items()):
+                self.stop(now_ns)
+                return None
             if now_ns < self.next_step or not all(rest.values()):
                 return None
             # All axes share progress. Commit no partial vector if any would lag.
             group = {n: self.start_goals[n] + round(d * (self.step+1) / self.steps)
                      for n, d in self.deltas.items()}
             if any(abs(v - sample[n]["position_counts"]) > TOL for n, v in group.items()):
+                return None
+            if self.trial and self.step + 1 >= self.steps:
+                self.stop(now_ns)
                 return None
             self.goals.update(group)
             self.step += 1
@@ -218,6 +240,10 @@ class Hold:
                 self.state = "settling"
                 self.deadline = now_ns + SETTLE_NS
             return next(iter(group.items())) if self.scalar else group
+        for n, window in self.windows.items():
+            window.observe(sample[n])
+            if window.issue:
+                self._fail(f"{n}: {window.issue}")
         if not all(rest.values()):
             if self.state in ("stopped", "holding"):
                 self._fail("Lost verified hold")
