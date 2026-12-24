@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | [Autonomous camera exploration verified in simulation](#autonomous-camera-exploration) | Check depth reliability across views. Keep teleoperation on hold pending interface confirmation. |
+| Astra workspace map | Codex (Joshua, main) | Comparing optional camera views in simulation | Verify a wrist-only baseline and intermittent drone and fixed views on matching layouts. Keep live integration on hold. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1227,3 +1227,7 @@ Coverage alone can be misleading. Across runs the median of the per-run median d
 All 23 vision tests and 142 simulation tests passed, including 22 workspace tests. Checks covered opposite image edges, opposite gaps in remembered coverage, blank frames, recovery, repeated views, independent scoring and bounded stops. Isolated headless Chrome at 1360 and 390 px replayed all seven views, toggled matches and stepped back with no network requests. The generated HTML stays under ignored `sim/workspace/Saved`.
 
 **Next for Astra in simulation.** Check whether independent camera angles can flag an unreliable reconstruction before stopping. Leave teleoperation and live inputs on hold until Lakshya confirms the available interfaces. No physical access, actuation, pretraining, Christmas scene mapping or choreography.
+
+### Optional camera survey claim
+
+2026-12-24 · Codex with Joshua on main at `ec82814`. Test the wrist camera as the baseline. Let extra images contribute opportunistically without requiring a particular camera count, rig or continuous feed. Keep teleoperation, hardware, training and the Christmas setup outside this experiment.
