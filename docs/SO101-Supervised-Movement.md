@@ -127,7 +127,7 @@ During release a residual target mismatch still fails the trial. The Pi continue
 
 ### Gripper feedback pacing
 
-Both controllers check fresh gripper feedback before changing a ramp target. Either a moving flag or nonzero speed pauses the ramp. If the jaw is already more than two counts behind, the controller also waits for measured progress. The same 100 ms clock covers both conditions. An admissible step requires both motion indicators clear, a smaller gap when progress was required, and a proposed target within five counts of the measured jaw. A wait never extends the 1.4 s leg deadline. Faults, cancellation, stale telemetry and existing limit violations still stop the trial.
+Both controllers check fresh gripper feedback before changing a ramp target. Either a moving flag or nonzero speed pauses the ramp. If the jaw is already more than two counts behind, the controller also waits for measured progress. The same 100 ms clock covers both conditions. An admissible step requires both motion indicators clear, an existing gap of at most two counts, and a proposed target within three counts of the measured jaw. A wait never extends the 1.4 s leg deadline. Faults, cancellation, stale telemetry and existing limit violations still stop the trial.
 
 The next segment starts from the measured position. If that position finished short, the ramp catches up to the last commanded target before issuing a new one. A return leg may deliberately change direction. Each endpoint still requires sustained rest within two counts.
 

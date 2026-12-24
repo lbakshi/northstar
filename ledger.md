@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. Codex to bound delayed jaw feedback and verify Pi preflight. No powered retry |
+| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Bench operator and Codex to review residual gap before any powered recovery |
 | SO-101 six-motor diagnostic | Codex (main) | Both full-chain checks at [0160537](https://github.com/lbakshi/northstar/commit/0160537) returned zero bytes from all six IDs | Codex to reconcile both socket checks with [Lakshya’s isolation tree](#so-101-bus-isolation). Keep motion paused. |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
 | SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
@@ -801,3 +801,9 @@ Opcode 02 reads 0x47 bytes starting at 0x00 (registers 0–70). Expected success
 | 10. Known-good compatible adapter restores replies? | Suspect original adapter or jumper contacts | Verify supply under load and test servo independently |
 
 **Next discriminator is 8.** If instrumented, check for idle high on DATA, then a valid request burst (80 µs for READ, 60 µs for PING at 1 Mbps) and a distinct reply. A persistent low with chain removed points toward board-side loading or drive. A low only with the chain attached implicates downstream loading. TX activity at the bridge but absent on DATA points to jumpers or transmit circuitry. A clean request without reply leaves power, addressing, turnaround or servo faults open. A reply visible on DATA but absent at the host points toward the receive buffer, jumpers, USB bridge or driver.
+
+### Pi delayed gripper feedback
+
+2026-12-24 UTC · Codex · Older Pi controller on replacement adapter advanced the target to 1521 while the jaw reported 1516. The next change to 1518 in 11.86 ms exceeded the elapsed-time check. Release unconfirmed during the trial, later verified stationary with all torque flags off. No successful stop demonstrated. Delayed reporting versus real motion is unresolved.
+
+Based on a9b69c3, tightened proposed gripper lead to three counts and require the current gap to return to two or less before resuming. Existing 100 ms wait, speed, elapsed-time and release checks remain. 144 hardware tests passed offline. Staged separately on Pi with matching controller checksum. Normal passive preflight blocked at 1518 vs 1521. Read-only sync inspection passed at 29 °C and zero speed. No powered retry. The next step requires a supervised synchronization and fresh stop test before claiming physical improvement.
