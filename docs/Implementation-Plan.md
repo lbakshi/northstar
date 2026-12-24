@@ -13,7 +13,7 @@ Explain the 18 SO-101 encoder passes that missed their link targets and test a g
 - [x] Exercise incorrect assumptions, missing evidence, other starting sides and a fresh timing seed. Keep startup, adjustment and reversal outcomes visible.
 - [x] Add regression tests for fixed targets, scorer isolation, stop behavior and the original 18 failures. Run targeted safety tests and full simulation unittest discovery.
 - [x] Check the headless comparison and unchanged rehearsal. Document assumptions and counterexamples in the safety README, practice playbook and ledger.
-- [ ] Review the staged diff, run whitespace checks, publish checkpoints to main and verify the remote revision.
+- [x] Review the staged diff, run whitespace checks, publish checkpoints to main and verify the remote revision.
 
 ## Open questions
 - None.

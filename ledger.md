@@ -691,4 +691,6 @@ Two extra supervised steps used a rigid gravity estimate, a fixed compliance ass
 
 Assuming no gap passed 18/30 overall. Assuming a 0.5° half-gap passed 12/30 and broke all 12 original successes. The rigid and backlash models can give identical startup counts at fixed delay. No automatic selector or physical calibration follows from this experiment. Codex can test whether motion history helps when gravity changes direction in simulation. Interactive control, the physical adapter and the Pi remain unchanged. Keep powered retries paused.
 
+Verified `336acd46a66ba11b1642e3d6faf28472d5d0dd2f` with 30 targeted safety tests and all 120 simulation tests. The original rehearsal remained byte-identical to the saved baseline, including both table strikes after power loss. The new comparison reproduced the original 30 pairs with the same targets, completion times and scores. Reports stayed local.
+
 ![](docs/images/ledger.png)
