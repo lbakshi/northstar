@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive portal | Codex (main) | Christmas palette and outline schematics underway | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
+| Skydive portal | Codex (main) | [Shared outline view verified](#skydive-outline-view) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1183,3 +1183,7 @@ The local portal is retrying pinned SSH. Tailscale showed raspberrypi offline, b
 13 workspace tests passed, including a carrier and three independently identified scout views with a changed mount. All 133 simulation tests passed with the pinned environment. Offline headless Chromium at 1360 × 930 and 390 × 844 verified the nine steps, orbit, top view, keyboard, slider and zero remote requests. Generated HTML, observations and dependencies stay local under ignored Saved directories.
 
 This is a scripted scenario with known IDs, depths, dimensions and camera poses. It has no physical input or control. Neither grip estimates nor geometric warnings establish real contact or clearance. No Skydive, Pi, hardware, flight or practice changes. Next owner Joshua and Codex can test noisy depth, mistaken identities and changes to objects outside the field of view before considering a read-only integration.
+
+### Skydive outline view
+
+2026-12-24 · Codex on main. Evergreen, cranberry, gold and warm white now frame unfilled silhouettes and hard creases on both bodies. Verified the authenticated peer page in Chrome, including Whoosh switching, disabled offline movement and unavailable replay. Checked recorded J3 warning, desktop and phone layout, browser tests, simulated movement and stop, and access checks. Reload an existing tab to update. No controller changes. The Pi remains offline.

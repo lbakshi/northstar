@@ -11,13 +11,78 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 const camera = new T.PerspectiveCamera(38,1,.002,8)
 camera.up.set(0,0,1)
 const controls = new OrbitControls(camera,renderer.domElement)
-const grid = new T.GridHelper(2,40,0x899fb2,0xc9d6df)
+const grid = new T.GridHelper(2,40,0x92afa2,0xc6d9d0)
 grid.material.transparent=true
-grid.material.opacity=.52
+grid.material.opacity=.35
 grid.rotation.x = Math.PI/2
-const light = new T.DirectionalLight(0xffffff,2.6)
-light.position.set(2,-3,4)
-scene.add(grid,light,new T.HemisphereLight(0xffffff,0xb7cbe5,1.8))
+// Encode visible face normals and the alarm class offscreen. The final pass
+// draws silhouettes, depth breaks and hard creases only, with no surface fill.
+const faces=new T.WebGLRenderTarget(1,1,{
+  depthTexture:new T.DepthTexture(1,1),
+  minFilter:T.NearestFilter,magFilter:T.NearestFilter
+})
+function surface(){
+  return new T.ShaderMaterial({
+    uniforms:{kind:{value:.25}},
+    vertexShader:`
+      varying vec3 n;
+      void main(){
+        n=normalize(normalMatrix*normal);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform float kind;
+      varying vec3 n;
+      void main(){gl_FragColor=vec4(normalize(n)*.5+.5,kind);}`
+  })
+}
+const sheet=new T.Scene(), flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
+const pen=new T.ShaderMaterial({
+  uniforms:{
+    faces:{value:faces.texture},depthMap:{value:faces.depthTexture},
+    pixel:{value:new T.Vector2()},clip:{value:new T.Vector2(camera.near,camera.far)}
+  },
+  transparent:true,depthWrite:false,depthTest:false,
+  vertexShader:`
+    varying vec2 at;
+    void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`
+    varying vec2 at;
+    uniform sampler2D faces,depthMap;
+    uniform vec2 pixel,clip;
+    float distanceAt(vec2 p){
+      return clip.x*clip.y/(clip.y-texture2D(depthMap,p).x*(clip.y-clip.x));
+    }
+    void main(){
+      vec4 center=texture2D(faces,at);
+      if(center.a<.1) discard;
+      float z=distanceAt(at);
+      float ink=0.;
+      for(int i=0;i<4;i++){
+        vec2 dir=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);
+        vec2 q=at+pixel*dir;
+        vec4 adj=texture2D(faces,q);
+        if(adj.a<.1 || distanceAt(q)-z>z*pixel.y*4.) ink=1.;
+        else if(i%2==0 && distance(center.rgb,adj.rgb)>.47) ink=max(ink,.78);
+      }
+      if(ink==0.) discard;
+      vec3 color=center.a>.85?vec3(.78,.05,.14):
+                 center.a>.6?vec3(.88,.39,.01):vec3(.025,.24,.19);
+      gl_FragColor=vec4(color,ink);
+    }`
+})
+sheet.add(new T.Mesh(new T.PlaneGeometry(2,2),pen))
+const paper=new T.Scene()
+paper.add(grid)
+function renderOutlines(){
+  renderer.setRenderTarget(faces)
+  renderer.render(scene,camera)
+  renderer.setRenderTarget(null)
+  renderer.render(paper,camera)
+  renderer.autoClear=false
+  renderer.render(sheet,flat)
+  renderer.autoClear=true
+}
 const arm = new T.Group(), drone = new T.Group()
 scene.add(arm,drone)
 const loader = new STLLoader(), assets = new Map(), joints = [], motors = []
@@ -35,34 +100,29 @@ for(const [i,link] of links.entries()){
   if(i) joints.push([parent,parent.quaternion.clone()])
   for(const part of link.parts){
     const motor = part.mesh.startsWith('sts')
-    const material = new T.MeshStandardMaterial({color:motor?0x3b566e:0xadc4d5,
-      transparent:true,opacity:motor ? .95 : .46,depthWrite:motor})
+    const material = surface()
     if(motor) motors[i] = material
     if(!assets.has(part.mesh)) assets.set(part.mesh,loader.loadAsync('/'+part.mesh+'.stl'))
     const container = parent
-    assets.get(part.mesh).then(g=>{
-      const mesh=mount(container,part,new T.Mesh(g,material))
-      if(!motor) mesh.add(new T.LineSegments(new T.EdgesGeometry(g,42),
-        new T.LineBasicMaterial({color:0x456078,transparent:true,opacity:.48})))
-    })
+    assets.get(part.mesh).then(g=>mount(container,part,new T.Mesh(g,material)))
   }
 }
 await Promise.all(assets.values())
 
 // Topology only. No measured scout dimensions in the USB profile.
-function piece(shape,x,y,color){
-  const mesh = new T.Mesh(shape,new T.MeshStandardMaterial({color}))
+function piece(shape,x,y){
+  const mesh = new T.Mesh(shape,surface())
   mesh.position.set(x,y,.04)
   drone.add(mesh)
 }
-piece(new T.BoxGeometry(.09,.18,.064),0,0,0x486176)
+piece(new T.BoxGeometry(.09,.18,.064),0,0)
 for(const x of [-.09,.09]) for(const y of [-.09,.09]){
-  piece(new T.TorusGeometry(.086,.009,12,64),x,y,0xdbe7ec)
-  piece(new T.BoxGeometry(.15,.018,.012),x,y,0x658aa0)
+  piece(new T.TorusGeometry(.086,.009,12,64),x,y)
+  piece(new T.BoxGeometry(.15,.018,.012),x,y)
 }
 let isScout=false, timer, epoch=0, last=null
 const draw = ()=>{
-  renderer.render(scene,camera)
+  renderOutlines()
   const overlay=$('leaders')
   if(isScout || !arm.visible){overlay.replaceChildren();return}
   const w=overlay.clientWidth,h=overlay.clientHeight
@@ -79,7 +139,7 @@ const draw = ()=>{
     group.forEach(({i,x,y},index)=>{
       const yy=Math.min(h-20-(group.length-index-1)*28,Math.max(lastY+28,y))
       lastY=yy
-      const color=motors[i].userData.signal || '#506b80'
+      const color=motors[i].userData.signal || '#346556'
       const elbow=end+(side?-1:1)*Math.max(24,Math.abs(x-end)*.56)
       shapes.push(`<g stroke="${color}" fill="#fff">
         <path d="M${x},${y} L${elbow},${yy} H${end}" fill="none" opacity=".72"/>
@@ -105,6 +165,9 @@ controls.addEventListener('change',draw)
 new ResizeObserver(()=>{
   const {clientWidth:w,clientHeight:h}=$('scene')
   renderer.setSize(w,h,false)
+  const buffer=renderer.getDrawingBufferSize(new T.Vector2())
+  faces.setSize(buffer.x,buffer.y)
+  pen.uniforms.pixel.value.set(1/w,1/h)
   camera.aspect=w/h
   camera.updateProjectionMatrix()
   fit()
@@ -214,8 +277,7 @@ function show(sample,message='No fresh paired sample'){
     sample?'Raw observations':missing?'6 / 6 joint readings missing':'Geometry only'
   motors.forEach(m=>{
     m.userData.signal=''
-    m.color.setHex(0x3b566e)
-    m.opacity=missing ? .65 : .95
+    m.uniforms.kind.value=.25
   })
   if(!sample){
     if(missing) $('stats').innerHTML=names.map((name,i)=>
@@ -239,7 +301,7 @@ function show(sample,message='No fresh paired sample'){
     if(flags.length){
       const fault=sample.faults?.[i]
       motors[i].userData.signal=fault?'#b31d35':'#af5000'
-      motors[i].color.setHex(fault?0xe52139:0xf0780c)
+      motors[i].uniforms.kind.value=fault?1:.7
       card.className=fault?'hot fault':'hot'
       warnings.push('J'+(i+1)+' '+flags.join(' + '))
     }

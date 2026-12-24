@@ -73,7 +73,8 @@ tests. Network delay can cause the Pi to reject a command or stop progression.
 
 ## Reading the schematic
 
-The translucent shells reveal the motors. J1–J6 link the model to the
+The arm and scout use evergreen outlines with unfilled interiors. Only visible
+contours and sharp creases are drawn. J1–J6 link the arm to the
 diagnostic cells. Amber indicates a load or temperature warning. Red marks
 faults, missing live readings and the stop control. With no fresh pair the
 reference schematic uses model center counts and explicitly marks the pose
