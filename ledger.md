@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | Bench operator to isolate lead vs servo, then Codex to review replies |
+| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. Codex to assess unset targets and shoulder clearance offline |
 | SO-101 six-motor diagnostic | Codex (main) | Both full-chain checks at [0160537](https://github.com/lbakshi/northstar/commit/0160537) returned zero bytes from all six IDs | Codex to reconcile both socket checks with [Lakshya’s isolation tree](#so-101-bus-isolation). Keep motion paused. |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
 | SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
@@ -744,6 +744,25 @@ Verified `06239bec7f60cc5a22aeed5c6e150155046a8e48` with 130 offline hardware te
 Lakshya can follow the [Mac handoff](docs/SO101-Mac-Handoff.md#moving-between-macs) and [diagnostic guide](adapters/hardware/README.md#check-all-six-connected-motors) on the Mac connected to the original follower. The previous six silent pings provided no motor voltages. The new `diagnose` command tries one addressed READ per ID, records missing and rejected replies separately and retains subsequent valid samples. It never writes registers, publishes readings, constructs a pose or changes the startup lock. Ordinary observation, training and movement checks still stop on errors.
 
 The [synthetic tests](tests/hardware/test_so101_diagnose.py) cover all 64 combinations of responding and silent IDs, packet integrity and lateness, interrupted scans, consent and private reports. All 142 hardware tests passed offline, including 12 diagnostic tests. No real port opened. No electrical cause established. Lakshya owns the next supervised local diagnostic after fresh confirmation of the assembly, independent support, workspace clearance, exact port and permission. Review the IDs and any flagged feedback before a separate stationary observation. Keep motion paused under the [restart checks](#so-101-next-checks).
+
+### SO-101 Pi bus recovery
+
+2026-12-24 UTC · Codex · Follower on the replacement Waveshare originally supplied with the leader. This updates the [isolation tree](#so-101-bus-isolation) for the Pi only. Preserve the separate Mac socket results.
+
+Both adapters reported USB 1a86:55d3, bcdDevice 4.45 and CDC ACM. The replacement initially also accepted USB requests with no replies. The operator reported reconnecting 12 V immediately before recovery. No firmware, EEPROM, calibration or target changes. Power contact, startup state and wiring remain hypotheses. This sequence does not establish either board as faulty.
+
+The Pi ran 500 addressed sweeps at 1 Mbps with the replacement board. All 3,000 register reads succeeded in 15.85 s. Median read time 1.083 ms, p99 1.236 ms, maximum 2.303 ms. Separate USB trace showed six successful eight-byte OUT and six 77-byte IN completions using the same requests as before. ID 1 returned the prefix `FF FF 01 49 00 03 0A 00 09 03 01 00`. Model 777, firmware 3.10 and saved configuration matched on every axis. All positions stable within this run, torque off, no reported faults, all goals zero. No physical motion test. Wrist camera not enumerated at the check. Operator owns camera work.
+
+| Joint | Counts | V | °C |
+| --- | ---: | ---: | ---: |
+| Shoulder pan | 2118 | 12.7–12.8 | 22–23 |
+| Shoulder lift | 873 | 12.7–12.8 | 23–25 |
+| Elbow | 2338 | 12.7–12.8 | 22–23 |
+| Wrist flex | 2747 | 12.7–12.8 | 22–24 |
+| Wrist roll | 2448 | 12.5–12.8 | 23–29 |
+| Gripper | 1962 | 11.7–12.7 | 23–36 |
+
+Gripper temperature reported 23 → 36 → 23 °C within 13.3 ms. A separate voltage sample showed 12.7 → 11.7 → 12.7 V within 114.2 ms. Transients warrant investigation. No independent rail measurement. Shoulder lift was 25 counts below calibrated minimum 898 throughout. Do not replay this pose or seed all six goals. Prior measured-goal writes energized the gripper. Next step is passive shoulder and startup review before any powered trial.
 
 ### SO-101 bus isolation
 
