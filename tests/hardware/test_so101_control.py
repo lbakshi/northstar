@@ -230,7 +230,7 @@ class ControlTests(TestCase):
     def test_stale_goals_electrical_configuration_and_limit_fail_before_any_write(self):
         for servo, address, value in ((2, 42, 1937), (3, 42, 1777), (6, 42, 2050),
                                       (1, 0, 2), (1, 40, 1), (2, 64, 1), (4, 65, 1),
-                                      (5, 55, 0), (6, 44, 1), (6, 63, 47), (5, 69, 100),
+                                      (5, 55, 0), (6, 44, 1), (6, 63, 60), (5, 69, 100),
                                       (5, 62, 99), (6, 5, 5), (6, 34, 111)):
             with self.subTest(servo=servo, register=address):
                 bus = Bus(self.arm)

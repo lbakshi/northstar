@@ -39,6 +39,22 @@ class SupportTests(unittest.TestCase):
         self.assertEqual(self.writes[6:], [(40, 0, n) for n in reversed(so101.JOINTS)])
         self.assertTrue(any("stop" in s for s in log))
 
+    def test_combined_elbow_return(self):
+        log = []
+        pose = support.check(None, log, True, "elbow_flex")
+        self.assertEqual(pose["elbow_flex"], 2047)
+        self.assertEqual(self.writes[6:10], [(42,v,"elbow_flex") for v in (2048,2049,2048,2047)])
+        self.assertEqual(self.writes[10:], [(40,0,n) for n in reversed(so101.JOINTS)])
+
+    def test_ambiguous_return_requires_fresh_verification(self):
+        def lost(*args):
+            self.write(*args)
+            if len(self.writes) == 10:
+                raise RuntimeError("Lost ACK")
+        with patch.object(support, "_packet", lost), self.assertRaisesRegex(RuntimeError, "Lost ACK"):
+            support.check(None, [], True, "shoulder_lift")
+        self.assertEqual(len(self.writes), 16)
+
     def test_wrong_settings(self):
         self.bus.images[3][41] = 2
         with self.assertRaises(ValueError):

@@ -13,7 +13,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
-| Duck pickup | Codex (main) | Combined passive-pose hold verified | Measure supported stopping and depth |
+| Duck pickup | Codex (main) | Supported empty approach begun | Verify range, reach and grip |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
@@ -983,3 +983,9 @@ BETAFPVG473_V2. Ten offline tests passed including wrong-name rejection.
 The editable label is a cross-check only. CP2102 appeared over USB but
 no radio joystick or FPV receiver was identified and RX loss persisted.
 Operator to identify transmitter and receiver models before link tests.
+
+### Supported approach toward the duck
+
+2026-12-24 UTC · Codex main. At 06:27 the elbow advanced four counts for a two-count test. Progression stopped with all six powered. Returning the goal did not return the encoder. The Pi read 40 at load register 60. Easing the goal to the measured stable position brought the reading to zero. After 180 zero-load sweeps and 140 verified passive sweeps ID 3 remained at 2247. No payload. A zero register is not a force measurement or evidence that release is safe in another pose.
+
+The empty approach now watches all six joints, stops advancing at the selected end or a stall, waits for rest and removes lead in single counts. At 06:32 ID 3 moved to 2251 then 2269. ID 2 first stalled, then moved to 1262. At 06:34 a residual 45 °C check stopped travel on ID 6 at 46 °C. Verified unloaded release after restoring the stationary goal. Integrated the concurrent temperature work with the approach. Every sample must be at least 5 and below 60 °C. The [C018 sheet](https://www.feetechrc.com/Data/feetechrc/upload/file/20240507/6385067068652648096680943.pdf) lists a −10 to 60 °C operating range. Software thresholds are engineering choices. Register 13 was 70 on all six. Hardware fault, voltage, current, speed and timing checks remain. At 06:36 ID 2 advanced to 1276 and the camera still showed the duck. 210 local hardware tests passed. Codex to verify range and contact before lifting. No loaded release verified.

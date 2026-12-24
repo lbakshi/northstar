@@ -82,17 +82,25 @@ class MeasuredGripperTests(unittest.TestCase):
         self.session.run(lambda _: True)
         self.assertFalse(self.writes())
 
-    def test_transient_temperature_stops_and_releases(self):
+    def run_temperature_change(self, temperature):
         original = self.bus.write
         def spike(packet):
             if packet[4:6] == bytes([3, 42]) and _word(packet, 6) == 1377:
-                self.bus.images[6][63] = 45
+                self.bus.images[6][63] = temperature
             if packet[4:7] == bytes([3, 40, 0]):
                 self.bus.images[6][63] = 32
             return original(packet)
         self.bus.write = spike
-        result = self.session.run(lambda _: True)
-        self.assertEqual(result["issues"], ["gripper temperature spike"])
+        return self.session.run(lambda _: True)
+
+    def test_in_range_warming(self):
+        result = self.run_temperature_change(59)
+        self.assertEqual(result["reason"], "stop-tested", result["issues"])
+        self.assertEqual(result["release"], "verified-off")
+
+    def test_temperature_limit_stops_and_releases(self):
+        result = self.run_temperature_change(60)
+        self.assertIn("temperature", result["issues"][0])
         self.assertEqual(result["release"], "verified-off")
         self.assertEqual(self.writes()[-1][4:7], bytes([3, 40, 0]))
 

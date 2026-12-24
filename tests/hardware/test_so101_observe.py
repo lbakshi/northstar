@@ -22,8 +22,14 @@ class PoseChecks(unittest.TestCase):
         self.assertFalse(summary["motion_permitted"])
 
     @patch.object(so101, "inspect_joint", return_value=[])
+    def test_in_range_temperature_changes(self, _):
+        samples = [dict(self.rows, gripper=dict(self.rows["gripper"], temperature_c=t))
+                   for t in (31, 44, 31, 39, 50, 59)]
+        self.assertEqual(obs.summarize(self.arm, samples)["issues"], [])
+
+    @patch.object(so101, "inspect_joint", return_value=[])
     def test_unstable_capture(self, _):
-        for key, value in (("position_counts", 1381), ("temperature_c", 45), ("goal_counts", 1382)):
+        for key, value in (("position_counts", 1381), ("temperature_c", 60), ("temperature_c", 4), ("goal_counts", 1382)):
             other = dict(self.rows, gripper=dict(self.rows["gripper"], **{key: value}))
             self.assertIsNone(obs.summarize(self.arm, [self.rows, other])["planning_origin_counts"])
 

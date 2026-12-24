@@ -203,7 +203,7 @@ class DiagnosticPacketTests(TestCase):
         bus.images[1][5] = 2
         bus.images[2][3] = 0
         bus.images[3][62] = 92
-        bus.images[4][63] = 48
+        bus.images[4][63] = 60
         bus.images[5][69] = 100
         bus.images[6][65] = 4
         bus.images[6][56] -= 3

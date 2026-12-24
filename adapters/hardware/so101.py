@@ -93,6 +93,11 @@ def signed(value, bit):
     return -(value ^ (1 << bit)) if value & (1 << bit) else value
 
 
+def temperature_ok(celsius):
+    """Northstar operating window. React to each sample, including brief excursions."""
+    return 5 <= celsius < 60
+
+
 def decode(data):
     """STS3215 register image. Keep the speed and current readings in servo units."""
     if len(data) != so101_read.REGISTER_COUNT:

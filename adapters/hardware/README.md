@@ -89,7 +89,9 @@ The command sends one addressed READ of registers 0–70 per ID, in order from 1
 | `invalid_reply` / `status_error` / `invalid_data` | Rejected framing, ID, length, checksum, extra bytes, servo status or register data. Never treat the rejected bytes as another motor’s feedback. |
 | `io_error` / `interrupted` | Lost transport, unsolicited input or operator stop. Remaining IDs show `not_attempted`. |
 
-The diagnostic flags values outside the controller’s 10.5–13.0 V or 5–45 °C checks, raw current of 100 or more, and any nonzero goal gap for review. These are screening rules. Do not use them to set the supply. A 6/6 count includes `review` rows. Exit 0 means six `read` rows, 1 means review or failure, and 130 means interruption during the scan.
+The temperature check uses each reported value independently. Warming and brief changes within the window are accepted. A reading below 5 °C or at least 60 °C fails immediately. Hardware faults still fail independently. The 60 °C software cutoff leaves 10 °C below the calibrated servo configuration’s 70 °C limit at register 13. The configuration fingerprint covers this byte.
+
+The diagnostic flags values outside the controller’s 10.5–13.0 V or 5 °C to below 60 °C checks, raw current of 100 or more, and any nonzero goal gap for review. These are screening rules. Do not use them to set the supply. A 6/6 count includes `review` rows. Exit 0 means six `read` rows, 1 means review or failure, and 130 means interruption during the scan.
 
 **If all six are silent**, there is no measured motor voltage. Check the shared power and data path before investigating startup. If some reply, note exactly which IDs responded and the first change along the chain. This alone cannot distinguish a cable failure from a servo or supply issue. Share only the revision, ID outcomes and a redacted issue summary. The [stationary reader](#stationary-observations) stops at the first problem.
 

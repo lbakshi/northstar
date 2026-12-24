@@ -107,3 +107,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Combined rest engagement
 
 [Combined rest engagement](../ledger.md#combined-rest-engagement) verified startup on all six joints at a measured passive pose. The stationary check can release only because it never requests travel. Do not use that cleanup for a descent.
+
+### Empty approach
+
+[Supported approach toward the duck](../ledger.md#supported-approach-toward-the-duck) recorded positive elbow and shoulder movement. A two-count command produced four counts of elbow travel. A return target did not restore pose. Check actual encoders, duty and wrist view. During a fault stop progression and retain support. The empty approach is not a payload transport or release procedure.

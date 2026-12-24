@@ -27,8 +27,8 @@ def _inspect(arm, row, data):
     # Same single-sample screening bands as so101_control. Never qualify a stop or a pose.
     if not 105 <= reading["voltage_decivolts"] <= 130:
         issues.append("Voltage outside controller range (10.5–13.0 V)")
-    if not 5 <= reading["temperature_c"] <= 45:
-        issues.append("Temperature outside controller range (5–45 C)")
+    if not so101.temperature_ok(reading["temperature_c"]):
+        issues.append("Temperature below 5 C or at least 60 C")
     if reading["current_raw"] >= 100:
         issues.append("Current at or above controller limit (100 raw)")
     goal = reading["goal_counts"]

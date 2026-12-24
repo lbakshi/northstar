@@ -137,7 +137,10 @@ class HoldTests(unittest.TestCase):
 
     def test_temperature_spike(self):
         self.establish()
-        self.bus.images[3][63] += 6
+        for value in (34, 38, 44, 32, 50, 59):
+            self.bus.images[3][63] = value
+            self.tick()
+        self.bus.images[3][63] = 60
         with self.assertRaises(Halt):
             self.tick()
 

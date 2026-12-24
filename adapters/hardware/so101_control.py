@@ -170,7 +170,7 @@ class Session:
         if (row["torque"] != int(active) or row["moving"] not in (0, 1)
                 or abs(row["speed_raw"]) >= CUTOFF or row["current_raw"] >= 100
                 or not 105 <= row["voltage_decivolts"] <= 130
-                or not 5 <= row["temperature_c"] <= 45):
+                or not so101.temperature_ok(row["temperature_c"])):
             raise Halt(reason, f"{name} unexpected torque, speed, current, voltage or temperature")
         position = row["position_counts"]
         goal = row["goal_counts"]
@@ -180,8 +180,6 @@ class Session:
             raise Halt(reason, f"{name} goal or settings changed")
         if not idle_zero and abs(position - goal) > (MAX_LAG if active else TOL):
             self._gap_error(name, position, goal, "tracking" if active else reason)
-        if abs(row["temperature_c"] - first["temperature_c"]) > 5:
-            raise Halt(reason, f"{name} temperature spike")
         if not active and not (name == self.name and self.phase == "release"):
             if abs(position - first["position_counts"]) > 1:
                 raise Halt(reason, f"{name} uncommanded drift")
@@ -395,7 +393,7 @@ class Session:
             last_coast = stamp
             if (so101.inspect_joint(self.arm, self.name, dict(row, speed_raw=0, moving=0))
                     or not 105 <= row["voltage_decivolts"] <= 130
-                    or not 5 <= row["temperature_c"] <= 45 or row["current_raw"] >= 100
+                    or not so101.temperature_ok(row["temperature_c"]) or row["current_raw"] >= 100
                     or abs(row["speed_raw"]) >= CUTOFF or row["moving"] not in (0, 1)):
                 report["invalid_feedback"] = True
                 return

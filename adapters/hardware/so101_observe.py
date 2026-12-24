@@ -22,8 +22,7 @@ def summarize(arm, samples):
         for r in rows:
             for problem in so101.inspect_joint(arm, name, r, allow_unset=True):
                 issues.append(f"{name}: {problem}")
-            if not (105 <= r["voltage_decivolts"] <= 130 and 5 <= r["temperature_c"] <= 45
-                    and abs(r["temperature_c"] - rows[0]["temperature_c"]) <= 5
+            if not (105 <= r["voltage_decivolts"] <= 130 and so101.temperature_ok(r["temperature_c"])
                     and r["current_raw"] < 100):
                 issues.append(f"{name}: abnormal telemetry")
             if any(r[k] != last[k] for k in so101.RAM):

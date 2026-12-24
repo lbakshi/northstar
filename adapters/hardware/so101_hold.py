@@ -45,7 +45,6 @@ class Hold:
                 raise ValueError("Missing explicit drive limits")
             self.settings[name] = dict(limits)
         self.last = {k: dict(v) for k, v in samples[-1].items()}
-        self.baseline_c = {n: r["temperature_c"] for n, r in self.last.items()}
         self.scene = scene
         if scene is not None:
             if scene.arm != self.arm:
@@ -172,8 +171,7 @@ class Hold:
         if (row["torque"] != int(not passive) or row["moving"] not in (0, 1)
                 or abs(row["speed_raw"]) >= CUTOFF or row["current_raw"] >= 100
                 or not 105 <= row["voltage_decivolts"] <= 130
-                or not 5 <= row["temperature_c"] <= 45
-                or abs(row["temperature_c"] - self.baseline_c[name]) > 5
+                or not so101.temperature_ok(row["temperature_c"])
                 or row["goal_time_raw"]):
             self._fail(f"{name}: unexpected drive state")
         if passive:

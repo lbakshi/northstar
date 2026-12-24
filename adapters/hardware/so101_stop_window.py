@@ -1,4 +1,5 @@
 """Measure interruption feedback on the controller clock. Never authorizes motion."""
+from . import so101
 from .so101_control import CUTOFF, FRESH_S, QUIET_S, TOL
 
 
@@ -27,7 +28,7 @@ class StopWindow:
                 and not row["pending_write"] and not row["fault"]
                 and row["moving"] in (0, 1) and abs(row["speed_raw"]) < CUTOFF
                 and 105 <= row["voltage_decivolts"] <= 130
-                and 5 <= row["temperature_c"] <= 45 and row["current_raw"] < 100)
+                and so101.temperature_ok(row["temperature_c"]) and row["current_raw"] < 100)
 
     def observe(self, row):
         if self.issue:
