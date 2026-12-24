@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 persistent gripper | Codex (main) | Implementing a supervised session for successive Astra actions | Verify hold, task return and fault handling offline |
 | SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Bench operator owns restrained jaw sync |
 | SO-101 six-motor diagnostic | Codex (main) | Both full-chain checks at [0160537](https://github.com/lbakshi/northstar/commit/0160537) returned zero bytes from all six IDs | Codex to reconcile both socket checks with [Lakshya’s isolation tree](#so-101-bus-isolation). Keep motion paused. |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
