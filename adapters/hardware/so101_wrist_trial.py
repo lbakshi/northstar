@@ -63,6 +63,13 @@ def trial(port, log, execute):
         row = read()[AXIS]
         if row[key] != value or row["torque"] or row["position_counts"] != hold.origin[AXIS]:
             raise RuntimeError("Setup mismatch")
+    stable = [read()]
+    while clock()-stable[0][AXIS]["received_ns"] < 230000000:
+        stable.append(read())
+    fresh = Hold(arm, stable, clock(), {AXIS: dict(SET.values())}, isolated=AXIS)
+    if fresh.origin != hold.origin or any(stable[-1][AXIS][k] != v for k,v in SET.values()):
+        raise RuntimeError("Pose or settings changed during setup")
+    hold = fresh
     hold.watchdog(clock())
     try:
         write(42, hold.origin[AXIS])

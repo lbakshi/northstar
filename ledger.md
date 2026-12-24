@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Duck pickup | Codex (main) | Passive views captured, live wrist trial blocked | Verify grasp and lift |
+| Duck pickup | Codex (main) | ID 4 released after ID 6 transient | Verify grasp and lift |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
@@ -923,3 +923,9 @@ Codex on main. Paired Pi, Waveshare and six passive readings verified. The 05:37
 Isolated wrist-flex interruption prototype passed passive startup on Pi. 172 existing tests passed locally. Automatic approval review rejected the powered test pending specific operator approval. No motor writes or physical stop evidence. Next verify ID 4 interruption and release before planning search views. No shoulder or elbow engagement tested.
 
 At 05:44 UTC Codex verified unchanged passive startup on the Pi with revised release checks. Require a measured interruption and continuous stationary feedback on all axes after release. Three focused tests passed including simulated speed, torque, displacement and short observation failures. No powered result. Automatic review requires direct chat confirmation for the ID 4 trial.
+
+### ID 4 hold and passive gripper transient
+
+2026-12-24 UTC · Codex · Main. Operator directly approved the wrist test. First setup expired before engagement. Reacquire a complete stationary window and compare all six positions and drive settings after configuration without extending the watchdog. At 05:46:08 the Pi set ID 4 to its measured 2747. ID 6 reported 31 → 37 → 31 °C across 14.4 ms. The guard halted before any increment. Verified release by 05:46:09 with unchanged positions. No moving stop or pickup demonstrated.
+
+Automatic review rejected a powered retry after this fault. In 800 subsequent passive sweeps ID 6 also reported 31 → 38 → 37 → 31 °C at rest. Cause unknown. Preserve cutoffs. Next owner Codex needs explicit post-fault retry approval. Private traces and timelapse retained locally.
