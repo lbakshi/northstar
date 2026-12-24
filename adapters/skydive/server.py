@@ -116,6 +116,11 @@ def live():
 
 
 class Handler(BaseHTTPRequestHandler):
+    remote = False
+
+    def origin(self):
+        return "http://" + self.headers["Host"]
+
     def local_host(self):
         return self.headers.get("Host") in (
             f"localhost:{self.server.server_port}",
@@ -123,12 +128,11 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self):
-        host = self.headers.get("Host")
         if (
             not LINK
             or self.path != "/pilot"
             or not self.local_host()
-            or self.headers.get("Origin") != "http://" + host
+            or self.headers.get("Origin") != self.origin()
             or self.headers.get("Content-Type") != "application/json"
             or self.headers.get("X-Skydive") != "pilot"
         ):
@@ -137,7 +141,14 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers["Content-Length"])
             if not 0 < size <= 1024:
                 raise ValueError("Bad request size")
-            result = LINK.command(json.loads(self.rfile.read(size)))
+            message = json.loads(self.rfile.read(size))
+            if not isinstance(message, dict):
+                raise ValueError("Invalid command")
+            client = (
+                "peer" if self.remote else "local",
+                self.headers.get("X-Pilot-Window", ""),
+            )
+            result = LINK.command(message, client)
             status = 200
         except (ValueError, KeyError, TypeError, OSError) as exc:
             status, result = 409, str(exc)
@@ -161,6 +172,9 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.dumps(
                 LINK.status if LINK else "No paired Pi session"
             ).encode()
+            mime = "application/json"
+        elif self.remote and self.path == "/config":
+            payload = json.dumps(dict(CONFIG, frames=[], peer=True)).encode()
             mime = "application/json"
         elif self.path in ("/config", "/live"):
             payload = json.dumps(CONFIG if self.path == "/config" else live()).encode()
@@ -194,5 +208,11 @@ if __name__ == "__main__":
         LINK = bridge.Bridge("--pilot" in sys.argv, valid, PROFILE["arm_id"])
         CONFIG.update(pi=True, physical=LINK.enabled)
         threading.Thread(target=LINK.run, daemon=True).start()
+    if "--peer" in sys.argv:
+        if not LINK:
+            raise SystemExit("Peer mode requires --pi")
+        import peer
+
+        threading.Thread(target=peer.launch, args=(Handler,), daemon=True).start()
     print("Skydive at http://127.0.0.1:8765", flush=True)
     server.serve_forever()

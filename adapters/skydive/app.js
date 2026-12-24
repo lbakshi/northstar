@@ -11,7 +11,9 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 const camera = new T.PerspectiveCamera(38,1,.002,8)
 camera.up.set(0,0,1)
 const controls = new OrbitControls(camera,renderer.domElement)
-const grid = new T.GridHelper(2,40,0x597b86,0x394f60)
+const grid = new T.GridHelper(2,40,0x899fb2,0xc9d6df)
+grid.material.transparent=true
+grid.material.opacity=.52
 grid.rotation.x = Math.PI/2
 const light = new T.DirectionalLight(0xffffff,2.6)
 light.position.set(2,-3,4)
@@ -33,11 +35,16 @@ for(const [i,link] of links.entries()){
   if(i) joints.push([parent,parent.quaternion.clone()])
   for(const part of link.parts){
     const motor = part.mesh.startsWith('sts')
-    const material = new T.MeshStandardMaterial({color:motor?0x344c62:0xdbe7ec})
+    const material = new T.MeshStandardMaterial({color:motor?0x3b566e:0xadc4d5,
+      transparent:true,opacity:motor ? .95 : .46,depthWrite:motor})
     if(motor) motors[i] = material
     if(!assets.has(part.mesh)) assets.set(part.mesh,loader.loadAsync('/'+part.mesh+'.stl'))
     const container = parent
-    assets.get(part.mesh).then(g=>mount(container,part,new T.Mesh(g,material)))
+    assets.get(part.mesh).then(g=>{
+      const mesh=mount(container,part,new T.Mesh(g,material))
+      if(!motor) mesh.add(new T.LineSegments(new T.EdgesGeometry(g,42),
+        new T.LineBasicMaterial({color:0x456078,transparent:true,opacity:.48})))
+    })
   }
 }
 await Promise.all(assets.values())
@@ -48,19 +55,48 @@ function piece(shape,x,y,color){
   mesh.position.set(x,y,.04)
   drone.add(mesh)
 }
-piece(new T.BoxGeometry(.09,.18,.064),0,0,0x72edc4)
+piece(new T.BoxGeometry(.09,.18,.064),0,0,0x486176)
 for(const x of [-.09,.09]) for(const y of [-.09,.09]){
   piece(new T.TorusGeometry(.086,.009,12,64),x,y,0xdbe7ec)
   piece(new T.BoxGeometry(.15,.018,.012),x,y,0x658aa0)
 }
 let isScout=false, timer, epoch=0, last=null
-const draw = ()=>renderer.render(scene,camera)
+const draw = ()=>{
+  renderer.render(scene,camera)
+  const overlay=$('leaders')
+  if(isScout || !arm.visible){overlay.replaceChildren();return}
+  const w=overlay.clientWidth,h=overlay.clientHeight
+  const points=joints.map(([j],i)=>{
+    const p=j.getWorldPosition(new T.Vector3()).project(camera)
+    return {i,x:(p.x+1)*w/2,y:(1-p.y)*h/2,z:p.z}
+  }).filter(({x,y,z})=>x>0&&x<w&&y>0&&y<h&&Math.abs(z)<1)
+  const groups=[points.filter(p=>p.x<w/2),points.filter(p=>p.x>=w/2)]
+  const shapes=[]
+  groups.forEach((group,side)=>{
+    const end=side?w-32:32
+    group.sort((a,b)=>a.y-b.y)
+    let lastY=43
+    group.forEach(({i,x,y},index)=>{
+      const yy=Math.min(h-20-(group.length-index-1)*28,Math.max(lastY+28,y))
+      lastY=yy
+      const color=motors[i].userData.signal || '#506b80'
+      const elbow=end+(side?-1:1)*Math.max(24,Math.abs(x-end)*.56)
+      shapes.push(`<g stroke="${color}" fill="#fff">
+        <path d="M${x},${y} L${elbow},${yy} H${end}" fill="none" opacity=".72"/>
+        <circle cx="${x}" cy="${y}" r="3.5"/>
+        <rect x="${end-16}" y="${yy-10}" width="32" height="20" rx="3"/>
+        <text x="${end}" y="${yy+4}" text-anchor="middle" stroke="none" fill="${color}">J${i+1}</text></g>`)
+    })
+  })
+  overlay.innerHTML=shapes.join('')
+}
+
 function fit(){
   const box = new T.Box3().setFromObject(isScout?drone:arm)
   box.getCenter(controls.target)
   const radius = box.getSize(new T.Vector3()).length()/2
   camera.position.copy(controls.target).addScaledVector(
-    new T.Vector3(.65,-1,.55).normalize(),radius*3.05/Math.min(camera.aspect,1))
+    new T.Vector3(.65,-1,.55).normalize(),radius*(document.body.classList.contains("missing") && camera.aspect>1.4 ? 2.34 : 2.85)/Math.min(camera.aspect,1))
   controls.update()
   draw()
 }
@@ -111,9 +147,10 @@ function buttons(){
   offsets.forEach(input=>input.disabled=passive || !last?.pilot || last.state!=='Holding')
   $('clear').disabled=!last?.pilot || !last.generation || !['Passive','Holding'].includes(last.state)
 }
+const pilotWindow=crypto.randomUUID()
 async function post(body){
   const response=await fetch('/pilot',{method:'POST',headers:{'Content-Type':'application/json',
-    'X-Skydive':'pilot'},body:JSON.stringify(body),signal:AbortSignal.timeout(1000)})
+    'X-Skydive':'pilot','X-Pilot-Window':pilotWindow},body:JSON.stringify(body),signal:AbortSignal.timeout(1000)})
   const message=await response.text()
   if(!response.ok) throw Error(message)
   return message
@@ -156,16 +193,33 @@ function pilot(sample){
 function show(sample,message='No fresh paired sample'){
   last=sample
   pilot(sample)
+  const missing=!sample && !isScout && $('mode').value==='Live'
+  document.body.classList.toggle('missing',missing)
+  $('signal').hidden=!!sample
+  $('signal').textContent=missing?'Wrist feed unavailable':isScout?'No flight data':'Practice mode'
+  $('source').hidden=!$('timeline').hidden
+  $('source').textContent=isScout?'USB profile · No live link':missing?'No recent camera or joint sample':
+    sample?'Wrist camera · Paired observation':'Camera off · Geometry preview'
+  $('legend').textContent=isScout?'Airframe reference':missing?'REFERENCE ONLY · Pose unknown':
+    sample?($('mode').value==='Replay'?'RECORDED POSE':'MEASURED POSE'):'PRACTICE POSE'
+  $('feedback').classList.toggle('danger',sample?.state==='Stopped'||sample?.state==='Stop requested')
+  $('alerts').classList.toggle('fatal',!!sample?.faults?.some(Boolean))
   $('photo').hidden=!sample
   $('empty').hidden=!!sample
   $('empty').textContent=message
-  $('stamp').textContent=sample?new Date(sample.ms).toISOString().replace('T',' '):''
+  $('stamp').textContent=sample?new Date(sample.ms).toISOString().replace('T',' '):missing?'NO SIGNAL':''
   $('stats').replaceChildren()
   $('alerts').textContent=''
   $('status').textContent=sample?.torque?'Torque · '+sample.torque.map(x=>x?'ON':'OFF').join(' / '):
-    sample?'Raw observations':'Telemetry unavailable'
-  motors.forEach(m=>m.color.setHex(0x344c62))
+    sample?'Raw observations':missing?'6 / 6 joint readings missing':'Geometry only'
+  motors.forEach(m=>{
+    m.userData.signal=''
+    m.color.setHex(0x3b566e)
+    m.opacity=missing ? .65 : .95
+  })
   if(!sample){
+    if(missing) $('stats').innerHTML=names.map((name,i)=>
+      `<div class="absent"><small>J${i+1}</small>　${name.replace('_',' ')}<small>— No data</small></div>`).join('')
     $('photo').removeAttribute('src')
     draw()
     return
@@ -183,11 +237,13 @@ function show(sample,message='No fresh paired sample'){
     if(load>=120) flags.push('load')
     const card=document.createElement('article')
     if(flags.length){
-      motors[i].color.setHex(0xff6518)
-      card.className='hot'
+      const fault=sample.faults?.[i]
+      motors[i].userData.signal=fault?'#b31d35':'#af5000'
+      motors[i].color.setHex(fault?0xe52139:0xf0780c)
+      card.className=fault?'hot fault':'hot'
       warnings.push('J'+(i+1)+' '+flags.join(' + '))
     }
-    card.innerHTML=`<small>0${i+1}</small>　${name.replace('_',' ')}<br>
+    card.innerHTML=`<small>J${i+1}</small>　${name.replace('_',' ')}<br>
       <b>${temp[i]}°C</b>　Load ${load}
       <div class="bar"><div style="width:${Math.min(load/1.5,100)}%"></div></div>
       <small>${counts[i]} ct　Δ ${goals[i]-counts[i]}　I ${current[i]}</small>`
@@ -255,12 +311,22 @@ function fresh(s){
   return [s.ms,s.capture].every(t=>Date.now()>=t && Date.now()-t<2000)
 }
 function offline(){
-  arm.visible=false
+  if(arm.visible && !last && document.body.classList.contains("missing")) return
+  const reset=!arm.visible||!!last
+  arm.visible=true
+  pose(names.map(()=>p.center_count))
+  if(reset) fit()
   show(null,pi?'Connecting to paired Pi…':'No fresh paired sample')
   const token=epoch
-  if(pi) fetch('/link').then(r=>r.json()).then(message=>{
-    if(token===epoch && !last) $('empty').textContent=message
-  }).catch(()=>{})
+  async function link(){
+    if(token!==epoch || last) return
+    try{
+      const message=await (await fetch('/link')).json()
+      if(token===epoch && !last) $('empty').textContent=message
+    }catch{}
+    if(token===epoch && !last) setTimeout(link,3000)
+  }
+  if(pi) link()
 }
 setInterval(()=>{
   if(!isScout && $('mode').value==='Live' && last && !fresh(last)) offline()
@@ -279,7 +345,7 @@ function select(scoutMode){
   $('title').textContent=isScout?scout.craft_name:'SO-101 follower'
   $('identity').textContent=isScout?scout.vehicle_id+' · USB v'+scout.revision:p.arm_id+' · '+mode
   $('quality').textContent=isScout?'Schematic · no scale':'Provisional alignment'
-  $('model').textContent=isScout?'Airframe':'Joint model'
+  $('model').textContent=isScout?'Airframe':'Joint schematic'
   $('sensor').textContent=isScout?'Flight controller':'Wrist camera'
   $('hint').textContent='Drag to orbit · Scroll to zoom'+(isScout?'':' · Grid 50 mm')
   drone.visible=isScout

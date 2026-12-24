@@ -4,7 +4,7 @@ Run `npm ci && npm start` here and open [Skydive](http://127.0.0.1:8765).
 With the server running, `npm test` uses local Chrome and synthetic observations.
 The server binds to loopback. Use a trusted local machine. Anyone with local
 access to this port can see the camera and private replay. With piloting enabled,
-local processes can command hardware. Do not forward this port.
+local processes can command hardware. Keep port 8765 private. Use the separate authenticated gateway below.
 
 ## Paired Raspberry Pi
 
@@ -51,6 +51,34 @@ The serial feedback watchdog is separate. Hardware timing remains unverified.
 Run `python3 rehearse.py` with Chrome and Pillow installed for an isolated
 browser test using synthetic frames and the six-motor register simulator.
 
+## Temporary peer access
+
+With cloudflared installed, use `npm start -- --pi --pilot --peer` for a
+temporary public HTTPS link. Omit `--pilot` for observation only. Only use
+this with a trusted peer. Cloudflare terminates HTTPS and relays the feed
+and credentials. Each launch creates an owner-only `Saved/peer-access.txt`
+with three lines containing URL, username and password. Send the password
+privately. Anyone with those credentials can see the live bench and, in
+pilot mode, operate the arm when the Pi connects. Replay is local only.
+
+Remove `Saved/peer-access.txt` to deny further gateway requests, including
+requests from signed-in browsers. This does not stop an in-flight movement.
+Use Stop progression and check the measured result first. Restarting with
+`--peer` issues a new link and password. Never share port 8765 directly.
+
+One operator should pilot at a time. Each movement is tied to its sending
+window's watch updates. A second viewer cannot keep that movement alive.
+The stop control is shared. Keep a local observer at the bench for physical
+tests. Network delay can cause the Pi to reject a command or stop progression.
+
+## Reading the schematic
+
+The translucent shells reveal the motors. J1–J6 link the model to the
+diagnostic cells. Amber indicates a load or temperature warning. Red marks
+faults, missing live readings and the stop control. With no fresh pair the
+reference schematic uses model center counts and explicitly marks the pose
+unknown. This diagram gives no evidence of current clearance.
+
 ## Data sources
 
 - **Replay** pairs each available photo event in the local hardware
@@ -71,7 +99,7 @@ browser test using synthetic frames and the six-motor register simulator.
 
 SO-101 uses [upstream visuals](../../sim/skyarm/upstream) in metres and
 [bench v1](../../sim/so101/twin/bench-v1.json) in the upright Z-up base frame.
-The optical mount, cables and bench are omitted. Orange highlights map to
+The optical mount, cables and bench are omitted. Warning highlights map to
 the driving motor on the parent link. Load uses the lower ten bits.
 120 is a display threshold chosen for this replay, and bars saturate at 150.
 Load is a proxy for effort, not calibrated contact force. Temperature flags

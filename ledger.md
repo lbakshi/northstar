@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive portal | Codex (main) | Slate schematic design and password-protected peer access underway | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
+| Skydive portal | Codex (main) | [Slate UI and peer access verified](#skydive-peer-access) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Restore Pi connectivity and verify live hold and framing |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1171,3 +1171,7 @@ The local portal is retrying pinned SSH. Tailscale showed raspberrypi offline, b
 ### Astra workspace memory checks
 
 2026-12-24 · Codex with Joshua, main on `5b2b66d` plus the new observation, map and test files. Nine simulation tests passed with Python 3.11. Synthetic camera views preserve independent endpoint ages. A hidden fork handle forecast 10 mm of overhang. A half turn passed the table edge between two in-bounds poses. Tests also covered missing and stale evidence, grip divergence, elevated clearance and a saved timeline round trip. Warnings are advisory. No physical observations, driver or controller access. Next, exercise the map with a moving virtual camera and inspect the local replay.
+
+### Skydive peer access
+
+2026-12-24 · Codex on main after 98e9857. [Temporary peer gateway and schematic](adapters/skydive/README.md#temporary-peer-access) tested in Chrome. Slate shells, J1–J6 callouts, amber warnings, red faults and explicit missing readings. Offline center-count diagram is a reference only. Public HTTPS login worked. Requests without valid credentials returned 401, wrong-origin command 403, expired watch 409 and an archived wrist photo 404. Remote replay index empty. Credentials and link remain private. Twelve targeted tests passed plus browser checks and simulated wrist and gripper rehearsal. The Pi was still offline. Verify live optics, telemetry and control timing on the bench before physical use. Cutlery remains paused.

@@ -1,0 +1,86 @@
+"""Ephemeral authenticated HTTPS endpoint. The ordinary portal stays loopback-only."""
+
+import base64
+import hmac
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import threading
+from http.server import ThreadingHTTPServer
+
+ACCESS = Path(__file__).resolve().parent / "Saved/peer-access.txt"
+
+
+def launch(handler):
+    password = secrets.token_urlsafe(24)
+    expected = b"Basic " + base64.b64encode(("peer:" + password).encode())
+    ACCESS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ACCESS.unlink(missing_ok=True)
+
+    class Peer(handler):
+        remote = True
+
+        def local_host(self):
+            return self.headers.get("Host") == hostname
+
+        def origin(self):
+            return "https://" + hostname
+
+        def authenticated(self):
+            if not ACCESS.is_file() or not self.local_host():
+                self.send_error(403)
+                return False
+            if not hmac.compare_digest(
+                self.headers.get("Authorization", "").encode(), expected
+            ):
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="Skydive"')
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return False
+            return True
+
+        def do_GET(self):
+            if self.authenticated():
+                if self.path.startswith("/cutlery/"):
+                    return self.send_error(404)
+                super().do_GET()
+
+        def do_POST(self):
+            if self.authenticated():
+                super().do_POST()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as gateway:
+        proc = subprocess.Popen(
+            [
+                "cloudflared",
+                "tunnel",
+                "--no-autoupdate",
+                "--protocol",
+                "http2",
+                "--url",
+                f"http://127.0.0.1:{gateway.server_port}",
+            ],
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        hostname = ""
+        try:
+            for line in proc.stderr:
+                match = re.search(r"https://([a-z0-9-]+\.trycloudflare\.com)\b", line)
+                if match and not hostname:
+                    hostname = match.group(1)
+                    with os.fdopen(
+                        os.open(ACCESS, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
+                        "w",
+                    ) as f:
+                        print("https://" + hostname, "peer", password, sep="\n", file=f)
+                    threading.Thread(target=gateway.serve_forever, daemon=True).start()
+                    print("Peer URL https://" + hostname, flush=True)
+                elif "ERR" in line:
+                    print(line.strip(), flush=True)
+        finally:
+            proc.terminate()
+            ACCESS.unlink(missing_ok=True)

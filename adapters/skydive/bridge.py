@@ -73,6 +73,7 @@ class Bridge:
         self.lock = threading.Lock()
         self.sample = self.process = self.used = None
         self.status = "Connecting to paired Pi"
+        self.owner = None
         self.halted = False
         self.observed = {}
 
@@ -146,7 +147,7 @@ class Bridge:
         self.process.stdin.write(json.dumps(msg).encode() + b"\n")
         self.process.stdin.flush()
 
-    def command(self, msg):
+    def command(self, msg, client=None):
         with self.lock:
             s = self.sample
             if not self.enabled:
@@ -166,7 +167,8 @@ class Bridge:
             ):
                 raise ValueError("Stale or stopped")
             if action == "watch":
-                self.send(dict(action="watch", capture=msg["capture"]))
+                if self.owner is None or self.owner == client:
+                    self.send(dict(action="watch", capture=msg["capture"]))
                 return "Watching"
             if (
                 self.observed[msg["capture"]] != (s["generation"], s["row"][:2])
@@ -188,6 +190,8 @@ class Bridge:
                     or any(type(d) is not int or abs(d) > 20 for d in v)
                 ):
                     raise ValueError("Use 1–20 counts per moving joint")
+            self.owner = client
+            self.send(dict(action="watch", capture=msg["capture"]))
             self.used = s["generation"]
             self.send(msg)
             return "Sent · waiting for feedback"

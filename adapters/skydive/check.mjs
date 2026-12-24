@@ -31,6 +31,8 @@ try {
   await page.goto('http://127.0.0.1:8765')
   await page.waitForSelector('article')
   await page.locator('#seek').fill('1')
+  assert.equal(await page.locator('.fault').count(),1)
+  assert.equal(await page.locator('#leaders circle').count(),6)
   assert.equal(await page.textContent('#alerts'),'J2 temperature · J3 load · J4 fault')
   await page.click('#scout')
   await page.waitForSelector('#servos',{state:'hidden'})
@@ -54,6 +56,8 @@ try {
   stream=false
   await page.waitForSelector('#photo',{state:'hidden'})
   assert.equal(await page.locator('article').count(),0)
+  assert.equal(await page.locator('.absent').count(),6)
+  assert.match(await page.textContent('#legend'),/Pose unknown/)
   assert(commands.some(c=>c.action==='stop'))
   assert(commands.some(c=>c.action==='watch'))
   assert.deepEqual(errors,[])

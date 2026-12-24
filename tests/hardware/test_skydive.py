@@ -136,7 +136,17 @@ class BridgeTests(unittest.TestCase):
         self.link.command(self.cmd)
         with self.assertRaises(ValueError):
             self.link.command(self.cmd)
-        self.assertEqual(len(self.link.process.stdin.getvalue().splitlines()), 1)
+        self.assertEqual(len(self.link.process.stdin.getvalue().splitlines()), 2)
+
+    def test_watch_belongs_to_command_window(self):
+        self.link.command(self.cmd, ("peer", "one"))
+        watch = dict(self.cmd, action="watch")
+        stream = self.link.process.stdin
+        size = stream.tell()
+        self.link.command(watch, ("local", "two"))
+        self.assertEqual(stream.tell(), size)
+        self.link.command(watch, ("peer", "one"))
+        self.assertGreater(stream.tell(), size)
 
     def test_stale(self):
         self.link.sample["ms"] -= 1000
