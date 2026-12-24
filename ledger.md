@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | USB CRSF verified. Codex to check pairing and over-air telemetry |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
-| Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Obtain a table-level view of both fingertips and the handle |
+| Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Probe with wrist images and measured resistance, verify grasp and sorting |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1095,3 +1095,5 @@ Three discovery tests and live diagnostic passed. No pairing yet.
 2026-12-24 UTC. Codex main after 8423f65 continued the [handle approach](#cutlery-handle-approach) with the existing powered Pi process. Operator authorized autonomous continuation. Coordinated shoulder, elbow and wrist steps and pan with jaw opening. Elbow remained nine counts off target at raw load 80 during reach. Returning the goal to measured position restored zero load. No drive or interlock change. Closing to measured 1426 showed zero gripper load and no handle displacement. Reopened to 1486. At 08:15 UTC stationary under power, all six within three counts, elbow mean about 35 °C. Nominal corner heights 5 and 4 mm with unknown plane error. Wrist occlusion prevents verifying clearance. Obtain a side view before further descent. No verified pickup or placement. Refresh all readings before motion.
 
 2026-12-24 UTC 08:16. Codex main clearance recheck after 65f7888. Paired a new stationary image with previous Pi views. Nominal left countertop SIFT matches gave median Z from −21 to −10 mm by baseline. Right patch failed consistency on multiple pairs. Exploratory camera fits at assumed plane Z 0 and +5 mm both gave median absolute coordinate residuals below 0.3 mm but required implausible camera offsets. Neither fit establishes clearance at the lower corner (nominal Z 3.7 mm). No motion or restart. Powered positions unchanged. Next obtain an independent table-level view.
+
+2026-12-24 UTC. Codex main correction to [handle grip checks](#handle-grip-checks). Operator specified wrist camera and servo resistance only and explicitly authorized contact probing. Secondary camera prerequisite withdrawn. Probe in small increments with existing interlocks, distinguish actuator stall from contact and verify each pickup visually.
