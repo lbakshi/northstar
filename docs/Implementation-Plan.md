@@ -13,8 +13,8 @@ Build a read-only local 3D view from overlapping camera images so Astra can comp
 - [x] Retain recent landmarks, flag inconsistent observations and suggest targeted views for planning without inferring free space.
 - [x] Add a private loopback observer with explicit stale handling and an image and map comparison.
 - [x] Rehearse with rendered JPEGs and test parallax, bad input, scale, multi-camera registration and untrusted telemetry.
-- [ ] Check the isolated browser, local connection, existing workspace and Skydive tests. Update guides and ledger with limits and next steps.
-- [ ] Review, sync and confirm the guarded main push.
+- [x] Check the isolated browser, local connection, existing workspace and Skydive tests. Update guides and ledger with limits and next steps.
+- [x] Review, sync and confirm the guarded main push.
 
 ## Open questions
 - None.

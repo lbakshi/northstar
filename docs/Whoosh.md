@@ -40,6 +40,8 @@ The first bench controller reported 5658 MHz. Confirm the installed video
 system and receiver before selecting hardware. No radio control bridge has
 been qualified. Physical actuation requires separate operator approval.
 
+To share overlapping image features with the arm, send an existing FPV observer’s JSON output to the [camera map observer](../adapters/vision/README.md#connect-an-existing-local-feed) with `--whoosh-stdin PATH` and the receiver image’s measured lens profile. It uses the frame receipt clock and ignores flight telemetry. Physical FPV mapping remains unverified.
+
 ## Radio observations
 
 The first controller has serial CRSF selected. This identifies the interface

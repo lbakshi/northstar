@@ -73,7 +73,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (Joshua, main) | Camera-only reconstruction underway | Verify image matching, uncertainty and read-only inputs from Skydive and Whoosh with synthetic JPEGs. |
+| Astra workspace map | Codex (Joshua, main) | [Camera-only rehearsal passed](#camera-map-rehearsal) | Verify real lens profiles and read-only overlapping camera feeds before physical registration. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1207,3 +1207,7 @@ The pinned simulation suite passed all 142 tests including 22 workspace tests. A
 2026-12-24 · Codex with Joshua, main based on `6cf0d63`. The read-only camera map uses only JPEGs, camera identities, lens profiles and image clocks. A synthetic 800 × 600 wrist pair produced 347 landmarks after a pure turn was rejected for insufficient parallax. A third view grew the map to 489. Moving the plate caused 59 mismatches and a lower-right recheck. A second virtual camera resolved that patch in the original frame. The seventh view ended with 624 landmarks. A separate 20 s simulated stationary sequence retained the same coordinate frame. Counts are fixture results, not physical accuracy estimates.
 
 14 camera tests passed with Python 3.11, NumPy 2.2.6 and headless OpenCV 4.12.0.88. A mock Skydive GET stream and Whoosh JSON input shared landmarks without using telemetry. A 36-frame synthetic run on this Mac took about 44 ms median for JPEG decoding, matching, map updates and JSON preparation, excluding image generation, network and display. Isolated Chrome passed at 1360, 390 and 320 px widths. A visual review caught an inverted empty-state message, corrected and rechecked with assertions for both states. The synthetic local stream expired and cleared both views. The 22 workspace and 12 Skydive regression tests passed. No physical connection, peer access, deployment, motion or real-time hardware result.
+
+### Camera map handoff
+
+2026-12-24 · Codex with Joshua. Implementation `385746a` verified on main. The [observer guide](adapters/vision/README.md) covers the standalone rehearsal and read-only connection. Installed the pinned Mac environment and generated the synthetic demo under ignored `adapters/vision/Saved`. No live process left running. The next bench integrator needs to confirm the nominal wrist profile against the real optics, provide the FPV lens profile and test common landmarks and timing. Metric registration and use in motion planning remain open. Physical cutlery work stays paused.

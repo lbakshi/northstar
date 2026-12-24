@@ -86,6 +86,8 @@ With Python 3.11 and the local server started without Pi options, choose **SO-10
 
 The local `/workspace` page generates its own synthetic cases. It reads no recorded frames, makes no pilot requests and is unavailable on Pi and peer servers. Live Skydive still pairs the wrist image with the estimated joint pose. A physical workspace overlay needs a calibrated camera pose, a shared table frame and timestamped object observations tied to each image.
 
+For an image-derived estimate, run the separate [camera map observer](../vision/README.md#connect-an-existing-local-feed) on the Mac. It reads the existing local `/live` JPEG and capture clock. Its private viewer on port 8766 has no pilot controls and is separate from the peer gateway. The map uses relative scale and cannot be overlaid on joint geometry without registration.
+
 ## Data sources
 
 - **Replay** pairs each available photo event in the local hardware
