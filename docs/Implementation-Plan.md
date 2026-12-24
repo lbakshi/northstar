@@ -1,20 +1,20 @@
 # Plan
 
-Handle an SO-101 cold start with one supervised gripper request and help Lakshya distinguish the startup lock from other failures using saved Mac evidence.
+Give Lakshya a local SO-101 diagnostic that reads all six connected servo IDs in one pass and distinguishes missing replies from reported problems.
 
 ## Scope
-- In: Local capture review, an explicit Mac startup option based on the Pi gripper procedure, independent stop evidence, synthetic packet tests and handoff notes.
-- Out: Live hardware access, automatic torque enable, initializing all joints, other axes, relaxing checks, changing the Astra request contract or deploying to the Pi.
+- In: A supervised Mac diagnostic, one addressed READ per ID, a local report, synthetic tests and a bench handoff.
+- Out: Live hardware access during development, commissioning, motion, calibration, training, publishing readings and changes to startup or ordinary observation checks.
 
 ## Action items
-- [x] Check the Mac handoff, ledger, physical lessons, Pi cold start, ordinary motion, publisher and existing tests. Reproduce the lock offline.
-- [x] Add a file-only diagnosis for saved stationary and motion captures. Distinguish direct evidence of the rejection from unset targets and unrelated failures.
-- [x] Share the measured gripper engagement with the Pi. Preserve fresh all-joint sweeps, operator consent, bounded ramp, stop, release and failure reporting.
-- [x] Separate the operator startup choice from Astra requests and require a fresh, matching restrained stop for follow-up movement.
-- [x] Test missing consent, drift, stale goals, telemetry faults, silent or partial servo replies, failed engagement, evidence reuse and publication without devices or GitHub. Compare against Lakshya’s ledger update at 1828aa8.
-- [x] Run targeted packet tests, hardware unittest discovery and the offline startup demo. Compare timing and write order.
-- [x] Update the hardware guide, Mac handoff, movement guide, practice playbook and ledger with limits and remaining physical checks.
-- [x] Review staged changes, check whitespace, save via the ownership guard and verify main.
+- [x] Check the Mac handoff, hardware guide, ledger, saved profile, transport and observation tests on main.
+- [ ] Add an explicit diagnostic command with fresh operator confirmations and the existing USB port and baud restrictions.
+- [ ] Isolate missing, truncated, unexpected and faulted replies. Preserve verified telemetry and distinguish interrupted or unattempted IDs.
+- [ ] Present per-joint findings locally without creating a pose, a training record or motion approval.
+- [ ] Test transmitted bytes, missing consent, silence, mixed replies, stale data, interruption and report privacy with synthetic serial streams.
+- [ ] Run targeted diagnostic tests and `python3.11 -B -m unittest discover -s tests/hardware` offline. Recheck existing stop behavior.
+- [ ] Update the hardware guide, Mac handoff and ledger with the command, diagnostic limits and next bench owner.
+- [ ] Review the staged changes and whitespace, publish through the ownership guard and verify main.
 
 ## Open questions
 - None.
