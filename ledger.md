@@ -12,6 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Duck pickup | Codex (main) | Wrist search and controller checks | Verify grasp and lift |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
