@@ -1,19 +1,19 @@
 # Plan
 
-Recognize inactive SO-101 goals at startup and pace gripper targets against fresh measurements so Astra can distinguish a healthy stationary read from readiness to move.
+Explain the 18 SO-101 encoder passes that missed their link targets and test a gravity-based correction under explicit transmission assumptions in headless simulation.
 
 ## Scope
-- In: Stationary observations and evidence, shared gripper tracking, signed sweep boundaries, deterministic packet tests and offline joint rehearsals.
-- Out: Live device access, calibration, automatic alignment, relaxing safety limits, enabling more physical joints or qualifying a lift.
+- In: Paired reversal trials, independent per-joint scoring, startup count histories, bounded simulated alignment and sensitivity to incorrect assumptions.
+- Out: Physical access or approval, deployment, saved calibration changes, camera work, model changes or relaxed safety thresholds.
 
 ## Action items
-- [x] Check the Mac handoff, hardware guide, bench and Pi lessons, supervised movement limits, simulation playbook and existing tests.
-- [x] Represent a stationary zero goal as unset through capture, summary, comparison and lessons. Test invalid and changing readings and keep motion admission separate.
-- [x] Share bounded gripper feedback waits across controllers. Prevent target reversals within a leg and preserve the initial fault through cleanup.
-- [x] Exercise cold starts, delayed feedback, stalls, signed sweeps, interruptions, release and blocked axes on the simulated bus.
-- [x] Run targeted tests, hardware and simulation unittest discovery, the headless practice demo and the safety rehearsal. Review independent link motion and power loss.
-- [x] Update the hardware guide, Mac handoff, supervised movement guide, playbook and ledger with results, limits and remaining bench checks.
-- [x] Review staged changes, check whitespace, save checkpoints and verify main upstream.
+- [x] Read the handoff, playbook, ledger, twin and safety evidence. Observe the practice simulator and reproduce the saved rehearsal byte for byte.
+- [ ] Separate errors on the moving and held joints for both legs of all 30 pairs. Check when startup counts cannot distinguish mechanisms.
+- [ ] Compare declared play estimates across every condition using a separate rigid gravity model and the existing supervised step path. Keep link targets fixed.
+- [ ] Exercise incorrect assumptions, missing evidence, other starting sides and a fresh timing seed. Keep startup, adjustment and reversal outcomes visible.
+- [ ] Add regression tests for fixed targets, scorer isolation, stop behavior and the original 18 failures. Run targeted safety tests and full simulation unittest discovery.
+- [ ] Check the headless comparison and unchanged rehearsal. Document assumptions and counterexamples in the safety README, practice playbook and ledger.
+- [ ] Review the staged diff, run whitespace checks, publish checkpoints to main and verify the remote revision.
 
 ## Open questions
 - None.

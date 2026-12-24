@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 joint accuracy | Codex (main) | [18 simulated misses](#so-101-joint-accuracy-handoff) confirmed in the saved report | Codex to isolate moving and held joint errors in simulation. Powered retries paused. |
+| SO-101 joint accuracy | Codex (main) | [Simulation comparison](docs/Implementation-Plan.md) in progress. Reproduced the [18 misses](#so-101-joint-accuracy-handoff) | Codex to compare moving and held joint errors under correct and incorrect play assumptions. Powered retries paused. |
 | SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
