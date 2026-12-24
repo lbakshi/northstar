@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | USB CRSF verified. Codex to check pairing and over-air telemetry |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
-| Cutlery sorting | Codex (main) | [Handle approach](#cutlery-handle-approach) | Verify clearance and near-contact authorization |
+| Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Obtain a table-level view of both fingertips and the handle |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1089,3 +1089,7 @@ verified full sector readback. [Restore procedure](docs/Whoosh.md#restore-the-ba
 Corrected broadcast pings returned 854 valid Ranger replies at 115200 while
 76/76 drone samples showed RX loss. Read 31 parameter entries including Bind.
 Three discovery tests and live diagnostic passed. No pairing yet.
+
+### Handle grip checks
+
+2026-12-24 UTC. Codex main after 8423f65 continued the [handle approach](#cutlery-handle-approach) with the existing powered Pi process. Operator authorized autonomous continuation. Coordinated shoulder, elbow and wrist steps and pan with jaw opening. Elbow remained nine counts off target at raw load 80 during reach. Returning the goal to measured position restored zero load. No drive or interlock change. Closing to measured 1426 showed zero gripper load and no handle displacement. Reopened to 1486. At 08:15 UTC stationary under power, all six within three counts, elbow mean about 35 °C. Nominal corner heights 5 and 4 mm with unknown plane error. Wrist occlusion prevents verifying clearance. Obtain a side view before further descent. No verified pickup or placement. Refresh all readings before motion.
