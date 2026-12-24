@@ -202,17 +202,42 @@ class Hold:
         if (self.state == "moving" and name not in self.deltas
                 and abs(pos-self.quiet_pose[name]) > 1):
             self._fail(f"{name}: held joint drift")
+        if self.state == "stopping" and abs(pos-self.goals[name]) > TOL:
+            return False
         if self.state == "settling" and (pos != prev["position_counts"] or abs(pos-self.goals[name]) > TOL):
             return False
         return not row["moving"] and not row["speed_raw"]
 
     def _lead(self, name):
-        # ID 4 stayed stationary at two and three counts of offset. Only permit the
+        # IDs 1 and 4 stayed stationary at small offsets. Only permit the
         # extra lead until the last step settles. Never count lag as rest.
-        if (self.state in ("moving", "settling") and name == "wrist_flex"
+        if (self.state in ("moving", "settling", "stopping")
+                and name in ("wrist_flex", "shoulder_pan", "wrist_roll")
                 and len(self.goals) == 1):
-            return min(MAX_LAG, TOL + 2)
+            return MAX_LAG + 1 if name == "shoulder_pan" else min(MAX_LAG, TOL + 2)
         return TOL
+
+    def trim_scan(self, now_ns):
+        """Remove residual lead at rest, without extending the settling deadline."""
+        self.watchdog(now_ns)
+        if self.state != "settling" or len(self.goals) != 1 or self.trial:
+            return None
+        name = next(iter(self.goals))
+        row = self.last[name]
+        pos = row["position_counts"]
+        gap = self.goals[name] - pos
+        delta = self.deltas[name]
+        if (abs(gap) <= TOL or gap * delta <= 0 or row["speed_raw"] or row["moving"]
+                or (pos - self.start_pose[name]) * delta <= 0):
+            self.trim_since = None
+            return None
+        if self.trim_since is None or pos != self.trim_pos:
+            self.trim_since, self.trim_pos = row["received_ns"], pos
+        if row["received_ns"] - self.trim_since < QUIET or now_ns < self.next_step:
+            return None
+        self.goals[name] -= 1 if gap > 0 else -1
+        self.next_step = now_ns + STEP_NS
+        return {name: self.goals[name]}
 
     def update(self, sample, now_ns):
         """Return a target dict for a group, a pair for request(), or None."""
@@ -248,7 +273,8 @@ class Hold:
             self.next_step = now_ns + STEP_NS
             if self.step == self.steps:
                 self.state = "settling"
-                self.deadline = now_ns + (700_000_000 if set(self.goals) == {"wrist_flex"} else SETTLE_NS)
+                self.trim_since = None
+                self.deadline = now_ns + (1_000_000_000 if len(self.goals) == 1 else SETTLE_NS)
             return next(iter(group.items())) if self.scalar else group
         for n, window in self.windows.items():
             window.observe(sample[n])

@@ -203,6 +203,20 @@ class HoldTests(unittest.TestCase):
             self.assertIsNone(self.control.update(sample, self.now))
         self.assertEqual(self.control.state, "holding")
 
+    def test_trim_only_after_stable_progress(self):
+        self.isolate_wrist()
+        self.control.request_group({"wrist_flex": 5}, self.now)
+        goals = []
+        for i in range(70):
+            sample = self.read()
+            sample["wrist_flex"]["position_counts"] = 2047 + int(i >= 12)
+            cmd = self.control.update(sample, self.now) or self.control.trim_scan(self.now)
+            if cmd:
+                goals.append(cmd["wrist_flex"])
+                _set_word(self.bus.images[4], 42, goals[-1])
+        self.assertEqual(goals, [2048, 2049, 2050, 2051, 2052, 2051, 2050])
+        self.assertEqual(self.control.state, "holding")
+
     def test_isolated_stop(self):
         self.isolate_wrist()
         self.assertEqual(set(self.control.goals), {"wrist_flex"})

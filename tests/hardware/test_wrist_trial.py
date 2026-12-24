@@ -12,6 +12,17 @@ class WristPackets(unittest.TestCase):
                 send(port, address, value)
         port.write.assert_not_called()
 
+    def test_pan_ack_and_scope(self):
+        port = Mock(in_waiting=0)
+        port.write.side_effect = len
+        port.read.return_value = bytes.fromhex("ffff010200fc")
+        send(port, 40, 0, "shoulder_pan")
+        port.write.assert_called_once_with(bytes.fromhex("ffff0104032800cf"))
+        with self.assertRaises(ValueError):
+            send(port, 42, 2047, "shoulder_lift")
+        with self.assertRaises(RuntimeError):
+            send(port, 40, 0, "wrist_roll")
+
     def test_ack(self):
         port = Mock(in_waiting=0)
         port.write.side_effect = len

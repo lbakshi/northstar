@@ -95,3 +95,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Downward scan and release
 
 [Downward scan at the planter](../ledger.md#downward-scan-at-the-planter) shows why a normal scan needs a settled endpoint. A successful one-count interruption did not predict three counts of coast on a later release. Check passive position and speed after every release. Never credit a stationary endpoint as an interrupted motion.
+
+### Stationary pan scan
+
+[Duck located in wrist view](../ledger.md#duck-located-in-wrist-view) documents the white bird separately from the striped orange figure. Track across jaw occlusion. A centered image alone does not establish reach or contact. Residual scan lead can be reduced toward stable feedback after measured progress. Keep the actual position as the observation.

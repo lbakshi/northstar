@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Duck pickup | Codex (main) | Bench figures visible at 3123 | Verify identity and clearance from a second angle |
+| Duck pickup | Codex (main) | White duck located | Verify opening, depth and approach |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
@@ -941,3 +941,7 @@ Automatic review rejected a powered retry after this fault. In 800 subsequent pa
 2026-12-24 UTC · Codex main. Three-count lag stalled ID 4. Limit isolated moving lead to four counts and wait for the last step to settle before counting quiet time. At 05:56:49 immediate release during settling coasted two counts. At 05:59:47 an interruption released with three counts of coast. Ordinary scans now end at rest separately from interruption trials. At 06:00:43 the five-leg scan from 2998 released at 3087 without drift. At 06:01 a two-count sample jump during travel triggered release and further motion to 3123. Passive checks confirmed rest. The two-count stop threshold is not a bound on travel after torque loss.
 
 The Pi used concurrent temperature changes with the scan code. Register 13 read 70 on all six. Passive spikes persisted with polling delays, which also consumed watchdog margin. Removed delays. 179 hardware tests passed before the final scan changes and 28 hold tests after. Camera shows figurines, metal arch and cable. Orange figure unconfirmed. Codex to check another angle and avoid the arch. Private UTC traces on Pi.
+
+### Duck located in wrist view
+
+2026-12-24 UTC · Codex main. ID 5 interruption measured one count at 06:04:34. Reverse ID 1 interruption showed movement after release. Five-count pan lead repeatedly stalled. Six-count isolated lead and one-count reductions toward the measured resting pose after 200 ms of stationary shortfall allowed repeated scans. At 06:09:17 white duck with orange bill visible left of rooster and rabbit. At 06:12:21 ID order 1234, 1258, 2243, 3175, 1343, 1518. Duck near pixel (370,477) between jaw silhouettes. No contact. Nominal body triangulation z −113 mm in provisional base frame needs independent validation. Metal stand and red drinking bird nearby. Raw traces, frames and UTC export local. 181 offline tests before final pan lead change and 29 hold tests after. Codex to verify aperture and range.
