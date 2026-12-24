@@ -103,3 +103,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Aperture and loaded-axis startup
 
 [Duck aperture and stationary engagement](../ledger.md#duck-aperture-and-stationary-engagement) confirms increasing counts opened this jaw. Cross-check a pan fit using a different axis. A 17-pixel miss on roll invalidated the initial depth. Separate shoulder and elbow engagements at passive rest did not establish a loaded stop. Never apply the isolated scan release sequence to a suspended load.
+
+### Combined rest engagement
+
+[Combined rest engagement](../ledger.md#combined-rest-engagement) verified startup on all six joints at a measured passive pose. The stationary check can release only because it never requests travel. Do not use that cleanup for a descent.

@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Duck pickup | Codex (main) | Duck in open jaw view · stationary IDs 2 and 3 checked | Establish loaded stop and verify approach depth |
+| Duck pickup | Codex (main) | Combined passive-pose hold verified | Measure supported stopping and depth |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
@@ -951,3 +951,7 @@ The Pi used concurrent temperature changes with the scan code. Register 13 read 
 2026-12-24 UTC · Codex main. Unloaded ID 6 advanced 1518 → 1616 → 1701. Approximate right inner corner moved from x 473 to 542 to 605 at 800×600 while left remained near 324. ID 5 moved to 1161. At 06:15:57 duck near (460,470), in the gap without contact. Pan-only triangulation missed the roll view by 17 pixels. Fits allowing different optical alignment gave heights differing by 30 mm even with similar image errors. No calibration changed. Reverse ID 4 stalled at 3175 with up to six counts of lead. Do not extrapolate loaded motion from these scans.
 
 At 06:19:56 and 06:20:06 separate ID 3 then 2 holds engaged at measured rest, no commanded displacement. Stop windows had zero excursion and all torque released without drift. ID order 1234, 1258, 2243, 3175, 1161, 1701. Combined working tree passed 182 hardware tests. Concurrent thermal changes tested on Pi remain separately owned. Codex to verify controlled loaded stopping before descending. Prior torque-off drops are not bounds. Raw images and 31,671 UTC trace events retained privately.
+
+### Combined rest engagement
+
+2026-12-24 UTC · Codex main. At 06:21:34 the duck remained in view. All drive settings matched the low-power setup. Four stored goals were stale. At 06:22:42 six addressed writes at freshly measured positions established a simultaneous hold. All 60 powered sweeps showed unchanged positions. Maximum observed raw current 1. All six released without drift. Three focused offline tests passed including partial startup ACK loss. This stationary test has no loaded travel or grip evidence. Codex to measure stopping under continuous support.
