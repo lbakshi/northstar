@@ -10,7 +10,7 @@ from ..practice import JOINTS
 from ..twin.profile import PROFILE
 from ..twin.stops import HORIZON_S
 from .bench import Bench, SEED, TICK_MS
-from .controller import (ACCEL, CLIENT, DEADLINE, ERROR, MAX_AGE, QUIET, RATE, STEP, TOL,
+from .controller import (ACCEL, CLIENT, DEADLINE, ERROR, MAX_AGE, QUIET, RATE, STEP, SUPPORTED, TOL,
                          TRAVEL, WINDOW, distance)
 from .plant import CONDITIONS
 from .scoring import Score
@@ -33,7 +33,7 @@ def step_request(obs, key, joint="wrist_roll", delta=2.):
                 request_id=key, joint=joint, delta_deg=delta)
 
 
-def leg(b, joint, delta, key):
+def leg(b, joint, delta, key, *, by_joint=False, link_target=None):
     obs = b.command(OBSERVE)
     req = step_request(obs, key, joint, delta)
     answer = b.command(req)
@@ -55,24 +55,31 @@ def leg(b, joint, delta, key):
     completed = final["result"]["outcome"] == "completed"
     result = dict(accepted=True, measured=completed, request=req, end_ms=b.now,
                   target_deg=move.target, reason=final["reason"])
+    # The link reference is only for scoring. Never send it to the motor policy.
+    if link_target is None:
+        link_target = move.target
+    if by_joint:
+        result["link_target_deg"] = link_target
     if not completed:
         return dict(**result, plant=score.summary())
     end = final["frame"]["acquired_ms"]
     window = [(e, v) for t, e, v in measured if t >= end - WINDOW]
     return dict(**result, measured_error_deg=max(e for e, _ in window),
                 estimated_peak_deg_s=max(v for _, v in window),
-                plant=score.leg(move.target, end))
+                plant=score.leg(link_target, end, by_joint=by_joint))
 
 
-def reversal(b, joint, sign):
+def reversal(b, joint, sign, *, by_joint=False, link_targets=(None, None)):
     start = b.command(OBSERVE)
-    legs = [leg(b, joint, sign * 2., "out")]
+    out, back = link_targets
+    legs = [leg(b, joint, sign * 2., "out", by_joint=by_joint, link_target=out)]
     if legs[0]["measured"]:
         current = b.command(OBSERVE)
         i = JOINTS.index(joint)
         delta = start["angles_deg"][i] - current["angles_deg"][i]
         # The measured displacement can exceed the request by one count.
-        legs.append(leg(b, joint, max(-STEP, min(STEP, delta)), "back"))
+        legs.append(leg(b, joint, max(-STEP, min(STEP, delta)), "back",
+                        by_joint=by_joint, link_target=back))
     measured = len(legs) == 2 and all(r["measured"] for r in legs)
     return dict(joint=joint, sign=sign, condition=b.plant.condition, legs=legs, measured=measured,
                 plant_passed=measured and not b.hazards and all(r["plant"]["passed"] for r in legs))
@@ -197,8 +204,7 @@ def rehearse(trace=None):
         return b
 
     reversals = []
-    for condition, joint, sign in product(CONDITIONS, ("wrist_roll", "shoulder_lift", "elbow_flex"),
-                                          (-1, 1)):
+    for condition, joint, sign in product(CONDITIONS, SUPPORTED, (-1, 1)):
         label = f"{condition}-{joint}-{sign}"
         reversals.append(reversal(bench(label, condition, sign), joint, sign))
     starts = [startup(bench(name, start=False), name) for name in

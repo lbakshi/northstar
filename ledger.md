@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 joint accuracy | Codex (main) | [Simulation comparison](docs/Implementation-Plan.md) in progress. Reproduced the [18 misses](#so-101-joint-accuracy-handoff) | Codex to compare moving and held joint errors under correct and incorrect play assumptions. Powered retries paused. |
+| SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |
 | SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
 | SO-101 live observation | Codex (main) | Two real Pi observations verified. Passive pose uses measured counts | Reframe camera and verify controlled stop before piloting |
@@ -682,5 +682,13 @@ Verified the code in `1e189022b08488c212bec67445c22e56030d5209` with 111 offline
 The scorer checks all six joints against the motor targets. The model allows play and flex between the encoders and the shoulder and elbow links. A wrist trial can therefore fail because a joint meant to hold still is off target. These results do not diagnose the physical arm or its supply.
 
 Next, Codex will separate moving and held joint errors and compare corrections against the same intended link targets and 0.25° limit. Simulation only. No correction has been validated yet. Keep powered retries paused.
+
+### 2026-12-23 · SO-101 joint accuracy results · Codex, main
+
+The [paired simulation](sim/so101/safety/README.md#joint-accuracy-experiment) reproduced all 30 original reversals. The elbow missed in 18 pairs, the shoulder in 13 and the wrist in none. Only held joints missed in seven pairs, only the moving joint in two and both in nine. No contacts, range violations or numerical warnings occurred in the comparison.
+
+Two extra supervised steps used a rigid gravity estimate, a fixed compliance assumption and one of two assumed amounts of play. We tried both settings on every model and scored both legs against the original targets. With the matching gap, worst error on the 18 missed pairs fell from 0.7542° to 0.1382° against the same 0.25° limit. Reversing the starting side and changing the timing seed produced the same pass counts and a worst matched error of 0.1389° on those pairs.
+
+Assuming no gap passed 18/30 overall. Assuming a 0.5° half-gap passed 12/30 and broke all 12 original successes. The rigid and backlash models can give identical startup counts at fixed delay. No automatic selector or physical calibration follows from this experiment. Codex can test whether motion history helps when gravity changes direction in simulation. Interactive control, the physical adapter and the Pi remain unchanged. Keep powered retries paused.
 
 ![](docs/images/ledger.png)

@@ -56,6 +56,8 @@ In [gripper simulations](SO101-Supervised-Movement.md#gripper-feedback-pacing), 
 
 The separate [load-axis rehearsal](../sim/so101/safety/README.md#scripted-comparisons) still found acceptable encoders with unacceptable link error, and both simulated power losses caused table contact. Keep the physical pause and require independent support, clearance and joint-specific stop verification.
 
+Check the held joints when interpreting a miss. In the [joint accuracy experiment](../sim/so101/safety/README.md#joint-accuracy-experiment), seven of 18 missed pairs had an accurate moving joint. The elbow was off target in all 18. Two extra simulated adjustments recovered those pairs only under matching assumptions about mechanical play. The wrong assumption spoiled all 12 previously passing pairs. Identical startup counts can hide different link angles. Keep link accuracy unverified without independent evidence of the mechanism. These adjustments belong only to the offline study.
+
 ## Physical session lessons
 
 These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.

@@ -12,6 +12,7 @@ import time
 from uuid import uuid4
 
 from ..practice import unique_keys
+from .accuracy import accuracy
 from .bench import Bench, TICK_MS
 from .rehearsal import rehearse, STOP
 
@@ -64,7 +65,7 @@ def session(bench, authorize, reader, writer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("session", "rehearse"))
+    parser.add_argument("mode", choices=("session", "rehearse", "accuracy"))
     parser.add_argument("--authorize-sim", action="store_true", help="allow a validated simulated session")
     parser.add_argument("--trace", action="store_true", help="write private local simulation evidence")
     args = parser.parse_args()
@@ -82,7 +83,8 @@ def main():
         if args.mode == "session":
             session(Bench(run, trace=trace), args.authorize_sim, sys.stdin, sys.stdout)
         else:
-            report = json.dumps(rehearse(trace), allow_nan=False, indent=2)
+            study = accuracy if args.mode == "accuracy" else rehearse
+            report = json.dumps(study(trace), allow_nan=False, indent=2)
             if args.trace:
                 (path / "report.json").write_text(report + "\n")
             print(report)

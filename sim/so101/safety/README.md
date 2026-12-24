@@ -9,11 +9,12 @@ Use Python 3.11 from the Northstar root. No viewer, camera or connected arm is n
 ```sh
 ./sim/so101/practice setup
 ./sim/so101/run-safety rehearse --trace > sim/so101/Saved/rehearsal.json
+./sim/so101/run-safety accuracy > sim/so101/Saved/accuracy.json
 sim/so101/Saved/venv/bin/python -B -m unittest discover -s tests/simulation -p 'test_safety*.py' -v
 sim/so101/Saved/venv/bin/python -B -m unittest discover -s tests/simulation -v
 ```
 
-The scripted report separates request acceptance, measured completion and independent plant results. With `--trace`, a fresh ignored `sim/so101/Saved/safety/<run-id>/` holds the compressed JSONL tick log and, for rehearsal, the report. Keep traces local and outside the pilot's inputs. They include requests, decisions, packet times, commanded targets and simulated truth.
+The scripted reports separate request acceptance, measured completion and independent plant results. With `--trace`, a fresh ignored `sim/so101/Saved/safety/<run-id>/` holds the compressed JSONL tick log and the report for either scripted study. Keep traces local and outside the pilot's inputs. They include requests, decisions, packet times, commanded targets and simulated truth.
 
 ## Interactive simulation
 
@@ -93,6 +94,29 @@ Peak settled encoder error was 0.06641°, estimated speed 0.879°/s and unintend
 
 The [study's transmission](../twin/README.md#7-backlash-mechanical-flex-and-timing) places ±0.5° play and 0.5°/N·m compliance after shoulder and elbow encoders. Both gaps start on the side matching the requested sign, with springs preloaded against gravity. Powered settling can change the engaged side before the move. Variable delay uses a shared uniform 2–6 ms lag, with interpolation before rounding. These powered trials isolate transmission and timing with nominal zeros, drag, gravity and count rounding. They omit the passive study's released trajectories, added noise, random offsets, fit and varied dynamics. They do not estimate real backlash.
 
+### Joint accuracy experiment
+
+**The elbow exceeded 0.25° in all 18 missed pairs.** The shoulder also missed in 13, including all 12 with backlash and the positive shoulder move with flex alone. In seven pairs only a held joint missed, in two only the requested joint missed and in nine both missed. All six failed wrist pairs had accurate wrist roll. A held link can be nearly stationary and still be offset from its target.
+
+The [offline experiment](accuracy.py) compares two assumptions about the angle from the center of the backlash gap to one stop. Each cell gives passing pairs out of six and the worst settled link error on either leg. Every setting was run on every plant.
+
+| Simulated plant | Original | Assume 0° half-gap | Assume 0.5° half-gap |
+| --- | ---: | ---: | ---: |
+| Rigid | 6 · 0.0287° | 6 · 0.1525° | 0 · 0.5922° |
+| Backlash | 0 · 0.5290° | 0 · 0.3532° | 6 · 0.0917° |
+| Flex | 0 · 0.2547° | 6 · 0.0788° | 0 · 0.3871° |
+| Variable delay | 6 · 0.0282° | 6 · 0.1523° | 0 · 0.5917° |
+| Combined | 0 · 0.7542° | 0 · 0.5792° | 6 · 0.1382° |
+
+**No single setting solved all 30 pairs.** The zero-gap assumption passed 18 and made the rigid results less accurate. The 0.5° assumption passed 12 and broke every previously passing pair. Picking the matching column requires independent knowledge of the mechanism. In one comparison the rigid and backlash plants delivered the same 50 six-joint startup count packets at fixed delay, yet their elbow links were just over 0.50° apart. No one starting angle can be within 0.25° of both.
+
+1. For each original pair, freeze both six-axis targets, including the measured, capped return. Keep those references solely in the scorer. Both adjusted trials start from fresh copies of the same plant, initial gap side and timing seed.
+2. At the end of the 500 ms hold, a separate rigid model estimates the torque opposing gravity from the measured counts. Estimate the position servo deflection from its gain and use 0.25°/N·m compliance, midway between the two study values. Assume gravity has loaded one side of the gap. Sum the signed corrections and round to the nearest count. The estimator sees no plant labels, actual link angles, spring state or scorer verdicts.
+3. Issue one simulated shoulder step and one elbow step through the existing supervisor. The first step retains the full error report, including the elbow awaiting adjustment. Check the shoulder error, speed and unintended motion at this intermediate stage. Require all six links in tolerance after setup and on both reversal legs. Keep all contact, range, warning and supervisor checks active. A rejected or interrupted step ends the sequence. Independent scores never drive the script, so a completed motor sequence can still fail the experiment.
+4. The report groups equal startup count sequences by `history_id` within each run. See `runs[].summary` for counts and `cases[].trials` for setup, motor targets, fixed link references and per-joint peaks. Seed 101624 reproduces the original pairs. Reversing the initial gap side and using timing seed 101625 reproduced all pass counts. Worst matched error across the 18 misses was 0.1382° and 0.1389° respectively.
+
+These results cover one synthetic starting pose and small unloaded reversals. The two adjustments add movement before the requested step. There is no automatic gap selection or change to interactive control. Do not transfer these assumptions or adjustments to the physical arm.
+
 ### Interruptions
 
 All 12 cases latched, cancelled movement and refused the next request. **Zero unauthorized starts and zero automatic restarts.** Five bad startups and six invalid or replayed requests were refused. A separate partial-line subprocess test confirmed that blocked input did not pause the watchdog.
@@ -129,4 +153,4 @@ Both impacts occurred 678 ms after loss of power. No catch, reset or restored po
 - The 2° step, 4° maximum displacement per joint from authorization and ±60° envelope inside saved, joint and actuator limits keep this experiment local. A cubic target ramp limits speed to 6°/s and acceleration to 30°/s². The 2 s deadline allows a small ramp and settling. Goal readback must agree with the recent command within 0.05°. A 0.5° tracking cutoff separates intervention from the stricter 0.25° completion criterion.
 - With credible feedback and power, a stop decelerates the current reference at 30°/s² and fixes the resulting target. The hold is only marked measured after the settling window. A simultaneous feedback or authority failure cancels further outputs. These bounds apply to simulated commands and observations. They cannot bound gravity-driven travel.
 
-**Next owner** — the bench operator must establish independent support against torque loss. Keep powered retries paused pending separate operator approval, fresh six-joint identity, calibration, pose, goal and fault checks, restrained stop verification and resolution of the unexplained speed readings. Never replay simulated poses on the bench. Codex can separately test whether motion history reveals which side of the backlash gap is engaged.
+**Next owner** — the bench operator must establish independent support against torque loss. Keep powered retries paused pending separate operator approval, fresh six-joint identity, calibration, pose, goal and fault checks, restrained stop verification and resolution of the unexplained speed readings. Never replay simulated poses on the bench. Codex can separately test motion history at new simulated poses where the load direction changes.

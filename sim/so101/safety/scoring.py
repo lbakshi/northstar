@@ -2,6 +2,7 @@
 
 from collections import deque
 
+from ..practice import JOINTS
 from .controller import QUIET, TOL, WINDOW, distance
 from ..twin.stops import HORIZON_S, MAX_EXCURSION_DEG, MAX_SPEED_DEG_S, QUIET_S
 
@@ -50,12 +51,18 @@ class Score:
                   and self.excursion <= MAX_EXCURSION_DEG)
         return dict(**self.summary(), duration_ms=elapsed, final_peak_deg_s=speed, passed=passed)
 
-    def leg(self, target, acquired_ms):
+    def leg(self, target, acquired_ms, *, by_joint=False):
         end = acquired_ms
         samples = [(links, v) for t, links, v in self.tail if end-WINDOW <= t <= end]
         error = max(distance(links, target) for links, _ in samples)
         speed = max(v for _, v in samples)
         passed = (self.valid() and self.unintended <= TOL and error <= TOL
                   and speed <= QUIET and self.tail[0][0] <= end-WINDOW)
-        return dict(**self.summary(), link_error_deg=error, unintended_deg=self.unintended,
-                    final_peak_deg_s=speed, passed=passed)
+        result = dict(**self.summary(), link_error_deg=error, unintended_deg=self.unintended,
+                      final_peak_deg_s=speed, passed=passed)
+        if by_joint:
+            result["joint_error_deg"] = {
+                name: max(abs(links[i] - target[i]) for links, _ in samples)
+                for i, name in enumerate(JOINTS)
+            }
+        return result
