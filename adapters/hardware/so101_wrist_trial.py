@@ -36,7 +36,7 @@ def verify_release(arm, before, samples):
     return result["measured_counts"]
 
 
-def trial(port, log, execute):
+def trial(port, log, execute, segments=0):
     arm = so101.reference()
 
     def read():
@@ -55,7 +55,7 @@ def trial(port, log, execute):
     print(hold.origin, samples[-1][AXIS], flush=True)
     if not execute:
         return
-    if hold.origin[AXIS] > 3174:
+    if not 0 <= segments <= 5 or hold.origin[AXIS] + segments * 18 > 3174:
         raise ValueError("Insufficient margin")
     for addr, (key, value) in SET.items():
         hold.watchdog(clock())
@@ -78,7 +78,11 @@ def trial(port, log, execute):
             if group:
                 write(42, group[AXIS])
             if hold.state == "holding":
-                hold.request_interruption({AXIS: 18}, clock())
+                if segments:
+                    hold.request_group({AXIS: 18}, clock())
+                    segments -= 1
+                else:
+                    hold.request_interruption({AXIS: 18}, clock())
         evidence = hold.stop_evidence(clock())
         log.append(dict(stop=evidence))
         if AXIS not in evidence["interrupted_joints"]:
@@ -100,12 +104,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True)
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--segments", type=int, choices=range(6), default=0)
     args = parser.parse_args()
     folder = Path.home()/".local/state/northstar"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     trace = [dict(utc_ns=time.time_ns(), ns=clock(), arm="so101-bench-01")]
     try:
         with so101_pi_read.open_adapter(args.port) as stream:
-            trial(stream, trace, args.execute)
+            trial(stream, trace, args.execute, args.segments)
     finally:
         (folder/f"trial-{trace[0]['utc_ns']}.json").write_text(json.dumps(trace))

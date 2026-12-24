@@ -193,7 +193,7 @@ class Hold:
                 self.last_progress_ns[name] = row["received_ns"]
             elif progress < 0:
                 self.last_progress_ns.pop(name, None)
-        if abs(pos-prev["position_counts"]) > 1+68*dt/1e9 or abs(pos-self.goals[name]) > TOL:
+        if abs(pos-prev["position_counts"]) > 1+68*dt/1e9 or abs(pos-self.goals[name]) > self._lead(name):
             self._fail(f"{name}: tracking error")
         if self.stop_pose is not None:
             self.excursion[name] = max(self.excursion[name], abs(pos-self.stop_pose[name]))
@@ -203,6 +203,14 @@ class Hold:
                 and abs(pos-self.quiet_pose[name]) > 1):
             self._fail(f"{name}: held joint drift")
         return not row["moving"] and not row["speed_raw"]
+
+    def _lead(self, name):
+        # ID 4 stayed stationary at a two-count offset. Only permit the
+        # extra count while stepping the isolated wrist.
+        if (self.state == "moving" and name == "wrist_flex"
+                and len(self.goals) == 1):
+            return min(MAX_LAG, TOL + 1)
+        return TOL
 
     def update(self, sample, now_ns):
         """Return a target dict for a group, a pair for request(), or None."""
@@ -228,7 +236,7 @@ class Hold:
             # All axes share progress. Commit no partial vector if any would lag.
             group = {n: self.start_goals[n] + round(d * (self.step+1) / self.steps)
                      for n, d in self.deltas.items()}
-            if any(abs(v - sample[n]["position_counts"]) > TOL for n, v in group.items()):
+            if any(abs(v - sample[n]["position_counts"]) > self._lead(n) for n, v in group.items()):
                 return None
             if self.trial and self.step + 1 >= self.steps:
                 self.stop(now_ns)

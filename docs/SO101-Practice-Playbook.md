@@ -87,3 +87,7 @@ The older Pi build reached a five-count lead before two counts arrived in 11.86 
 ### Wrist startup and passive gripper readings
 
 [ID 4 hold and passive gripper transient](../ledger.md#id-4-hold-and-passive-gripper-transient) showed setup can consume the feedback window. Recheck stationary feedback after configuration. A passive gripper temperature jump stopped the wrist before travel. Similar readings occurred with all torque off. Keep the fault check. A stationary release cannot establish stopping travel.
+
+### Wrist response at the planter
+
+[Wrist interruption and temperature pairs](../ledger.md#wrist-interruption-and-temperature-pairs) records a stationary two-count offset and one successful interruption with three counts of lead. One count of stopping travel applies only to that run. The subsequent scan halted before travel on passive wrist-roll telemetry. Preserve fault checks and resolve the repeated passive spikes before further motion.

@@ -172,6 +172,20 @@ class HoldTests(unittest.TestCase):
             self.tick()
         self.assertEqual(self.control.state, "holding")
 
+    def test_stalled_wrist_trial(self):
+        self.isolate_wrist()
+        self.control.request_interruption({"wrist_flex": 18}, self.now)
+        targets = []
+        with self.assertRaisesRegex(Halt, "deadline"):
+            for _ in range(160):
+                sample = self.read()
+                sample["wrist_flex"]["position_counts"] = 2047
+                cmd = self.control.update(sample, self.now)
+                if cmd:
+                    targets.append(cmd["wrist_flex"])
+                    _set_word(self.bus.images[4], 42, targets[-1])
+        self.assertEqual(targets, [2048, 2049, 2050])
+
     def test_isolated_stop(self):
         self.isolate_wrist()
         self.assertEqual(set(self.control.goals), {"wrist_flex"})

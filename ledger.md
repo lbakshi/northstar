@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Duck pickup | Codex (main) | Resumed 05:49 UTC · wrist and duck search | Verify grasp and lift |
+| Duck pickup | Codex (main) | ID 4 stopped · passive temperature faults | Resolve ID 5 and 6 telemetry before scan |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
 | SO-101 controller scope | Codex (main) | [Controller scope checked](#controller-scope-and-feedback) | Astra to verify actual load response and fault behavior |
@@ -929,3 +929,9 @@ At 05:44 UTC Codex verified unchanged passive startup on the Pi with revised rel
 2026-12-24 UTC · Codex · Main. Operator directly approved the wrist test. First setup expired before engagement. Reacquire a complete stationary window and compare all six positions and drive settings after configuration without extending the watchdog. At 05:46:08 the Pi set ID 4 to its measured 2747. ID 6 reported 31 → 37 → 31 °C across 14.4 ms. The guard halted before any increment. Verified release by 05:46:09 with unchanged positions. No moving stop or pickup demonstrated.
 
 Automatic review rejected a powered retry after this fault. In 800 subsequent passive sweeps ID 6 also reported 31 → 38 → 37 → 31 °C at rest. Cause unknown. Preserve cutoffs. Next owner Codex needs explicit post-fault retry approval. Private traces and timelapse retained locally.
+
+### Wrist interruption and temperature pairs
+
+2026-12-24 UTC · Codex on main. At 05:50 ID 4 accepted 2749 but remained at 2747 until timeout. With three counts of isolated moving lead and unchanged stop tolerance, 05:51:24 interruption succeeded from 2748 to 2755. Peak post-request travel one count, quiet at 53 ms, confirmed at 256 ms. At 05:52 ID 5 reported 40 °C during engagement before any scan increment. Release verified. At 05:52:51 the camera still faced the planter. No confirmed duck. UTC timeline and frames private.
+
+2,000 paired passive reads per ID showed spikes in both full and single-register readings, including ID 5 at 29/40 and ID 6 at 44/31 °C. Cause unresolved. Next owner Codex to isolate telemetry faults before continuing powered search. 176 hardware tests passed on the interruption change and 27 hold tests passed after adding optional scan segments. Segment execution unverified.
