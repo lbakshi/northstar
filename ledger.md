@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
-| Cutlery sorting | Codex (main) | Mapping workspace | Verify two aligned stacks about 305 mm apart |
+| Cutlery sorting | Codex (main) | [Travel stopped](#cutlery-thermal-stop) | Check physical support and elbow before recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
@@ -1005,3 +1005,7 @@ The Pi session used a separate supervised loop for coordinated travel, interpola
 ### Coordinated pulse timing
 
 2026-12-24 UTC, Codex main after 6945b4a. Pi empty arm. Approach requested pan −16 and aperture +54, measured −12 and +50. Transit requested pan −24, roll +24 and aperture +72, measured −21, +22 and +71. First to last aperture writes took 3.10 and 3.66 s. Including engagement and passive checks, 62 total counts in 7.25 s versus 114 in 7.52 s. Different trajectories, both short, both verified off. The bench changed between frames. The Pi rejected the old image during preview. A planning check used the pan miss to reduce pace. 224 Mac tests and 32 focused Pi tests passed. Six-axis scheduling and interruption tested with synthetic feedback. Loaded operation remains separate.
+
+### Cutlery thermal stop
+
+2026-12-24 UTC, Codex main after b42cf94. A separate supervised Pi experiment coordinated up to five joints per pulse over up to 180 counts. Nine wrist views and telemetry under local Saved/cutlery. Three apparent forks and three knives overlap. No grasp or stack verified. During approach ID3 reported 64 °C and halted progression. Later stationary readings alternated near 30 °C with spikes up to 73 °C. The cause is unresolved. No threshold change. Last observed all six powered, empty jaws, elbow position 2829 against 2840, RAM torque caps 140 shoulder and 150 elbow. Automatic review rejected both a goal adjustment and park. Obtain physical support and independent inspection before recovery. Recheck live state and scene. Do not replay these counts.
