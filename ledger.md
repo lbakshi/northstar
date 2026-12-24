@@ -15,6 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
+| SO-101 temperature reporting | Codex (main) | In progress | Verify persistence on the Pi log, preserve motor interlocks |
 | Cutlery sorting | Codex (main) | [Travel stopped](#cutlery-thermal-stop) | Check physical support and elbow before recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
