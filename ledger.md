@@ -11,7 +11,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 measured startup | Codex (main) | [Offline implementation and testing](docs/Implementation-Plan.md) | Codex to verify a separate Mac gripper option, stop checks and a saved-capture diagnostic. Lakshya can investigate his existing run independently. |
-| SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Lakshya to compare the first error on his Mac. Current cause unconfirmed. Powered retries paused. |
+| SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
 | SO-101 joint accuracy | Codex (main) | [Matched play assumptions recovered the 18 simulated misses](sim/so101/safety/README.md#joint-accuracy-experiment). Neither setting works across all plants | Codex to test new simulated poses and load direction changes. Keep physical retries paused. |
 | SO-101 startup and gripper tracking | Codex (main) | [Offline fixes and regression tests](docs/SO101-Practice-Playbook.md#offline-startup-and-tracking-checks) passed | Bench operator and Codex to review fresh stationary feedback with independent support and separate approval. Physical retries paused. |
 | Vector desktop pilot | Codex (Vector, main) | Offline marker approach passed | Operator and Astra to verify Vector pairing and passive observations |
@@ -720,3 +720,9 @@ python3.11 -B -m unittest discover -s tests/hardware -p test_so101_control.py -k
 **Design constraint.** A goal write energized the gripper on the Pi. Never clear the lock by seeding all six goals, replaying an old pose or enabling against zero. Preserve fresh checks, explicit operator consent, restrained stopping and release verification. Support and clearance are unconfirmed. Keep live reads and powered retries paused under the [restart checks](#so-101-next-checks). This handoff changes no controller behavior.
 
 ![](docs/images/ledger.png)
+
+### SO-101 Mac startup handoff result · Codex on main
+
+Reviewed the existing local evidence at 6269512 without opening the port. The only saved Mac capture was a partial stationary observation. Its first issue was `shoulder_pan: goal_counts outside saved limits`. The original checkout revision is unknown. The saved row fails strict validation with that same error and passes the current inactive-zero check. The new startup checker correctly reports `incomplete_capture`. No motion capture confirms a preflight rejection. All 24 startup-check and control tests passed offline.
+
+Separate Mac diagnostics at 99d1568 returned no complete packets in 72 addressed reads and no bytes on six direct pings. Those failures precede goal validation. Next owner is the bench operator for external power and data-path isolation, then Codex for a fresh stationary capture once replies return. No calibration or goal writes.
