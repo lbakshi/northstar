@@ -1154,3 +1154,5 @@ The user paused the task. My last observed hold was powered. The Pi was offline 
 ### Skydive Pi controller
 
 2026-12-24 · Codex. Seven offline register tests passed for the precision group controller, engagement at measured rest, unchanged powered startup, stop, heat, lost link, changed goals and distance limits. No torque release path. Paired Pi offline on Tailscale, USB interface absent, SSH alias timed out. Live bus and optics remain unverified.
+
+A late quiet-window edit in 26c039c referenced a local from the wrong method. Corrected the guard to use the consecutive steady sweep counter which resets on thermal pause. All seven tests passed again before deployment.

@@ -117,7 +117,7 @@ class Pilot:
             return
         if not powered:
             self.history.append(row)
-        if request and (not self.quiet or pending):
+        if request and self.quiet < 40:
             raise ValueError('Motion or thermal pause')
         if self.quiet < 40 or (not powered and
                 now-self.history[0][NAMES[0]]['received_ns'] < 220_000_000):
