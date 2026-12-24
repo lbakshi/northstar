@@ -176,3 +176,11 @@ The Pi prints the private session folder. From the same Pi account, Astra uses
 | `end` | From idle, return to start and attempt verified torque release. Check the final session result. |
 
 Faults, operator interrupt and timeouts skip automatic return and attempt release. A failed release is unconfirmed. Keep the independent cutoff available. The socket trusts the local Pi account. Camera capture runs outside the servo loop. The camera client checks matching poses, while the controller checks observation freshness and motor state. Neither verifies what Astra saw or whether the path is physically clear. Keep session files private. This is a bench diagnostic, not an automatic training publisher.
+
+## Six-joint hold controller
+
+[Hold](so101_hold.py) is a target generator with no motor write path. Its only CLI takes `--port` for a passive 40-sweep preview. The preview reports goal mismatches in the saved encoder frame. Never replay that vector. Writing a position can energize a servo.
+
+The control loop requires explicit per-axis drive settings and immediate feedback from an independently established powered hold. No limits for loaded operation have been qualified. The loop checks addressed feedback for every joint, increments a single target by at most one count per 40 ms and checks that the next sweep echoes the target. Stop freezes progression and observes all six joints for at least 200 ms. The stopped state is terminal. A fault latches an exception. Neither state commands a release. A latched software error cannot arrest physical movement.
+
+The bench still needs independent restraint against collapse, measured physical joint directions, a validated engagement procedure and a separate watchdog for process or bus failure before a live integration. No unattended operation. The passive preview and software bus tests do not establish braking under gravity or grip under load.

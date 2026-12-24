@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 six-joint hold controller | Codex (main) | Build a feedback-driven six-axis target and stop controller | Check with current passive readings and fault-injected tests before hardware integration |
+| SO-101 six-joint hold controller | Codex (main) | [Target generator tested](#six-joint-hold-preview) | Bench operator to establish mechanical support before physical validation with Codex |
 | SO-101 six-axis startup and stopping | Codex (main) | [Passive window verified](#six-axis-feedback-window) | Bench operator and Codex to validate physical mapping and restrained stopping |
 | SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Bench operator and Codex to qualify the physical stop before any session |
 | SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Bench operator owns restrained jaw sync |
@@ -849,3 +849,9 @@ Codex · Main · Added an opt-in [Pi session](adapters/hardware/README.md#persis
 Codex · Main · The Pi measured 40 passive sweeps across six joints with no within-window drift. All six had at least 276 ms of feedback and the worst sample gap was under 20 ms. Five goals were unset and the gripper goal was stale. Local planning origins only. No torque enable or goal write. The wrist view faced the planter and did not establish the base or target location.
 
 The startup check now screens all six axes. After a nonzero speed at the first torque-off sample, the end-joint controller can collect a bounded read-only trace while retaining the release failure. Its excursion is relative to that sample, not to the command. 155 offline hardware tests passed on Mac and 18 focused tests passed on Pi. The Pi build was staged separately. Physical braking, joint directions and holding the gravity-loaded links remain unverified.
+
+### Six-joint hold preview
+
+Codex · Main · [Controller](adapters/hardware/README.md#six-joint-hold-controller) stages one-axis increments while checking all held joints. A requested stop freezes target progression and measures rest. Tested both signs on all six axes, stop during elbow motion, lost torque on a held axis, unexpected goals, deadline, temperature, stalled actuator and drift on a software bus. 168 offline hardware tests passed on Mac and 13 focused tests passed on Pi. The Pi's separate read-only preview obtained 240 physical readings. Five goals unset and jaw goal mismatched. No physical writes.
+
+Operator reports soft padding underneath the arm. The free travel before contact is unknown. A padded landing does not establish a restrained stop. Software tests start from an emulated powered hold and do not demonstrate engagement or stop capability on the real links. The wrist camera has not located the duck. Next owner is the bench operator for independent support, then Codex and operator for joint-specific validation.

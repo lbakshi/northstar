@@ -1,0 +1,158 @@
+import unittest
+
+from adapters.hardware import so101, so101_hold as hold
+from adapters.hardware.so101_control import Halt
+from sim.so101.serial_bus import Bus, _set_word
+
+
+class HoldTests(unittest.TestCase):
+    def setUp(self):
+        self.arm = so101.reference()
+        self.bus = Bus(self.arm)
+        self.settings = {n: dict(acceleration=1, speed_setting_raw=42, torque_limit_raw=80)
+                         for n in so101.JOINTS}
+        for image in self.bus.images.values():
+            _set_word(image, 42, 0)
+        self.now = 0
+        self.passive = [self.read() for _ in range(22)]
+        self.control = hold.Hold(self.arm, self.passive, self.now, self.settings)
+
+    def read(self):
+        self.now += 10_000_000
+        self.bus.sleep(.01)
+        return {n: dict(so101.decode(bytes(self.bus.images[i])), received_ns=self.now)
+                for i,n in enumerate(so101.JOINTS, 1)}
+
+    def establish(self):
+        # Emulate an externally established powered hold. No startup writes.
+        for image in self.bus.images.values():
+            image[40] = image[41] = 1
+            _set_word(image, 42, 2047)
+            _set_word(image, 48, 80)
+        for _ in range(21):
+            self.tick()
+        self.assertEqual(self.control.state, "holding")
+
+    def tick(self):
+        cmd = self.control.update(self.read(), self.now)
+        if cmd:
+            name, goal = cmd
+            _set_word(self.bus.images[self.arm["joints"][name]["id"]], 42, goal)
+        return cmd
+
+    def test_each_axis_both_directions(self):
+        self.establish()
+        for name in so101.JOINTS:
+            for delta in (20, -20):
+                self.control.request(name, delta, self.now)
+                commands = [cmd for _ in range(130) if (cmd := self.tick())]
+                self.assertEqual(len(commands), 20)
+                self.assertEqual({n for n,_ in commands}, {name})
+                self.assertEqual(self.control.state, "holding")
+        self.assertTrue(all(v == 2047 for v in self.control.goals.values()))
+
+    def test_stop_during_motion(self):
+        self.establish()
+        self.control.request("elbow_flex", 17, self.now)
+        for _ in range(24):
+            self.tick()
+        frozen = self.control.goals.copy()
+        self.control.stop(self.now)
+        for _ in range(35):
+            self.assertIsNone(self.tick())
+        self.assertEqual(self.control.state, "stopped")
+        self.assertEqual(self.control.goals, frozen)
+        self.assertTrue(all(i[40] for i in self.bus.images.values()))
+        with self.assertRaises(ValueError):
+            self.control.request("elbow_flex", 5, self.now)
+
+    def test_zero_cannot_start(self):
+        self.assertEqual(self.control.origin, dict.fromkeys(so101.JOINTS, 2047))
+        with self.assertRaises(Halt):
+            self.tick()
+        self.assertEqual(self.control.state, "fault")
+
+    def test_expired_origin(self):
+        with self.assertRaises(Halt):
+            hold.measured_origin(self.arm, self.passive, self.now+hold.FRESH+1)
+
+    def test_watchdog_latches(self):
+        self.establish()
+        self.control.request("wrist_flex", 10, self.now)
+        with self.assertRaises(Halt):
+            self.control.watchdog(self.now+hold.FRESH+1)
+        with self.assertRaises(Halt):
+            self.tick()
+
+    def test_inactive_axis_fault(self):
+        self.establish()
+        self.control.request("wrist_flex", -15, self.now)
+        self.bus.images[2][40] = 0
+        with self.assertRaises(Halt):
+            self.tick()
+        self.assertEqual(self.control.state, "fault")
+
+    def test_unconfirmed_hold(self):
+        self.establish()
+        self.control.stop(self.now)
+        for _ in range(10):
+            self.tick()
+        row = self.read()
+        row["shoulder_lift"]["speed_raw"] = 12
+        self.control.update(row, self.now)
+        for _ in range(15):
+            self.tick()
+        self.assertEqual(self.control.state, "stopping")
+        for _ in range(8):
+            self.tick()
+        self.assertEqual(self.control.state, "stopped")
+
+    def test_command_echo_required(self):
+        self.establish()
+        self.control.request("shoulder_pan", 10, self.now)
+        for _ in range(4):
+            self.tick()
+        _set_word(self.bus.images[1], 42, 2047)
+        with self.assertRaises(Halt):
+            self.tick()
+
+    def test_stalled_actuator_does_not_accumulate_targets(self):
+        self.establish()
+        self.control.request("elbow_flex", 18, self.now)
+        self.bus.deadband_counts = 100
+        with self.assertRaises(Halt):
+            for _ in range(150):
+                self.tick()
+        self.assertEqual(self.control.goals["elbow_flex"], 2047 + hold.TOL)
+
+    def test_held_axis_creep(self):
+        self.establish()
+        self.control.request("wrist_roll", 9, self.now)
+        with self.assertRaises(Halt):
+            for n in range(1, 3):
+                row = self.read()
+                row["shoulder_lift"]["position_counts"] += n
+                self.control.update(row, self.now)
+        self.assertIn("drift", self.control.fault)
+
+    def test_temperature_spike(self):
+        self.establish()
+        self.bus.images[3][63] += 6
+        with self.assertRaises(Halt):
+            self.tick()
+
+    def test_no_repeated_sample(self):
+        self.establish()
+        with self.assertRaises(Halt):
+            self.control.update(self.control.last, self.now)
+
+    def test_preview_reads_only(self):
+        from unittest.mock import patch
+        _set_word(self.bus.images[6], 42, 2050)
+        clock = lambda: int(self.bus.now()*1e9)
+        with patch("time.monotonic_ns", clock):
+            preview = hold.preview(self.bus, self.arm, clock)
+        self.assertEqual(len(preview["mismatches"]), 6)
+        self.assertFalse(preview["motion_permitted"])
+        self.assertEqual(len(self.bus.packets), 240)
+        self.assertTrue(all(p[4] == 2 for p in self.bus.packets))
