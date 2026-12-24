@@ -172,7 +172,7 @@ The planning origin is recomputed from the latest observed encoder counts. Fault
 
 ## Persistent gripper session
 
-Experimental, unloaded ID 6 only. The Pi controller option `--session-deg` accepts a signed 1–12° extent from the measured start. The allowed interval lies between that start and the signed endpoint. It requires the same pose, operator review, independent support, clearance, cutoff and recent successful stop evidence as a Pi sweep. The entire return path must remain clear. The default is still read-only.
+Experimental, unloaded ID 6 only. The Pi controller option `--session-deg` accepts a signed 1–12° extent from the measured start. The allowed interval lies between that start and the signed endpoint. The [Pi session](so101_pi.py) checks the pose and recent stop evidence. Its operator prompt covers support, clearance, empty jaws and access to the cutoff. The entire return path must remain clear. The default is still read-only.
 
 Once engaged, the controller holds between actions and continuously checks all six motors. It accepts any number of actions in a 60 s session, subject to the remaining stop qualification window. Idle timeout is 15 s. These are experimental software bounds. The controller can neither guarantee a release during a power or transport failure nor detect obstacles from pixels.
 
@@ -194,7 +194,7 @@ Faults, operator interrupt and timeouts skip automatic return and attempt releas
 
 The control loop requires explicit per-axis drive settings and immediate feedback from an independently established powered hold. No limits for loaded operation have been qualified. The loop checks addressed feedback for every joint, increments each participating target by at most one count per 40 ms and checks that the next sweep echoes the target. Stop freezes progression and observes all six joints for at least 200 ms. The stopped state is terminal. A fault latches an exception. Neither state commands a release. A latched software error cannot arrest physical movement.
 
-For live integration, measure physical joint directions and engagement, verify restraint against collapse during stop tests and provide a separate watchdog for process or bus failure. The present controller has no unattended mode. The passive preview and software bus tests do not establish braking under gravity or grip under load.
+The generator has no independent watchdog for process or bus failure. A fault stops target generation. It cannot arrest gravity-driven travel. Joint direction, physical engagement, stopping under load and grip retention remain unverified.
 
 For an isolated test, supply `isolated="wrist_flex"` to `Hold` with only the selected joint's drive settings. Keep all six readings in every sweep. Only the selected joint may report torque and receive generated targets. The other five must stay at the measured pose with unchanged RAM and torque off. This mode does not implement physical engagement.
 

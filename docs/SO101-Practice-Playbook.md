@@ -60,7 +60,7 @@ Check the held joints when interpreting a miss. In the [joint accuracy experimen
 
 These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.
 
-The separate [supervised controller](../adapters/hardware/so101_motion.py) also records end-joint attempts here. Its interruption test measures encoder travel after goal updates cease. Verify support, stopping, speed and clearance independently. A simulated outcome never counts as a physical lesson.
+The separate [supervised controller](../adapters/hardware/so101_motion.py) also records end-joint attempts here. Its interruption test measures encoder travel after goal updates cease. Measure actual stopping, speed and clearance for the tested setup. A simulated outcome never counts as a physical lesson.
 
 Each [stationary training session](../adapters/hardware/README.md#automatic-training-records) appends an entry here and in the ledger. Read the linked evidence and any later corrections together. A complete read means three sequential sweeps. A stopped read can contain fewer samples. A signed goal gap is the stored goal minus the measured median in encoder counts. Verify findings against fresh evidence. The operator and Astra own the next check.
 
@@ -78,7 +78,7 @@ The final two increments of the six-count trial were preceded by raw speed 50. T
 
 ### Restrained jaw result on 8af3f64
 
-One interrupted six-count move held at 1390 through release with a two-count residual. Use a fresh measurement for the next plan. This result covers the jaw alone. Shoulder and elbow still require independent support and stop validation before lifting.
+One interrupted six-count move held at 1390 through release with a two-count residual. Use a fresh measurement for the next plan. This result covers the jaw alone. It gives no measurement of shoulder or elbow stopping under load.
 
 ### Delayed jaw feedback on the replacement adapter
 
