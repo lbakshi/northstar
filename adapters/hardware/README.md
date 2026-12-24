@@ -212,3 +212,14 @@ This previews. Inspect the image and predicted path. For empty, supported travel
 Scan moves the camera, reach moves the midpoint of the inner jaw corners and lift requests positive Z. Inputs are relative upright-base XYZ mm. Geometry is provisional. Review residual and minimum nominal corner height. Supply --floor-mm to reject low paths. For direct articulation use a JSON object with pace, expected (six fresh measured counts by name) and delta (signed counts for each participating joint). Addressed writes share one trajectory but are sequential. Check the actual displacement and outcome before replanning.
 
 Precision, approach and transit allow 20, 54 and 90 counts per axis with minimum 60, 40 and 25 ms group intervals. Motor speed remains 42. Feedback can slow all axes. Pass --history ~/.local/state/northstar/pulse-v1.jsonl to the planner after the first run. It limits the selected pace using recent local results by joint and direction. A miss favors precision, two matching successes permit transit. The local file records errors, load, temperature, current, duration and release status. Raw UTC-correlated trials and images stay private.
+
+### Temperature alarm reporting
+
+For the Pi cutlery bench log, pipe the original JSON lines to
+`python3 -m adapters.hardware.so101_temperature`. Keep the original log.
+Only a state of `alarm` indicates sustained high temperature. Each motor
+starts pending at 60 °C and alarms once after strictly more than ten seconds
+of consecutive high readings. A lower sample ends the episode. A reversed
+timestamp or gap over one second breaks continuity and reports coverage loss
+on the next sample. Silence leaves the last state unresolved. These reporting
+settings do not establish safe exposure times or change controller stops.

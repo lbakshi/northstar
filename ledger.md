@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
-| SO-101 temperature reporting | Codex (main) | In progress | Verify persistence on the Pi log, preserve motor interlocks |
+| SO-101 temperature reporting | Codex (main) | Active for current Pi session | See [alarm replay](#temperature-alarm-replay) |
 | Cutlery sorting | Codex (main) | [Travel stopped](#cutlery-thermal-stop) | Check physical support and elbow before recovery |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
 | Duck pickup | Codex (main) | Lift verified, duck set down, six motors passive | Complete. Reobserve before any future task |
@@ -1010,3 +1010,9 @@ The Pi session used a separate supervised loop for coordinated travel, interpola
 ### Cutlery thermal stop
 
 2026-12-24 UTC, Codex main after b42cf94. A separate supervised Pi experiment coordinated up to five joints per pulse over up to 180 counts. Nine wrist views and telemetry under local Saved/cutlery. Three apparent forks and three knives overlap. No grasp or stack verified. During approach ID3 reported 64 °C and halted progression. Later stationary readings alternated near 30 °C with spikes up to 73 °C. The cause is unresolved. No threshold change. Last observed all six powered, empty jaws, elbow position 2829 against 2840, RAM torque caps 140 shoulder and 150 elbow. Automatic review rejected both a goal adjustment and park. Obtain physical support and independent inspection before recovery. Recheck live state and scene. Do not replay these counts.
+
+### Temperature alarm replay
+
+2026-12-24 UTC, Codex main. Read-only per-motor reporting retains raw bench events. The current Pi session monitor classified 20 excursions as transient and none as sustained at verification. The monitor follows the existing process until exit. Three focused tests passed including the strict ten-second boundary and missing coverage. Immediate controller stops remain independent. Sensor cause and physical support remain unresolved.
+
+All 227 hardware tests passed with the committed so101 module loaded in memory. The pre-existing local 70 °C edit produced five failures and one error and is excluded. Pi still uses 60 °C.
