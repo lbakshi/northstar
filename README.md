@@ -44,6 +44,8 @@ Run `python3.11 -B -m sim.workspace --save sim/workspace/Saved` for two [offline
 
 ## Stationary SO-101
 
+Run `./sim/so101/practice setup` and then `./sim/so101/run-planner wrist` for [collision-aware routing from a simulated wrist image](sim/so101/planning/README.md). Add `--view` to watch the arm and the latest wrist observation in MuJoCo. Use `wrist-occluded` to see why Astra stops partway through a route.
+
 Astra chooses how to explore, reach, grasp and recover. For a pickup, pair each wrist view with measured joint positions. Update the camera and gripper poses together. If the target is hidden, choose a viewpoint that can reveal it. If depth is uncertain, look for parallax from a different position. Coordinate joints when that helps keep the target visible or the arm clear of obstacles. Verify that the object moves with the jaws and remains held after lifting.
 
 Use the [Mac handoff](docs/SO101-Mac-Handoff.md) for the same arm on either Mac and the [hardware guide](adapters/hardware/README.md#controller-capabilities) for the available interfaces. Use [coordinated pulses](adapters/hardware/README.md#coordinated-pulses) to plan several joint changes per observation. The [duck lift](ledger.md#wrist-camera-duck-pickup) used a separate supported loop. The reusable pulse ends unloaded.

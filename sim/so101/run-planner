@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+sim=$(cd "$(dirname "$0")" && pwd)
+python=$sim/Saved/venv/bin/python
+if [ ! -x "$python" ]; then
+    echo "Run ./sim/so101/practice setup once from the repository root." >&2
+    exit 1
+fi
+export PYTHONPATH="$sim/../.."
+for arg in "$@"; do
+    if [ "$arg" = "--view" ] && [ "$(uname -s)" = Darwin ]; then
+        # The mjpython shebang breaks in checkout paths containing spaces.
+        exec "$python" -B "$sim/Saved/venv/bin/mjpython" -B -m sim.so101.planning "$@"
+    fi
+done
+exec "$python" -B -m sim.so101.planning "$@"

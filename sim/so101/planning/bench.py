@@ -38,6 +38,19 @@ def model_for(posts, *, padded=False):
         geom.set("contype", "1")
         geom.set("conaffinity", "1")
     ET.SubElement(ET.SubElement(tree, "contact"), "exclude", body1="base", body2="shoulder")
+    wrist = PROFILE["wrist"]
+    gripper = world.find(f".//body[@name='{wrist['body']}']")
+
+    def metres(key):
+        return " ".join(str(v / 1000) for v in wrist[key])
+
+    # Local camera -Z points forward and +Y up, unlike the image coordinates.
+    tilt = np.radians(wrist["tilt_deg"])
+    ET.SubElement(gripper, "camera", name="wrist", pos=metres("eye_mm"),
+                  xyaxes=f"1 0 0 0 {np.cos(tilt)} {-np.sin(tilt)}")
+    ET.SubElement(gripper, "geom", name="camera-housing", type="box",
+                  size=metres("housing_half_mm"), pos=metres("housing_center_mm"),
+                  rgba=".16 .19 .22 1")
     for index, post in enumerate(posts):
         half = post.height_mm / 2000
         ET.SubElement(world, "geom", type="cylinder", name=f"post-{index}",
@@ -102,16 +115,24 @@ class Stopped(Exception):
     """Stop the current simulation immediately, including during settling."""
 
 
-def rollout(model, route, *, checker=None, sample=None):
-    """Run with feedback on every integration step. Never expose the scorer to search."""
+def at_start(model, start_deg):
     arm = Arm(model=model)
-    data = arm.data
+    arm.data.qpos[:] = arm.data.ctrl[:] = np.radians(start_deg)
+    mj.mj_forward(model, arm.data)
+    return arm
+
+
+def rollout(model, route, *, checker=None, sample=None):
+    return execute(at_start(model, route[0]), route, checker=checker, sample=sample)
+
+
+def execute(arm, route, *, checker=None, sample=None, recheck=None):
+    """Run with feedback on every integration step. Never expose the scorer to search."""
+    model, data = arm.model, arm.data
     limits = np.radians(bounds_deg(model))
-    data.qpos[:] = data.ctrl[:] = np.radians(route[0])
-    mj.mj_forward(model, data)
     legs = []
     steps = 0
-    last_time = 0.
+    last_time = data.time
 
     def verify(phase):
         nonlocal steps, last_time
@@ -135,7 +156,11 @@ def rollout(model, route, *, checker=None, sample=None):
     reason = "reached"
     try:
         verify("start")
+        if not np.allclose(np.degrees(data.qpos), route[0], rtol=0, atol=1e-5):
+            raise Stopped("start_changed")
         for goal in route[1:]:
+            if legs and recheck is not None:
+                recheck()
             actual = np.degrees(data.qpos)
             if checker is not None and not checker.clear(actual, goal):
                 raise Stopped("path_changed")

@@ -69,6 +69,12 @@ def find_route(start, goal, bounds, clear, *, max_nodes=160, seed=101):
         low, high = limits[joint]
         return min(high, max(low, angle))
 
+    def travel(waypoint):
+        # Coordinated axes finish together. Prefer less peak joint travel
+        # per leg, breaking ties by total displacement across all joints.
+        legs = [[abs(x-y) for x, y in zip(endpoint, waypoint)] for endpoint in (start, goal)]
+        return sum(map(max, legs)), sum(map(sum, legs))
+
     # A short, reproducible one-bend search often avoids a small obstruction
     # without building trees. Count each proposal against a fixed work cap.
     proposals = min(36, 2 * max_nodes)
@@ -77,6 +83,7 @@ def find_route(start, goal, bounds, clear, *, max_nodes=160, seed=101):
         base = tuple(within(j, a + fraction * (b - a))
                      for j, (a, b) in enumerate(zip(start, goal)))
         for magnitude in (0.25, 0.5):
+            candidates = []
             for joint in active:
                 for sign in (-1, 1):
                     if tried >= proposals:
@@ -99,7 +106,9 @@ def find_route(start, goal, bounds, clear, *, max_nodes=160, seed=101):
                                 accepted = trial[joint]
                             else:
                                 blocked = trial[joint]
-                        return (start, waypoint, goal)
+                        candidates.append(waypoint)
+            if candidates:
+                return (start, min(candidates, key=travel), goal)
 
     rng = random.Random(seed)
     trees = [[(start, -1)], [(goal, -1)]]

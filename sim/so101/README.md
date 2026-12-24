@@ -6,7 +6,7 @@ Use the [upright SO-101](../skyarm/upstream/arm.xml) to practice moving each joi
 
 For a fresh Mac or Astra session, use the [Mac handoff](../../docs/SO101-Mac-Handoff.md) and [reviewed practice lessons](../../docs/SO101-Practice-Playbook.md). The simulator ignores hardware and local calibration. For physical measurements on the same arm, use the separate [read-only guide](../../adapters/hardware/README.md). Never pass simulator outputs to servos.
 
-From the Northstar root, use Python 3.11 and run setup once per checkout. Setup installs MuJoCo 3.4.0 and NumPy in `sim/so101/Saved/venv` using pip. The remaining commands run offline.
+From the Northstar root, use Python 3.11 and run setup once per checkout. Setup installs MuJoCo 3.4.0, NumPy and Pillow in `sim/so101/Saved/venv` using pip. Rerun setup in an older environment to add JPEG support. The remaining commands run offline.
 
 ```sh
 ./sim/so101/practice setup
@@ -17,7 +17,7 @@ The demo moves one joint at a time, reaches high and low, then moves back to neu
 
 ## Collision-aware motion
 
-After setup, run the [offline route comparison](planning/README.md). The separate planner uses the same measured joint feedback and position actuators on a private copy of the upright arm with a table and obstacles.
+After setup, run `./sim/so101/run-planner crossing` for the forearm detour or `./sim/so101/run-planner wrist` for the [wrist-guided route](planning/README.md). The separate planner uses the same joint feedback and actuators on a private copy of the arm with a table, camera and obstacles.
 
 ## Practice with feedback
 

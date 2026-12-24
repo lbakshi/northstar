@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 collision planning | Codex (f950, detached → main) | [Post detour verified](#so-101-post-detour) | Connect the wrist JPEG and verify a changed obstacle position. |
+| SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | [Live feed verified](#skydive-live-hold) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
@@ -1301,3 +1301,13 @@ All 50 vision tests and 156 simulation tests passed in their respective pinned e
 ### Autonomous camera angle claim
 
 2026-12-24 · Codex 7968 with Joshua, detached at `05cb1b1`. Work on the shared survey policy, review evidence, reports and tests. Of ten moving-panel timeouts, six finished their checks and four still had open groups. Compare camera-driven decisions under the same budget on these and fresh layouts. Keep the surface reconstruction work separate and leave live integration on hold.
+
+### SO-101 wrist-guided routes
+
+2026-12-24 · Codex f950 on `05cb1b1` plus the [wrist changes](sim/so101/planning/README.md). The planner from `0fb1407` now compares coordinated joint travel among feasible detours. An 800 × 600 simulated wrist JPEG and synchronized joint measurements locate one red cap of known size and height on an otherwise empty bench. The independent simulator keeps the post position private through planning and checks for actual contact during execution.
+
+All seven CLI scenes behaved as expected. In `wrist`, the direct move hit the post in a separate rollout. The detour checked the post again at 602 ms and finished in 1.202 simulated seconds without contact. Moving the post to the clear layout allowed one leg in 0.902 s. A hidden cap stopped the run before movement. Moving the original post 8 mm toward the jaw obscured it at the waypoint and prevented the second leg. A changed observation there also stopped execution in a test. Substituting the clear layout’s first JPEG in the obstructed scene led to simulated contact. Nominal optics, a 2 mm allowance and the simplified housing provide no physical clearance evidence.
+
+The separate camera-only mapper could not register the repeating checker pattern. With fixed surface detail it registered 76 relative landmarks from 102 matches on the same two decision views. The planner uses the cap projection for metric position. The [POV replay](sim/so101/planning/README.md#watch-the-wrist-guide-a-move) renders intermediate measured poses offline. Replays and images remain local. The earlier manual route ran in a live MuJoCo window. The new viewer and timestamped inset were tested headlessly. No hardware, teleoperation or training.
+
+All 169 simulation tests and 50 vision tests passed. Verified both decision images in the generated GIF. Checked the separate two-view map offline in headless Chrome at 1340 and 390 px, including forward and backward navigation. Next for Astra in simulation is to seek another view after a partial sighting and test uncertainty on unfamiliar obstacles.

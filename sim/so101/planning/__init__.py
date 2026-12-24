@@ -34,7 +34,10 @@ def plan(start_deg, goal_deg, posts, *, max_nodes=160):
     return dict(report, reason="planned", route_deg=route)
 
 
-def run_scene(name, *, max_nodes=160, sample=None):
+def run_scene(name, *, max_nodes=160, sample=None, on_frame=None):
+    if name in PROFILE["wrist"]["layouts_xy_mm"]:
+        from .wrist import run_wrist
+        return run_wrist(name, max_nodes=max_nodes, sample=sample, on_frame=on_frame)
     scene = PROFILE["scenes"][name]
     posts = [Post(**p) for p in scene["posts"]]
     report = plan(scene["start_deg"], scene["goal_deg"], posts, max_nodes=max_nodes)
