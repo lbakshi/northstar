@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). Codex checking disarmed stick reception over Ranger |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Probe with wrist images and measured resistance, verify grasp and sorting |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1110,3 +1110,17 @@ Ranger without rebinding. Both saw Betaflight G473 over CRSF and ended with
 103 consecutive clear readings of 141 via USB. Received 61 and 25 attitude
 frames respectively. Four Ranger and thirteen Whoosh tests passed. No stick
 commands, motor actuation or flight test. Receiver version unknown.
+
+### AIR65 disarmed inputs
+
+2026-12-24 UTC · Codex main 9dc0485. Operator requested disarmed control
+inputs only. One-off bench test with zero detected cells, Betaflight MSP
+arming disable asserted, AUX1 low and throttle low. Sent packed CRSF sticks
+through the USB Ranger Nano at 115200 baud. Independent AIR65 USB MSP_RC
+readback matched 1580 and 1420 µs separately for roll, pitch and yaw.
+Each step and return to 1500 µs held for four consecutive matching reads.
+Throttle read 988 µs and AUX1 1000 µs at all matched endpoints. All 223
+status checks showed the lock active and ARM clear. Ended centered, stopped
+transmission and verified RX loss with ARM clear and mask 0x110004.
+Left the arming inhibit asserted. No motor or flight test. No change to
+the discovery-only repository diagnostic.
