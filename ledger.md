@@ -10,6 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | Bench operator to isolate lead vs servo, then Codex to review replies |
 | SO-101 six-motor diagnostic | Codex (main) | [Read all six IDs with the chain connected](adapters/hardware/README.md#check-all-six-connected-motors). Verified offline | Lakshya to confirm support, clearance and port before approving one private read. No powered movement. |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
 | SO-101 startup lock | Lakshya (handoff, main) | [Ordinary motion blocked on unset goals](#so-101-startup-lock) reproduced offline | Codex reviewed Mac capture. One stationary zero, no recorded motion rejection. Resolve missing replies before powered work. |
@@ -743,3 +744,41 @@ Verified `06239bec7f60cc5a22aeed5c6e150155046a8e48` with 130 offline hardware te
 Lakshya can follow the [Mac handoff](docs/SO101-Mac-Handoff.md#moving-between-macs) and [diagnostic guide](adapters/hardware/README.md#check-all-six-connected-motors) on the Mac connected to the original follower. The previous six silent pings provided no motor voltages. The new `diagnose` command tries one addressed READ per ID, records missing and rejected replies separately and retains subsequent valid samples. It never writes registers, publishes readings, constructs a pose or changes the startup lock. Ordinary observation, training and movement checks still stop on errors.
 
 The [synthetic tests](tests/hardware/test_so101_diagnose.py) cover all 64 combinations of responding and silent IDs, packet integrity and lateness, interrupted scans, consent and private reports. All 142 hardware tests passed offline, including 12 diagnostic tests. No real port opened. No electrical cause established. Lakshya owns the next supervised local diagnostic after fresh confirmation of the assembly, independent support, workspace clearance, exact port and permission. Review the IDs and any flagged feedback before a separate stationary observation. Keep motion paused under the [restart checks](#so-101-next-checks).
+
+### SO-101 bus isolation
+
+2026-12-23 · Codex · Mac and Pi handoff
+
+**Known working configuration.** Both hosts previously received valid feedback. The Pi cold start passed 72 checks with six stationary servos, torque off and goals zero. A separate Mac capture decoded ID 1, model 777, firmware 3.10, position 2102, supply 12.8 V, fault 0 and EEPROM lock 1. The old stationary validator rejected its zero goal after decoding. No saved motion capture proves a startup rejection. Missing bytes occur before goal validation.
+
+**Historical READ packets.** Reconstructed from the [working revision](https://github.com/lbakshi/northstar/blob/8af3f64/adapters/hardware/so101_read.py) and checked against the reader at 0160537. These are host request bytes, not a logic analyzer capture. USB mode B, 1,000,000 baud, 8N1, no flow control, DTR and RTS requested low, exclusive access. Read/write timeouts were 200 ms on Mac and 10 ms on Pi. Each row is one binary request, sent individually with no text encoding or line ending.
+
+```text
+ID 1   FF FF 01 04 02 00 47 B1
+ID 2   FF FF 02 04 02 00 47 B0
+ID 3   FF FF 03 04 02 00 47 AF
+ID 4   FF FF 04 04 02 00 47 AE
+ID 5   FF FF 05 04 02 00 47 AD
+ID 6   FF FF 06 04 02 00 47 AC
+```
+
+Opcode 02 reads 0x47 bytes starting at 0x00 (registers 0–70). Expected success is 77 bytes, `FF FF ID 49 00`, 71 data bytes and one checksum. The low byte of the sum from ID through checksum is FF. For comparison, ID 1 PING `FF FF 01 02 01 FB` expects `FF FF 01 02 00 FC` if healthy. This PING is a [protocol example](https://files.seeedstudio.com/wiki/robotics/Actuator/feetech/Communication_Protocol_Manual.pdf), not evidence of a successful historical ping.
+
+**Current evidence.** Both hosts later saw silence. The Mac accepted eight ID 1 READ bytes and returned zero in 200 ms at 1 Mbps and separately at 19,200 baud. The Pi tested 1M, 500k, 250k, 128k, 115200, 76800, 57600 and 38400 bps for IDs 1–6, plus all four DTR/RTS combinations at 1 Mbps. Base alone was silent. USB enumeration and host submissions do not establish the waveform on DATA. The operator saw the red LED with either USB alone or DC alone. The [schematic](https://files.waveshare.com/wiki/Bus-Servo-Adapter-%28A%29/Bus%20Servo%20Adapter%20%28A%29-Sch.pdf) places LED1 on 3V3 and R5 (10 kΩ) from DATA to 3V3. The LED cannot establish servo voltage under load. Historical USB-only DATA-to-GND near 0.03 V with the chain removed is suspicious if reproducible at idle. No component failure confirmed.
+
+**Decision tree.** Use the [private six-ID diagnostic](adapters/hardware/README.md#check-all-six-connected-motors) under the bench restart checks. Keep links supported. Remove USB and motor power before changing wiring. Change one variable at a time. No broadcast reset, goal seeding or torque commands during isolation.
+
+| Test | Yes | No |
+| --- | --- | --- |
+| 1. Correct USB device enumerates? | 2 | Check host port, USB cable and bridge |
+| 2. Host accepts eight bytes? | 3 | Check exclusive access, driver and permissions |
+| 3. Any RX bytes? | 4 | 6 |
+| 4. Correct ID, length and checksum? | 5 | Check framing, baud, echoes and duplicate IDs |
+| 5. All six stable and fault-free with chain connected? | Review calibrated positions and unset or stale targets separately | Identify missing segment or reported servo fault |
+| 6. LED on with DC alone? | 7 | Check supply, connector and regulator |
+| 7. Base alone replies? | Rebuild downstream one link at a time | 8 |
+| 8. Different isolated servo replies on same lead? | Suspect base or its connector | 9 |
+| 9. Same second servo replies with known-good lead? | Suspect original lead or contacts | 10 |
+| 10. Known-good compatible adapter restores replies? | Suspect original adapter or jumper contacts | Verify supply under load and test servo independently |
+
+**Next discriminator is 8.** If instrumented, check for idle high on DATA, then a valid request burst (80 µs for READ, 60 µs for PING at 1 Mbps) and a distinct reply. A persistent low with chain removed points toward board-side loading or drive. A low only with the chain attached implicates downstream loading. TX activity at the bridge but absent on DATA points to jumpers or transmit circuitry. A clean request without reply leaves power, addressing, turnaround or servo faults open. A reply visible on DATA but absent at the host points toward the receive buffer, jumpers, USB bridge or driver.
