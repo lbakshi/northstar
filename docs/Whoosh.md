@@ -1,0 +1,41 @@
+# Whoosh 01 on the Mac
+
+Run from the repository root. The assigned USB controller and board are in
+[the scout profile](../adapters/hardware/whoosh-v1.json). Verify the physical
+device before changing its port. Close any configurator using the same port.
+
+```sh
+python3 -B -m coordination.astra.whoosh
+python3 -B -m coordination.astra.whoosh --usb --count 5
+python3 -B -m coordination.astra.whoosh --usb --interactive
+```
+
+The first command emits synthetic bench data. USB requires Betaflight API
+1.48. Each line is a JSON observation. Interactive mode emits one immediately.
+Use the returned identifiers to request the next one on stdin.
+
+```json
+{"vehicle_id":"whoosh-01","observation_id":"replace-with-latest-id","action":"observe"}
+```
+
+Send `{"stop":true}` or EOF to close the local observer. Sessions end after
+300 observations at most. Stop has no effect on motors. This adapter has no
+flight commands. Do not infer position, absolute heading, flight readiness
+or battery health from these readings. Transmitter settings are sampled at
+connection. Cell count and attitude are sampled on each request.
+
+## External FPV input
+
+Use `ffmpeg -hide_banner -f avfoundation -list_devices true -i ''` to identify
+a connected receiver by name. With a compatible 30 fps capture device, add
+`--receiver "Exact receiver name"` to a USB command. Verify the source and
+scene independently. A detected capture device can still show static.
+The optional JPEG is embedded in JSON and never saved by the observer.
+Frame and telemetry timestamps are separate host receipt times. They do
+not establish synchronized exposure or video latency. Missing video leaves
+the frame null when no receiver is requested. A failed requested capture
+ends the session. This path still needs physical validation.
+
+The first bench controller reported 5658 MHz. Confirm the installed video
+system and receiver before selecting hardware. No radio control bridge has
+been qualified. Physical actuation requires separate operator approval.

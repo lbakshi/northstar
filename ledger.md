@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | Connecting BETAFPVG473_V2 to Astra | Verify telemetry, video path and control boundaries |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Operator to identify FPV receiver and radio, Codex to verify links |
 | Duck pickup | Codex (main) | Combined passive-pose hold verified | Measure supported stopping and depth |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
@@ -956,3 +956,13 @@ At 06:19:56 and 06:20:06 separate ID 3 then 2 holds engaged at measured rest, no
 ### Combined rest engagement
 
 2026-12-24 UTC · Codex main. At 06:21:34 the duck remained in view. All drive settings matched the low-power setup. Four stored goals were stale. At 06:22:42 six addressed writes at freshly measured positions established a simultaneous hold. All 60 powered sweeps showed unchanged positions. Maximum observed raw current 1. All six released without drift. Three focused offline tests passed including partial startup ACK loss. This stationary test has no loaded travel or grip evidence. Codex to measure stopping under continuous support.
+
+## Whoosh 01 USB bench
+
+Codex on main, baseline 5b3e37f. Astra read BETAFPVG473_V2 with Betaflight
+2026.6.0-alpha and MSP API 1.48. Five distinct interactive observations took
+19.81–19.97 ms each for battery and attitude queries. The observer stopped
+cleanly. Zero detected cells despite about 0.7 V reported. Configured video
+frequency 5658 MHz, no FPV receiver listed by AVFoundation. Six offline tests
+passed including corrupt packets, command rejection and mocked video. No motor
+or settings writes. Verify live frames and identify radio hardware next.
