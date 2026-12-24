@@ -12,6 +12,6 @@ Quantities are targets. Update the table with exact variants, supplier links, co
 | Camera screws, nuts, washers and 3 mm spacers | 4 sets | Proposed M2 × 12 mm | Confirm PCB support |
 | CSI cable to Pi | 1 | Estimate 1 m, Pi model pending | Check full travel and video stability |
 | Mothership hexacopter | 1 | To source | Evaluate payload with arm, mount, power and compute included |
-| [Whoosh scout](../docs/Whoosh.md) | ≥3 | One BETAFPVG473_V2 controller verified over USB | Identify airframe, receiver, video capture and control link |
+| [Whoosh scout](../docs/Whoosh.md) | ≥3 | One BETAFPVG473_V2 controller verified over USB, saved name AIR65 R | Identify airframe, receiver, video capture and control link |
 
 Track mounts, batteries, compute and other supporting parts separately once selected.

@@ -1,0 +1,9 @@
+{
+  "vehicle_id": "whoosh-01",
+  "revision": 2,
+  "craft_name": "AIR65 R",
+  "board": "BETAFPVG473_V2",
+  "port": "/dev/cu.usbmodem2078318D53461",
+  "frame": "Betaflight onboard attitude, yaw reference unverified",
+  "actions": ["observe", "stop"]
+}

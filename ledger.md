@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | Codex checking AIR65 R identity. Operator to identify transmitter and video receiver |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | AIR65 R label verified. Operator to identify transmitter and video receiver |
 | Duck pickup | Codex (main) | Combined passive-pose hold verified | Measure supported stopping and depth |
 | Direct change requests | Codex (main) | [Implementation and verification](AGENTS.md#make-the-requested-change) | Apply to future Northstar changes |
 | Pi gripper controller removal | Codex (main) | [Controller retired](#pi-gripper-controller-removal) | Operator owns the replacement controller |
@@ -975,3 +975,11 @@ at 36.63 and 39.88 ms per combined sample. Nine offline tests passed.
 AVFoundation still lists no FPV capture hardware. No controller writes
 beyond telemetry queries. Codex to verify channel changes and actual frames
 once radio and capture hardware are available.
+
+### Whoosh identity
+
+On 2b5b53f plus profile v2, both USB samples matched AIR65 R and
+BETAFPVG473_V2. Ten offline tests passed including wrong-name rejection.
+The editable label is a cross-check only. CP2102 appeared over USB but
+no radio joystick or FPV receiver was identified and RX loss persisted.
+Operator to identify transmitter and receiver models before link tests.

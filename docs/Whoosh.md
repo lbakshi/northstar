@@ -1,8 +1,8 @@
 # Whoosh 01 on the Mac
 
 Run from the repository root. The assigned USB controller and board are in
-[the scout profile](../adapters/hardware/whoosh-v1.json). Verify the physical
-device before changing its port. Close any configurator using the same port.
+[the scout profile](../adapters/hardware/whoosh-v2.json). Verify the physical
+device before changing its port. The saved craft name AIR65 R must also match. This editable label cannot prove the exact model or distinguish duplicate names. Close any configurator using the same port.
 
 ```sh
 python3 -B -m coordination.astra.whoosh

@@ -12,7 +12,7 @@ from operator import xor
 
 
 def query(fd, command):
-    if command not in (1, 2, 3, 4, 36, 44, 88, 101, 105, 108, 130):
+    if command not in (1, 2, 3, 4, 10, 36, 44, 88, 101, 105, 108, 130):
         raise ValueError("unsupported telemetry request")
     deadline = time.monotonic() + 0.5
 
@@ -37,6 +37,13 @@ def query(fd, command):
     if receive(1)[0] != reduce(xor, header[3:] + payload):
         raise ValueError("bad MSP checksum")
     return payload
+
+
+def verify_craft(fd, profile):
+    label = query(fd, 10).decode("ascii")
+    if not label or label != profile["craft_name"]:
+        raise ValueError("unexpected scout name, check the assigned aircraft")
+    return label
 
 
 def receiver_config(features, config):
@@ -82,6 +89,7 @@ def connect(port, profile):
             name = board[offset+1:offset+1+board[offset]].decode("ascii")
             if name != profile["board"]:
                 raise ValueError("unexpected board")
+            label = verify_craft(fd, profile)
             version = query(fd, 3)
             firmware = version[4:4+version[3]].decode("ascii")
             kind, band, channel, _, pit, freq, ready = struct.unpack_from("<BBBBBHB", query(fd, 88))
@@ -94,7 +102,8 @@ def connect(port, profile):
                 state = receiver_state(query(fd, 101), query(fd, 105))
                 cells, voltage = struct.unpack_from("<B8xH", query(fd, 130))
                 roll, pitch, yaw = struct.unpack("<hhh", query(fd, 108))
-                return dict(receiver={**radio, **state}, board=name, firmware=firmware, transmitter=video,
+                return dict(receiver={**radio, **state}, board=name, craft_name=label,
+                            firmware=firmware, transmitter=video,
                             detected_cells=cells, reported_v=voltage / 100,
                             roll_deg=roll / 10, pitch_deg=pitch / 10, yaw_deg=yaw)
 

@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from adapters.hardware.whoosh import query, receiver_config, receiver_state
+from adapters.hardware.whoosh import query, receiver_config, receiver_state, verify_craft
 from adapters.hardware.whoosh_video import capture
 from coordination.astra.whoosh import observe, session
 from interfaces.commands.whoosh import validate
@@ -85,3 +85,10 @@ class WhooshTests(unittest.TestCase):
         self.assertEqual(state["channels_us"][-1], 885)
         with self.assertRaises(struct.error):
             receiver_state(status[:-1], bytes(32))
+
+    def test_craft_assignment(self):
+        with patch("adapters.hardware.whoosh.query", return_value=b"AIR65 R") as read:
+            self.assertEqual(verify_craft(5, {"craft_name": "AIR65 R"}), "AIR65 R")
+            read.assert_called_once_with(5, 10)
+            with self.assertRaises(ValueError):
+                verify_craft(5, {"craft_name": "other"})

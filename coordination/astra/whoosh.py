@@ -56,7 +56,7 @@ def main():
     if args.receiver is not None and (not args.usb or not args.receiver):
         parser.error("receiver requires USB and a device name")
     count = None if args.interactive else args.count
-    path = Path(__file__).resolve().parents[2] / "adapters/hardware/whoosh-v1.json"
+    path = Path(__file__).resolve().parents[2] / "adapters/hardware/whoosh-v2.json"
     profile = json.loads(path.read_text())
     if args.usb:
         from adapters.hardware.whoosh import connect
@@ -64,7 +64,8 @@ def main():
             session(profile, sample, "usb", count, args.receiver)
     else:
         def synthetic():
-            return dict(board=profile["board"], firmware=None, transmitter=None, receiver=None,
+            return dict(board=profile["board"], craft_name=profile["craft_name"],
+                        firmware=None, transmitter=None, receiver=None,
                         detected_cells=0, reported_v=0, roll_deg=0, pitch_deg=0, yaw_deg=0)
         session(profile, synthetic, "synthetic", count)
 
