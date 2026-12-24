@@ -12,6 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 wrist projection | Codex (main) | Comparing observed jaw edges with the mounted camera model | Codex to check image alignment before using the grip estimate |
 | Astra embodiment and control guidance | Codex (main) | [Autonomous operation](AGENTS.md#autonomous-operation) adopted | Astra to verify task outcomes on the target device |
 | SO-101 interruption trials | Codex (main) | [Stop window measured](#measured-interruption-windows) | Astra to measure wrist response and travel after interruption |
 | SO-101 startup and stop evidence | Codex (main) | [Startup and stop checks](#per-axis-interruption-evidence) | Physical testing needs a restrained joint and measured engagement |
