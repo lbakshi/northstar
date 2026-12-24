@@ -36,6 +36,37 @@ class WristTests(unittest.TestCase):
         self.assertIsNone(scene.triangulate([a, scene.ray(q, 550, 300)]))
         self.assertIsNone(scene.triangulate([a, scene.ray(q, 230, 400)]))
 
+    def test_projection_round_trip_and_behind(self):
+        pose = self.state.model.pose(dict.fromkeys(so101.JOINTS, 2047))
+        origin, direction = scene.ray(pose, 277, 430)
+        p = scene.project(pose, origin + 100*direction)
+        self.assertTrue(p["in_frame"])
+        np.testing.assert_allclose(p["pixel"], [277, 430])
+        self.assertIsNone(scene.project(pose, origin - 100*direction)["pixel"])
+        with self.assertRaises(ValueError):
+            scene.project(pose, [0, np.nan, 1])
+
+    def test_live_corner_residuals(self):
+        for reg in (42, 56):
+            _set_word(self.bus.images[6], reg, 1600)
+        def capture(args, **kwargs):
+            Path(args[-1]).write_bytes(b"stub")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(scene.subprocess, "run", capture):
+            f = self.state.observe(self.bus, Path(tmp)/"new.jpg")
+            left = f["projection"]["fixed"]["pixel"]
+            right = f["projection"]["moving"]["pixel"]
+            np.testing.assert_allclose(left, [326.78, 406.02], atol=.01)
+            np.testing.assert_allclose(right, [510.78, 398.43], atol=.01)
+            result = self.state.check_jaws(1, left, [right[0]+12, right[1]-4])
+            self.assertAlmostEqual(result["gap_error_px"], 12)
+            self.assertFalse(result["motion_permitted"])
+            self.assertFalse(result["calibrated"])
+            with self.assertRaises(ValueError):
+                self.state.check_jaws(0, left, right)
+            with self.assertRaises(ValueError):
+                self.state.check_jaws(1, left, [800, 200])
+            self.assertTrue(all(p[4] == 2 for p in self.bus.packets))
+
     def test_new_frames_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             image = Path(tmp)/"test.jpg"

@@ -12,7 +12,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 wrist projection | Codex (main) | Comparing observed jaw edges with the mounted camera model | Codex to check image alignment before using the grip estimate |
+| SO-101 wrist projection | Codex (main) | [Jaw projection mismatch](#wrist-camera-projection-check) | Astra to verify the image mapping at distinct measured openings before estimating contact |
 | Astra embodiment and control guidance | Codex (main) | [Autonomous operation](AGENTS.md#autonomous-operation) adopted | Astra to verify task outcomes on the target device |
 | SO-101 interruption trials | Codex (main) | [Stop window measured](#measured-interruption-windows) | Astra to measure wrist response and travel after interruption |
 | SO-101 startup and stop evidence | Codex (main) | [Startup and stop checks](#per-axis-interruption-evidence) | Physical testing needs a restrained joint and measured engagement |
@@ -893,3 +893,9 @@ Codex · Main · Added Hold.request_interruption for coordinated trial targets. 
 Codex · Main · The operator replaced the previous movement instructions with [Autonomous operation](AGENTS.md#autonomous-operation). Astra discovers the available hardware, maintains a model of body and environment with uncertainty, chooses coordinated actions and verifies their effects. Missing controller capabilities are engineering work for Astra. Ask for operator input only when needed.
 
 Removed the superseded movement guide and conflicting directions across the project. Preserved measurements, failure evidence and the distinction between planned and executed actions. All 185 offline hardware tests passed. Documentation only. No change to motor commands, physical limits, interlocks or fault handling. Next owner is Astra for controller development and verification on the intended device.
+
+### Wrist camera projection check
+
+Codex · Main · [Wrist scene](adapters/hardware/so101_wrist_scene.py) now projects the base origin and inner corners from the SO-101 mesh into each new view. A fresh 800 × 600 diagnostic frame bracketed by consistent six-axis reads showed a gap about 30 pixels wider than projected. Both visible corners were about 20 pixels higher. This single observation cannot isolate the cause. No calibration correction applied.
+
+The nominal base origin was about 78° off axis. Sampling each joint independently over its saved range at five-count intervals found no single-axis view of that origin from this pose. This calculation did not check for collisions or locate the object near the base. The duck was not identified. No servo writes. All 187 offline hardware tests passed on Mac and the six focused checks passed in a separate Pi build. Next check is image alignment at different openings and viewpoints.

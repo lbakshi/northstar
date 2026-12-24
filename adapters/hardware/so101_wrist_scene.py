@@ -73,8 +73,27 @@ class ArmGeometry:
                 result["camera_to_base"] = (rot@OPTICS).tolist()
                 # Approximate centers of the distal pads in each link's own frame.
                 result["fixed_tip_mm"] = (pos+rot@[-7.9, -.218, -98.127]).tolist()
+                # Distal inner corners visible to the camera, sampled from the
+                # wrist_roll_follower and moving_jaw visual meshes in arm.xml.
+                # Coordinates include geom transforms, in each link frame (mm).
+                result["fixed_corner_mm"] = (pos+rot@[-8.161, 2.420, -102.581]).tolist()
         result["moving_tip_mm"] = (pos+rot@[-12.3, -74.727, 19.018]).tolist()
+        result["moving_corner_mm"] = (pos+rot@[-12.027, -79.997, 16.148]).tolist()
         return result
+
+
+def project(pose, point_mm):
+    """Nominal pinhole projection. In-frame points can still be occluded."""
+    offset = np.asarray(point_mm, dtype=float) - pose["eye_mm"]
+    if offset.shape != (3,) or not np.isfinite(offset).all():
+        raise ValueError("Need a finite point in the base frame")
+    x, y, z = np.asarray(pose["camera_to_base"]).T @ offset
+    angle = np.degrees(np.arctan2(np.hypot(x, y), z))
+    if z <= 0:
+        return dict(in_frame=False, pixel=None, off_axis_deg=float(angle))
+    uv = CENTER + FOCAL * np.array([x, y]) / z
+    inside = 0 <= uv[0] < WIDTH and 0 <= uv[1] < HEIGHT
+    return dict(in_frame=bool(inside), pixel=uv.tolist(), off_axis_deg=float(angle))
 
 
 def ray(pose, u, v):
@@ -146,7 +165,29 @@ class Scene:
                           frame="upright_base_mm", calibrated=False, motion_permitted=False,
                           image=str(image), size_px=[WIDTH, HEIGHT], camera_window_ns=[start, end],
                           clock="Pi monotonic", goals=state["goals"])
+        self.frame["projection"] = dict(
+            base=project(self.frame, [0, 0, 0]),
+            fixed=project(self.frame, self.frame["fixed_corner_mm"]),
+            moving=project(self.frame, self.frame["moving_corner_mm"]))
         return self.frame
+
+    def check_jaws(self, seq, fixed, moving):
+        """Compare labeled corners on this frame only. Never fit a calibration from one pair."""
+        if not self.frame or seq != self.seq:
+            raise ValueError("Need the latest frame")
+        errors = {}
+        for name, point in (("fixed", fixed), ("moving", moving)):
+            if (not isinstance(point, list) or len(point) != 2
+                    or any(type(v) not in (int, float) for v in point)
+                    or not (0 <= point[0] < WIDTH and 0 <= point[1] < HEIGHT)):
+                raise ValueError("Expected a visible corner pixel [u,v]")
+            expected = self.frame["projection"][name]
+            if not expected["in_frame"]:
+                raise ValueError(f"{name} corner outside modeled view")
+            errors[name] = (np.array(point)-expected["pixel"]).tolist()
+        return dict(seq=seq, observed_minus_model_px=errors,
+                    gap_error_px=errors["moving"][0]-errors["fixed"][0],
+                    calibrated=False, motion_permitted=False)
 
     def mark(self, seq, name, u, v):
         if not self.frame or seq != self.seq or not isinstance(name, str) or not name.strip():
@@ -175,6 +216,8 @@ def main():
                     result = scene.observe(stream, folder/f"live-{time.monotonic_ns()}.jpg")
             elif isinstance(msg, dict) and msg.get("op") == "mark":
                 result = scene.mark(msg["seq"], msg["name"], msg["u"], msg["v"])
+            elif isinstance(msg, dict) and msg.get("op") == "check_jaws":
+                result = scene.check_jaws(msg["seq"], msg["fixed"], msg["moving"])
             else:
                 raise ValueError("Expected observe or mark")
         except (ValueError, TypeError, KeyError) as exc:
