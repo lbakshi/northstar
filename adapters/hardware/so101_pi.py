@@ -1,5 +1,6 @@
 """Pi-local restrained gripper trials. Default to read-only observations."""
 import argparse
+from contextlib import ExitStack
 import json
 import math
 import os
@@ -12,7 +13,7 @@ import tty
 import tempfile
 
 from interfaces.commands.so101 import Request
-from . import so101, so101_control as control, so101_motion as motion, so101_training
+from . import so101, so101_control as control, so101_motion as motion, so101_training, so101_session
 
 TEST = Request("gripper", "stop-test", 1.5)
 
@@ -159,6 +160,10 @@ class Sweep(ColdGripper):
             self._check_cancel()
 
 
+class AstraSession(so101_session.Persistent, Sweep):
+    """Hold between successive unloaded ID 6 actions."""
+
+
 def open_adapter(path):
     import serial
     from serial.tools import list_ports
@@ -179,11 +184,15 @@ def approve_gripper(snapshot, stopped):
     saved = termios.tcgetattr(fd)
     try:
         tty.setcbreak(fd, termios.TCSAFLUSH)
-        if snapshot["action"] == "sweep":
+        if snapshot["action"] in ("sweep", "session"):
             print(f"Review restrained stop {snapshot['stop_utc']}. Confirm unchanged support, "
                   "clearance through the entire sweep, and satisfactory stopping before approval.")
         plan = ("One sweep then release." if snapshot["action"] == "sweep"
                 else "Interrupt after about 6 counts, then release.")
+        if snapshot["action"] == "session":
+            plan = ("Repeated unloaded gripper moves inside this interval for up to 60 s. "
+                    "Torque stays on between tasks. Finish/cancel returns to start. "
+                    "End returns then releases. Fault, interrupt or 15 s idle releases.")
         if snapshot["action"] == "sync":
             plan = (f"Replace stored goal {snapshot['prior_goal']} with the measured count, "
                     "verify and release. No travel requested.")
@@ -211,7 +220,11 @@ def main():
     mode.add_argument("--check-sync", action="store_true")
     mode.add_argument("--stop-test", action="store_true")
     mode.add_argument("--sweep-deg", type=float)
+    mode.add_argument("--session-deg", type=float)
     args = parser.parse_args()
+    persistent = args.session_deg is not None
+    if persistent:
+        args.sweep_deg = args.session_deg
     sweep = args.sweep_deg is not None
     live = args.stop_test or sweep or args.sync_gripper
     if live and not sys.stdin.isatty():
@@ -227,15 +240,20 @@ def main():
     if sweep:
         travel_counts(args.sweep_deg)
         stop = check_stop(root, arm, args.port)
-        record["kind"] = "pi-sweep"
+        record["kind"] = "pi-session" if persistent else "pi-sweep"
     folder = Path(tempfile.mkdtemp(prefix="gripper-", dir=root))
     print("Pi trace", folder, flush=True)
     trace = folder / "capture.json"
     so101_training._save(trace, dict(record, release="unknown"))
     with motion._stop_signals() as stopped:
-        with open_adapter(args.port) as port:
+        with open_adapter(args.port) as port, ExitStack() as cleanup:
             if args.sync_gripper or args.check_sync:
                 session = SyncGripper(port, arm, record, cancelled=stopped)
+            elif persistent:
+                channel = so101_session.Channel(folder)
+                cleanup.callback(channel.close)
+                session = AstraSession(port, arm, record, args.session_deg, stop,
+                                       channel=channel, cancelled=stopped)
             elif sweep:
                 session = Sweep(port, arm, record, args.sweep_deg, stop, cancelled=stopped)
             else:

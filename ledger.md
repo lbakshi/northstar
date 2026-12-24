@@ -10,7 +10,7 @@ For the [physical SO-101](README.md#stationary-so-101), Astra should solve the t
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 persistent gripper | Codex (main) | Implementing a supervised session for successive Astra actions | Verify hold, task return and fault handling offline |
+| SO-101 persistent gripper | Codex (main) | [Persistent session tested offline](#persistent-gripper-adapter) | Bench operator and Codex to qualify the physical stop before any session |
 | SO-101 bus isolation | Codex (main) | [Historical TX bytes and troubleshooting tree](#so-101-bus-isolation) | [Pi recovery](#so-101-pi-bus-recovery) verified. [Jaw pacing](#pi-delayed-gripper-feedback) staged. Codex (main) reviewed [replacement board baseline](#replacement-board-baseline). Bench operator owns restrained jaw sync |
 | SO-101 six-motor diagnostic | Codex (main) | Both full-chain checks at [0160537](https://github.com/lbakshi/northstar/commit/0160537) returned zero bytes from all six IDs | Codex to reconcile both socket checks with [Lakshya’s isolation tree](#so-101-bus-isolation). Keep motion paused. |
 | SO-101 measured startup | Codex (main) | [Gripper startup and stop checks](docs/SO101-Supervised-Movement.md#mac-gripper-startup-from-fresh-feedback) tested offline | Bench operator to isolate the missing servo replies first. No powered retry. |
@@ -814,3 +814,9 @@ Based on a9b69c3, tightened proposed gripper lead to three counts and require th
 Codex · Main · For current bus diagnosis, disregard pre-swap articulation errors as evidence of a present communications fault. The original Waveshare setup failed to return servo replies. Communication recovered on the replacement after reconnecting 12 V, with [3,000 successful reads](#so-101-pi-bus-recovery). The boards have yet to be compared under matched power and wiring. The cause remains unknown.
 
 The [interrupted gripper trial](#pi-delayed-gripper-feedback) occurred on the replacement. The latest Pi record reviewed (03:53:07 UTC on 2026-12-24) was a read-only sync inspection. It did not verify release under power. Next steps are restrained synchronization and a separate supervised stop test before a sweep.
+
+### Persistent gripper adapter
+
+Codex · Main · Added an opt-in [Pi session](adapters/hardware/README.md#persistent-gripper-session) for successive unloaded jaw commands. The return reference is the measured engagement position. Ordinary task completion or cancellation returns there under feedback and retains torque. Ending releases after return. Faults and expiry attempt release without a return. Initial engineering bounds are 60 s total and 15 s idle. No action count cap. Other joints remain observation-only.
+
+153 hardware tests passed offline on the Mac. All nine session tests passed on the Pi using the software bus, including 16 moves in one engagement, cancellation in motion, idle and total expiry, command rejection and a local socket client with a substituted camera. Staged separately with matching controller hashes. No physical actuation, concurrent real camera timing, loaded holding or successful physical stop demonstrated. Bench operator and Codex own restrained synchronization and stop qualification before physical session validation.
