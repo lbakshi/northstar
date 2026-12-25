@@ -105,7 +105,12 @@ def _table(rgb, eye, axes, supported):
     printed = np.minimum(np.linalg.norm(colors - [59, 75, 87], axis=1),
                          np.linalg.norm(colors - [122, 138, 150], axis=1)) < 15
     valid, points = _plane(uv[printed], eye, axes, 0)
-    return points, ~supported.ravel()[printed][valid]
+    missing = ~supported.ravel()[printed][valid]
+    # A gap toward one edge needs a directed view. Scattered gaps benefit
+    # more from keeping a broad overlap with the previous image.
+    pixels = uv[printed][valid] / SIZE
+    directed = missing.any() and np.linalg.norm(pixels[missing].mean(0) - pixels.mean(0)) > 1/6
+    return points, missing, directed
 
 
 def _parallax(center, history, eye):
@@ -115,8 +120,9 @@ def _parallax(center, history, eye):
         np.linalg.norm(old, axis=1) * np.linalg.norm(new))
 
 
-def _ranked(model, data, bounds, measured, post, history, rgb, table, missing, conflict):
+def _ranked(model, data, bounds, measured, post, history, rgb, coverage, conflict):
     """Compare predicted overlap and parallax. No future image or hidden model is sampled."""
+    table, missing, directed = coverage
     xy = (post.x_mm, post.y_mm)
     center = np.array([*xy, post.height_mm])
     theta = np.arange(24)*np.pi/12
@@ -127,6 +133,7 @@ def _ranked(model, data, bounds, measured, post, history, rgb, table, missing, c
     r, g, b = rgb.astype(int).transpose(2, 0, 1)
     jaw = ((r > 165) & (g > 125) & (b < 100)) | ((r >= 45) & (r < 70) & (b < 75))
     points = np.vstack([ring, center, table])
+    _, current = _pose(model, data, measured)
     views = []
     for pan, lift, elbow, flex in product((-5, 0, 5), repeat=4):
         delta = np.array([pan, lift, elbow, flex, 0, 0])
@@ -151,8 +158,18 @@ def _ranked(model, data, bounds, measured, post, history, rgb, table, missing, c
         margin = np.minimum(uv[:len(ring)]/SIZE, 1-uv[:len(ring)]/SIZE).min()
         # Prefer independent evidence across the image when the map disagrees.
         # Otherwise direct stereo overlap toward the missing parts of the table.
-        benefit = (overlap.sum()*min(separation.min()/.12, 1) if conflict
-                   else np.count_nonzero(overlap & missing))
+        if conflict:
+            benefit = overlap.sum()*min(separation.min()/.12, 1)
+        elif directed:
+            rays = uv[len(ring)+1:][overlap & missing] / SIZE
+            benefit = 4*np.minimum(rays, 1-rays).min(axis=1).sum()
+        else:
+            benefit = np.count_nonzero(overlap & missing)
+        # Favor lateral stereo for localized gaps and after an unproductive pair.
+        if directed or (len(history) > 1 and missing.all()):
+            baseline = eye - history[-1]
+            forward = abs(baseline @ (current[:, 2]+axes[:, 2])) / (2*np.linalg.norm(baseline))
+            benefit -= 40*forward
         utility = (benefit + .3*overlap.sum() + 35*min(separation.min(), .2)
                    + 12*margin - .1*np.abs(delta).sum())
         views.append((float(utility), goal.tolist(), int(np.count_nonzero(overlap & missing))))
@@ -215,7 +232,8 @@ class WristViewpoints:
             return dict(result, reason="scene_changed")
         self.history.append(eye)
         result.update(uncertainty_mm=UNCERTAINTY, partial=partial, disputed=conflict)
-        table, missing = _table(rgb, eye, axes, seen)
+        coverage = _table(rgb, eye, axes, seen)
+        table, missing, _ = coverage
         center = np.array([post.x_mm, post.y_mm, post.height_mm])
         if not partial and not conflict:
             if surface is None and len(self.history) > 1 and (
@@ -235,7 +253,7 @@ class WristViewpoints:
         except ValueError:
             return dict(result, reason="clearance_unresolved")
         choices = _ranked(self.model, self.data, bench.bounds, measured, post, self.history,
-                          rgb, table, missing, conflict)
+                          rgb, coverage, conflict)
         for _, goal, gain in choices[:6]:
             if not bench.clear(measured, goal):
                 continue

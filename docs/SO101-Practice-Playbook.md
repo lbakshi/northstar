@@ -44,6 +44,8 @@ In the [separate upright bench](../sim/so101/planning/README.md), check every li
 
 In the [simulated wrist comparison](../sim/so101/planning/README.md#watch-the-wrist-guide-a-move), the known red cap stayed visible through one detour. Moving it 8 mm toward the jaw caused partial occlusion at the intermediate pose. The arm stopped before the next leg. Another layout allowed a direct move. A deliberately substituted image from the clear layout led to simulated contact. These cases depend on known dimensions and synthetic calibration. The ordinary joint practice and frozen guidance are unchanged.
 
+For a separate [wrist observation proposal](so101/Wrist-Viewpoints.md), use the settled angles and JPEG from the same simulation time. Keep the task stopped. In `wrist-occluded` the remaining outline still bounded the previously measured cap. The proposed observation saw it fully at 1152 ms in a separate rollout. A hidden start, a partial sighting without a prior, and a post outside the earlier uncertainty bound gave no observation route. A relative map can suggest where to look. It cannot establish metric clearance. See [the comparison and its limits](../ledger.md#so-101-viewpoint-results).
+
 ## Synthetic overhead alignment
 
 In the [separate image-plane exercise](../sim/so101/box_alignment.py), use the new landmark measurement after each simulated wrist step. With a one-count deadband, an initial ±3.1° angular error fell in magnitude to 1.254° and then 0.112°. The script stopped after one step on a repeated frame, reversed direction or stalled motor. A displaced lid needs a different approach. The exercise assumes a centered box and a fixed overhead view. It does not test the real camera, joint axes, closure or lift.
