@@ -23,7 +23,24 @@ class Fake(FilmingIssues):
     def __init__(self, *rows):
         self.rows = {row["number"]: row for row in rows}
         self.calls = []
+        self.history = {}
+        self.serial = 0
         self.fail = False
+
+    def events(self, number):
+        return self.history.get(number, [])
+
+    def event(self, number, kind, label, actor=42747310):
+        self.serial += 1
+        self.history.setdefault(number, []).append(
+            dict(id=self.serial, event=kind, label=dict(name=label), actor=dict(id=actor)))
+
+    def relabel(self, number, actor=42747310):
+        row = self.rows[number]
+        if {"name": "astra-task"} not in row["labels"]:
+            row["labels"].append({"name": "astra-task"})
+            self.event(number, "labeled", "astra-task", actor)
+            row["updated_at"] = f"relabel-{self.serial}"
 
     def list(self):
         if self.fail:
@@ -49,8 +66,10 @@ class Fake(FilmingIssues):
         if method == "POST":
             names = [label["name"] for label in row["labels"]]
             names.extend(field.removeprefix("labels[]=") for field in fields)
+            self.event(number, "labeled", names[-1])
         else:
             name = endpoint.rsplit("/", 1)[-1]
+            self.event(number, "unlabeled", name)
             names = [label["name"] for label in row["labels"] if label["name"] != name]
         self.rows[number] = dict(row, labels=[{"name": name} for name in names],
                                  updated_at="u2")
@@ -117,6 +136,9 @@ class FilmingIssuesTests(unittest.TestCase):
 
     def test_fresh_claim_clears_prior_outcome_only_after_reserving(self):
         api = Fake(issue(1, labels=["astra-task", "other", "astra-failed", "astra-stopped"]))
+        api.event(1, "labeled", "astra-stopped")
+        api.event(1, "unlabeled", "astra-task")
+        api.event(1, "labeled", "astra-task")
         claimed = api.reserve(api.snapshots()[1][0])
         self.assertEqual(api.calls, [
             ("issues/1/labels", "POST", ("labels[]=astra-running",)),
@@ -126,6 +148,40 @@ class FilmingIssuesTests(unittest.TestCase):
         self.assertEqual(api.snapshots(), (claimed, []))
         self.assertEqual([label["name"] for label in api.rows[1]["labels"]],
                          ["astra-task", "other", "astra-running"])
+
+    def test_retry_needs_actual_withdrawal_then_trusted_relabel_on_current_goal(self):
+        api = Fake(issue(1, labels=["astra-task", "astra-failed"]))
+        api.event(1, "labeled", "astra-task")
+        api.event(1, "labeled", "astra-failed")
+        api.rows[1].update(updated_at="changed", comments=2)
+        self.assertEqual(api.snapshots(), (None, []))
+        api.event(1, "unlabeled", "astra-task")
+        api.event(1, "labeled", "astra-task", actor=999)
+        self.assertEqual(api.snapshots(), (None, []))
+        api.event(1, "unlabeled", "astra-task")
+        api.event(1, "labeled", "astra-task", actor=38051882)
+        waiting, = api.snapshots()[1]
+        self.assertEqual(waiting["retry_event"], api.serial)
+        api.event(1, "renamed", "")
+        self.assertEqual(api.snapshots(), (None, []))
+        with self.assertRaises(RuntimeError):
+            api.reserve(waiting)
+        self.assertEqual(api.calls, [])
+
+    def test_relabel_changed_during_login_or_reopening_cannot_reuse_the_selection(self):
+        api = Fake(issue(1, labels=["astra-stopped"]))
+        api.event(1, "labeled", "astra-stopped")
+        api.event(1, "unlabeled", "astra-task")
+        api.relabel(1)
+        original, = api.snapshots()[1]
+        api.event(1, "unlabeled", "astra-task")
+        api.event(1, "labeled", "astra-task")
+        with self.assertRaisesRegex(RuntimeError, "Issue state changed"):
+            api.reserve(original)
+        api.event(1, "closed", "")
+        api.event(1, "reopened", "")
+        self.assertEqual(api.snapshots(), (None, []))
+        self.assertEqual(api.calls, [])
 
     def test_withdraw_and_release_remove_only_the_named_label(self):
         api = Fake(issue(1), issue(2, running=True))

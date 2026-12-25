@@ -27,16 +27,22 @@ class GhIssueAPI:
                    f"repos/{REPOSITORY}/{endpoint}", "--method", method]
         for field in fields:
             command.extend(("-f", field))
-        if endpoint.startswith("issues?"):
+        if endpoint.startswith("issues?") or "/events?" in endpoint:
             command.extend(("--paginate", "--slurp"))
         result = subprocess.run(command, capture_output=True, text=True, timeout=8, check=True)
         return json.loads(result.stdout)
 
-    def list(self):
-        pages = self._call("issues?state=open&labels=astra-task&per_page=100")
+    def _pages(self, endpoint):
+        pages = self._call(endpoint)
         if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
             raise ValueError("Invalid issue list")
         return [issue for page in pages for issue in page]
+
+    def list(self):
+        return self._pages("issues?state=open&labels=astra-task&per_page=100")
+
+    def events(self, number):
+        return self._pages(f"issues/{number}/events?per_page=100")
 
     def get(self, number):
         return self._call(f"issues/{number}")
@@ -85,11 +91,16 @@ class GhIssueAPI:
             names = {label["name"] for label in after["labels"]}
             if (after["id"] == fresh["id"] and after.get("state") == "open"
                     and RUNNING in names and LABEL not in names):
-                self._call(f"issues/{number}/labels/{RUNNING}", method="DELETE")
+                return self._call(f"issues/{number}/labels/{RUNNING}", method="DELETE")
 
     def flag_and_withdraw(self, issue, outcome):
         after = self._change_outcome_label(issue, OUTCOME_LABELS[outcome], add=True)
-        self._remove_queue_labels(_identity(after))
+        labels = self._remove_queue_labels(_identity(after))
+        if not isinstance(labels, list):
+            raise RuntimeError("Issue withdrawal was not confirmed")
+        names = {entry["name"] for entry in labels}
+        if OUTCOME_LABELS[outcome] not in names or LABEL in names or RUNNING in names:
+            raise RuntimeError("Issue withdrawal was not confirmed")
 
 
 def _identity(issue):
@@ -112,13 +123,64 @@ def _identity(issue):
     return item if _valid_snapshot(item, running=None) else None
 
 
+def _retry_event(events, flags):
+    """Require the outcome, task withdrawal and a later trusted label application."""
+    flagged = withdrawn = False
+    approval = None
+    for event in events:
+        if not isinstance(event, dict) or not isinstance(event.get("event"), str):
+            return None
+        kind = event["event"]
+        if kind in ("closed", "reopened", "renamed"):
+            approval = None
+        if kind not in ("labeled", "unlabeled"):
+            continue
+        label = event.get("label")
+        if not isinstance(label, dict) or not isinstance(label.get("name"), str):
+            return None
+        name = label["name"]
+        if name == RUNNING and kind == "labeled":
+            flagged = withdrawn = False
+            approval = None
+        elif name in flags:
+            flagged = kind == "labeled"
+            withdrawn = False
+            approval = None
+        elif name == LABEL:
+            approval = None
+            if kind == "labeled" and withdrawn:
+                actor, event_id = event.get("actor"), event.get("id")
+                if (isinstance(actor, dict) and type(actor.get("id")) is int
+                        and actor["id"] in TRUSTED_AUTHORS and type(event_id) is int and event_id > 0):
+                    approval = event_id
+            withdrawn = flagged and kind == "unlabeled"
+    return approval
+
+
+def _candidate(issue, api):
+    item = _identity(issue)
+    if item is None or item.get("running"):
+        return item
+    flags = {label["name"] for label in issue["labels"]
+             if isinstance(label, dict) and label.get("name") in OUTCOME_LABELS.values()}
+    if flags:
+        event = _retry_event(api.events(item["number"]), flags)
+        if event is None:
+            return None
+        item["retry_event"] = event
+    return item
+
+
 _SNAPSHOT_KEYS = {"number", "id", "author_id", "goal", "updated_at"}
 
 
 def _valid_snapshot(item, *, running):
     """Validate local snapshots before trusting or persisting retry state."""
-    if not isinstance(item, dict) or set(item) not in (
-            _SNAPSHOT_KEYS, _SNAPSHOT_KEYS | {"running"}):
+    if (not isinstance(item, dict)
+            or not _SNAPSHOT_KEYS <= item.keys() <= _SNAPSHOT_KEYS | {"running", "retry_event"}):
+        return False
+    if "retry_event" in item and (running is not False or type(item["retry_event"]) is not int
+                                  or item["retry_event"] <= 0):
         return False
     active = item.get("running", False)
     if type(active) is not bool or (running is not None and active is not running):
@@ -135,7 +197,7 @@ def _valid_snapshot(item, *, running):
 
 
 class IssueQueue:
-    """One active claim, durable history, and one explicit retry permission."""
+    """One active claim, durable history and single-use label or local approvals."""
 
     def __init__(self, path: Path, api=None):
         self.path = Path(path)
@@ -157,17 +219,20 @@ class IssueQueue:
                              or self._state["active"].get("id") not in self._state["seen"]))):
                 raise ValueError("Invalid issue queue state")
             allowed = self._state.get("requeue")
-            if (set(self._state) not in ({"version", "seen", "active"},
-                                         {"version", "seen", "active", "requeue"})
+            used = self._state.setdefault("used_retries", [])
+            self._state.setdefault("requeue", None)
+            if (set(self._state) != {"version", "seen", "active", "requeue", "used_retries"}
+                    or not isinstance(used, list)
+                    or any(type(value) is not int or value < 1 for value in used)
+                    or len(set(used)) != len(used)
                     or (allowed is not None and (
                         not _valid_snapshot(allowed, running=False)
                         or allowed["id"] not in self._state["seen"]
                         or (self._state["active"] or {}).get("id") == allowed["id"]))):
                 raise ValueError("Invalid issue queue state")
-            self._state.setdefault("requeue", None)
         else:
             self._state = {"version": 1, "seen": [], "active": None,
-                           "requeue": None}
+                           "requeue": None, "used_retries": []}
         # An interrupted process must never resume a previous claim.
         if self._state["active"] is not None:
             self._state["active"] = None
@@ -210,14 +275,13 @@ class IssueQueue:
                 raise RuntimeError("Issue intake unavailable") from error
             if self._state["active"] is not None:
                 return []
-            seen = set(self._state["seen"])
             listed = set()
             pending = []
             for issue in issues:
-                item = _identity(issue)
+                item = _candidate(issue, self.api)
                 if (item is not None and not item.get("running")
                         and item["id"] not in listed
-                        and (item["id"] not in seen or self._permitted(item))):
+                        and not self.seen(item)):
                     created = issue.get("created_at")
                     if not isinstance(created, str) or not created:
                         raise RuntimeError("Issue intake unavailable: missing creation time")
@@ -229,9 +293,11 @@ class IssueQueue:
         with self._lock:
             if not _valid_snapshot(item, running=False):
                 raise ValueError("Invalid issue snapshot")
-            return item["id"] in self._state["seen"] and not self._permitted(item)
+            return (item["id"] in self._state["seen"] or "retry_event" in item) and not self._permitted(item)
 
     def _permitted(self, item):
+        if "retry_event" in item:
+            return item["retry_event"] not in self._state["used_retries"]
         allowed = self._state["requeue"]
         return allowed is not None and self._same_snapshot(item, allowed)
 
@@ -244,7 +310,7 @@ class IssueQueue:
                     or item["id"] not in self._state["seen"]):
                 raise ValueError("Issue is not an eligible previous claim")
             try:
-                fresh = _identity(self.api.get(item["number"]))
+                fresh = _candidate(self.api.get(item["number"]), self.api)
             except (OSError, ValueError, subprocess.SubprocessError, KeyError, TypeError) as error:
                 raise RuntimeError("Cannot confirm waiting issue") from error
             if fresh is None or fresh.get("running") or not self._same_snapshot(fresh, item):
@@ -269,8 +335,8 @@ class IssueQueue:
                     or any(item[key] != waiting[key]
                            for key in ("id", "number", "author_id", "goal"))):
                 raise ValueError("Invalid waiting issue snapshot")
-            if retry and (not _valid_snapshot(waiting, running=False)
-                          or not self._permitted(waiting)):
+            event = waiting.get("retry_event") if waiting else None
+            if (retry or event) and (waiting is None or not self._permitted(waiting)):
                 raise ValueError("Issue was already claimed")
             try:
                 fresh = _identity(self.api.get(item["number"]))
@@ -280,7 +346,9 @@ class IssueQueue:
                 raise RuntimeError("Issue changed before claim")
             if not retry:
                 self._state["seen"].append(item["id"])
-            else:
+            if event:
+                self._state["used_retries"].append(event)
+            if (self._state["requeue"] or {}).get("id") == item["id"]:
                 self._state["requeue"] = None
             self._state["active"] = dict(item)
             self._save()

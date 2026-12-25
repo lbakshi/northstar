@@ -8,11 +8,11 @@ Treat a newly reapplied `astra-task` label on a failed or stopped issue as appro
 
 ## Action items
 - [x] Trace the existing one-time permission, issue history, outcome labels and runner shutdown paths.
-- [ ] Distinguish a fresh relabel from leftover labels, unrelated edits and completed claims.
-- [ ] Recheck eligibility at reservation and consume the approval once across restarts and selectors.
-- [ ] Keep supervised pickup available for an explicit retry without moving on to unrelated work after a failure.
-- [ ] Test relabelling, repeated attempts, stale claims, interrupted writes and foreground and background stops.
-- [ ] Update the operator instructions, run focused tests and simulation discovery, and publish verification to the [ledger](../ledger.md).
+- [x] Distinguish a fresh relabel from leftover labels, unrelated edits and completed claims.
+- [x] Recheck eligibility at reservation and consume the approval once across restarts and selectors.
+- [x] Keep supervised pickup available for an explicit retry without moving on to unrelated work after a failure.
+- [x] Test relabelling, repeated attempts, stale claims, interrupted writes and foreground and background stops.
+- [x] Update the operator instructions, run focused tests and simulation discovery, and publish verification to the [ledger](../ledger.md).
 
 ## Open questions
 - None.

@@ -51,10 +51,10 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra background stop
 ```
 
 - **Pickup** checks GitHub immediately on launch. While idle, the runner checks every 30 seconds for ten minutes, then every five minutes. Each completed task resets the ten-minute window. Only idle reads retry temporary GitHub errors, on the same schedule. Active safety checks keep their own timing.
-- **Selection** starts with the oldest eligible issue the runner can claim. It skips previously consumed issues unless you arranged a [one-time requeue](#requeue-a-stopped-issue-once).
+- **Selection** starts with the oldest eligible issue the runner can claim. To [retry a failed or stopped issue](#requeue-a-stopped-issue-once), reapply **astra-task** once you approve another attempt.
 - **Each goal** gets a fresh claim, Skydive connection, wrist observations, move budget and five-minute limit. The background launcher collects the peer password at startup so it can run without later Terminal prompts. The foreground runner waits until the first task arrives. Both keep it in memory for this session. Omit `--background` for foreground operation. Add `--slow-scan` for one controller-paced pan per issue. Ordinary mode defaults to six moves per issue.
 - **Completion** posts a [public summary](#github-completion-and-stops) before closing the unchanged issue with its labels intact. After GitHub confirms closure, the runner checks the queue again immediately. It keeps waiting when the queue empties.
-- **Stops** apply in both modes. End the session before leaving the bench, relabelling a stopped task or switching pilots. Cancelling the active issue, an existing claim, a fault or a failed handoff ends the run without starting another task. Check the queue and measured hold before launching again.
+- **Stops** apply in both modes. After a reported failure or Astra’s decision to stop, the runner disconnects and waits for a fresh label on that issue. Other tasks stay paused until it succeeds or you end the runner and start a new session. Control-C, Stop Astra Background, cancellation of an active issue, a conflicting claim or an uncertain handoff ends the run. End the session before leaving the bench or switching pilots.
 
 ## One physical goal
 
@@ -80,7 +80,7 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --next
 
 For a direct goal, replace `--next` with the quoted goal. Check the goal before running the command. Submitting it in `supervised` mode gives approval for that task alone and leaves the GitHub queue untouched.
 
-Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. Only `--queue` advances automatically. No mode retries a failed task.
+Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. Only `--queue` advances automatically. All three issue selectors support a [new attempt by label](#requeue-a-stopped-issue-once).
 
 ### GitHub completion and stops
 
@@ -97,7 +97,7 @@ Manually closing a waiting issue removes it from pickup. Closing an active issue
 | [astra-failed](https://github.com/lbakshi/northstar/labels/astra-failed) | A check failed, the model or controller was unavailable, or the session timed out. |
 | [astra-stopped](https://github.com/lbakshi/northstar/labels/astra-stopped) | Astra decided to stop or the operator interrupted a current task with Control-C or Stop Astra Background. |
 
-After confirming the comment, the runner adds the outcome label, removes **astra-task** and **astra-running** and ends the session without starting the next task. A new claim clears the prior outcome label. Previously claimed IDs do not automatically replay.
+After confirming the comment, the runner adds the outcome label and removes **astra-task** and **astra-running**. A new claim clears the prior outcome label. The comment history remains on the issue.
 
 Closing, editing or withdrawing the task, including **Cancel active**, invalidates the claim. The runner stops writing once it detects that change. A crash, lost confirmation or GitHub error can leave a missing comment or a partial label update. Review the issue and labels before any [new attempt](#requeue-a-stopped-issue-once). On interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop.
 
@@ -107,15 +107,21 @@ Ordinary supervised sessions open two connections to the same paired wrist feed.
 
 ### Requeue a stopped issue once
 
-Check the outcome at the bench and review the exact title. Keep supervised runners off while preparing a new attempt. For an open task previously claimed on this Mac, restore **astra-task** on GitHub only when that goal is approved again. The issue must be waiting without **astra-running**. From the same Mac, run the following with the actual number and title.
+**Reapply only `astra-task` to approve one fresh attempt.** No requeue command is needed for a failed or stopped task.
+
+1. Review the public report, the current title and the work area. Verify **Holding** and a fresh wrist view. If the controller is stopped, follow the [bench recovery procedure](../../adapters/skydive/README.md#computer-use) first. A label cannot clear a controller stop.
+2. On the open issue, wait for **astra-task** and **astra-running** to disappear. Leave **astra-failed** or **astra-stopped** in place. Joshua or Lakshya can now add **astra-task** again. **Motion can start on the next runner check.**
+3. A supervised foreground or background queue waiting for that issue picks it up on the [usual polling schedule](#continuous-supervised-pickup). Closing the paused issue ends that wait and the runner. If the runner is off, the issue waits for the next supervised launch. You can also use `--issue NUMBER` or `--next` for a single attempt.
+
+The runner checks the [GitHub issue events](https://docs.github.com/en/rest/issues/events#list-issue-events) for the outcome, withdrawal and fresh label. A label left behind during cleanup, a comment or reopening alone cannot approve a retry. If you change the title after approval, remove and reapply **astra-task** after reviewing the new goal. The runner records the label event when it claims the issue, even if interrupted. A new attempt gets a fresh connection and observations. Reapply the label again for any further attempt.
+
+**Older issues without an outcome label.** For a previously claimed, reviewed task without **astra-failed** or **astra-stopped**, the local recovery command remains available. Keep the runners off, restore **astra-task** without **astra-running** and use the original Mac with the exact reviewed title.
 
 ```sh
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra requeue --issue NUMBER --title "Exact reviewed issue title"
 ```
 
-This records one local permission for that exact waiting issue. It does not contact Skydive, start a runner or clear Stop. A changed snapshot requires another review. The next claim consumes the permission even if interrupted. Only one retry can be pending on this Mac. A new permission replaces the previous one.
-
-Before a new supervised attempt, verify **Holding** and a fresh wrist view. If the controller is still stopped, follow the [bench recovery procedure](../../adapters/skydive/README.md#computer-use) first. Starting the runner while stopped can consume the claim. A new map comparison needs fresh views from this attempt.
+This grants one local permission for that waiting snapshot. It replaces any earlier manual permission and does not start a session.
 
 ## Evidence and limits
 

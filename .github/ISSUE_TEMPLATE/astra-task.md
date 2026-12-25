@@ -15,5 +15,7 @@ without a START prompt, even with Terminal closed.
 Astra posts a public summary of its actions and the visible result before
 closing the issue. If a current task fails or stops, Astra explains the attempt
 and leaves the issue open with astra-failed or astra-stopped for review.
+After checking the bench, leave that outcome label in place and reapply
+astra-task to approve one new attempt. A waiting runner can move automatically.
 Keep private information out of the goal and camera view.
 -->

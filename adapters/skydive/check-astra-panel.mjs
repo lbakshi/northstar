@@ -51,6 +51,7 @@ try{
   assert((await page.textContent('#context')).includes('the arm can move automatically'))
   assert((await page.textContent('#context')).includes('even with Terminal closed'))
   assert((await page.textContent('#context')).includes('Stop Astra Background.command'))
+  assert((await page.textContent('#context')).includes('Reapply astra-task to approve one new attempt'))
   assert((await page.textContent('#context')).includes('closes completed issues'))
   assert((await page.textContent('#context')).includes('Issues closed by anyone leave this queue'))
   await page.waitForFunction(()=>document.querySelector('#astra-state').textContent==='Offline')

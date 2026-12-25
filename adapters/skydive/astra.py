@@ -13,7 +13,7 @@ import time
 
 from .astra_board import Board, serve
 from .astra_report import completion_comment, interruption_report, stop_comment
-from .filming_issues import FilmingIssues, _snapshot
+from .filming_issues import FilmingIssues
 from .issues import LABEL, IssueQueue
 
 
@@ -34,7 +34,7 @@ def exclusive(root):
         yield
 
 
-def resolve(args, api):
+def resolve(args, api, *, queue=None):
     if args.goal is not None:
         if args.issue is not None or args.next:
             raise ValueError("Choose a direct goal or a GitHub issue")
@@ -47,6 +47,8 @@ def resolve(args, api):
     if active:
         raise RuntimeError("A goal is already claimed. Review the running issue first.")
     for item in waiting:
+        if args.next and queue and queue.seen(item):
+            continue
         if args.next or args.issue == item["number"]:
             return item["goal"], item
     raise ValueError(f"No matching open {LABEL} issue")
@@ -104,7 +106,7 @@ def queue_notice(args):
 
 
 def run_queue(args, root, api, *, control=None, password=None):
-    """One supervised pilot. Only confirmed issue closure advances the queue."""
+    """Only confirmed completion advances to another goal. A fresh label can retry this one."""
     if control is None:
         require_terminal()
         queue_notice(args)
@@ -112,6 +114,7 @@ def run_queue(args, root, api, *, control=None, password=None):
     elif not password:
         raise PermissionError("Background startup requires a peer password")
     queue = IssueQueue(root / "queue.json", api)
+    paused = None
     idle_since = time.monotonic()
     idle_status = None
     while True:
@@ -120,9 +123,16 @@ def run_queue(args, root, api, *, control=None, password=None):
         else:
             control.check()
             control.status = "checking GitHub"
-        # Only the idle read may retry. Once selected, a failed task ends this runner.
+        # Idle read errors can retry. Never repeat an action or an uncertain GitHub write.
         try:
             active, tasks = api.snapshots()
+            if paused and not active:
+                tasks = [task for task in tasks
+                         if task["id"] == paused["id"] and "retry_event" in task]
+                if not tasks:
+                    issue = api.get(paused["number"])
+                    if issue.get("id") != paused["id"] or issue.get("state") != "open":
+                        raise InterruptedError("Paused issue closed or changed. Pickup ended.")
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             item = None
             status = "GitHub unavailable. Waiting for a fresh queue."
@@ -131,7 +141,8 @@ def run_queue(args, root, api, *, control=None, password=None):
             if active:
                 raise RuntimeError("A goal is already claimed. Review the running issue first.")
             item = next((task for task in tasks if not queue.seen(task)), None)
-            status = f"Waiting for eligible {LABEL} issues."
+            status = (f"Other tasks paused. Waiting for {LABEL} to be reapplied to #{paused['number']}."
+                      if paused else f"Waiting for eligible {LABEL} issues.")
             stream = sys.stdout
         if item is None:
             elapsed = time.monotonic() - idle_since
@@ -156,8 +167,7 @@ def run_queue(args, root, api, *, control=None, password=None):
             control.status = f"working on GitHub #{item['number']}"
         result = run_selected(args, root, api, item["goal"], item, queue,
                               password=password, control=control)
-        if result != "done":
-            return result
+        paused = None if result == "done" else item
         idle_since = time.monotonic()
 
 
@@ -165,8 +175,8 @@ def perform(args, root, api):
     physical = args.command == "supervised"
     if physical and getattr(args, "queue", False):
         return run_queue(args, root, api)
-    goal, item = resolve(args, api)
-    queue = IssueQueue(root / "queue.json", api) if physical and item else None
+    queue = IssueQueue(root / "queue.json", api) if physical and args.goal is None else None
+    goal, item = resolve(args, api, queue=queue)
     if queue and queue.seen(item):
         raise RuntimeError("A previously claimed issue cannot be replayed")
     return run_selected(args, root, api, goal, item, queue)
@@ -192,7 +202,7 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
         queue.claim(item, waiting=waiting)
         current = lambda: queue.current(item)
     elif item:
-        current = lambda: _snapshot(api.get(item["number"])) == item
+        current = lambda: api.snapshot(api.get(item["number"])) == item
 
     def announce(text):
         print(json.dumps(text, ensure_ascii=True), flush=True)
@@ -229,8 +239,13 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
                 error, progress, slow_scan=slow_scan,
                 operator_stop=control is not None and control.stopped.is_set())
             try:
-                if not queue.finish(item, outcome, publish=True, summary=summary):
+                reported = queue.finish(item, outcome, publish=True, summary=summary)
+                if not reported:
                     print("Issue changed. Check GitHub before continuing.", file=sys.stderr)
+                elif outcome == "failed" and getattr(args, "queue", False):
+                    # The peer is disconnected. Wait for new approval, never replay the fault.
+                    print(summary, file=sys.stderr, flush=True)
+                    return outcome
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                 print("Check the GitHub report and labels. No automatic retry.", file=sys.stderr)
         raise

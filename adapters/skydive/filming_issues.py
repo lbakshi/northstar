@@ -3,27 +3,23 @@
 Labels are shared status, not a lock: GitHub does not offer a conditional label write.
 """
 
-from .issues import GhIssueAPI, OUTCOME_LABELS, RUNNING, _identity
-
-
-def _snapshot(issue):
-    item = _identity(issue)
-    if item is None:
-        return None
-    labels = issue.get("labels")
-    item["running"] = any(isinstance(label, dict) and label.get("name") == RUNNING
-                          for label in labels)
-    return item
+from .issues import GhIssueAPI, OUTCOME_LABELS, RUNNING, _candidate, _valid_snapshot
 
 
 class FilmingIssues(GhIssueAPI):
+    def snapshot(self, issue):
+        item = _candidate(issue, self)
+        if item is not None:
+            item.setdefault("running", False)
+        return item
+
     def snapshots(self):
         """Return the sole running issue and all other eligible issues, oldest first."""
         rows = self.list()
         ordered = []
         seen = set()
         for row in rows:
-            item = _snapshot(row)
+            item = self.snapshot(row)
             if item is None or item["id"] in seen:
                 continue
             created = row.get("created_at")
@@ -39,14 +35,10 @@ class FilmingIssues(GhIssueAPI):
                 [item for item in items if not item["running"]])
 
     def _fresh(self, item, *, running):
-        if not isinstance(item, dict) or set(item) not in (
-                {"number", "id", "author_id", "goal", "updated_at"},
-                {"number", "id", "author_id", "goal", "updated_at", "running"}):
+        if not _valid_snapshot(item, running=running):
             raise ValueError("Invalid issue snapshot")
         expected = dict(item, running=item.get("running", False))
-        if expected["running"] is not running or type(expected["number"]) is not int:
-            raise RuntimeError("Issue state changed")
-        fresh = _snapshot(self.get(expected["number"]))
+        fresh = self.snapshot(self.get(expected["number"]))
         if fresh != expected:
             raise RuntimeError("Issue state changed")
         return fresh
@@ -59,7 +51,7 @@ class FilmingIssues(GhIssueAPI):
         self._call(f"issues/{fresh['number']}/labels", method="POST",
                    fields=(f"labels[]={RUNNING}",))
         issue = self.get(fresh["number"])
-        changed = _snapshot(issue)
+        changed = self.snapshot(issue)
         if (changed is None or changed.get("running") is not True
                 or any(changed[key] != fresh[key]
                        for key in ("number", "id", "author_id", "goal"))):
@@ -67,7 +59,7 @@ class FilmingIssues(GhIssueAPI):
         for label in OUTCOME_LABELS.values():
             if any(entry["name"] == label for entry in issue["labels"]):
                 issue = self._change_outcome_label(issue, label, add=False)
-                changed = _snapshot(issue)
+                changed = self.snapshot(issue)
         active, _ = self.snapshots()
         if active != changed:
             raise RuntimeError("Issue reservation was not exclusive")

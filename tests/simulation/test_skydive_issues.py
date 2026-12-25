@@ -172,6 +172,50 @@ class IssueQueueTests(unittest.TestCase):
                     run.return_value.stdout = json.dumps(bad)
                     api.comment(1, body)
 
+    def test_label_history_uses_every_page_in_order(self):
+        with patch("adapters.skydive.issues.subprocess.run") as run:
+            run.return_value.stdout = json.dumps([[{"id": 1}], [{"id": 2}]])
+            self.assertEqual(GhIssueAPI().events(3), [{"id": 1}, {"id": 2}])
+            self.assertEqual(run.call_args.args[0][4:], [
+                "repos/lbakshi/northstar/issues/3/events?per_page=100",
+                "--method", "GET", "--paginate", "--slurp"])
+            run.return_value.stdout = json.dumps([{"id": 1}])
+            with self.assertRaises(ValueError):
+                GhIssueAPI().events(3)
+
+    def test_label_approval_survives_old_state_and_is_consumed_on_claim_even_after_crash(self):
+        from tests.simulation.test_filming_issues import Fake
+
+        api = Fake(issue(1, labels=["astra-failed"]), issue(2, labels=["astra-stopped"]))
+        for n, flag in ((1, "astra-failed"), (2, "astra-stopped")):
+            api.event(n, "labeled", flag)
+            api.event(n, "unlabeled", "astra-task")
+            api.relabel(n)
+        self.path.write_text(json.dumps({"version": 1, "seen": [1001, 1002], "active": None}))
+        queue = IssueQueue(self.path, api)
+        first, second = queue.pending()
+        original = dict(api.rows[1])
+        history = list(api.history[1])
+        reserved = api.reserve(first)
+        queue.claim(reserved, waiting=first)
+        restarted = IssueQueue(self.path, api)
+        self.assertFalse(restarted.current(reserved))
+        # Even a stale list and event feed must not replay the same approval.
+        api.rows[1] = dict(original, updated_at="new timestamp")
+        api.history[1] = history
+        self.assertEqual(restarted.pending(), [second])
+        self.assertTrue(restarted.seen(first))
+        self.assertFalse(restarted.seen(second))
+        with self.assertRaisesRegex(ValueError, "already claimed"):
+            restarted.claim(reserved, waiting=first)
+        state = json.loads(self.path.read_text())
+        self.assertEqual(state["seen"], [1001, 1002])
+        self.assertEqual(state["used_retries"], [first["retry_event"]])
+        for corrupt in (["123"], [True], [-1], [1, 1], {}):
+            self.path.write_text(json.dumps(dict(state, used_retries=corrupt)))
+            with self.assertRaisesRegex(ValueError, "Invalid issue queue state"):
+                IssueQueue(self.path, api)
+
     def test_concurrent_change_after_comment_blocks_close_and_replay(self):
         for change in (dict(title="New goal"), dict(body="Revised details"), dict(comments=2),
                        dict(updated_at="2026-12-25T00:02:00Z"), dict(labels=[]),
