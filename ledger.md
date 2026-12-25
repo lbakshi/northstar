@@ -1311,3 +1311,9 @@ All seven CLI scenes behaved as expected. In `wrist`, the direct move hit the po
 The separate camera-only mapper could not register the repeating checker pattern. With fixed surface detail it registered 76 relative landmarks from 102 matches on the same two decision views. The planner uses the cap projection for metric position. The [POV replay](sim/so101/planning/README.md#watch-the-wrist-guide-a-move) renders intermediate measured poses offline. Replays and images remain local. The earlier manual route ran in a live MuJoCo window. The new viewer and timestamped inset were tested headlessly. No hardware, teleoperation or training.
 
 All 169 simulation tests and 50 vision tests passed. Verified both decision images in the generated GIF. Checked the separate two-view map offline in headless Chrome at 1340 and 390 px, including forward and backward navigation. Next for Astra in simulation is to seek another view after a partial sighting and test uncertainty on unfamiliar obstacles.
+
+### First wrist surface replay
+
+2026-12-25 UTC · Codex db19 on `84285ef` plus the [incremental surface map](coordination/astra/surface_map.py). A seeded tabletop with paper grain gave 75,434 supported patches on the second wrist image in the first local preview. The original fine-grain material lost much of the pale front to the low-texture filter. Adding coarser, fixed paper texture improved the matches. The revised fixture raises the viewpoint to see the tabletop and top face, so its route and counts differ. The new camera-review interface in `05cb1b1` now supplies the disagreement decisions.
+
+Five new surface tests passed, including a turn in place, late input, stale observations, a changed epoch, reordered point rows and the older pending-change path. The first preview ran in isolated headless Chrome. Next for db19 is the complete local replay, matched scoring and browser checks. Simulation only.
