@@ -22,7 +22,9 @@ def camera(shared):
             time.time_ns() // 1_000_000,
             base64.b64encode(frame.getvalue()).decode(),
         )
-        time.sleep(0.08)
+        # Leave CPU for software WebGL on the two-core runner. The real
+        # freshness and input-expiry checks remain active in this rehearsal.
+        time.sleep(0.16)
 
 
 def worker():
@@ -90,7 +92,8 @@ try{
   await arrow.hover()
   const box=await arrow.boundingBox()
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding' &&
-    document.querySelector('#knob').getAttribute('aria-disabled')==='false')
+    document.querySelector('#knob').getAttribute('aria-disabled')==='false' &&
+    Date.now()-Date.parse(document.querySelector('#stamp').textContent.split(' · ')[0])<180)
   await page.mouse.down()
   await page.mouse.move(box.x+30,box.y+35)
   try{
