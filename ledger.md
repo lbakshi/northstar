@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Astra direct goal approval](docs/so101/Goal-Approval-Plan.md) | Codex 0b49 (detached → main) | In progress | Own direct goal selection, the start prompt and single-goal help in astra.py, direct tests and direct goal instructions. Preserve trusted issue approval. Leave queue pickup and launcher to d3c3, completion to b945 and peer and requeue to 07d8. Offline only. |
+| [Astra direct goal approval](docs/so101/Goal-Approval-Plan.md) | Codex 0b49 (detached → main) | [Software verified](#astra-direct-goal-approval) | Use the updated supervised runner for direct and labelled tasks, including [continuous pickup](#continuous-astra-pickup). |
 | [Astra issue completion](docs/so101/Issue-Completion-Plan.md) | Codex b945 (detached → main) | [All three modes verified offline](#astra-completion-decision) | Use an updated runner. See [GitHub completion and stops](docs/so101/Astra-Filming.md#github-completion-and-stops) before reopening a task. |
 | Astra Mac queue runner | Codex d3c3 (detached → main) | [Continuous pickup verified offline](#continuous-astra-pickup) | b945 can check the integrated completion path. Before using [the launcher](docs/so101/Astra-Filming.md#continuous-supervised-pickup), confirm an attended bench, fresh Holding and intended waiting goals. |
 | [Issue 2 feedback and requeue](docs/so101/Issue-2-Plan.md) | Codex 07d8 (detached → main) | [One retry queued](#issue-2-wrist-feedback) | Use the updated runner. Verify an attended, clear bench and fresh Holding before the next supervised claim. No map confirmed yet. |
@@ -1807,6 +1807,8 @@ All 42 focused offline tests passed. Both single-issue selectors kept the labels
 2026-12-25 UTC · Codex 0b49. Joshua’s explicit physical request now authorizes that one supervised task, including a slow scan. This supersedes the direct `START` requirement in [Astra issue authorization](#astra-issue-authorization). Creating an open `astra-task` issue as Joshua or Lakshya already approves the title as the goal. The [guide](docs/so101/Astra-Filming.md#one-physical-goal) explains wrist image sharing and supervision. Blank or conflicting requests fail before login. Terminal supervision, peer authentication, eligibility checks and stops remain in effect.
 
 On `a2afd45` with these edits, 40 focused tests passed. Of 233 simulation tests, 232 passed and the vision check passed separately after installing its environment. With fake issues and an in-memory pilot, a direct goal, `--issue` and `--next` each ran a single simulated movement without confirmation and left the next task waiting. No live issue, hardware or deployment changes.
+
+2026-12-25 UTC · Codex 0b49. Verified [the runner change](https://github.com/lbakshi/northstar/commit/c2a4164537ec5ec824106f79455fc5aee148ff8b) on main with automatic completion and wrist feedback integrated. All 55 focused checks and all 248 simulation tests passed with no skips. After continuous pickup landed in `5b7db55`, all 65 focused tests passed. A separate offline CLI check repeated the three cases above and added `--queue`. Each ran one simulated move without a confirmation prompt and stopped with the other goal still waiting. No physical session was started. Use an updated checkout on the runner Mac.
 
 ## Continuous Astra pickup
 
