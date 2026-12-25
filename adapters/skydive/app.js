@@ -172,7 +172,7 @@ const draw = ()=>{
         pin.style.top=yy+'px'
         pin.style.color=color
         pin.setAttribute('aria-pressed',String(i===selectedJoint))
-        if(i===selectedJoint) positionDial(x,y,w,h)
+        if(i===selectedJoint) positionDial(w,h)
       }
       const elbow=end+(side?-1:1)*Math.max(24,Math.abs(x-end)*.56)
       shapes.push(`<g stroke="${color}" fill="#fff">
@@ -259,7 +259,7 @@ const pins=names.map((name,i)=>{
   const button=document.createElement('button')
   button.className='joint-pin'
   button.textContent='J'+(i+1)
-  button.title=name.replace('_',' ')+' · Select and drag ring vertically'
+  button.title=name.replace('_',' ')+' · Select and drag along ring'
   button.setAttribute('aria-label',button.textContent+' '+name.replace('_',' '))
   button.hidden=true
   button.onclick=()=>selectJoint(i)
@@ -275,17 +275,48 @@ function hideDial(){
   dragStart=null
   $('rotary').hidden=$('turn').hidden=true
 }
-function positionDial(x,y,w,h){
-  const right=x<w/2
-  const ring=$('rotary'), caption=$('turn')
-  ring.hidden=caption.hidden=false
-  ring.style.left=x+'px'
-  ring.style.top=y+'px'
-  for(const id of ['raise','lower']) $(id).style.left=(right?78:-10)+'px'
+// Same local XY plane and encoder sense as poseDegrees. Project every point
+// through the scene camera so the handle foreshortens even at grazing angles.
+let gizmo
+function positionDial(w,h){
+  const i=selectedJoint, joint=joints[i][0]
+  const eye=joint.worldToLocal(camera.position.clone())
+  const matrix=joint.matrixWorld.clone(), viewProjection=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse)
+  const front=Math.atan2(eye.y,eye.x)
+  const sense=p.assumptions.positive_count_direction[i]
+  const depth=-joint.getWorldPosition(new T.Vector3()).applyMatrix4(camera.matrixWorldInverse).z
+  const radius=2*depth*Math.min(68,h*.21,w*.18)/(h*camera.projectionMatrix.elements[5])
+  const project=angle=>{
+    const t=front+sense*angle
+    const v=new T.Vector3(Math.cos(t)*radius,Math.sin(t)*radius,0)
+    v.applyMatrix4(matrix).applyMatrix4(viewProjection)
+    return new T.Vector2((1+v.x)*w/2,(1-v.y)*h/2)
+  }
+  const xy=v=>v.x.toFixed(2)+','+v.y.toFixed(2)
+  function arc(start,end){
+    const steps=Math.max(1,Math.ceil(Math.abs(end-start)*20))
+    return 'M'+Array.from({length:steps+1},(_,k)=>xy(project(start+(end-start)*k/steps))).join(' L')
+  }
+  const half=Math.PI/2
+  const near=arc(-half,half),far=arc(half,3*half)
+  $('rotary').hidden=$('turn').hidden=false
+  $('near-arc').setAttribute('d',near)
+  $('far-arc').setAttribute('d',far)
+  knob.setAttribute('d',near+far)
+  // Arrowheads follow the projected tangent. Keep their tips legible edge-on.
+  const arrows=[-1,1].map(sign=>{
+    const t=sign*.48, tip=project(t)
+    const tangent=tip.clone().sub(project(t-sign*.025)).normalize()
+    const base=tip.clone().addScaledVector(tangent,-13)
+    const normal=new T.Vector2(-tangent.y,tangent.x)
+    const button=$(sign>0?'raise':'lower')
+    button.style.left=(tip.x-6*tangent.x)+'px'
+    button.style.top=(tip.y-6*tangent.y)+'px'
+    return 'M'+xy(tip)+' L'+xy(base.clone().addScaledVector(normal,5))+' L'+xy(base.addScaledVector(normal,-5))+' Z'
+  })
+  $('arrows').setAttribute('d',arrows.join(' '))
+  gizmo={project,arc,edge:Math.abs(eye.z)/eye.length()<.12}
   drawDial()
-  const margin=104
-  caption.style.left=Math.max(margin,Math.min(w-margin,x))+'px'
-  caption.style.top=(y>h-90?y-72:y+72)+'px'
 }
 function drawDial(){
   if(selectedJoint===null) return
@@ -296,8 +327,7 @@ function drawDial(){
   if(!valid) dragStart=null
 
   $('turn').textContent=title+' · '+(valid?'Δ '+degrees.toFixed(2)+'°':input.disabled?'Unavailable':'Check offset')
-  $('needle').hidden=!valid
-  $('needle').style.transform='rotate('+degrees+'deg)'
+  $('sweep').setAttribute('d',valid && count && gizmo?gizmo.arc(0,T.MathUtils.degToRad(degrees)):'')
   $('raise').disabled=!valid || count>=Number(input.max)
   $('lower').disabled=!valid || count<=Number(input.min)
   knob.setAttribute('aria-label',title+' pending offset')
@@ -316,21 +346,55 @@ function nudge(sign){
   if(selectedJoint===null) return
   adjustDial(Number(offsets[selectedJoint].value)+sign*10)
 }
-$('raise').onclick=()=>nudge(1)
-$('lower').onclick=()=>nudge(-1)
+for(const [button,sign] of [[$('raise'),1],[$('lower'),-1]]){
+  button.onclick=e=>{if(!e.detail) nudge(sign)}
+  button.onpointerdown=e=>startDrag(e,sign)
+}
 knob.onkeydown=e=>{
   if(!['ArrowUp','ArrowDown'].includes(e.key)) return
   e.preventDefault()
   nudge(e.key==='ArrowUp'?1:-1)
 }
-knob.onpointerdown=e=>{
+function pointer(e){
+  const box=$('rotary').getBoundingClientRect()
+  return new T.Vector2(e.clientX-box.left,e.clientY-box.top)
+}
+// Find the closest point on the perspective curve, keeping the same branch
+// across the angle wrap. At edge-on views use motion along the front tangent.
+function nearest(point,project,center,span){
+  let best=center, distance=Infinity
+  for(let k=-64;k<=64;k++){
+    const t=center+k*span/64, d=project(t).distanceToSquared(point)
+    if(d<distance){best=t;distance=d}
+  }
+  return span>.001?nearest(point,project,best,span/64):best
+}
+knob.onpointerdown=e=>startDrag(e,0)
+function startDrag(e,sign){
   if(selectedJoint===null || e.button!==0 || !e.isPrimary || knob.getAttribute('aria-disabled')==='true') return
   knob.setPointerCapture(e.pointerId)
-  dragStart={id:e.pointerId,y:e.clientY,count:Number(offsets[selectedJoint].value)}
+  const start=pointer(e),{project,edge}=gizmo
+  const angle=nearest(start,project,0,Math.PI)
+  const tangent=project(.01).sub(project(-.01)).multiplyScalar(50)
+  dragStart={id:e.pointerId,sign,start,angle,previous:angle,tangent,edge,project,count:Number(offsets[selectedJoint].value)}
 }
 knob.onpointermove=e=>{
-  if(dragStart?.id===e.pointerId)
-    adjustDial(dragStart.count+Math.round((dragStart.y-e.clientY)*p.counts_per_turn/720))
+  const d=dragStart
+  if(d?.id!==e.pointerId) return
+  const point=pointer(e)
+  if(d.sign && point.distanceTo(d.start)<3) return
+  d.sign=0
+  let radians
+  if(d.edge) radians=point.sub(d.start).dot(d.tangent)/d.tangent.lengthSq()
+  else{
+    d.previous=nearest(point,d.project,d.previous,Math.PI/2)
+    radians=d.previous-d.angle
+  }
+  adjustDial(d.count+Math.round(radians*p.counts_per_turn/(2*Math.PI)))
+}
+knob.onpointerup=e=>{
+  if(dragStart?.id===e.pointerId && dragStart.sign) nudge(dragStart.sign)
+  dragStart=null
 }
 knob.onlostpointercapture=()=>{dragStart=null}
 function zero(){
@@ -393,7 +457,7 @@ $('send').onclick=async()=>{
 }
 function pilot(sample){
   const enabled=!!sample?.pilot
-  if(enabled) $('hint').textContent='Select J1–J6 · Drag ring up/down · Δ pending'
+  if(enabled) $('hint').textContent='Select J1–J6 · Drag along ring · Δ pending'
   else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical

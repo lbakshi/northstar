@@ -62,17 +62,20 @@ article b{font-size:18px;letter-spacing:-.5px}
 .fault .bar div{background:var(--fault)}
 .absent small:last-child{display:block;color:var(--fault);margin-top:5px}
 #scene{overflow:hidden}
-#leaders.pickable circle{pointer-events:all;cursor:pointer;r:6px}
-.joint-pin,#rotary,#turn{position:absolute;z-index:3;transform:translate(-50%,-50%)}
+#leaders.pickable circle{pointer-events:all;cursor:pointer;r:4px}
+.joint-pin{position:absolute;z-index:3;transform:translate(-50%,-50%)}
 .joint-pin{width:39px;height:27px;padding:0;font:var(--mono);border-color:currentColor}
-.joint-pin[aria-pressed=true]{background:#164c40;color:white!important}
-#rotary{width:100px;height:100px;pointer-events:none;z-index:2}
-#knob{position:absolute;inset:0;border:2px solid #0875a1;border-radius:50%;box-shadow:0 0 0 2px white,inset 0 0 0 2px white;cursor:ns-resize;touch-action:none;pointer-events:auto}
-#needle{position:absolute;inset:0;pointer-events:none}
-#needle:after{content:"";position:absolute;top:-6px;left:42px;width:12px;height:12px;background:#0875a1;border:2px solid white;border-radius:50%}
-#rotary button{position:absolute;pointer-events:auto;top:13px;width:32px;height:32px;border-radius:50%;background:#07658b;color:white;padding:0;border:2px solid white}
-#rotary #lower{top:55px}
-#turn{white-space:nowrap;font:var(--mono);background:#fff;color:#075e81;border:1px solid #0875a1;padding:5px 8px;border-radius:4px;pointer-events:none;text-transform:capitalize;z-index:2}
+#scene .joint-pin[aria-pressed=true]{background:#164c40;color:white!important}
+#rotary{position:absolute;inset:0;pointer-events:none;z-index:2;color:#006acf}
+#rotary svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 1px white)}
+#knob{pointer-events:stroke;stroke:transparent;stroke-width:20;cursor:grab;touch-action:none}
+#knob:active{cursor:grabbing}
+#knob:focus{outline:none}
+#knob:focus-visible{stroke:#006acf18}
+#rotary button{touch-action:none;position:absolute;transform:translate(-50%,-50%);pointer-events:auto;border:0;background:none;width:24px;height:24px;padding:0;border-radius:50%}
+#rotary button:hover{background:#006acf21}
+#turn:not([hidden])+#hint{display:none}
+#turn{font:var(--mono);background:#ffffffed;color:#0057ae;padding:4px;pointer-events:none;text-transform:capitalize;z-index:2}
 #pilot{margin:0 0 16px}
 #axes,#offsets{display:grid;grid-template-columns:repeat(2,1fr);padding:14px 17px;gap:12px}
 #offsets{grid-template-columns:repeat(6,1fr);padding-block:0}
@@ -298,10 +301,16 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="wrist-detail" title="Focus on the wrist camera and V3 mount">Arducam V3</button><button id="reset">Fit view</button></div>
 <div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg>
 <div id="rotary" hidden>
-<div id="knob" role="slider" tabindex="0" aria-orientation="vertical"><span id="needle"></span></div>
-<button id="raise" aria-label="Increase joint offset">▲</button>
-<button id="lower" aria-label="Decrease joint offset">▼</button>
-</div><span id="turn" hidden></span></div><footer><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
+<svg fill="none" stroke="currentColor" stroke-width="1.6">
+<path id="far-arc" stroke-dasharray="4 4" opacity=".52"/>
+<path id="near-arc"/>
+<path id="sweep" stroke-width="4" opacity=".7"/>
+<path id="arrows" fill="currentColor" stroke="white" stroke-width=".8"/>
+<path id="knob" role="slider" tabindex="0"/>
+</svg>
+<button id="raise" aria-label="Increase joint offset"></button>
+<button id="lower" aria-label="Decrease joint offset"></button>
+</div></div><footer><span id="turn" hidden></span><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
 <div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
