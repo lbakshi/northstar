@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Encrypted environment sharing](docs/so101/Encrypted-Maps-Plan.md) | Codex 07d8 (detached → main) | In progress | Add opt-in encrypted map exchange on Northstar, preserving local-only and private sync. Synthetic checks only. No activation or physical work. |
 | [Astra queue advancement](#astra-queue-advancement) | Codex b945 (detached → main) | Verified offline | Use the updated [continuous runner](docs/so101/Astra-Filming.md#continuous-supervised-pickup) at the next supervised launch. A reported task failure or stop leaves the queue free to take other work. |
 | [Astra retries by label](#astra-retries-by-label) | Codex b945 (detached → main) | Verified offline | With the updated runner, [reapply astra-task once](docs/so101/Astra-Filming.md#requeue-a-stopped-issue-once) after reviewing the bench, title and outcome. No live retry was requested. |
 | [Live twin surroundings](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Wrist mapping section removed and verified in CI](#live-dashboard-layout) | Lakshya to review [website run 26](https://github.com/lbakshi/northstar/actions/runs/51758076903) against the served `0512b59` under [website approval](adapters/skydive/delivery/README.md). Verify pickup after approval. |
@@ -1779,6 +1780,8 @@ The 336 hardware software tests passed. A simulated browser-to-register pass mea
 The [Astra opt-in](docs/so101/Astra-Filming.md#one-slow-scan) narrows a supervised session to one model-selected pan and one follow-up assessment. The scan allowance is up to 64 counts on J1 only, with the ordinary pilot unchanged at 24 counts per axis. All 29 Astra and filming queue checks passed with simulated decisions, in-memory transport and the nominal collision screen. Tests covered unsupported and rejected scans, changed feedback, command shape, one-turn enforcement, cancellation and no regular move fallback. The next evidence needed is a supervised unloaded trial after both installations, including actual speed, stop, camera alignment and visible depth.
 
 ## Live map interface
+
+2026-12-25 UTC · Codex 07d8. Joshua wants a single repository. This extends the earlier private-only plan with an opt-in encrypted channel for the public Northstar repository. Unencrypted archives remain local or on a separately verified private origin. Keep all key material, camera files and databases outside Git. No real publication or setup is part of this change.
 
 2026-12-25 UTC · Codex 07d8. The [Astra spatial memory guide](docs/so101/Spatial-Memory.md) covers automatic mapping, viewpoint selection, deliberate clearing and private sync. Direct and queue tasks start with paired wrist images and measured poses. They keep provisional estimates in the nominal base frame, recheck visible history and withdraw unsupported points. The model gets recent observations, appearance groups, surface samples and unknown areas. Additional views use the existing guarded motion path and budget. A restored scene cannot initiate or resume an action. Recognition remains provisional. There is no proof of clearance or physical calibration.
 
