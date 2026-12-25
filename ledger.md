@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Latency changes tested](#skydive-feedback-latency) | Verify live WebSocket age and wrist timing |
+| Skydive rotary control | Codex on main | [Lower feedback latency verified](#skydive-feedback-latency) | Compare other networks and payloads before generalizing |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Public handoff tested offline](#skydive-practice-on-the-viewers-computer) | Check hosted verification, then [either reviewer](#skydive-reviewers) can review the two website files for activation. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1703,3 +1703,7 @@ The [browser check](adapters/skydive/check-practice.mjs) opened an installed iso
 193 simulation tests and 46 offline Skydive tests passed. The separate local browser-to-register rehearsal stopped twice on synthetic shoulder pan feedback or setup outside the bench profile. A script-blocked login confirmed the existing public website at `eda4970`. No production approval or physical test.
 
 Synced the [feedback latency change](#skydive-feedback-latency) at `537b477`. The combined build passed all 47 Skydive tests and the updated browser-to-register rehearsal including drag, parallel moves and Stop. Mode transitions and all seven scenes passed again from the mock peer. The Mac app cold-started the standalone simulator. An offscreen WebKit fixture recognized the link and left the original page in place. Neither test used the production pilot.
+
+### Skydive feedback measurements
+
+2026-12-25 UTC · Codex on main. [Release 537b477](https://github.com/lbakshi/northstar/actions/runs/51721376229) deployed after 300 tests and GitHub verification. Powered handoff kept goals and drive with one serial owner. Public Chrome computer use measured 209 and 207 distinct displayed timestamps in two eight-second windows, median displayed age 29 and 30 ms, p95 37 and 51 ms, maximum observed pose skew 5 ms. Clock offset, reconnect and network variation affect these samples. Repeated J5 −20, −120, +120, +20 in 704, 1033, 1087, 652 ms from click initiation to visible Holding. Main sweeps first visible 278 and 284 ms. Pi first/last/hold 85/643/886 and 128/670/915 ms. All original goals and wrist view restored with six powered, J5 2371 vs 2373 goal at 31°C. No other joints or loads benchmarked.
