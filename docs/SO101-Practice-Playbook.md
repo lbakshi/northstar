@@ -96,6 +96,10 @@ The separate [supervised controller](../adapters/hardware/so101_motion.py) also 
 
 Each [stationary training session](../adapters/hardware/README.md#automatic-training-records) appends an entry here and in the ledger. Read the linked evidence and any later corrections together. A complete read means three sequential sweeps. A stopped read can contain fewer samples. A signed goal gap is the stored goal minus the measured median in encoder counts. Verify findings against fresh evidence. The operator and Astra own the next check.
 
+### Fixed camera framing
+
+The [attended framing check](../ledger.md#fixed-wrist-physical-check) recovered the old endpoint but could not separate a nearby segment from the jaw in the current view. A later image shifted relative to the earlier one at unchanged encoder readings. Check the jaw edges as well as background landmarks. Repeating an exposure at the same pose cannot validate old depth. Do not convert an apparent image shift directly into a joint correction.
+
 ### Pi gripper tracking review
 
 A one-count increase would have exceeded the five-count lag allowance on five of 31 recorded outward samples. The first group showed subsequent encoder progress. The trace ended before the second group could establish recovery. Both configured servo dead zones were one count. A larger mechanical deadband remains unproven. Use the [pacing checks](../adapters/hardware/so101_control.py) as an offline diagnostic until qualified on the supported arm. No stop qualification or pickup resulted from this review.

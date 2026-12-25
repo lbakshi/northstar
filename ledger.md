@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Fixed wrist framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | In progress | Issue #4 image registration, jaw detail, candidate ranking and replay. Then check the attended physical goal. Background pickup off. |
+| [Fixed wrist framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Run 28 served and verified](#dense-live-reconstruction) | Reopen the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Physical alignment and completeness remain unverified. |
 | [Camera obstacle recovery](docs/so101/Astra-Filming.md#backing-away-from-a-loose-strand) | Codex 07d8 (detached → main) | [Held without motion](#attended-strand-check) | Shadow recheck and stop cleanup verified offline. Improve lighting at the jaws before another separately approved attended attempt. Pickup off. |
@@ -2030,3 +2030,13 @@ No movement commands. All six measured positions and targets were unchanged. Fin
 Replaying the five local wrist pairs reproduced the historical endpoint fit and the same 25 landmark identities. In the two later decision images, eight and nine independent matches supported a shared projection offset. Applying it only to the old prediction reduced an 8.01-pixel discrepancy to 1.67 and 1.46 pixels. The endpoint was supplied for replay. No new range, visible gap, snag status or physical clearance follows from this test.
 
 Astra now gets a magnified current crop on stationary recheck, compares gains across the cropped sides and can discard an unsent proposal when the scene changes. An independent synthetic silhouette came into view in three simulated moves. Hardware motion and full-tree coverage remain untested with this revision.
+
+## Fixed wrist physical check
+
+2026-12-25 UTC · Codex 07d8 on `a028ec7`. The launcher and origin matched. The full offline run passed 478 simulation tests and 91 Skydive adapter tests with local test sockets available. The focused 99 tests overlap. The projected silhouette test measures a synthetic target, separate from the real outcome.
+
+The attended direct goal matched [issue #4](https://github.com/lbakshi/northstar/issues/4). Thirteen stable paired readings preceded the attempt. Both fresh inspections recovered historical endpoint evidence but could not resolve the visible gap, including with the magnified crop. No movement commands. All measured joints and targets stayed unchanged, the arm remained Holding without faults and the view still clipped the top and left. Background pickup was off, the queue was empty and the issue remained open and stopped.
+
+A later read-only comparison found a 26.5-pixel median downward image shift over about seven minutes despite identical measured counts and targets. Both apparent jaw edges and the background shifted. A transform estimated on alternating feature tracks had 0.24-pixel median residual on the 191 withheld tracks. This is image alignment evidence only. The cause is unknown. Replay rejected the changed scene and did not recover the old tip match. The next bench check is mounting stability and a side-lit view of the jaw gap. Recheck calibration against independent evidence before relying on it. Never use the inferred offset as a motion correction.
+
+The Live scene relay was unavailable. A headless local Skydive replay loaded 4,422 historical triangles and 25 points twice, hid and restored the mesh and excluded it from Practice. This stationary attempt provided no new baseline. The map does not establish full tree coverage or clearance. Images and the inspection replay remain private.
