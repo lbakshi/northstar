@@ -1,9 +1,9 @@
 # Plan
 
-Exercise Skydive Practice through an isolated local browser and check the simulated wrist, joint readings and map against the same sequence of events.
+Require the isolated Skydive Practice browser and camera checks before GitHub can request production approval for a website revision.
 
 ## Scope
-- In: Headless browser, private loopback server, real simulation worker, synthetic camera input, negative checks and handoffs.
+- In: Headless browser, private loopback server, real simulation worker, synthetic camera input, negative checks, website CI and the workflow pin for new installations.
 - Out: Shared running servers, saved recordings, peer credentials, physical access, deployment and product changes owned by the other worktrees.
 
 ## Action items
@@ -15,6 +15,11 @@ Exercise Skydive Practice through an isolated local browser and check the simula
 - [x] Run the [integration checks](../../tests/integration/skydive/README.md) against the published twin and record remaining gaps in the ledger.
 - [x] Compare the [integrated perception preview](Skydive-Perception-Plan.md) with independently reconstructed wrist evidence and viewpoint proposals.
 - [x] Reject mispaired evidence and check the proposed observation in a separate simulation without resuming the interrupted task.
+- [x] Review the [website workflow](../../.github/workflows/skydive.yml), [delivery guide](../../adapters/skydive/delivery/README.md), updater, installer and release tests.
+- [ ] Add a required Practice job to each website run. Preserve pilot verification, release triggers, production review and read-only access.
+- [ ] Check that a failed, cancelled or skipped prerequisite cannot request approval. Run the isolated suite, mock transitions and delivery tests.
+- [ ] Confirm the published jobs run on the same revision in GitHub Actions. Leave approval to the owner.
+- [ ] Pin the verified workflow revision for fresh installs. Document the existing Mac handoff, older pending runs and test commands in the delivery and integration guides. Record results in the ledger.
 
 ## Open questions
 - None

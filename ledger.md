@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
-| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Integrated observations verified](#practice-integration-results) | Rerun the isolated browser checks when the portal, mapper or selector changes. Simulation only. |
+| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Website CI in progress](docs/so101/Skydive-Integration-Plan.md) | Require the seven scenes before production review. Verify hosted results and hand off the exact workflow pin to the bench owner. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement tracking](sim/workspace/reconstruction/Tracking-Plan.md). Diagnose lost registration from 800 ms. Keep the worker contract and portal integration separate. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
