@@ -161,6 +161,11 @@ retried on another transport. Reconnection never replays a command.
    Keep the whole path clear and do not rely on network
    timing for emergency stopping. Inspect and resolve any fault before a fresh
    session. No automatic command retry or automatic release.
+   **Resume after stop** appears while stopped. It clears the latch only when no
+   cancellation is pending. The Pi then commands nothing and re-verifies the
+   powered hold over 40 quiet sweeps before accepting commands. Each braking
+   joint gets a window sized from its measured speed and acceleration register
+   (400 ms to 2 s), so slow wrist-roll deceleration does not trip the stop.
 
 The display drops pairs older than two seconds or over 250 ms apart. Dispatch
 requires a pair under 750 ms old, a Pi frame under 350 ms old and a browser

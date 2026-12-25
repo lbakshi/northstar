@@ -176,6 +176,15 @@ class Bridge:
                 self.halted = True
                 self.send(dict(action="stop"))
                 return "Stop sent · check telemetry"
+            if action == "resume":
+                # Explicit operator re-admission. The Pi re-verifies the hold
+                # before it accepts any command; nothing moves on resume.
+                if not self.halted and (not s or s["state"] != "Stopped"):
+                    raise ValueError("Not stopped")
+                self.drag = None
+                self.send(dict(action="resume"))
+                self.halted = False
+                return "Resume sent · verifying hold"
             if (
                 self.halted
                 or not recent(s)

@@ -135,6 +135,78 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.writes, [("wrist_roll", 2400), ("wrist_roll", 2071)])
         self.assertFalse(self.pilot.tracking)
 
+    def roll_brake(self, speed):
+        request = dict(self.ready(), action="drag", joint=4, target=2400, capture=1000)
+        with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
+            self.tick(request)
+            self.tick()
+        motor = self.bus.images[5]
+        motor[66] = 1
+        _set_word(motor, 56, 2071)
+        _set_word(motor, 58, speed)
+        with patch.object(sky.time, "time_ns", return_value=1_351_000_000):
+            self.tick()
+        self.assertEqual(self.writes[-1], ("wrist_roll", 2071))
+        self.assertIn(4, self.pilot.braking)
+        return motor
+
+    def test_slow_roll_deceleration_gets_a_longer_brake_window(self):
+        motor = self.roll_brake(1500)
+        for _ in range(100):  # 1 s, past the old flat 400 ms window
+            self.tick()
+        motor[66] = 0
+        _set_word(motor, 58, 0)
+        _set_word(motor, 56, 2073)
+        self.tick()
+        self.assertNotIn(4, self.pilot.braking)
+        self.assertFalse(self.pilot.reason)
+
+    def test_brake_that_never_settles_still_stops(self):
+        self.roll_brake(1500)
+        with self.assertRaisesRegex(ValueError, "Powered stop did not settle"):
+            for _ in range(220):
+                self.tick()
+
+    def test_slow_brake_window_is_capped(self):
+        v = dict(acceleration=1, speed_raw=-3000)
+        self.assertEqual(sky.brake_window(v), sky.BRAKE_CAP_NS)
+        self.assertEqual(sky.brake_window(dict(v, speed_raw=0)), sky.BRAKE_NS)
+        self.assertEqual(sky.brake_window(dict(v, acceleration=0)), sky.BRAKE_NS)
+
+    def test_resume_reverifies_hold_before_commands(self):
+        self.ready()
+        self.pilot.stop("Powered stop did not settle")
+        self.tick()
+        self.pilot.resume()
+        self.assertEqual(self.pilot.state, "Checking")
+        for _ in range(20):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Checking")
+        for _ in range(30):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Holding")
+        self.assertFalse(self.writes)
+        self.tick(dict(self.ready(), delta=[2, 0, 0, 0, 0, 0]))
+        self.tick()
+        self.assertEqual(self.writes, [("shoulder_pan", 2049)])
+
+    def test_resume_restops_on_changed_target(self):
+        self.ready()
+        self.pilot.stop("Powered stop did not settle")
+        self.pilot.resume()
+        _set_word(self.bus.images[1], 42, 2050)
+        with self.assertRaisesRegex(ValueError, "Target or drive changed"):
+            self.tick()
+        self.assertFalse(self.writes)
+
+    def test_resume_refused_while_cancelling(self):
+        with self.assertRaises(ValueError):
+            self.pilot.resume()
+        self.pilot.stop("x")
+        self.pilot.tracking[4] = (1, 0)
+        with self.assertRaises(ValueError):
+            self.pilot.resume()
+
     def test_drag_retarget_release(self):
         request = dict(self.ready(), action="drag", joint=4, target=2400, capture=1000)
         with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
@@ -449,6 +521,17 @@ class BridgeTests(unittest.TestCase):
         self.link.command(dict(action="stop"))
         with self.assertRaises(ValueError):
             self.link.command(self.cmd)
+
+    def test_resume_clears_latch_once_stopped(self):
+        with self.assertRaises(ValueError):
+            self.link.command(dict(action="resume"))
+        self.link.command(dict(action="stop"))
+        self.assertIn("verifying", self.link.command(dict(action="resume")))
+        self.assertFalse(self.link.halted)
+        sent = self.link.process.stdin.getvalue().splitlines()
+        self.assertEqual(sent[-1], b'{"action": "resume"}')
+        self.link.sample["state"] = "Stopped"
+        self.link.command(dict(action="resume"))
 
     def test_read_only(self):
         self.link.enabled = False

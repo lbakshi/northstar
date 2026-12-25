@@ -508,7 +508,7 @@ function socketCommand(ws,body){
 }
 async function post(body){
   // Never replay a motion through a second transport on failure.
-  if(last?.pilot_socket && body.action!=='stop') return socketCommand(socket,body)
+  if(last?.pilot_socket && !['stop','resume'].includes(body.action)) return socketCommand(socket,body)
   const response=await fetch('/pilot',{method:'POST',headers:{'Content-Type':'application/json',
     'X-Skydive':'pilot','X-Pilot-Window':pilotWindow},body:JSON.stringify(body),signal:AbortSignal.timeout(1000)})
   const message=await response.text()
@@ -519,6 +519,13 @@ $('stop').onclick=async()=>{
   zero()
   try{ $('receipt').textContent=await post({action:'stop'}) }
   catch{ $('receipt').textContent='Stop unconfirmed · check local controller' }
+}
+$('resume').onclick=async()=>{
+  // Re-admission only. The Pi re-verifies the powered hold and commands nothing.
+  zero()
+  $('resume').disabled=true
+  try{ $('receipt').textContent=await post({action:'resume'}) }
+  catch(e){ $('receipt').textContent='Resume refused · '+e.message }
 }
 $('send').onclick=async()=>{
   buttons()
@@ -544,6 +551,9 @@ function pilot(sample){
   else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
+  const halted=enabled && (sample.state==='Stopped' || sample.state==='Stop requested')
+  $('resume').hidden=!halted
+  $('resume').disabled=!halted || !!sample.faults?.some(Boolean)
   $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':radioBench && (isScout||swarm)?'ASTRA　 /　 DISARMED CHECKS':'ASTRA　 /　 READ ONLY'
   if(!enabled || sample.generation!==pilotSession){
     if(!enabled) selectedJoint=null

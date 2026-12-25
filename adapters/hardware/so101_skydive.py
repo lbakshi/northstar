@@ -22,6 +22,21 @@ KEYS = ("position_counts", "goal_counts", "load_raw", "temperature_c", "current_
 ROLL_ACCEL = 10  # STS register 41, nominally 87.9 degrees/s²
 clock = time.monotonic_ns
 DRAG_MS = 350
+BRAKE_NS = 400_000_000  # Shortest powered-stop window
+BRAKE_CAP_NS = 2_000_000_000  # Longest, for slow deceleration settings
+
+
+def brake_window(v):
+    """Settle window from measured speed and the joint's acceleration register.
+
+    STS register 41 is in 100 steps/s² units. Wrist roll runs at 10, so a fast
+    roll needs longer than the other joints to stop on a powered hold.
+    """
+    accel = v["acceleration"] * 100
+    if not accel:
+        return BRAKE_NS
+    stopping = abs(v["speed_raw"]) / accel * 1e9
+    return min(BRAKE_CAP_NS, max(BRAKE_NS, int(1.5 * stopping) + 250_000_000))
 
 
 def travel(arm, goals):
@@ -109,7 +124,7 @@ class Pilot:
             if pos != self.goals[i]:
                 self.write(n, pos, False)
                 self.goals[i] = pos
-                self.braking[i] = clock()
+                self.braking[i] = (clock(), brake_window(v))
             del self.tracking[i]
 
     def stop(self, reason):
@@ -118,6 +133,25 @@ class Pilot:
         self.state = "Stopped"
         self.reason = self.reason or str(reason)
         self.generation = ""
+
+    def resume(self):
+        """Operator re-admission after a latched stop. Commands nothing.
+
+        Continuity is re-proven from fresh sweeps: the same goals and drive
+        settings, positions within tolerance and 40 quiet sweeps before any
+        command is accepted. Any mismatch latches the stop again.
+        """
+        if not self.reason or self.tracking:
+            raise ValueError("Nothing to resume")
+        self.reason = ""
+        self.groups.clear()
+        self.drag = None
+        self.braking.clear()
+        self.previous = self.hold = self.move_start = None
+        self.started = self.quiet = 0
+        self.state = "Checking"
+        self.result = "Resumed · verifying hold"
+        self.generation = secrets.token_hex(16)
 
     def check(self, row, limits, now):
         if tuple(row) != tuple(NAMES):
@@ -179,7 +213,7 @@ class Pilot:
                     and abs(v["position_counts"] - goals[i]) <= LEAD[n]
                 ):
                     del self.braking[i]
-                elif now - self.braking[i] > 400_000_000:
+                elif now - self.braking[i][0] > self.braking[i][1]:
                     raise ValueError("Powered stop did not settle")
                 else:
                     steady = False
@@ -540,6 +574,9 @@ def input_loop(shared, stop):
             if msg["action"] == "stop":
                 shared["halt"] = True
                 continue
+            if msg["action"] == "resume":
+                shared["resume"] = True
+                continue
             if msg["action"] == "watch":
                 shared["watch"] = msg["capture"]
             elif msg["action"] in ("drag", "release"):
@@ -631,6 +668,13 @@ def serve(port, camera):
             row = measured(port, pilot.arm, clock, limits=limits)
             span = clock() - start
             ms = time.time_ns() // 1_000_000
+            if shared.pop("resume", None):
+                # Only an idle latched stop. Never while a cancellation is pending.
+                if pilot.reason and not pilot.tracking and not stop.is_set():
+                    shared.pop("halt", None)
+                    shared.pop("request", None)
+                    shared.pop("drag", None)
+                    pilot.resume()
             if (shared.get("halt") or stop.is_set() or pilot.reason) and pilot.tracking:
                 # Check the new sweep independently after a read failure.
                 pilot.previous = None
