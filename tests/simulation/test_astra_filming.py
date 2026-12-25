@@ -13,6 +13,7 @@ from adapters.skydive.astra_board import Board
 from adapters.skydive.astra_guard import Guard
 from adapters.skydive.issues import IssueQueue
 from sim.so101.planning.filming import Rehearsal
+from tests.simulation.test_astra_director import decision
 from tests.simulation.test_filming_issues import Fake, issue
 from tests.simulation.test_astra_peer import MemorySocket, sample
 
@@ -183,38 +184,87 @@ class Filming(unittest.TestCase):
             connect.assert_not_called()
             self.assertEqual(self.api.calls, [])
 
-    def test_issue_and_next_skip_start_but_only_verified_completion_closes(self):
+    def test_issue_and_next_close_completed_goals_without_input_or_label_removal(self):
         args = Namespace(command="supervised", goal=None, issue=2, next=False, steps=2, extra=None)
         self.api.rows[2] = issue(2, author=38051882, title="Inspect the cap")
-        before = sample()
+        arm = Mock(error=None, slow_scan=False)
+        arm.observe.side_effect = sample
+        runner = astra_session.run_goal
 
-        class Synthetic:
-            def observe(self):
-                return before
+        def done(prompt, jpeg, cancelled):
+            return decision(prompt, action="done", reason="The cap is visible")
 
-        def close(number):
-            self.api.rows[number]["state"] = "closed"
-            return self.api.rows[number]
-
-        self.api.close = close
         with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
              patch("sys.platform", "linux"), patch.object(astra, "getpass", return_value="synthetic"), \
-             patch.object(astra_peer, "connection", return_value=nullcontext(Synthetic())) as connect, \
-             patch.object(astra_session, "run_goal", return_value="done") as run, \
-             patch("builtins.print"), patch("builtins.input", side_effect=["VERIFIED", "no"]) as prompt:
+             patch.object(astra_peer, "connection", return_value=nullcontext(arm)) as connect, \
+             patch.object(astra_session, "spatial", return_value=dict(status="first", tracked_features=0)), \
+             patch.object(astra_session, "run_goal", side_effect=lambda *a, **kw: runner(*a, **kw, model=done)) as run, \
+             patch("builtins.print"), patch("builtins.input") as prompt:
             self.assertEqual(astra.perform(args, self.root, self.api), "done")
             connect.assert_called_once_with("synthetic", permitted=True, slow_scan=False)
             self.assertEqual(run.call_args.args[1], "Inspect the cap")
-            self.assertEqual(self.api.rows[2]["state"], "closed")
+            self.assertEqual([item["number"] for item in self.api.snapshots()[1]], [1])
             args.issue, args.next, args.slow_scan = None, True, True
-            self.assertEqual(astra.perform(args, self.root, self.api), "stopped")
+            arm.slow_scan = True
+            self.assertEqual(astra.perform(args, self.root, self.api), "done")
             connect.assert_called_with("synthetic", permitted=True, slow_scan=True)
             self.assertEqual(run.call_args.args[1:3], ("Film wrist", 1))
-            self.assertEqual(self.api.rows[1]["state"], "open")
-            self.assertEqual(self.api.snapshots(), (None, []))
-            self.assertEqual(prompt.call_count, 2)
-            for request in prompt.call_args_list:
-                self.assertIn("VERIFIED", request.args[0])
+            prompt.assert_not_called()
+        self.assertEqual(self.api.snapshots(), (None, []))
+        self.assertEqual(self.api.calls, [
+            ("issues/2/labels", "POST", ("labels[]=astra-running",)),
+            ("issues/2", "PATCH", ("state=closed", "state_reason=completed")),
+            ("issues/1/labels", "POST", ("labels[]=astra-running",)),
+            ("issues/1", "PATCH", ("state=closed", "state_reason=completed")),
+        ])
+        for row in self.api.rows.values():
+            self.assertEqual(row["state"], "closed")
+            self.assertEqual([label["name"] for label in row["labels"]],
+                             ["astra-task", "other", "astra-running"])
+
+    def test_changed_scene_vetoes_done_and_stopped_goal_stays_open(self):
+        args = Namespace(command="supervised", goal=None, issue=None, next=True, steps=2, extra=None)
+        arm = Mock(error=None, slow_scan=False)
+        arm.observe.side_effect = [sample(), sample(generation="changed"), sample()]
+        actions = iter(["done", "stop"])
+        runner = astra_session.run_goal
+
+        def model(prompt, jpeg, cancelled):
+            return decision(prompt, action=next(actions))
+
+        with patch.object(astra, "approve", return_value="synthetic"), patch("builtins.print"), \
+             patch.object(astra_peer, "connection", return_value=nullcontext(arm)), \
+             patch.object(astra_session, "spatial", return_value=dict(status="first", tracked_features=0)), \
+             patch.object(astra_session, "run_goal", side_effect=lambda *a, **kw: runner(*a, **kw, model=model)):
+            with self.assertRaisesRegex(ValueError, "Arm changed"):
+                astra.perform(args, self.root, self.api)
+            self.assertEqual(astra.perform(args, self.root, self.api), "stopped")
+        self.assertEqual(self.api.snapshots(), (None, []))
+        for row in self.api.rows.values():
+            self.assertEqual(row["state"], "open")
+            self.assertEqual(row["labels"], [{"name": "other"}])
+
+    def test_unconfirmed_close_does_not_withdraw_or_claim_another_issue(self):
+        args = Namespace(command="supervised", goal=None, issue=None, next=True, steps=2, extra=None)
+        with patch.object(astra, "approve", return_value="synthetic"), \
+             patch.object(astra_peer, "connection", return_value=nullcontext(object())), \
+             patch.object(astra_session, "run_goal", return_value="done"), \
+             patch.object(self.api, "close", return_value=dict(issue(2), state="closed")) as close, \
+             self.assertRaisesRegex(RuntimeError, "close was not confirmed"):
+            astra.perform(args, self.root, self.api)
+        close.assert_called_once_with(1)
+        self.assertEqual(self.api.calls, [("issues/1/labels", "POST", ("labels[]=astra-running",))])
+        active, waiting = self.api.snapshots()
+        self.assertEqual(active["number"], 1)
+        self.assertEqual([row["number"] for row in waiting], [2])
+
+    def test_rehearsal_done_leaves_github_untouched(self):
+        args = Namespace(command="rehearse", goal=None, issue=None, next=True, steps=2,
+                         extra=None, scene="wrist")
+        with patch.object(astra_session, "run_goal", return_value="done"):
+            self.assertEqual(astra.perform(args, self.root, self.api), "done")
+        self.assertEqual(self.api.calls, [])
+        self.assertEqual(len(self.api.snapshots()[1]), 2)
 
     def test_expired_confirmation_latches_even_after_recovery(self):
         with patch("adapters.skydive.astra_guard.time.monotonic", side_effect=[1, 6, 6]):

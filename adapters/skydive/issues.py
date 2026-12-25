@@ -40,7 +40,8 @@ class GhIssueAPI:
         return self._call(f"issues/{number}")
 
     def close(self, number):
-        return self._call(f"issues/{number}", method="PATCH", fields=("state=closed",))
+        return self._call(f"issues/{number}", method="PATCH",
+                          fields=("state=closed", "state_reason=completed"))
 
 
 def _identity(issue):

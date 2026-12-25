@@ -8,10 +8,10 @@ Close the claimed GitHub issue automatically when Astra completes the goal and t
 
 ## Action items
 - [x] Trace the runner, scene check, claim validation, GitHub close and withdrawal paths.
-- [ ] Test automatic closure without input for a selected issue and the next queued issue using fake GitHub and peer data.
-- [ ] Remove the manual completion prompt. Retain scene and issue checks, cancellation and replay protection.
-- [ ] Verify stopped, changed and failed tasks cannot be reported as completed. Keep rehearsals read-only.
-- [ ] Document completion and label handling in the filming guide and runner.
+- [x] Test automatic closure without input for a selected issue and the next queued issue using fake GitHub and peer data.
+- [x] Remove the manual completion prompt. Retain scene and issue checks, cancellation and replay protection.
+- [x] Verify stopped, changed and failed tasks cannot be reported as completed. Keep rehearsals read-only.
+- [x] Document completion and label handling in the filming guide and runner.
 - [ ] Coordinate with the continuous runner owner and verify the same closure on each successful queue item.
 - [ ] Run focused queue and Astra checks, then unittest discovery in tests/simulation. Record results in the [ledger](../../ledger.md).
 

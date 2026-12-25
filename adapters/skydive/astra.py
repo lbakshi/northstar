@@ -59,7 +59,7 @@ def approve(goal, steps, issue, *, slow_scan=False):
     if issue:
         # resolve() selects only trusted, labelled issues. reserve() rechecks after credential lookup.
         print(f"GitHub #{issue['number']} · {LABEL} authorizes this goal. "
-              "A verified result closes it. A stop removes it from the queue.")
+              "Completion closes it automatically. A stop removes it from the queue.")
     elif input("Type START to authorize this physical session: ") != "START":
         raise PermissionError("Physical session not started")
     # Do not look up a password during monitoring, rehearsal or a declined start.
@@ -84,7 +84,7 @@ def approve(goal, steps, issue, *, slow_scan=False):
 
 def perform(args, root, api):
     from .astra_guard import Guard
-    from .astra_peer import connection, same_scene
+    from .astra_peer import connection
     from .astra_session import run_goal, spatial
 
     physical = args.command == "supervised"
@@ -121,12 +121,6 @@ def perform(args, root, api):
             if physical:
                 with connection(password, permitted=True, slow_scan=slow_scan) as arm:
                     result = work(arm, guard)
-                    if queue and result == "done":
-                        witness = arm.observe()
-                        announce("Awaiting visual confirmation of the result")
-                        if input("Type VERIFIED if the goal is visibly complete: ") != "VERIFIED":
-                            return "stopped"
-                        same_scene(witness, arm.observe())
             else:
                 from sim.so101.planning.filming import Rehearsal
                 result = work(Rehearsal(args.scene), guard)
@@ -135,10 +129,11 @@ def perform(args, root, api):
             return result
     finally:
         if queue:
-            # Only a confirmed result is closed. A stopped task cannot replay.
+            # run_goal checks the final scene. finish rechecks the claim before closing.
             if outcome == "done":
                 if not queue.finish(item, outcome, publish=True):
                     raise InterruptedError("Issue changed at completion. Close was not confirmed.")
+                print(f"Closed GitHub #{item['number']} as completed.")
             else:
                 queue.finish(item, "stopped")
                 try:

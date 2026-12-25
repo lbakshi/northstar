@@ -38,6 +38,9 @@ class Fake(FilmingIssues):
         self.calls.append((endpoint, method, tuple(fields)))
         number = int(endpoint.split("/")[1])
         row = self.rows[number]
+        if method == "PATCH":
+            row.update(field.split("=", 1) for field in fields)
+            return row
         if method == "POST":
             names = [label["name"] for label in row["labels"]]
             names.append("astra-running")
