@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Physical ornament hanging | Codex on main | Active via Skydive UI | Silver sphere slipped. Reassess depth and verify each lift and release. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2106,3 +2107,7 @@ adapters/vision/Saved/venv/bin/python -B tests/integration/skydive/run.py --tree
 [Both runs](#autonomous-practice-tree-result) went from 77% to 100% in three Astra-selected moves. Practice Direct verified each endpoint. The printed tree, simulated collision checks and 0.97 mm median depth error do not establish real clearance. Before a [supervised physical task](docs/so101/Astra-Filming.md#framing-a-camera-view), coordinate one runner with Joshua, check both Macs’ pickup status and use fresh feedback. Record observed framing, map updates and any stop reason separately. No live session or issue change was made for this handoff.
 
 On `69613f5`, all ten no-credit checks above passed. The signed-in results are from the earlier rehearsals at the linked revisions.
+
+### First ornament approach
+
+2026-12-25 UTC · Codex on main, local Skydive Live UI. Silver ornament shifted during two attempts, no verified lift. Tracking stalls recovered to powered holds. J6 reported 76 °C while opening, triggering cancellation. Subsequent display read 33 °C. Cause unknown. Keep interlocks active and recheck live state. No placements yet.
