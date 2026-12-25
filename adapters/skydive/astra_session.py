@@ -4,10 +4,12 @@ from base64 import b64encode
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 import subprocess
 import time
 
 from coordination.astra.director import Director
+from coordination.astra.view_choice import choose_view
 from .astra_model import decide
 from .astra_peer import same_scene
 
@@ -41,12 +43,20 @@ def spatial(frames, extra=None):
                 views[-1]["extra"] = json.loads(extra.read_bytes())
         except (OSError, ValueError, RecursionError):
             pass
+    live_snapshot = views[-1].get("extra")
+    if isinstance(live_snapshot, dict) and live_snapshot.get("schema") == "skydive-map-v1":
+        views[-1].pop("extra")
+    else:
+        live_snapshot = None
     result = subprocess.run([str(VISION), "-B", "-m", "adapters.vision.astra_views"],
                             input=json.dumps(views), text=True, capture_output=True,
                             cwd=ROOT, check=True, timeout=10)
     summary = json.loads(result.stdout)
     if summary["at_ms"] != frames[-1]["capture"] or summary["motion_permitted"] is not False:
         raise ValueError("Unpaired visual summary")
+    if live_snapshot is not None:
+        from .astra_map import planning_context
+        summary["live_map_history"] = planning_context(live_snapshot, frames[-1])
     return summary
 
 
@@ -64,10 +74,35 @@ def screen_path():
     return check
 
 
+def observation_only(goal):
+    return bool(re.search(
+        r"\b(?:observation|observe|view|watch|look|read)[ -]only\b|"
+        r"\b(?:no (?:motion|movement|moves?)|without (?:moving|motion)|"
+        r"(?:do not|don't|don’t|never) (?:move|turn|rotate|scan)|stay still|hold position)\b|"
+        r"^\s*(?:please\s+)?(?:observe|describe|identify|report|watch|read|what|is there|"
+        r"can you see|tell me|look at|show me)\b",
+        goal, re.I))
+
+
 def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
              model=decide, mapper=spatial, announce=print, public_result=False,
              progress=None) -> GoalResult:
     """Guard rechecks the issue before submission and polls during long calls."""
+    from .environment_agent import around_task
+
+    started = time.monotonic()
+    if guard.cancelled():
+        raise InterruptedError("Task cancelled")
+    with around_task(memory.parent if physical and memory else None):
+        return _run_goal(arm, goal, steps, guard, physical=physical, memory=memory,
+                         model=model, mapper=mapper, announce=announce,
+                         public_result=public_result, progress=progress, started=started)
+
+
+def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
+              announce, public_result, progress, started):
+    from .task_scene import TaskScene
+
     progress = progress or RunProgress()
     progress.stage = "preparing the session and movement checks"
     previous = []
@@ -79,8 +114,12 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
     director = Director(goal, max_steps=1 if scan else steps, max_counts=64 if scan else 24,
                         lessons=previous)
     screen = screen_path() if physical else None
+    scene = TaskScene(physical=physical, root=memory.parent if memory else None,
+                      publish=getattr(arm, "publish_scene", None))
+    stationary = observation_only(goal)
+    exploratory = 0
+    last_view = None
     frames = []
-    started = time.monotonic()
 
     def cancelled():
         if guard.cancelled():
@@ -95,6 +134,18 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         if cancelled():
             raise InterruptedError("Session cancelled, expired or disconnected")
 
+    def clear(delta):
+        if cancelled():
+            return False
+        if physical:
+            screen(sample, delta)
+            return True
+        from sim.so101.twin.profile import model_angles_deg
+        checker = arm.checker
+        end = [a+b for a,b in zip(sample["row"][1], delta, strict=True)]
+        return checker.clear(model_angles_deg(checker.model, sample["row"][0]),
+                             model_angles_deg(checker.model, end))
+
     while True:
         check()
         progress.stage = "checking the wrist view and arm status"
@@ -104,7 +155,18 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         frames = (frames + [sample])[-5:]
         announce("Inspecting wrist view and measured joints")
         progress.stage = "analyzing the wrist view"
-        summary = mapper(frames)
+        context = scene.observe(sample)
+        if context["published"] is False:
+            announce("Task map saved locally. Live relay unavailable.")
+        check()
+        summary = dict(mapper(frames), task_scene=context, observation_only=stationary)
+        check()
+        needed = (not stationary and not scan and director.steps < director.max_steps
+                  and (summary.get("pending_change") or summary["status"] != "mapped"
+                       or summary["tracked_features"] < 8))
+        summary["viewpoint"] = choose_view(
+            sample, project=scene.geometry.eye, clear=clear, previous=last_view,
+            limit=director.max_counts, attempts=exploratory, needed=bool(needed))
         if scan:
             # Preserve the real observation for the scene and collision
             # checks. Only the advisor sees the restricted action space.
@@ -127,8 +189,17 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         progress.stage = "requesting a decision from the model"
         reply = model(prompt, sample["jpeg"], cancelled)
         progress.stage = "validating the proposed action"
-        request = director.accept(reply)
         check()
+        if isinstance(reply, dict) and (
+                stationary and reply.get("action") in ("move", "view")
+                or reply.get("action") == "view" and not summary["viewpoint"]):
+            guard.confirm()
+            check()
+            reason = ("Observation only. Holding the current pose." if stationary else
+                      "Missing a supported view within the remaining task limits. Holding position.")
+            announce(reason)
+            return GoalResult("stopped", director.steps, reason)
+        request = director.accept(reply)
         action = request["action"]
         announce(action.title() + " · " + request["reason"])
         if action == "stop":
@@ -145,15 +216,21 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
             progress.stage = "checking the proposed path for collisions"
             screen(arm.observe(), request["delta"])
         check()
+        if action == "view":
+            exploratory += 1
+            last_view = scene.last.eye
         progress.stage = "attempting a movement and checking controller feedback"
         progress.attempted += 1
         feedback = arm.move(sample, request["delta"], cancelled)
+        check()
         departure = getattr(arm, "departure", None)
         if departure and departure["capture"] > sample["capture"]:
+            scene.observe(departure)
             frames.append(departure)
         lesson = director.feedback(feedback)
         progress.confirmed += 1
         progress.stage = "recording the movement feedback locally"
+        scene.observe(feedback)
         if memory:
             temp = memory.with_suffix(".new")
             temp.write_text(json.dumps(director.lessons))

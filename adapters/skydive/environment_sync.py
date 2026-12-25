@@ -18,16 +18,61 @@ _GITHUB = re.compile(
 _VERSION = re.compile(r"[0-9a-f]{64}\Z")
 
 
+def _environment():
+    return dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="/usr/bin/false",
+                SSH_ASKPASS="/usr/bin/false", SSH_ASKPASS_REQUIRE="never",
+                GIT_SSH_COMMAND="ssh -o BatchMode=yes", GH_PROMPT_DISABLED="1")
+
+
 def _run(argv, checkout, *, timeout=60):
     try:
         return subprocess.run(argv, cwd=checkout, capture_output=True, text=True,
-                              check=True, timeout=timeout).stdout.strip()
+                              check=True, timeout=timeout, env=_environment()).stdout.strip()
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError("Private environment repository operation failed") from exc
 
 
 def _git(checkout, *args):
     return _run(["git", *args], checkout)
+
+
+def _blob(checkout, object_id):
+    try:
+        return subprocess.run(["git", "cat-file", "blob", object_id], cwd=checkout,
+                              capture_output=True, check=True, timeout=30,
+                              env=_environment()).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("Private environment archive read failed") from exc
+
+
+def _unsafe_checkout(checkout):
+    config = _git(checkout, "config", "--null", "--list")
+    for entry in config.split("\0"):
+        key = entry.split("\n", 1)[0].lower()
+        if (key in {"core.hookspath", "core.attributesfile", "core.fsmonitor",
+                    "core.sshcommand", "remote.origin.uploadpack", "remote.origin.receivepack"}
+                or key.startswith("filter.") or key.startswith("include.")
+                or key.startswith("includeif.")
+                or key.startswith("merge.") and key.endswith(".driver")
+                or key.startswith("diff.") and key.endswith(".command")):
+            raise ValueError("Unsafe environment checkout configuration")
+    gitdir = Path(_git(checkout, "rev-parse", "--absolute-git-dir"))
+    hooks = gitdir / "hooks"
+    if hooks.is_dir() and any(path.is_file() and os.access(path, os.X_OK)
+                              and not path.name.endswith(".sample") for path in hooks.iterdir()):
+        raise ValueError("Environment checkout has executable hooks")
+    attributes = gitdir / "info/attributes"
+    if attributes.exists() and attributes.read_bytes().strip():
+        raise ValueError("Environment checkout has local attributes")
+
+
+def _safe_tree(checkout, ref):
+    names = _git(checkout, "ls-tree", "-r", "--name-only", "-z", ref).split("\0")
+    for name in names:
+        if name in ("", "README.md", "LICENSE", ".gitignore"):
+            continue
+        if not re.fullmatch(r"scenes/[0-9a-f]{32}/[0-9a-f]{64}\.z", name):
+            raise ValueError("Unrelated or mutable files in environment repository")
 
 
 def _privacy(checkout):
@@ -58,6 +103,27 @@ def _scope(library):
     identity = json.dumps(library.identity, sort_keys=True, separators=(",", ":"),
                           allow_nan=False).encode()
     return "scenes/" + hashlib.sha256(identity).hexdigest()[:32]
+
+
+def _remote_entries(checkout, library, branch):
+    scope = _scope(library)
+    entries = {}
+    raw = _git(checkout, "ls-tree", "-r", "-z", f"origin/{branch}", "--", scope)
+    for entry in raw.strip("\0").split("\0") if raw else ():
+        meta, path = entry.split("\t", 1)
+        mode, kind, blob = meta.split()
+        version = path[len(scope) + 1:-2] if path.startswith(scope + "/") and path.endswith(".z") else ""
+        if mode != "100644" or kind != "blob" or not _VERSION.fullmatch(version):
+            raise ValueError("Unexpected remote environment archive")
+        entries[version] = blob
+    return entries
+
+
+def remote_versions(checkout: Path, library):
+    """Local-only IDs at the last fetched origin branch; never fetches or pushes."""
+    checkout = Path(checkout).resolve(strict=True)
+    branch = _git(checkout, "branch", "--show-current")
+    return set(_remote_entries(checkout, library, branch))
 
 
 def _files(checkout, scope):
@@ -116,7 +182,7 @@ def _outgoing(checkout, base, scope, library):
     return len(fields) // 2
 
 
-def sync(library, checkout: Path):
+def sync(library, checkout: Path, *, expected_origin=None, fetch_only=False):
     """Exchange immutable versions, merge concurrent heads, then push normally.
 
     Only the library's validated compressed bytes enter the dedicated checkout.
@@ -128,8 +194,13 @@ def sync(library, checkout: Path):
     if Path(_git(checkout, "rev-parse", "--show-toplevel")).resolve() != checkout:
         raise ValueError("Expected the environment checkout root")
     origin, branch = _privacy(checkout)
+    if expected_origin is not None and (type(expected_origin) is not str
+                                        or expected_origin != origin):
+        raise ValueError("Environment origin differs from allowlist")
     if _git(checkout, "branch", "--show-current") != branch:
         raise ValueError("Environment checkout must track its default branch")
+    _unsafe_checkout(checkout)
+    _safe_tree(checkout, "HEAD")
     if _git(checkout, "status", "--porcelain", "--untracked-files=all"):
         raise ValueError("Environment checkout has local edits")
     scope = _scope(library)
@@ -139,6 +210,12 @@ def sync(library, checkout: Path):
             raise ValueError("Invalid local environment archive")
         library.ingest(version, data)
     _git(checkout, "fetch", "origin", branch)
+    _safe_tree(checkout, f"origin/{branch}")
+    if fetch_only:
+        remote = _remote_entries(checkout, library, branch)
+        for version, blob in remote.items():
+            library.ingest(version, _blob(checkout, blob))
+        return {"imported": len(remote), "exported": 0}
     # A previous offline sync may have created local commits. Preserve them.
     common = _git(checkout, "merge-base", "HEAD", f"origin/{branch}")
     _outgoing(checkout, common, scope, library)

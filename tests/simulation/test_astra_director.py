@@ -25,6 +25,18 @@ def decision(prompt, action="move", delta=None, reason="Visible target remains l
 
 
 class DirectorTests(unittest.TestCase):
+    def test_only_the_offered_view_is_eligible_and_it_consumes_a_step(self):
+        director = Director("Find the cap", max_steps=1)
+        offered = [-12, 12, 0, 0, 0, 0]
+        prompt = director.prompt(sample(), {"viewpoint": {"delta": offered}})
+        for bad in ([12, 12, 0, 0, 0, 0], [-12, 12, 0, 0, 0, 1]):
+            with self.assertRaisesRegex(ValueError, "matching viewpoint"):
+                director.accept(decision(prompt, "view", bad))
+        director.accept(decision(prompt, "view", offered))
+        self.assertEqual(director.steps, 1)
+        with self.assertRaisesRegex(ValueError, "settled feedback"):
+            director.prompt(sample(200))
+
     def test_strict_schema_and_observation_contract(self):
         self.assertEqual(set(SCHEMA["required"]), set(SCHEMA["properties"]))
         self.assertFalse(SCHEMA["additionalProperties"])
@@ -57,6 +69,41 @@ class DirectorTests(unittest.TestCase):
         self.assertIn("Do not repeat a failed move", second)
         with self.assertRaisesRegex(ValueError, "newer wrist exposure"):
             director.prompt(settled)
+
+    def test_object_notes_remain_historical_and_do_not_merge_relative_frames(self):
+        director = Director("find the red cap")
+        first_spatial = {
+            "status": "mapped", "frame": "initial_baseline", "calibration": "nominal",
+            "pixel_uv_relative_xyz": [[40, 20, 0.1, 0.2, 0.3]],
+        }
+        first = director.prompt(sample(), first_spatial)
+        self.assertIn("Describe relevant visible objects", first)
+        director.accept(decision(first, action="stop", reason="Possible red cap at upper left"))
+
+        # A stopped goal cannot continue. A separate goal never inherits notes.
+        fresh = Director("find the red cap").prompt(sample(200))
+        self.assertEqual(json.loads(fresh.rsplit("\n", 1)[1])["observation"]
+                         ["within_goal_observation_memory"]["earlier_views"], [])
+
+        moving = Director("find the red cap")
+        moving.accept(decision(moving.prompt(sample(), first_spatial),
+                               delta=[3, 0, 0, 0, 0, 0],
+                               reason="Possible red cap at upper left"))
+        moving.feedback(sample(200, measured=[103, 200, 300, 400, 500, 600],
+                               goals=[103, 200, 300, 400, 500, 600]))
+        changed = {"status": "first", "frame": "new_baseline", "pending_change": True}
+        prompt = moving.prompt(sample(20_200, measured=[103, 200, 300, 400, 500, 600],
+                                      goals=[103, 200, 300, 400, 500, 600]), changed)
+        observation = json.loads(prompt.rsplit("\n", 1)[1])["observation"]
+        notes = observation["within_goal_observation_memory"]
+        self.assertEqual(notes["earlier_views"][0]["age_ms"], 20_100)
+        self.assertEqual(notes["earlier_views"][0]["model_reason"],
+                         "Possible red cap at upper left")
+        self.assertEqual(notes["earlier_views"][0]["spatial_frame"], "initial_baseline")
+        self.assertNotIn("pixel_uv_relative_xyz", str(notes))
+        self.assertEqual(observation["relative_spatial_summary"], changed)
+        self.assertIn("occluded space as unknown", prompt)
+        self.assertIn("stale geometry is never clearance evidence", prompt)
 
     def test_feedback_uses_goal_plus_offset_when_initial_tracking_lags(self):
         director = Director("observe ornament")

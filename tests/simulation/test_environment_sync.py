@@ -48,10 +48,10 @@ class EnvironmentSyncTests(unittest.TestCase):
         # Local bare paths exist only inside this test; production sync always
         # uses _privacy to verify the effective GitHub origin via gh api.
 
-    def sync(self, library, checkout):
+    def sync(self, library, checkout, **kwargs):
         with patch.object(transport, "_privacy",
                           side_effect=lambda _: (str(self.bare), "main")):
-            return transport.sync(library, checkout)
+            return transport.sync(library, checkout, **kwargs)
 
     def library(self, name):
         root = self.root / name
@@ -67,6 +67,26 @@ class EnvironmentSyncTests(unittest.TestCase):
         self.assertEqual(self.lib_b.heads()[ENVIRONMENT], (first_version, ROWS_A))
         self.assertEqual(git(self.first, "ls-files"),
                          "README.md\n" + transport._scope(self.lib_a) + "/" + first_version + ".z")
+        self.assertEqual(git(self.second, "status", "--porcelain"), "")
+        before = git(self.bare, "rev-parse", "main")
+        self.assertEqual(self.sync(self.lib_a, self.first,
+                                   expected_origin=str(self.bare)),
+                         {"imported": 0, "exported": 0})
+        self.assertEqual(git(self.bare, "rev-parse", "main"), before)
+
+    def test_fetch_only_imports_divergent_remote_without_checkout_commit(self):
+        base = self.lib_a.save(ENVIRONMENT, ROWS_A)
+        self.sync(self.lib_a, self.first)
+        self.sync(self.lib_b, self.second)
+        local = self.lib_b.save(ENVIRONMENT, ROWS_B, parent=base)
+        remote = self.lib_a.save(ENVIRONMENT, ROWS_C, parent=base)
+        self.sync(self.lib_a, self.first)
+        before = git(self.second, "rev-parse", "HEAD")
+        self.assertEqual(self.sync(self.lib_b, self.second, fetch_only=True),
+                         {"imported": 2, "exported": 0})
+        self.assertEqual(git(self.second, "rev-parse", "HEAD"), before)
+        self.assertEqual(set(self.lib_b.export()), {base, local, remote})
+        self.assertEqual(transport.remote_versions(self.second, self.lib_b), {base, remote})
         self.assertEqual(git(self.second, "status", "--porcelain"), "")
 
     def test_offline_divergent_versions_survive_merge_without_force(self):
@@ -97,6 +117,17 @@ class EnvironmentSyncTests(unittest.TestCase):
             self.sync(self.lib_a, self.first)
         self.assertEqual(git(self.bare, "rev-parse", "main"), before)
 
+    def test_private_source_repository_is_not_a_map_destination(self):
+        (self.second / "app.py").write_text("unrelated")
+        git(self.second, "add", "app.py")
+        git(self.second, "commit", "-m", "Source code")
+        git(self.second, "push", "origin", "main")
+        before = git(self.bare, "rev-parse", "main")
+        self.lib_a.save(ENVIRONMENT, ROWS_A)
+        with self.assertRaisesRegex(ValueError, "Unrelated or mutable files"):
+            self.sync(self.lib_a, self.first)
+        self.assertEqual(git(self.bare, "rev-parse", "main"), before)
+
     def test_unrelated_local_commit_is_never_published(self):
         self.lib_a.save(ENVIRONMENT, ROWS_A)
         (self.first / "private-notes.txt").write_text("not an archive")
@@ -115,6 +146,42 @@ class EnvironmentSyncTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "target changed"):
                 transport.sync(self.lib_a, self.first)
         self.assertEqual(git(self.bare, "rev-parse", "main"), before)
+
+    def test_allowlist_and_noninteractive_configuration_fail_closed(self):
+        self.lib_a.save(ENVIRONMENT, ROWS_A)
+        before = git(self.bare, "rev-parse", "main")
+        with self.assertRaisesRegex(ValueError, "allowlist"):
+            self.sync(self.lib_a, self.first, expected_origin="wrong-origin")
+        git(self.first, "config", "core.hooksPath", str(self.root / "hooks"))
+        with self.assertRaisesRegex(ValueError, "Unsafe"):
+            self.sync(self.lib_a, self.first)
+        self.assertEqual(git(self.bare, "rev-parse", "main"), before)
+        env = transport._environment()
+        self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+        self.assertIn("BatchMode=yes", env["GIT_SSH_COMMAND"])
+        self.assertEqual(env["GH_PROMPT_DISABLED"], "1")
+
+    def test_successful_remote_push_then_failure_can_retry_without_duplicate_commit(self):
+        version = self.lib_a.save(ENVIRONMENT, ROWS_A)
+        real_git = transport._git
+        failed = False
+
+        def report_after_push(checkout, *args):
+            nonlocal failed
+            result = real_git(checkout, *args)
+            if args and args[0] == "push" and not failed:
+                failed = True
+                raise RuntimeError("Synthetic lost push receipt")
+            return result
+
+        with patch.object(transport, "_git", side_effect=report_after_push):
+            with self.assertRaisesRegex(RuntimeError, "lost push receipt"):
+                self.sync(self.lib_a, self.first)
+        pushed = git(self.bare, "rev-parse", "main")
+        self.assertEqual(self.sync(self.lib_a, self.first),
+                         {"imported": 0, "exported": 0})
+        self.assertIn(version, transport.remote_versions(self.first, self.lib_a))
+        self.assertEqual(git(self.bare, "rev-parse", "main"), pushed)
 
     def test_reverted_unrelated_file_does_not_cross_in_history(self):
         before = git(self.bare, "rev-parse", "main")

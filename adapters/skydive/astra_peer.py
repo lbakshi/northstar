@@ -12,7 +12,7 @@ import time
 from PIL import Image, ImageChops, ImageStat
 
 from .bridge import scan_supported
-from .server import PROFILE, valid
+from .server import PROFILE, SCENE_MAX_BYTES, checked_scene, valid
 
 HOST = "skydive.northstar-bench.workers.dev"
 ORIGIN = "https://" + HOST
@@ -266,6 +266,26 @@ def peer_headers(password):
         ("peer:" + password).encode()).decode(), "Origin": ORIGIN}
 
 
+def publish_scene(payload, headers):
+    """Best-effort geometry relay; its result never changes pilot authority."""
+    try:
+        checked_scene(payload, int(time.time() * 1000))
+        body = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode()
+        if len(body) > SCENE_MAX_BYTES:
+            return False
+        http = HTTPSConnection(HOST, timeout=1)
+        try:
+            http.request("POST", "/astra/scene", body, headers={
+                **headers, "Content-Type": "application/json", "X-Skydive": "scene",
+            })
+            response = http.getresponse()
+            return response.status == 204
+        finally:
+            http.close()
+    except Exception:
+        return False
+
+
 @contextmanager
 def connection(password, *, permitted=False, slow_scan=False):
     """Fixed HTTPS origin and no redirects. A session never starts or engages the Pi."""
@@ -318,4 +338,6 @@ def connection(password, *, permitted=False, slow_scan=False):
         observer = open_feed() if permitted and not slow_scan else None
         with Stream(pilot, stop, permitted=permitted, slow_scan=slow_scan,
                     observer=observer) as session:
+            if permitted:
+                session.publish_scene = lambda payload: publish_scene(payload, headers)
             yield session
