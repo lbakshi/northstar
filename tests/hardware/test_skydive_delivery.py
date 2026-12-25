@@ -90,6 +90,36 @@ class TestRelease(unittest.TestCase):
         self.poll()
         self.assertEqual(website(self.home, "/app.js")[2], b"old")
 
+    def test_unfinished_or_unsuccessful_checks_never_fetch_site(self):
+        for status, result in (
+            ("waiting", None), ("completed", "failure"),
+            ("completed", "cancelled"), ("completed", "skipped"),
+        ):
+            run = dict(self.run_info, status=status, conclusion=result)
+            with (
+                self.subTest(status=status, result=result),
+                patch.object(r, "api", return_value={"workflow_runs": [run]}) as api,
+                patch.object(r, "raw") as raw,
+            ):
+                r.poll(self.home)
+                api.assert_called_once()
+                raw.assert_not_called()
+                self.assertEqual(website(self.home, "/")[0], self.old)
+
+    def test_workflow_rotation_requires_exact_local_review(self):
+        workflow = (Path(__file__).resolve().parents[2] / r.PATH).read_bytes()
+        with self.assertRaisesRegex(ValueError, "Workflow changed"):
+            self.poll(workflow=workflow)
+        self.assertEqual(website(self.home, "/")[0], self.old)
+
+        # Rotate the fixture pin. An approved run under the old policy is now stale.
+        (self.home / "trusted.yml").write_bytes(workflow)
+        with self.assertRaisesRegex(ValueError, "Workflow changed"):
+            self.poll(workflow=b"trusted")
+        self.assertEqual(website(self.home, "/")[0], self.old)
+        self.poll(workflow=workflow)
+        self.assertEqual(website(self.home, "/")[0], self.new)
+
     def test_freeze(self):
         for args in [dict(workflow=b"edited"), dict(js=b"")]:
             with self.assertRaises(ValueError):
