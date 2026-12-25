@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Offline integration plan](docs/so101/Skydive-Integration-Plan.md) | Verify the local browser, simulation and camera handoffs together. Keep hardware disconnected. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice integration](docs/so101/Skydive-Practice-Plan.md) | Verify simulated telemetry, wrist and collision previews without piloting. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | [Live WebSocket and wider groups](#skydive-live-pi-synchronization) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
@@ -1355,3 +1356,7 @@ All 61 vision and 169 simulation tests passed. Isolated headless Chromium checke
 - Restarted during stationary hold. One serial owner before and after, all torque enabled, no reported faults and unchanged goals. No physical travel commanded. Authenticated temporary tunnel renewed. Login stays in the private local access file.
 - Chrome sampled 68 local and 72 public frames at about 13 fps. Median / p95 capture-to-browser receipt was 36 / 123 ms locally and 57 / 140 ms publicly, subject to clock offset. Median midpoint skew 2 ms, maximum 4 ms. Six-servo sweeps took about 7 ms. These short samples exclude display latency.
 - All 264 hardware tests passed, including simulated 180-count travel. Chrome rehearsal exercised a 32-count simulated move and stop. Offline portal checks and public authentication, origin, stale watch and private image checks passed. Next physical pilot must verify clearance and start with short observed moves. Wide travel under load and moving camera registration remain unverified.
+
+### Practice integration test claim
+
+2026-12-25 UTC · Codex 07d8 on `9818891`. Own independent tests in `tests/integration/skydive` and the [integration plan](docs/so101/Skydive-Integration-Plan.md). Coordinate with f950 for the Practice UI, db19 for wrist surfaces and 7968 for viewpoint selection. Only local simulation and synthetic observations. No tunnel, physical connection or pilot commands.
