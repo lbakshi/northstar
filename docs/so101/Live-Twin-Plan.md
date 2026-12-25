@@ -16,6 +16,10 @@ Show the wrist mapper’s measured observations in the Live SO-101 twin so one c
 - [x] Exercise desktop and mobile layouts, check-live-map.mjs, check-modes.mjs, rehearse.py and the simulated Skydive tests. Check the delivery file boundaries.
 - [x] Update the [viewer guide](../../adapters/skydive/README.md#live-surroundings) and [ledger](../../ledger.md#live-twin-surroundings).
 - [x] Publish to main and report the [website verification and approval status](../../ledger.md#live-twin-surroundings).
+- [ ] Remove the extra Wrist mapping section, thumbnail and progress widget. Keep 03 Joint pilot, the camera feed and Practice intact.
+- [ ] Keep map feedback and export with the twin controls. Preserve the existing slow scan actions, stop and capability checks.
+- [ ] Check the Live layout and mode transitions in headless Chrome. Repeat the private replay, simulated pilot rehearsal and Skydive tests.
+- [ ] Update the viewer guide and hand off the verified website revision for approval through the ledger.
 
 ## Open questions
 - None.
