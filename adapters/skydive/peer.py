@@ -10,10 +10,16 @@ import subprocess
 import threading
 from http.server import ThreadingHTTPServer
 
+if __package__:
+    from . import signin
+else:
+    import signin
+
 ACCESS = Path(__file__).resolve().parent / "Saved/peer-access.txt"
 
 
 def gateway_handler(handler, hostname, password):
+    sessions = signin.Sessions(password)
     expected = b"Basic " + base64.b64encode(("peer:" + password).encode())
 
     class Peer(handler):
@@ -25,16 +31,32 @@ def gateway_handler(handler, hostname, password):
         def origin(self):
             return "https://" + hostname
 
-        def stream_allowed(self):
+        def secure(self):
             return ACCESS.is_file() and self.headers.get("X-Forwarded-Proto") == "https"
 
+        def stream_allowed(self):
+            return (
+                self.secure()
+                and self.local_host()
+                and (
+                    sessions.valid(self)
+                    or hmac.compare_digest(
+                        self.headers.get("Authorization", "").encode(), expected
+                    )
+                )
+            )
+
         def authenticated(self):
-            if not self.stream_allowed() or not self.local_host():
+            if not self.secure() or not self.local_host():
                 self.send_error(403)
                 return False
-            if not hmac.compare_digest(
-                self.headers.get("Authorization", "").encode(), expected
-            ):
+            if not self.stream_allowed():
+                if (
+                    self.command == "GET"
+                    and self.path == "/"
+                    and "text/html" in self.headers.get("Accept", "")
+                ):
+                    return sessions.page(self, signin.LOGIN)
                 self.send_response(401)
                 self.send_header("WWW-Authenticate", 'Basic realm="Skydive"')
                 self.send_header("Cache-Control", "no-store")
@@ -43,12 +65,26 @@ def gateway_handler(handler, hostname, password):
             return True
 
         def do_GET(self):
+            if (
+                self.path in ("/login", "/logout")
+                and self.secure()
+                and self.local_host()
+            ):
+                return sessions.page(
+                    self, signin.LOGIN if self.path == "/login" else signin.LOGOUT
+                )
             if self.authenticated():
                 if self.path.startswith("/cutlery/"):
                     return self.send_error(404)
                 super().do_GET()
 
         def do_POST(self):
+            if (
+                self.path in ("/login", "/logout")
+                and self.secure()
+                and self.local_host()
+            ):
+                return sessions.submit(self)
             if self.authenticated():
                 super().do_POST()
 

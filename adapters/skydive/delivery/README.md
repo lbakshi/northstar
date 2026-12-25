@@ -86,6 +86,26 @@ updates that file. Do not rerun the installer on an existing Mac.
    and replacement succeeded. Follow normal production review separately.
    Leave the pause in place on any error. Older workflow bytes no longer match.
 
+## Browser sign-in
+
+On the bench Mac, [open the local cockpit](http://127.0.0.1:8765/) for the
+same released website without a password prompt. Keep that port on loopback.
+
+For a peer, open the current HTTPS root. The sign-in form preselects `peer`.
+The password field supports a browser password manager. On a private browser
+profile select **Remember this browser for 7 days** before signing in. The
+session cookie is host-only, Secure and HttpOnly. The gateway holds an opaque
+token in memory. Without the checkbox the cookie is session-only and access
+expires after 12 hours at most. All peer sessions end on a tunnel restart.
+Anyone with access to a remembered profile can pilot. These are separate
+browser sessions for a shared peer login, without individual user accounts.
+
+To revoke a session, open `/logout` on that HTTPS host and confirm **Forget
+this browser and sign out**. This also ends its live stream. Remove any
+separately saved password in the browser password manager if necessary.
+Explicit Basic authentication remains available to API clients and is
+independent of browser sessions. Never put credentials into a link.
+
 ## Mac operations
 
 The current installation lives outside Git. Its private directory contains

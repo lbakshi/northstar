@@ -19,7 +19,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
-| Skydive portal | Codex (main) | Remembered browser sign-in and release verification | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
+| Skydive portal | Codex (main) | [Swarm and peer sign-in](#skydive-swarm-and-peer-sign-in) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). [AIR65 local observer](adapters/skydive/README.md#air65-r-and-so-101-on-one-screen) verified. [Swarm bench verified](#skydive-swarm-bench). Check clearance separately before any physical arm task |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1565,3 +1565,11 @@ arm request and pending radio check passed, along with independent targeting
 and group recentering of a simulated carrier and three scouts. No simultaneous
 physical actuation test. Chrome mode isolation, pilot rehearsal and 46 focused
 Python tests passed. Later UI-only pending-read handling reran browser checks.
+
+### Skydive Swarm and peer sign-in
+
+2026-12-25 UTC · Codex on main · [Browser sign-in and revocation](adapters/skydive/delivery/README.md#browser-sign-in)
+
+Owner authorized workflow migration and releases 0d7e32d, d6636bc and ca15f89. Both hosted checks passed on each. Compared the expanded Practice and pilot workflow with the installed pin and rotated it while pickup was paused. Verified [Swarm](https://github.com/lbakshi/northstar/actions/runs/51698414355) HTML and module at ca15f89 through Cloudflare. Public radio controls stayed hidden.
+
+Installed the reviewed gateway separately from website delivery. Shared peer login optionally remembers a browser for seven days or until tunnel restart. Verified 26 offline tests and an isolated Chrome sign-in, browser restart, Swarm live frame and logout followed by HTTP 401. The initial form suppressed Origin and the tunnel dropped the empty logout length. Fixed both and repeated verification. A serial write timeout during startup latched Stop. Reconnected after stationary powered readback and verified Holding, identical targets and no servo faults. No motion requested. Monitor for recurring startup timing faults.

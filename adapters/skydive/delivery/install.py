@@ -49,6 +49,8 @@ def install():
         cwd=portal,
         check=True,
     )
+    for name in ("peer.py", "signin.py"):
+        shutil.copyfile(HERE.parent / name, portal / name)
     for name in ("release.py", "serve.py"):
         shutil.copyfile(HERE / name, HOME / name)
     (HOME / "trusted.yml").write_bytes(blob(TRUST, PATH))
