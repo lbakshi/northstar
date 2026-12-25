@@ -174,7 +174,7 @@ retried on another transport. Reconnection never replays a command.
    After three self-recoveries within 60 s it reports `Needs operator`.
    Stop progression and servo faults stay latched.
    Each self-correction appears as a toast: re-brakes, joints accepted as
-   held under load, thermal cancellations, stops, self-recovery, re-verified
+   held under load, stops, self-recovery, re-verified
    holds and requests for the operator. Samples carry the last eight events.
    **Resume after stop** appears while stopped. It clears the latch only when no
    cancellation is pending. The Pi then commands nothing and re-verifies the
@@ -308,6 +308,10 @@ SO-101 uses [upstream visuals](../../sim/skyarm/upstream) in metres and
 The optical mount, cables and bench are omitted. Warning highlights map to
 the driving motor on the parent link. Load uses the lower ten bits.
 120 is a display threshold chosen for this replay, and bars saturate at 150.
-Load is a proxy for effort, not calibrated contact force. Temperature flags
-show individual samples. Only the controller evaluates sustained thermal alarms.
+Load is a proxy for effort, not calibrated contact force. Raw temperatures stay visible.
+A high flag needs 1 s at or above 60°C per motor. A live gap over 500 ms
+resets the timer. Low temperature and servo faults display immediately.
+The controller still checks each sample. A thermal cancellation stays in
+the command receipt without a transient popup. Only the controller evaluates
+sustained thermal alarms.
 Whoosh uses the USB v2 identity and an illustrative quad layout.

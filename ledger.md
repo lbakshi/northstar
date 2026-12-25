@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Physical ornament hanging | Codex on main | Active via Skydive UI | Silver sphere slipped. Reassess depth and verify each lift and release. |
+| Physical ornament hanging | Codex on main | Active via Skydive UI | Check sustained temperature display release. Reassess depth and verify each lift and release. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2111,3 +2111,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### First ornament approach
 
 2026-12-25 UTC · Codex on main, local Skydive Live UI. Silver ornament shifted during two attempts, no verified lift. Tracking stalls recovered to powered holds. J6 reported 76 °C while opening, triggering cancellation. Subsequent display read 33 °C. Cause unknown. Keep interlocks active and recheck live state. No placements yet.
+
+### Skydive temperature display
+
+2026-12-25 UTC · Codex on main. After a momentary J6 reading of 76 °C, the operator requested sustained warnings. Chose one second at ≥60 °C per motor, resetting across missing samples and live gaps above 500 ms. Keep raw samples, direct fault and low temperature warnings, cancellation receipts and controller gates. No Pi changes. Browser replay verified isolated 76 °C and sustained 61 °C, simultaneous load and fault flags. 47 unit tests and synthetic pilot rehearsal passed. Deployment pending.

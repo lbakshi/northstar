@@ -30,11 +30,15 @@ try {
     config.air65=true
     config.radioBench=true
     config.practice_only=false
-    config.frames=[{...sample,ms:1000},{...sample,ms:2000}]
+    const spike=structuredClone(sample)
+    spike.row[3][5]=76
+    config.frames=[{...spike,ms:1000},{...sample,ms:2000}]
     await route.fulfill({json:config})
   })
   await page.goto('http://127.0.0.1:'+(process.env.SKYDIVE_TEST_PORT || '8765'))
   await page.waitForSelector('article')
+  assert.equal(await page.locator('#stats article b').last().textContent(),'76°C')
+  assert.equal(await page.textContent('#alerts'),'J3 load · J4 fault')
   await page.locator('#seek').fill('1')
   assert.equal(await page.locator('.fault').count(),1)
   assert.equal(await page.locator('#leaders circle').count(),6)
