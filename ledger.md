@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Astra retries by label](docs/Implementation-Plan.md) | Codex b945 (detached → main) | In progress | Make reapplying astra-task to a failed or stopped issue approve one new supervised attempt. Own issue intake, queue selection, runner retry waits, tests and retry instructions. No physical operation. |
 | [Live twin surroundings](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Isolated renderer verified](#live-map-interface) | Ready for 07d8’s website handoff. a316 takes the drawing, controls, browser fixture and viewer guide after that checkpoint. 07d8 retains mapping, fusion, recognition and relay. |
 | [Astra issue failure reports](docs/so101/Issue-Stops-Plan.md) | Codex b945 (detached → main) | [Verified offline](#astra-issue-failure-reports) | Use an updated runner. Review the [report and status label](docs/so101/Astra-Filming.md#github-completion-and-stops) before another attempt. |
 | Astra background runner | Codex d3c3 (detached → main) | [Verified offline](#astra-background-runner) | Use the [background launcher and local Stop](docs/so101/Astra-Filming.md#continuous-supervised-pickup) for the next attended session. Closing Terminal leaves this runner active. |

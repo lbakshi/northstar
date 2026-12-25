@@ -1,19 +1,18 @@
 # Plan
 
-Let the operator close Terminal after starting a supervised Mac queue and check or stop that session from Finder.
+Treat a newly reapplied `astra-task` label on a failed or stopped issue as approval for one new supervised attempt.
 
 ## Scope
-- In: An explicit background launch, private local status and stop controls, the shared queue, offline tests, [filming guide](so101/Astra-Filming.md), Skydive instructions and issue warnings.
-- Out: Login items, automatic restarts, unattended operation, changing task authorization or completion, deployment and physical tests.
+- In: GitHub label checks, queue selection, claim history, supervised pickup, the [filming guide](so101/Astra-Filming.md), issue template and offline tests.
+- Out: Physical operation, automatic startup, changes to controller limits, and editing or retrying live tasks.
 
 ## Action items
-- [x] Trace the terminal checks, Mac lock, credential lookup, adaptive polling and active cancellation.
-- [x] Add a detached queue with interactive startup, exclusive ownership and local controls.
-- [x] Allow Stop to wake idle waits and cancel active work through the existing guard, without affecting foreground sessions.
-- [x] Add Finder launchers and document startup, status, faults and safe shutdown.
-- [x] Test Terminal closure, duplicate starts, startup failure, active cancellation and cleanup with synthetic services.
-- [x] Run focused runner tests, simulation discovery and the headless queue fixture.
-- [x] Record evidence and limitations in the [ledger](../ledger.md#astra-background-runner) and publish to main.
+- [x] Trace the existing one-time permission, issue history, outcome labels and runner shutdown paths.
+- [ ] Distinguish a fresh relabel from leftover labels, unrelated edits and completed claims.
+- [ ] Recheck eligibility at reservation and consume the approval once across restarts and selectors.
+- [ ] Keep supervised pickup available for an explicit retry without moving on to unrelated work after a failure.
+- [ ] Test relabelling, repeated attempts, stale claims, interrupted writes and foreground and background stops.
+- [ ] Update the operator instructions, run focused tests and simulation discovery, and publish verification to the [ledger](../ledger.md).
 
 ## Open questions
 - None.
