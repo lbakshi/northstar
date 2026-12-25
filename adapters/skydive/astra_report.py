@@ -50,6 +50,7 @@ def failure_reason(error):
         "Stale or unpaired wrist observation": "The wrist image and arm feedback were stale or out of sync.",
         "Nominal table or self collision": "The planned path failed the collision check.",
         "Mapped path veto before movement": "The updated pose or mapped obstacles ruled out the path.",
+        "Strand direction veto before movement": "The latest pose ruled out retreat from the obstruction.",
         "Measured framing travel exceeds limits": "The camera move exceeded the measured travel limit.",
         "Framing start exceeds controller tracking limits": "The arm was too far from its hold targets.",
         "Missing stable paired observations": "I could not verify a stable wrist view and pose.",

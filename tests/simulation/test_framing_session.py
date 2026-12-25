@@ -20,6 +20,11 @@ GOAL = "Move the arm to frame the entire tree in the wrist camera. Keep jaws fix
 STAMP = 1_700_000_000_000
 
 
+def clear_inspection(sample, *, full):
+    return dict(capture_ms=sample["capture"], hazard="none", box=[], gap=0,
+                target="full" if full else "partial", cropped=[] if full else ["left"])
+
+
 class PairedArm:
     """A new photo at each read, no network or hardware."""
     def __init__(self):
@@ -53,7 +58,8 @@ class FramingSession(unittest.TestCase):
         self.guard = self.enterContext(Guard())
         self.seen = []
 
-    def run_camera(self, actions, *, goal=GOAL, attended=False, public=False, steps=2):
+    def run_camera(self, actions, *, goal=GOAL, attended=False, public=False, steps=2,
+                   inspector=None, watch=False):
         def model(prompt, jpeg, cancelled):
             summary = json.loads(prompt.splitlines()[-1])["observation"]["relative_spatial_summary"]
             self.seen.append(summary)
@@ -63,7 +69,11 @@ class FramingSession(unittest.TestCase):
                 action = "move"
             delta = ([0]*6 if action != "move" else summary["framing"]["options"][0]["delta"])
             return decision(prompt, action, delta)
+        if inspector is None:
+            def inspector(goal, sample, cancelled):
+                return clear_inspection(sample, full=bool(self.arm.moves))
         return run_goal(self.arm, goal, steps, self.guard, physical=True, public_result=public,
+                        inspector=inspector, watch_strand=watch,
                         model=model, mapper=lambda _: dict(status="first_view", tracked_features=0),
                         attended_framing=attended, announce=lambda _: None)
 
@@ -174,6 +184,7 @@ class FramingSession(unittest.TestCase):
                 return decision(prompt, "move", options[0]["delta"])
             return decision(prompt, "done")
         result = run_goal(arm, GOAL, 1, self.guard, model=model, announce=lambda _: None,
+                          inspector=lambda _, s, __: clear_inspection(s, full=bool(captures)),
                           mapper=lambda _: dict(status="first_view", tracked_features=0))
         self.assertEqual((result.moves, arm.goals[5]), (1, jaw))
         self.assertGreater(captures[1], captures[0])

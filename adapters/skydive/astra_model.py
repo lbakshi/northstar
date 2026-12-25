@@ -11,12 +11,12 @@ import time
 from coordination.astra.director import SCHEMA
 
 
-def decide(prompt, jpeg, cancelled, *, timeout=75):
+def decide(prompt, jpeg, cancelled, *, timeout=75, schema=SCHEMA):
     """No shell, connectors, previous thread or navigation tools for issue text."""
     with tempfile.TemporaryDirectory(prefix="astra-view-") as directory:
         root = Path(directory)
         (root / "frame.jpg").write_bytes(jpeg)
-        (root / "decision.json").write_text(json.dumps(SCHEMA))
+        (root / "decision.json").write_text(json.dumps(schema))
         args = [
             "codex", "exec", "--ephemeral", "--ignore-user-config", "--no-read-memories",
             "--no-subagents", "--disable", "shell_tool", "--disable", "unified_exec",

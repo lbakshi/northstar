@@ -12,6 +12,7 @@ from coordination.astra.director import Director
 from coordination.astra.view_choice import choose_view
 from .astra_model import decide
 from .astra_peer import same_scene
+from .framing_evidence import inspect_framing, validate_evidence
 from .framing_session import CameraPlan, INSTRUCTIONS, framing_goal
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,7 +88,8 @@ def observation_only(goal):
 
 def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
              model=decide, mapper=spatial, announce=print, public_result=False,
-             progress=None, attended_framing=False) -> GoalResult:
+             progress=None, attended_framing=False, watch_strand=False,
+             inspector=inspect_framing) -> GoalResult:
     """Guard rechecks the issue before submission and polls during long calls."""
     from .environment_agent import around_task
 
@@ -98,11 +100,13 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         return _run_goal(arm, goal, steps, guard, physical=physical, memory=memory,
                          model=model, mapper=mapper, announce=announce,
                          public_result=public_result, progress=progress, started=started,
-                         attended_framing=attended_framing)
+                         attended_framing=attended_framing, watch_strand=watch_strand,
+                         inspector=inspector)
 
 
 def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
-              announce, public_result, progress, started, attended_framing):
+              announce, public_result, progress, started, attended_framing, watch_strand,
+              inspector):
     from .mapped_path import MappedPath
     from .task_scene import TaskScene
 
@@ -116,6 +120,8 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
     scan = physical and getattr(arm, "slow_scan", False) is True
     if attended_framing and (not physical or scan or steps > 6):
         raise ValueError("Invalid attended framing mode")
+    if physical and watch_strand and not attended_framing:
+        raise ValueError("Strand check requires an attended camera task")
     director = Director(goal, max_steps=1 if scan else steps, max_counts=64 if scan else 24,
                         lessons=previous)
     screen = screen_path() if physical else None
@@ -124,7 +130,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
     stationary = observation_only(goal)
     framing = None
     if not scan and not stationary and (attended_framing or framing_goal(goal)):
-        framing = CameraPlan(attended=attended_framing)
+        framing = CameraPlan(attended=attended_framing, watch_strand=watch_strand)
     mapped = MappedPath() if framing else None
     # Retain mapped hazards for this task even if a later appearance mismatch
     # removes them from the displayed scene. Occlusion does not clear a path.
@@ -167,7 +173,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
                                tracking_limits=framing.tracking_limits if framing else (2,) * 6)
         if not report["blocked"] and not nominal(sample, delta):
             report.update(blocked=True, reason="Nominal obstacle or joint limit")
-        return report
+        return framing.directional_check(sample, delta, report) if framing else report
 
     def clear(delta):
         if cancelled():
@@ -181,9 +187,12 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             travel = [g+d-m for m, g, d in zip(*current["row"][:2], delta, strict=True)]
             if max(map(abs, travel)) > 24 or sum(map(abs, travel)) > 32:
                 raise ValueError("Measured framing travel exceeds limits")
-        if mapped.assess(current, delta, rows,
-                         tracking_limits=framing.tracking_limits if framing else (2,) * 6)["blocked"]:
+        report = mapped.assess(current, delta, rows,
+                               tracking_limits=framing.tracking_limits if framing else (2,) * 6)
+        if report["blocked"]:
             raise ValueError("Mapped path veto before movement")
+        if framing and framing.directional_check(current, delta, report)["blocked"]:
+            raise ValueError("Strand direction veto before movement")
         check()
         progress.attempted += 1
 
@@ -220,6 +229,23 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             sample, project=scene.geometry.eye, clear=clear, previous=last_view,
             limit=director.max_counts, attempts=exploratory, needed=bool(needed))
         if framing:
+            progress.stage = "inspecting the target edges and possible obstructions"
+            evidence = validate_evidence(inspector(goal, sample, cancelled), sample)
+            check()
+            reason = framing.recovery.inspect(evidence, physical=physical, attended=attended_framing)
+            if reason:
+                guard.confirm()
+                check()
+                if physical and framing.recovery.may_recheck(evidence):
+                    announce("Holding for another look at the gap. No movement.")
+                    current = arm.observe()
+                    same_scene(sample, current)
+                    if current["capture"] > sample["capture"]:
+                        check()
+                        continue
+                announce(reason)
+                return GoalResult("stopped", director.steps, reason)
+            announce(f"Target {evidence['target']} · camera plan {framing.recovery.phase}")
             progress.stage = "checking alternative camera paths"
             summary["framing"] = framing.options(sample, assess, cancelled,
                                                   remaining=director.max_steps-director.steps,
@@ -275,6 +301,10 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             check()
             continue
         if action == "done":
+            if framing and evidence["target"] != "full":
+                reason = "The wrist inspection could not verify the whole subject in frame."
+                announce(reason)
+                return GoalResult("stopped", director.steps, reason)
             if physical:
                 progress.stage = "verifying the final scene"
                 same_scene(sample, arm.observe())

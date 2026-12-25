@@ -3,6 +3,7 @@
 import re
 
 from adapters.hardware.so101_pulse import LEAD
+from coordination.astra.camera_recovery import CameraRecovery
 from coordination.astra.framing import framing_options
 from .astra_peer import same_scene
 
@@ -15,13 +16,26 @@ def framing_goal(goal):
 
 
 class CameraPlan:
-    def __init__(self, *, attended):
+    def __init__(self, *, attended, watch_strand=False):
         self.attended = attended
         self.visited = set()
         self.rejected = set()
         self.jaw = None
         self.previous = None
         self.tracking_limits = (2,) * 6
+        self.recovery = CameraRecovery(watch_strand=watch_strand)
+        self.geometry = None
+
+    def directional_check(self, sample, delta, report):
+        evidence = self.recovery.evidence
+        if report["blocked"] or not evidence or not evidence["box"]:
+            return report
+        if self.geometry is None:
+            from .retreat_geometry import RetreatGeometry
+            self.geometry = RetreatGeometry()
+        projection = self.geometry.assess(sample, delta, evidence["box"],
+                                          tracking_limits=self.tracking_limits)
+        return self.recovery.screen(report, projection)
 
     def measured_start(self, arm, first):
         # Stable servo tracking error and drift between two measurements are
@@ -48,10 +62,17 @@ class CameraPlan:
         if goals[5] != self.jaw:
             raise ValueError("Jaw target changed during framing")
         self.visited.add(goals)
+        evidence = self.recovery.evidence
+        if evidence and evidence["target"] == "full":
+            remaining = 0
         options = framing_options(sample, assess=assess, cancelled=cancelled,
                                   tracking_limits=self.tracking_limits,
+                                  cropped=evidence["cropped"] if evidence else (),
+                                  retreat=self.recovery.phase == "retreat",
+                                  alternate=self.recovery.phase == "alternate",
                                   visited=list(self.visited | self.rejected)) if remaining else []
         return dict(options=options, previous_prediction=self.previous,
+                    inspection=evidence, phase=self.recovery.phase,
                     replan_available=bool(physical and options and not self.rejected),
                     bench_sweep_confirmed=self.attended, clearance="unknown")
 
@@ -65,6 +86,7 @@ class CameraPlan:
 
     def moved(self, option):
         self.previous = option
+        self.recovery.moved(option)
         self.rejected.clear()
 
 
@@ -73,16 +95,24 @@ INSTRUCTIONS = (
     "before choosing. A complete environment map is unnecessary. Check the specific small "
     "sweep of the whole arm, gripper, camera and cables. The bench_sweep_confirmed flag "
     "means a human confirmed the empty arm's sweep for this session, not that the model "
-    "measured clearance. Stop if fresh evidence conflicts, there is a hazard, or safety "
-    "is uncertain. Never infer clearance from gaps in a map. "
+    "measured clearance. Stop on possible contact, entanglement, conflicting evidence "
+    "or uncertain safety. Never infer clearance from gaps in a map. "
     "Candidates passed a nominal self/table and mapped-obstacle screen only. image_shift_px "
     "predicts how a stationary feature near image center at 200 mm would shift on a "
     "160x120 image, positive right/down. Depth, calibration and direction are approximate. "
-    "Prefer a small turn with little translation that brings the cropped part into view. "
+    "Check framing.inspection against this image. In retreat phase, the visible strand "
+    "has an apparent gap. First consider backing away, even if framing briefly worsens. "
+    "Only consider a move when the gap is visible and the whole path is clear. "
+    "away_mm estimates withdrawal along the viewing rays, never the strand's distance. "
+    "In alternate phase compare another direction that still avoids the strand and brings "
+    "the missing edges into view. Do not follow a lost strand or pull on it. "
+    "For regular framing prefer a small turn that brings the cropped part into view. "
     "For framing progress use move with one exact offered delta, never view. Compare actual "
     "framing against previous_prediction and earlier views. If a direction fails, try a "
     "different useful option. If the first shortlist lacks a useful angle and "
     "replan_available is true, request replan without motion for a fresh image and other "
-    "angles. Never replan past a safety stop. Once framed, report done with visible evidence. "
-    "If only partially visible, say what is cropped. Stop if no safe useful option remains.\n"
+    "angles. Never replan past a safety stop. Report done only when both this image and "
+    "the inspection show the complete subject. Verify top, base and both sides. "
+    "If still cropped, compare remaining options before stopping. If none is safe or useful, "
+    "stop and say what is cropped.\n"
 )

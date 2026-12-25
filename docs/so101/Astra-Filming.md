@@ -93,6 +93,14 @@ For a goal such as “Frame the whole tree in the wrist camera,” Astra compare
 - If a joint is holding more than two counts from its goal, attended framing needs two stable paired readings within the controller's per-joint tracking allowances. It rechecks the actual starting pose and path before sending. Drift, a stale view or a veto prevents dispatch.
 - Astra can request a second set of angles at the same hold using fresh feedback. It cannot replay a failed command or undo a stop. It checks the next image after each settled move, within the five-minute session and at most six moves in this mode. A partial view should be described as partial.
 
+### Backing away from a loose strand
+
+Each framing decision now starts with a separate visual inspection. It checks the requested subject's edges and looks for possible snags near the jaws. A visibly separate strand can make backing away the next useful action, even if the subject briefly moves farther out of frame. A possible snag requires a hold.
+
+For a **known strand**, first have the bench attendant check that it is loose, separate from both jaws and cannot catch the arm or cables. Follow the single attended session procedure above. Add `--watch-strand` alongside `--attended-framing`. This requires the runner to find a visible gap. A missing or ambiguous first view can get one stationary recheck. A possible contact, unresolved view, missing gap after motion or a smaller gap ends the attempt. The flag cannot be supplied by an issue or used to authorize continuous pickup.
+
+Astra checks the next image after one retreat. It needs an increased visible gap before turning to a different angle. It may then compare more framing moves that preserve separation, within the original movement and time budgets. A cropped tree remains incomplete even when the arm tracked its targets. A Stop, fault or canceled issue cannot trigger another attempt.
+
 ### GitHub completion and stops
 
 For `--issue`, `--next` and `--queue`, Astra judges completion from the wrist view. After the final scene, arm and claim checks, the runner posts one **public comment** using the Mac’s signed-in GitHub account. It summarizes the current run’s actions and Astra’s assessment of the visible outcome. For example, an observation may need no movement. A scan or a series of movement commands includes a check of the new view and joint feedback. The runner sends no images, raw joint readings or session logs to GitHub. Keep sensitive material out of view. If the assessment contains a link, mention or other unsupported text, the comment uses a general completion statement.

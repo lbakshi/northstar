@@ -15,6 +15,8 @@ The [reviewed v1](so101/practice-v1.md) and [frozen v2](so101/practice-v2.md) pr
 
 For a [wrist framing rehearsal](so101/Astra-Filming.md#framing-a-camera-view), compare proposed image shifts, choose a screened fixed-jaw movement and inspect the next exposure. The offline rehearsal verified one simulated move and a newer image. A predicted improvement, a nominal obstacle check or reaching a target alone cannot verify framing. Keep private replay and simulated timing separate from physical evidence.
 
+In the synthetic [obstacle recovery](so101/Astra-Filming.md#backing-away-from-a-loose-strand) check, the simulated observer reported a larger gap after withdrawal and a full view after a different turn. Smaller or unchanged gaps, suspected contact and lost strand evidence prevented further motion. These fixtures exercise decisions with supplied visual reports. They do not validate real strand detection.
+
 ## Correct from feedback
 
 | Task | What worked in practice | Where it can mislead |

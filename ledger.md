@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | In progress | Use paired observations in task_scene.py for display-only surfaces. Extend the version library, companion, website and map guide. Leave obstacle recovery, pilot and planner to 07d8. Recorded scans and simulation only. |
-| [Camera obstacle recovery](docs/Implementation-Plan.md) | Codex 07d8 (detached → main) | In progress | Check retreat direction and reframe in simulation. Keep issue #4 stopped pending bench inspection and fresh approval. |
+| [Camera obstacle recovery](docs/so101/Astra-Filming.md#backing-away-from-a-loose-strand) | Codex 07d8 (detached → main) | Verified offline | Check the attended issue #4 outcome against fresh wrist evidence. No automatic retry. |
 | [Astra camera path assessment](docs/so101/Astra-Filming.md#framing-a-camera-view) | Codex 07d8 (detached → main) | [Partial physical result](#attended-camera-framing-result) | Check the possible obstruction at the bench before any further attempt. Background pickup off. |
 | [Live scene restoration](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Run 27 served and saved scan verified](#saved-scan-in-firefox) | Open the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox) and keep the companion tab open. The bench owner still owns the separate continuous relay handoff. |
 | [Encrypted environment sharing](docs/so101/Encrypted-Maps-Plan.md) | Codex 07d8 (detached → main) | [Verified offline](#live-map-interface) | [Single-repo setup](docs/so101/Spatial-Memory.md#one-repository-with-encrypted-maps) requires a local key shared privately and explicit activation on both Macs. Local-only by default. |
@@ -1976,3 +1976,7 @@ The tree remained cropped. Astra stopped at a possible strand near a jaw. Physic
 ## Camera obstacle recovery
 
 Codex 07d8 on `127e10f`. The previous framing attempt stopped at a possible strand near a jaw. Add a distinction between a separate obstruction with an available retreat and a possible snag. Reassess after each movement. Preserve unresolved depth, the existing contact prohibition and cancellation. No new movement follows from opening the plan.
+
+2026-12-25 UTC · Codex 07d8, integrated on `96b11f0`. Added independent wrist inspection, a directional veto for the jaws, holder and camera at proposal and dispatch, and a different framing angle only after visible separation improves. The whole-arm screen still applies. The attended strand check needs fresh evidence and cannot infer clearance from a pixel gap. A suspected snag, shrinking gap, lost cue after motion, explicit stop or fault ends the attempt.
+
+The broader simulation run passed 411 tests. The final focused run passed 100 checks and Skydive passed 91. These suites overlap. Private replay used two prior images, approximate historical pose and image bounds, and a simulated gap increase. It found six retreat candidates and six alternate choices. The images lacked exact paired poses, so this tests planning only. No physical clearance, gap increase or full-tree view was verified by replay.

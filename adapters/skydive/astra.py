@@ -206,6 +206,7 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
         progress.stage = "preparing the task"
         return run_goal(arm, goal, steps, guard, physical=physical, public_result=queue is not None,
                         attended_framing=getattr(args, "attended_framing", False),
+                        watch_strand=getattr(args, "watch_strand", False),
                         progress=progress,
                         memory=root / ("physical.json" if physical else "rehearsal.json"),
                         mapper=lambda frames: spatial(frames, args.extra), announce=announce)
@@ -302,7 +303,12 @@ def main(argv=None):
             run.add_argument("--attended-framing", action="store_true",
                              help="One camera goal only. Confirm the empty arm's full sweep and cables "
                                   "are clear, with an attendant at the independent stop. Fix the jaws.")
+            run.add_argument("--watch-strand", action="store_true",
+                             help="For attended framing after inspecting a loose strand at the bench. "
+                                  "Require a separate, visible strand and check retreat direction.")
     args = parser.parse_args(argv)
+    if getattr(args, "watch_strand", False) and not args.attended_framing:
+        parser.error("Watching a known strand requires one attended framing session")
     if getattr(args, "attended_framing", False) and (
             args.queue or args.next or args.slow_scan or args.steps > 6):
         parser.error("Attended framing requires one named goal or issue and at most six ordinary moves")

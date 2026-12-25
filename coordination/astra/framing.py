@@ -4,7 +4,7 @@ These are advisory alternatives for an already authorized task. The caller
 checks authority, fresh images, the full path and the controller again.
 """
 
-from itertools import product
+from itertools import combinations, product
 import math
 
 
@@ -47,10 +47,11 @@ def _assessment(value):
     return nearest, float(shift), tuple(float(v) for v in image)
 
 
-def framing_options(sample, *, assess, visited, cancelled, tracking_limits=(2,) * 6):
+def framing_options(sample, *, assess, visited, cancelled, tracking_limits=(2,) * 6,
+                    cropped=(), retreat=False, alternate=False):
     """Propose at most six distinct, small camera turns with nominal assessments.
 
-    Up to 32 candidates are assessed. Sampling does not claim an unobserved path
+    Up to 32 ordinary or 180 recovery candidates are assessed. Sampling does not claim an unobserved path
     is clear. The returned image offset is the predicted shift of a stationary
     scene center in right/down pixels on the 160 x 120 analysis image.
     """
@@ -75,15 +76,18 @@ def framing_options(sample, *, assess, visited, cancelled, tracking_limits=(2,) 
             raise ValueError("Invalid visited goal")
         seen.add(pose)
 
-    # Twenty one-axis probes, then twelve coordinated changes. Reassess all
+    # Twenty one-axis probes, then coordinated changes. Reassess all
     # against fresh telemetry on the next decision instead of caching scores.
     deltas = []
     for axis, magnitude, sign in product(range(5), (8, 16), (-1, 1)):
         delta = [0] * 6
         delta[axis] = sign * magnitude
         deltas.append(delta)
-    for a, b in ((0, 3), (1, 4), (2, 3)):
-        for sa, sb in product((-1, 1), repeat=2):
+    # Search more directions after a hazard without increasing any move limit.
+    recovery = retreat or alternate
+    axes = combinations(range(5), 2) if recovery else ((0, 3), (1, 4), (2, 3))
+    for a, b in axes:
+        for sa, sb in product((-2, -1, 1, 2) if recovery else (-1, 1), repeat=2):
             delta = [0] * 6
             delta[a], delta[b] = 8 * sa, 8 * sb
             deltas.append(delta)
@@ -100,14 +104,19 @@ def framing_options(sample, *, assess, visited, cancelled, tracking_limits=(2,) 
         report = assess(delta)
         nearest, shift, image = _assessment(report)
         pixels = math.hypot(*image)
-        if report["blocked"] or shift > 30 or not 0.35 <= pixels <= 24:
+        if report["blocked"] or shift > 30 or pixels > 24 or (not retreat and pixels < .35):
             continue
         candidate = dict(report, delta=list(delta))
         candidate["motion_permitted"] = False
         # More visible displacement gives Astra a meaningful framing choice.
         # Prefer some separation from the veto margin and limited translation.
         margin = nearest if nearest is not None else 0.0
-        score = (max(0, 25 - margin), -min(pixels, 8) + shift * .2, shift, -min(margin, 80),
+        gain = image[0] * (("left" in cropped) - ("right" in cropped))
+        gain += image[1] * (("top" in cropped) - ("bottom" in cropped))
+        # Retreat may temporarily worsen the crop. Only a later observation
+        # can support switching to framing from another angle.
+        advance = report["away_mm"] if retreat else gain
+        score = (max(0, 25 - margin), -advance, -min(pixels, 8) + shift * .2, shift, -min(margin, 80),
                  sum(abs(v) for v in delta), tuple(delta))
         sector = round(4 * math.atan2(image[1], image[0]) / math.pi) % 8
         options.append((score, sector, candidate))

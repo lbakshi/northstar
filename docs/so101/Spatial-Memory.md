@@ -14,11 +14,15 @@ The physical portal starts passive comparisons on entry. In addition, every dire
 
 ### How a camera movement is checked
 
-For [camera framing](Astra-Filming.md#framing-a-camera-view), the runner compares up to 32 small target changes and offers up to six different directions or distances per decision. It models the sweep from measured counts to the requested targets. It checks the bench and self-collision separately from distances to every available map point, including earlier points hidden during this task.
+For [camera framing](Astra-Filming.md#framing-a-camera-view), the runner compares up to 32 ordinary target changes or 180 during obstacle recovery and offers up to six different directions or distances per decision. It models the sweep from measured counts to the requested targets. It checks the bench and self-collision separately from distances to every available map point, including earlier points hidden during this task.
 
 The nominal obstacle check samples moving link boxes, jaws and camera housing at intervals of at most 0.4° of summed joint travel. It rejects a point within 13 mm of a sampled box. That screening margin combines the existing 5 mm model margin and 8 mm of extra allowance. It has no measured guarantee for alignment, cables, tracking or stopping distance. Sparse points can rule out a path. Missing points cannot establish free space.
 
 The predicted pixel shift uses a hypothetical point 200 mm ahead of the lens. It helps compare directions. Fresh wrist images determine whether the framing actually improved. This check can run locally when the website relay is unavailable.
+
+For [strand recovery](Astra-Filming.md#backing-away-from-a-loose-strand), the model marks the visible near-jaw segment in the current wrist image. The planner expands the image box by 4% of each image dimension and checks displacement of the modeled jaws, gripper and camera housing against the four corner rays. A sampled approach along any of those rays vetoes the movement. The runner repeats the check using the measured pose at dispatch. The other links remain subject to the whole-arm check above.
+
+These rays describe directions. They do not locate the strand in depth. A pullback needs at least 0.25 mm of nominal withdrawal along those directions. A later angle must differ from the pullback and retain at least 0.05 mm of nominal withdrawal. The next image must show a gap increase of at least five thousandths of the image width after the pullback. These are screening heuristics. The apparent gap can change with perspective, and none of these numbers establishes physical separation.
 
 ## What survives
 

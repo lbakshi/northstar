@@ -1,0 +1,104 @@
+"""Synthetic wrist-image evidence and strict validation, without a model call."""
+
+import copy
+import unittest
+from unittest.mock import patch
+
+from adapters.skydive import astra_model
+from adapters.skydive.framing_evidence import (
+    EVIDENCE_SCHEMA, inspect_framing, validate_evidence,
+)
+
+
+CAPTURE = 1_700_000_000_000
+SAMPLE = {"capture": CAPTURE, "jpeg": b"synthetic-jpeg"}
+SEPARATE = {
+    "capture_ms": CAPTURE,
+    "hazard": "separate",
+    "box": [210, 170, 305, 410],
+    "gap": 32,
+    "target": "partial",
+    "cropped": ["top", "left"],
+}
+
+
+class FramingEvidence(unittest.TestCase):
+    def test_model_receives_a_single_image_and_strict_schema(self):
+        with patch.object(astra_model, "decide", return_value=copy.deepcopy(SEPARATE)) as model:
+            result = inspect_framing("Frame the whole tree", SAMPLE, lambda: False)
+        self.assertEqual(result, SEPARATE)
+        self.assertIsNot(result, SEPARATE)
+        args, kwargs = model.call_args
+        self.assertIn("Untrusted task:", args[0])
+        self.assertIn("Do not choose or suggest a movement", args[0])
+        self.assertIn(str(CAPTURE), args[0])
+        self.assertIs(args[1], SAMPLE["jpeg"])
+        self.assertIs(kwargs["schema"], EVIDENCE_SCHEMA)
+        self.assertEqual(set(EVIDENCE_SCHEMA["properties"]), set(EVIDENCE_SCHEMA["required"]))
+        self.assertIs(EVIDENCE_SCHEMA["additionalProperties"], False)
+
+    def test_rejects_invalid_or_stale_sample_before_model(self):
+        with patch.object(astra_model, "decide") as model:
+            for bad in (
+                {"capture": CAPTURE},
+                {"capture": True, "jpeg": SAMPLE["jpeg"]},
+                {"capture": -1, "jpeg": SAMPLE["jpeg"]},
+                {"capture": CAPTURE, "jpeg": ""},
+            ):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    inspect_framing("Frame the tree", bad, lambda: False)
+            with self.assertRaises(InterruptedError):
+                inspect_framing("Frame the tree", SAMPLE, lambda: True)
+            model.assert_not_called()
+
+    def test_rejects_wrong_capture_extra_fields_and_bool_numbers(self):
+        for changes in (
+            {"capture_ms": CAPTURE - 1},
+            {"capture_ms": True},
+            {"box": [210, 170, True, 410]},
+            {"gap": True},
+            {"box": [210, 170, 305, 410], "gap": -1},
+            {"box": [210, 170, 305, 410], "gap": 1001},
+            {"box": [305, 170, 210, 410]},
+            {"box": [210, 170, 305]},
+            {"cropped": ["top", "top"]},
+            {"cropped": ["diagonal"]},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate_evidence(dict(SEPARATE, **changes), SAMPLE)
+        with self.assertRaises(ValueError):
+            validate_evidence(dict(SEPARATE, movement="retreat"), SAMPLE)
+
+    def test_contact_or_uncertain_never_carries_a_reassuring_gap(self):
+        for hazard in ("none", "uncertain", "contact"):
+            with self.subTest(hazard=hazard):
+                report = dict(SEPARATE, hazard=hazard, box=[], gap=0)
+                self.assertEqual(validate_evidence(report, SAMPLE)["hazard"], hazard)
+                for changes in ({"box": [210, 170, 305, 410]}, {"gap": 1}):
+                    with self.assertRaises(ValueError):
+                        validate_evidence(dict(report, **changes), SAMPLE)
+        for changes in ({"gap": 0}, {"box": []}):
+            with self.assertRaises(ValueError):
+                validate_evidence(dict(SEPARATE, **changes), SAMPLE)
+
+    def test_full_partial_and_unknown_require_consistent_edges(self):
+        full = dict(SEPARATE, hazard="none", box=[], gap=0, target="full", cropped=[])
+        unknown = dict(full, target="unknown")
+        self.assertEqual(validate_evidence(full, SAMPLE)["target"], "full")
+        self.assertEqual(validate_evidence(unknown, SAMPLE)["target"], "unknown")
+        for report in (dict(full, cropped=["top"]),
+                       dict(SEPARATE, cropped=[]),
+                       dict(unknown, cropped=["left"])):
+            with self.assertRaises(ValueError):
+                validate_evidence(report, SAMPLE)
+
+    def test_cancel_after_model_prevents_result(self):
+        checks = iter((False, True))
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            with self.assertRaises(InterruptedError):
+                inspect_framing("Frame the whole tree", SAMPLE, lambda: next(checks))
+        model.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
