@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Full targets ready](#skydive-full-targets) | Deploy and time public wrist tests |
+| Skydive rotary control | Codex on main | [Thermal recovery checked](#skydive-full-targets) | Repeat physical wrist timing |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1681,3 +1681,5 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive full targets
 
 2026-12-25 UTC · Codex on main. Removed incremental following windows on all teleop axes. Each selected motor receives the full calibrated goal and its own progress watchdog. Wrist roll acceleration changes from 1 to 10 on motion. Other acceleration settings unchanged. Stop, release, stall and watchdog cancellation request measured powered holds with valid feedback. A controller or serial failure can leave a full target outstanding. Keep the path clear. The receipt shows Pi acceptance to first and last measured changes and Holding. 297 hardware tests and the browser rehearsal passed including Stop during simulated movement. Powered takeover and timing pending.
+
+2026-12-25 UTC · Codex on main. Website and controller eda4970 passed CI and deployed. Public Chrome J5 −20 and −120 took 797 and 1277 ms. +120 interrupted by a high sample. Powered hold at 2310 settled at 2311 after a visible excursion to 2332. The triggering motor and peak were not recorded. 142 public frames over 11 seconds then showed 28–40°C across all motors and no continuing excess. Corrected immediate permanent stop on a pending temperature reading. Cancel travel, report all six temperatures, track braking, sample the shared gate and require fresh admission after clearance. No automatic replay. 298 tests and synthetic browser rehearsal passed.

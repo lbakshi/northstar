@@ -79,6 +79,7 @@ class Pilot:
         self.goals = self.drive = self.previous = self.hold = None
         self.groups = []
         self.tracking = {}
+        self.braking = {}
         self.timeout = 4_000_000_000
         self.reason = ""
         self.result = "Observing"
@@ -107,6 +108,7 @@ class Pilot:
             if pos != self.goals[i]:
                 self.write(n, pos, False)
                 self.goals[i] = pos
+                self.braking[i] = clock()
             del self.tracking[i]
 
     def stop(self, reason):
@@ -165,9 +167,21 @@ class Pilot:
                 or not 0 <= now - v["received_ns"] <= FRESH
                 or powered
                 and i not in self.tracking
+                and i not in self.braking
                 and abs(v["position_counts"] - goals[i]) > LEAD[n] + 2
             ):
                 raise ValueError(f"{n} feedback or setup outside bench profile")
+            if i in self.braking:
+                if (
+                    not v["moving"]
+                    and not v["speed_raw"]
+                    and abs(v["position_counts"] - goals[i]) <= LEAD[n]
+                ):
+                    del self.braking[i]
+                elif now - self.braking[i] > 400_000_000:
+                    raise ValueError("Powered stop did not settle")
+                else:
+                    steady = False
             if self.previous:
                 old = self.previous[n]
                 change = abs(v["position_counts"] - old["position_counts"])
@@ -178,7 +192,7 @@ class Pilot:
                     self.last_change = now
                 steady &= not (change or v["moving"] or v["speed_raw"])
         # During travel the encoder should be moving. Only admission and
-        # settling need quiet sweeps. Thermal pauses still inhibit every write.
+        # settling need quiet sweeps. Thermal pauses inhibit further travel.
         self.thermal_pause = pending
         self.previous = row
         self.quiet = self.quiet + 1 if steady and not pending else 0
@@ -186,7 +200,8 @@ class Pilot:
 
     def busy(self):
         return sorted(
-            {i for g in self.groups for i in g}
+            set(self.braking)
+            | {i for g in self.groups for i in g}
             | ({self.drag} if self.drag is not None else set())
         )
 
@@ -237,6 +252,23 @@ class Pilot:
 
     def control(self, row, now, request, permit, powered):
         pos = vector(row, "position_counts")
+        if self.thermal_pause and self.hold is None:
+            # Cancel rather than resume an old operator target. Keep sampling
+            # the shared temperature gate so a sustained alarm still latches.
+            if self.started or request:
+                self.freeze(row, list(self.tracking))
+                self.groups.clear()
+                self.drag = None
+                self.started = 0
+                self.move_start = None
+                self.generation = secrets.token_hex(16)
+                self.result = (
+                    "Motion cancelled · thermal pause · "
+                    + str(vector(row, "temperature_c"))
+                    + " °C"
+                )
+            self.state = "Checking"
+            return
         if (
             self.started
             and (self.groups or self.drag is None)
@@ -296,10 +328,6 @@ class Pilot:
         if self.groups or self.drag is not None:
             if not permit():
                 raise ValueError("Pilot link expired")
-            if self.thermal_pause:
-                if self.tracking:
-                    raise ValueError("Thermal pause during movement")
-                return
             active = self.groups.copy()
             if drag_step:
                 active.append(drag_step)

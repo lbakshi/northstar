@@ -227,7 +227,7 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.pilot.state, "Holding")
         self.assertEqual(self.pilot.goals, [2049, 2046, 2047, 2047, 2047, 2047])
         self.assertEqual(len(self.writes), 2)
-        self.assertIn("Pi first 20 ms · last 20 ms",self.pilot.result)
+        self.assertIn("Pi first 20 ms · last 20 ms", self.pilot.result)
         with self.assertRaises(ValueError):
             self.tick(request)
 
@@ -262,6 +262,27 @@ class PilotTests(unittest.TestCase):
         for _ in range(20):
             self.tick()
         self.assertFalse(self.writes)
+
+    def test_transient_heat_cancels_without_restarting_travel(self):
+        self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 120, 0]))
+        self.tick()
+        motor = self.bus.images[5]
+        _set_word(motor, 56, 2070)
+        motor[63] = 61
+        self.tick()
+        self.assertEqual(self.writes[-1], ("wrist_roll", 2070))
+        self.assertEqual(self.pilot.state, "Checking")
+        motor[63] = 32
+        _set_word(motor, 56, 2092)
+        motor[66] = 1
+        self.tick()
+        motor[66] = 0
+        _set_word(motor, 56, 2071)
+        for _ in range(50):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Holding")
+        self.assertIn("cancelled", self.pilot.result)
+        self.assertEqual(len(self.writes), 2)
 
     def test_stop(self):
         self.tick(self.ready())
