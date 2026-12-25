@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Installed and queued](#strand-tip-depth) | Issue #4 is waiting. Do not reapply the label. Any future pickup requires fresh observations in a supervised session. |
+| [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Run 28 served and verified](#dense-live-reconstruction) | Reopen the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Physical alignment and completeness remain unverified. |
 | [Camera obstacle recovery](docs/so101/Astra-Filming.md#backing-away-from-a-loose-strand) | Codex 07d8 (detached → main) | [Held without motion](#attended-strand-check) | Shadow recheck and stop cleanup verified offline. Improve lighting at the jaws before another separately approved attended attempt. Pickup off. |
 | [Astra camera path assessment](docs/so101/Astra-Filming.md#framing-a-camera-view) | Codex 07d8 (detached → main) | [Partial physical result](#attended-camera-framing-result) | Check the possible obstruction at the bench before any further attempt. Background pickup off. |
@@ -2015,3 +2015,9 @@ With a supplied initial tip, private replay tracked the likely endpoint across f
 The simulation suite ran 458 tests. One vision-dependent preview skipped in the detached checkout and passed separately with the existing vision environment. The final 169 focused checks, including added pose, timestamp and ambiguity cases, and 91 simulated Skydive tests passed. Counts overlap. The signed-in model's identification of the actual strand on a future exposure remains unverified. No task starts from restoring the record.
 
 At `67e4235`, 28 tests passed from the updated launcher checkout and a fresh process loaded the private historical record. With local pickup off and the session lock held, verified the exact open title, author, body and prior event history before applying **astra-task** once. [Issue #4](https://github.com/lbakshi/northstar/issues/4) was the sole waiting item with a new unconsumed trusted approval and no running claim. The stopped label remains until reservation. The other Mac's pickup state was operator-confirmed. No live runner, hardware request or movement in this handoff.
+
+## Attended strand depth result
+
+2026-12-25 10:12 UTC · Codex 07d8. One attended [issue #4](https://github.com/lbakshi/northstar/issues/4) attempt at `9826f01` followed 13 stable paired readings. Both decision frames matched 24 of 25 map anchors but the likely tip differed from the saved projection by 8.01 pixels, exceeding the 2.5-pixel limit. Astra rejected the historical estimate. The fresh stationary recheck with brighter shadows still showed no conclusive gap at the jaws. The camera baseline remained zero, so a new range could not be triangulated. The tree was cropped at the top and left.
+
+No movement commands. All six measured positions and targets were unchanged. Final state Holding with no faults. Captures stayed local and the Live scene relay was unavailable. Issue open with only `astra-stopped`, no waiting or running tasks and local pickup off. No automatic retry.
