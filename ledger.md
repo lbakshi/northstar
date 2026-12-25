@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Offline framing CI](docs/Implementation-Plan.md) | Codex on `codex/offline-framing-ci` | [Local checks complete](#offline-framing-ci) | Check both workflows on the PR. Website pickup requires separate operator review. |
+| [Offline framing CI](docs/Implementation-Plan.md) | Codex on `codex/offline-framing-ci` | [Local checks complete](#offline-framing-ci) | Recheck [PR #5](https://github.com/lbakshi/northstar/pull/5) after syncing the comparison tests. Website pickup requires separate operator review. |
 | [Fixed wrist framing](docs/so101/Fixed-Wrist-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
 | [Framing coverage](docs/so101/Framing-Coverage-Plan.md) | Codex 07d8, detached → main | [Verified offline](#partial-view-comparison) | Check real outlines and relative gains on fresh paired views when the bench reconnects. No retry pending. |
@@ -2049,8 +2049,11 @@ The Live scene relay was unavailable. A headless local Skydive replay loaded 4,4
 did not cover framing and scene storage. A separate read-only workflow now
 exercises those paths. With Pillow 13.0.0, 35 synthetic framing, image and
 storage tests and five delivery policy tests passed locally. Website CI
-uses the same Pillow release. Its approval job is unchanged. Confirm the
-hosted rehearsal on the PR. Before the next website pickup, the operator
+uses the same Pillow release. Its approval job is unchanged. The [synthetic
+website rehearsal](https://github.com/lbakshi/northstar/actions/runs/51856469570/job/160321188458)
+passed on `bb38e87`. After integrating `09b8723`, all 53 offline cases passed
+locally, including the new matching and partial-view tests. Check the updated
+PR workflows before merging. Before the next website pickup, the operator
 must [review the changed workflow pin](adapters/skydive/delivery/README.md#contribute-a-change).
 No controller, deployment or physical checks were performed.
 

@@ -14,7 +14,8 @@ Verify camera framing and saved scene changes independently of website delivery 
 - [x] Check workflow triggers, negative paths and permissions, and document the local commands. The existing cases cover the unchanged application behavior.
 - [x] Verify the initial PR rehearsal, policy and offline checks on `bb38e87` without activating production.
 - [x] Resolve the concurrent work board update, preserving both the partial-view results and the CI record.
-- [ ] Cover the new offline comparison and matching tests on `09b8723` in the framing workflow. Update the local instructions, check the paths and rerun the focused tests and PR checks.
+- [x] Cover the new offline comparison and matching tests on `09b8723` in the framing workflow. Update the local instructions, check the paths and rerun the focused tests.
+- [ ] Confirm updated GitHub results on PR #5 before merging.
 
 ## Open questions
 - None.

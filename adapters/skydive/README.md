@@ -192,11 +192,12 @@ browser test using synthetic frames and the six-motor register simulator.
 
 ### Offline framing and scene checks
 
-From the repository root, use a clean Python environment with Pillow 13.0.0.
-Run the same four modules as [framing CI](../../.github/workflows/framing.yml).
+From the repository root, use a clean Python environment with Pillow 13.0.0,
+NumPy 2.4.6 and websockets 16.0. Run the same six modules as [framing CI](../../.github/workflows/framing.yml).
 
 ```sh
 python -B -m unittest -v tests.simulation.test_framing tests.simulation.test_framing_evidence \
+    tests.simulation.test_framing_coverage tests.simulation.test_framing_match \
     tests.simulation.test_strand_store tests.simulation.test_scene_store
 ```
 

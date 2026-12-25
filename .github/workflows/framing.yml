@@ -9,9 +9,15 @@ on:
       - 'coordination/astra/observation_memory.py'
       - 'adapters/skydive/astra_model.py'
       - 'adapters/skydive/framing_evidence.py'
+      - 'adapters/skydive/framing_session.py'
+      - 'adapters/skydive/framing_match.py'
+      - 'adapters/skydive/framing_coverage.py'
       - 'adapters/skydive/scene_store.py'
       - 'tests/simulation/test_framing.py'
       - 'tests/simulation/test_framing_evidence.py'
+      - 'tests/simulation/test_framing_match.py'
+      - 'tests/simulation/test_framing_coverage.py'
+      - 'tests/simulation/test_astra_peer.py'
       - 'tests/simulation/test_strand_store.py'
       - 'tests/simulation/test_scene_store.py'
   pull_request:
@@ -32,6 +38,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
-          python -m pip install --only-binary=:all: pillow==13.0.0
+          python -m pip install --only-binary=:all: pillow==13.0.0 numpy==2.4.6 websockets==16.0
           python -B -m unittest -v tests.simulation.test_framing tests.simulation.test_framing_evidence \
+            tests.simulation.test_framing_coverage tests.simulation.test_framing_match \
             tests.simulation.test_strand_store tests.simulation.test_scene_store
