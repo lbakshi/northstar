@@ -17,6 +17,7 @@ from .issues import LABEL, IssueQueue
 
 
 STATE = Path.home() / "Library/Application Support/Northstar/Astra"
+POLL_SECONDS = 10
 
 
 @contextmanager
@@ -48,10 +49,14 @@ def resolve(args, api):
     raise ValueError(f"No matching open {LABEL} issue")
 
 
-def approve(goal, steps, issue, *, slow_scan=False):
-    """A direct supervised goal or a trusted task label approves this one session."""
+def require_terminal():
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise PermissionError("Physical start requires a terminal")
+
+
+def approve(goal, steps, issue, *, slow_scan=False):
+    """A direct supervised goal or a trusted task label approves this one session."""
+    require_terminal()
     print("Physical SO-101 · " + json.dumps(goal, ensure_ascii=True))
     if slow_scan:
         print("Slow scan · one base turn up to 64 counts (5.6°). No jaw or other joint commands.")
@@ -64,6 +69,10 @@ def approve(goal, steps, issue, *, slow_scan=False):
         print(f"GitHub #{issue['number']} · {LABEL} authorizes this goal. "
               "Completion closes it automatically. A stop removes it from the queue.")
     # Monitoring and rehearsal never request peer credentials.
+    return peer_password()
+
+
+def peer_password():
     password = ""
     if sys.platform == "darwin":
         from .astra_peer import HOST
@@ -83,7 +92,59 @@ def approve(goal, steps, issue, *, slow_scan=False):
     return password
 
 
+def run_queue(args, root, api):
+    """One supervised pilot. Only confirmed issue closure advances the queue."""
+    require_terminal()
+    print(f"Physical SO-101 · watching {LABEL} issues. Ctrl+C ends the runner.")
+    print("Keep the bench attended, workspace clear and independent stop ready.")
+    print("Wrist images go to your signed-in model. Each goal has five minutes.")
+    print("Slow scan · one base turn per issue." if args.slow_scan else
+          f"Ordinary pilot · up to {args.steps} moves per issue.")
+    queue = IssueQueue(root / "queue.json", api)
+    password = None
+    idle_status = None
+    while True:
+        require_terminal()
+        # Only the idle read may retry. Once selected, a failed task ends this runner.
+        try:
+            active, tasks = api.snapshots()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if idle_status != "offline":
+                print("GitHub unavailable. Waiting for a fresh queue.", file=sys.stderr, flush=True)
+                idle_status = "offline"
+            time.sleep(POLL_SECONDS)
+            continue
+        if active:
+            raise RuntimeError("A goal is already claimed. Review the running issue first.")
+        item = next((task for task in tasks if not queue.seen(task)), None)
+        if item is None:
+            if idle_status != "waiting":
+                print(f"Waiting for eligible {LABEL} issues · checking every {POLL_SECONDS} seconds.", flush=True)
+                idle_status = "waiting"
+            time.sleep(POLL_SECONDS)
+            continue
+
+        idle_status = None
+        print(f"GitHub #{item['number']} · {json.dumps(item['goal'], ensure_ascii=True)}", flush=True)
+        if password is None:
+            password = peer_password()
+        result = run_selected(args, root, api, item["goal"], item, queue, password=password)
+        if result != "done":
+            return result
+
+
 def perform(args, root, api):
+    physical = args.command == "supervised"
+    if physical and getattr(args, "queue", False):
+        return run_queue(args, root, api)
+    goal, item = resolve(args, api)
+    queue = IssueQueue(root / "queue.json", api) if physical and item else None
+    if queue and queue.seen(item):
+        raise RuntimeError("A previously claimed issue cannot be replayed")
+    return run_selected(args, root, api, goal, item, queue)
+
+
+def run_selected(args, root, api, goal, item, queue, *, password=None):
     from .astra_guard import Guard
     from .astra_peer import connection
     from .astra_session import run_goal, spatial
@@ -91,11 +152,8 @@ def perform(args, root, api):
     physical = args.command == "supervised"
     slow_scan = physical and getattr(args, "slow_scan", False)
     steps = 1 if slow_scan else args.steps
-    goal, item = resolve(args, api)
-    queue = IssueQueue(root / "queue.json", api) if physical and item else None
-    if queue and queue.seen(item):
-        raise RuntimeError("A previously claimed issue cannot be replayed")
-    password = approve(goal, steps, item, slow_scan=slow_scan) if physical else None
+    if physical and password is None:
+        password = approve(goal, steps, item, slow_scan=slow_scan)
     current = None
     outcome = "stopped"
     if queue:
@@ -169,9 +227,13 @@ def main(argv=None):
             run.add_argument("--scene", default="wrist", choices=(
                 "wrist", "wrist-clear", "wrist-hidden", "wrist-occluded"))
         else:
+            source.add_argument("--queue", action="store_true",
+                                help="Watch trusted issues and run the next one after confirmed closure")
             run.add_argument("--slow-scan", action="store_true",
-                             help="Limit this session to one controller-paced base turn, overriding --steps")
+                             help="Limit each goal to one controller-paced base turn, overriding --steps")
     args = parser.parse_args(argv)
+    if getattr(args, "queue", False) and args.goal is not None:
+        parser.error("--queue cannot be combined with a direct goal")
     os.umask(0o077)
     if args.command == "demo":
         serve(Board())

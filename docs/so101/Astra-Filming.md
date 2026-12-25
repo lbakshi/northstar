@@ -2,7 +2,7 @@
 
 Joshua’s Mac runs Astra through the signed-in Codex CLI. Skydive on the bench Mac validates each requested movement and its local controller drives the arm. The gripper camera and joint readings come back through Skydive.
 
-**A direct physical request or an open `astra-task` issue from Joshua or Lakshya authorizes one physical goal and sharing wrist images with the signed-in model.** Creating the labelled issue or applying the label to an existing issue queues the goal in its title. The [supervised runner](#one-physical-goal) can move the arm without another confirmation. Use `rehearse` for simulation.
+**A direct physical request or an open `astra-task` issue from Joshua or Lakshya authorizes one physical goal and sharing wrist images with the signed-in model.** With [continuous pickup](#continuous-supervised-pickup) running, creating or labelling an eligible issue can trigger motion automatically for the goal in its title. You can also run [one goal](#one-physical-goal) at a time. Use `rehearse` for simulation.
 
 ## Try the queue on either Mac
 
@@ -30,6 +30,21 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra rehearse "Inspect t
 
 Use `rehearse --next` to practice an eligible issue without claiming or closing it. A direct goal is also supported. The model receives a synthetic wrist JPEG and fresh measured feedback. It chooses each move and must explain the observed result. The simulator checks the table, arm and fixture. This uses the signed-in account’s quota. No physical session or Skydive login is involved.
 
+## Continuous supervised pickup
+
+On Joshua’s Mac, finish the [setup above](#rehearse-from-joshuas-mac), check the waiting issues and meet the [physical session requirements](#one-physical-goal). Keep the bench attended and the independent stop ready for the whole run, including idle periods. Confirm Skydive shows **Holding** with fresh paired feedback before launching.
+
+Open [Run Astra Arm.command](../../adapters/skydive/Run%20Astra%20Arm.command) once and leave its terminal open. This starts the physical pilot. The separate **Astra Queue.command** only opens the local monitoring services. The equivalent command from the repository root is
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --queue
+```
+
+- **Pickup** checks GitHub on launch and every ten seconds while idle. The runner selects the oldest eligible issue it has permission to claim. It skips previously consumed issues unless you arranged a [one-time requeue](#requeue-a-stopped-issue-once). Only the idle read retries a temporary GitHub error.
+- **Each goal** gets a fresh claim, Skydive connection, wrist observations, move budget and five-minute limit. The runner looks up the peer password when the first task arrives and keeps it in memory for this run. Use `--queue --slow-scan` for one controller-paced pan per issue. Ordinary mode defaults to six moves per issue.
+- **Completion** closes the unchanged issue automatically with its labels intact. After GitHub confirms closure, the runner checks the queue again immediately. It keeps waiting when the queue empties.
+- **Control-C** ends the runner, including while idle. Stop it before leaving the bench, relabelling a stopped task or switching pilots. Cancelling the active issue, an existing claim, a fault or a failed handoff ends the run without starting another task. Check the queue and measured hold before launching again. Use the independent bench stop for immediate intervention.
+
 ## One physical goal
 
 Only start when the bench is attended, the workspace and stopping distance are clear, the independent stop is ready and the operator approves the task. The runner relies on that standing arrangement and cannot detect anyone’s presence. Use one pilot. Check the [bench handoff](../SO101-Mac-Handoff.md) and current calibration. A running, powered, stationary Skydive session with fresh paired feedback is required. The runner never starts the Pi, engages a passive arm or resumes after a stop.
@@ -54,7 +69,7 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --next
 
 For a direct goal, replace `--next` with the quoted goal. Check the goal before running the command. Submitting it in `supervised` mode gives approval for that task alone and leaves the GitHub queue untouched.
 
-Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. No automatic retry or automatic next task occurs.
+Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. Only `--queue` advances automatically. No mode retries a failed task.
 
 When Astra reports the goal complete, the runner checks the final wrist view and arm state, then confirms that the claimed issue is unchanged. It automatically closes the issue as **completed** and keeps **astra-task**, **astra-running** and any other labels. The queue only lists open issues, so the closed task disappears on refresh. If GitHub does not confirm closure, check the issue before continuing. The runner never retries a failed close automatically.
 

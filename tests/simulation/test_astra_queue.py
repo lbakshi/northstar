@@ -1,0 +1,206 @@
+"""Exercise the supervised runner with synthetic GitHub, login and arm sessions."""
+
+from contextlib import contextmanager
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+from adapters.skydive import astra, astra_peer, astra_session
+from adapters.skydive.issues import IssueQueue
+from tests.simulation.test_filming_issues import Fake, issue
+
+
+class QueueRunner(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.api = Fake()
+        self.sessions = []
+        close_issue = self.api.close
+
+        def close(number):
+            self.assertEqual(self.sessions[-1][0], "disconnected")
+            return close_issue(number)
+
+        self.api.close = Mock(side_effect=close)
+
+        @contextmanager
+        def connection(password, *, permitted, slow_scan):
+            self.assertTrue(permitted)
+            self.assertEqual(password, "synthetic")
+            self.sessions.append(("connected", slow_scan))
+            try:
+                yield object()
+            finally:
+                self.sessions.append(("disconnected", slow_scan))
+
+        self.enterContext(patch.object(astra, "STATE", self.root))
+        self.enterContext(patch.object(astra, "FilmingIssues", return_value=self.api))
+        self.enterContext(patch.object(astra_peer, "connection", connection))
+        self.enterContext(patch("os.umask"))
+        self.enterContext(patch("sys.platform", "linux"))
+        self.terminal = self.enterContext(patch("sys.stdin.isatty", return_value=True))
+        self.enterContext(patch("sys.stdout.isatty", return_value=True))
+        self.enterContext(patch("builtins.print"))
+        self.enterContext(patch("builtins.input", side_effect=AssertionError("Unexpected prompt")))
+        self.login = self.enterContext(patch.object(astra, "getpass", return_value="synthetic"))
+        self.work = self.enterContext(patch.object(astra_session, "run_goal", return_value="done"))
+        self.sleep = self.enterContext(patch("time.sleep", side_effect=KeyboardInterrupt))
+
+    def run_queue(self, *args):
+        astra.main(["supervised", "--queue", *args])
+
+    def labels(self, number):
+        return {label["name"] for label in self.api.rows[number]["labels"]}
+
+    def test_idle_arrivals_sequential_close_and_next_batch_without_prompts(self):
+        self.api.rows = {1: issue(1, author=999), 2: issue(2, labels=["other"])}
+        polls = []
+
+        def idle(seconds):
+            self.assertEqual(seconds, 10)
+            with self.assertRaises(RuntimeError), astra.exclusive(self.root):
+                self.fail("The Mac lock was released while watching")
+            polls.append(seconds)
+            if len(polls) == 1:
+                self.login.assert_not_called()
+                self.assertEqual(self.sessions, [])
+                self.api.rows.update({3: issue(3, created="c2", title="Second"),
+                                      4: issue(4, created="c1", title="First")})
+            elif len(polls) == 2:
+                self.assertEqual(self.api.rows[3]["state"], "closed")
+                self.assertEqual(self.api.rows[4]["state"], "closed")
+                self.api.rows[5] = issue(5, title="Third")
+            else:
+                raise KeyboardInterrupt
+
+        self.sleep.side_effect = idle
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_queue("--steps", "3")
+        self.assertEqual([c.args[1:3] for c in self.work.call_args_list],
+                         [("First", 3), ("Second", 3), ("Third", 3)])
+        self.assertEqual(self.sessions, [("connected", False), ("disconnected", False)] * 3)
+        self.login.assert_called_once()
+        self.assertEqual([c.args[0] for c in self.api.close.call_args_list], [4, 3, 5])
+        for number in (3, 4, 5):
+            self.assertEqual(self.api.rows[number]["state"], "closed")
+            self.assertEqual(self.api.rows[number]["state_reason"], "completed")
+            self.assertEqual(self.labels(number), {"other", "astra-task", "astra-running"})
+        self.assertEqual(self.labels(1), {"other", "astra-task"})
+        self.assertEqual(self.labels(2), {"other"})
+        with astra.exclusive(self.root):
+            self.assertIsNone(self.api.snapshots()[0])
+
+    def test_idle_timeout_retries_only_the_read_and_uses_fresh_queue(self):
+        self.api.rows = {1: issue(1)}
+        self.api.list = Mock(side_effect=subprocess.TimeoutExpired("gh", 8))
+
+        def recover(seconds):
+            self.assertEqual(seconds, 10)
+            self.login.assert_not_called()
+            self.api.list = lambda: list(self.api.rows.values())
+            self.api.rows = {2: issue(2, title="After recovery")}
+            self.sleep.side_effect = KeyboardInterrupt
+
+        self.sleep.side_effect = recover
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_queue()
+        self.api.close.assert_called_once_with(2)
+        self.assertEqual(self.work.call_args.args[1], "After recovery")
+
+    def test_restart_skips_consumed_id_without_starving_unseen_issues(self):
+        self.api.rows = {1: issue(1), 2: issue(2, title="Fresh")}
+        queue = IssueQueue(self.root / "queue.json", self.api)
+        queue.claim(self.api.reserve(self.api.snapshots()[1][0]))
+        self.api.rows[1] = issue(1)
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_queue("--slow-scan")
+        self.work.assert_called_once()
+        self.assertEqual(self.work.call_args.args[1:3], ("Fresh", 1))
+        self.assertEqual(self.sessions, [("connected", True), ("disconnected", True)])
+        self.assertIn("astra-task", self.labels(1))
+
+    def test_one_reviewed_requeue_is_consumed_once(self):
+        self.api.rows = {1: issue(1)}
+        queue = IssueQueue(self.root / "queue.json", self.api)
+        active = self.api.reserve(self.api.snapshots()[1][0])
+        queue.claim(active)
+        queue.finish(active, "stopped")
+        self.api.rows[1] = issue(1, updated="u3")
+        queue.allow_requeue(self.api.snapshots()[1][0])
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_queue()
+        self.api.rows[1] = issue(1, updated="u3")
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_queue()
+        self.work.assert_called_once()
+        self.api.close.assert_called_once_with(1)
+
+    def test_stop_ends_runner_without_advancing(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        self.work.return_value = "stopped"
+        self.run_queue()
+        self.work.assert_called_once()
+        self.assertEqual(self.labels(1), {"other"})
+        self.assertIn("astra-task", self.labels(2))
+        self.api.close.assert_not_called()
+        self.sleep.assert_not_called()
+
+    def test_cancellation_fault_and_interruption_never_advance(self):
+        for i, error in enumerate((InterruptedError, RuntimeError, KeyboardInterrupt), 1):
+            with self.subTest(error=error):
+                self.api.rows = {i: issue(i), 9: issue(9)}
+                self.work.side_effect = error
+                with self.assertRaises(error):
+                    self.run_queue()
+                self.assertEqual(self.labels(i), {"other"})
+                self.assertIn("astra-task", self.labels(9))
+                self.assertEqual(self.work.call_count, i)
+
+    def test_changed_issue_cannot_be_closed_or_followed_by_another(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+
+        def edit(*args, **kwargs):
+            self.api.rows[1]["title"] = "Changed during work"
+            return "done"
+
+        self.work.side_effect = edit
+        with self.assertRaises(InterruptedError):
+            self.run_queue()
+        self.work.assert_called_once()
+        self.api.close.assert_not_called()
+        self.assertNotIn("astra-running", self.labels(2))
+
+    def test_unconfirmed_close_halts_before_next_claim(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        self.api.close.side_effect = OSError("reply lost")
+        with self.assertRaises(RuntimeError):
+            self.run_queue()
+        self.api.close.assert_called_once_with(1)
+        self.work.assert_called_once()
+        self.assertEqual(self.labels(2), {"other", "astra-task"})
+
+    def test_active_claim_and_no_terminal_prevent_login(self):
+        self.api.rows = {1: issue(1, running=True), 2: issue(2)}
+        with self.assertRaisesRegex(RuntimeError, "claimed"):
+            self.run_queue()
+        self.terminal.return_value = False
+        self.api.rows = {}
+        with self.assertRaises(PermissionError):
+            self.run_queue()
+        self.login.assert_not_called()
+        self.sleep.assert_not_called()
+
+    def test_queue_rejects_other_sources_and_rehearsal(self):
+        for args in (["supervised", "--queue", "--issue", "1"],
+                     ["supervised", "--queue", "--next"],
+                     ["supervised", "--queue", "Direct goal"],
+                     ["rehearse", "--queue"]):
+            with self.subTest(args=args), patch("sys.stderr"), self.assertRaises(SystemExit) as exit:
+                astra.main(args)
+            self.assertEqual(exit.exception.code, 2)
+        self.login.assert_not_called()
+        self.work.assert_not_called()
