@@ -199,7 +199,7 @@ const offsets=names.map(name=>{
   const label=document.createElement('label')
   label.textContent=name.replace('_',' ')
   const input=document.createElement('input')
-  Object.assign(input,{type:'number',min:-20,max:20,value:0,required:true})
+  Object.assign(input,{type:'number',value:0,required:true})
   input.oninput=()=>{ $('clear').checked=false; buttons() }
   const range=document.createElement('small')
   label.append(input,range)
@@ -217,7 +217,13 @@ function buttons(){
   const passive=last?.state==='Passive'
   $('send').textContent=passive?'Engage measured hold':'Send group'
   offsets.forEach((input,i)=>{
-    const [min,max]=last?.bounds?.[i] ?? [-20,20]
+    const bounds=last?.bounds?.[i]
+    if(!bounds){
+      input.disabled=true
+      input.nextElementSibling.textContent=last?.pilot?'Range unknown':'—'
+      return
+    }
+    const [min,max]=bounds
     input.min=Math.min(min,0)
     input.max=Math.max(max,0)
     input.disabled=passive || !last?.pilot || last.state!=='Holding'
@@ -227,7 +233,7 @@ function buttons(){
   })
   $('send').disabled=!(last?.pilot && last.generation && sentGeneration!==last.generation &&
     $('clear').checked && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
-    (passive || (last.state==='Holding' && offsets.every(i=>i.validity.valid) &&
+    (passive || (last.state==='Holding' && offsets.every(i=>!i.disabled && i.validity.valid) &&
       offsets.some(i=>Number(i.value)))))
   $('clear').disabled=!last?.pilot || !last.generation || !['Passive','Holding'].includes(last.state)
 }
@@ -271,7 +277,7 @@ function pilot(sample){
   if(enabled && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
     $('receipt').textContent=sample.state+' · '+sample.result
   }
-  if(enabled && sample.generation && !watching && !document.hidden && (!sample.bounds || sample.state==='Moving')){
+  if(enabled && sample.generation && !watching && !document.hidden && (!streaming || sample.state==='Moving')){
     watching=true
     post({action:'watch',generation:sample.generation,capture:sample.capture})
       .catch(()=>{}).finally(()=>watching=false)

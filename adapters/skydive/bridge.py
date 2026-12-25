@@ -194,13 +194,15 @@ class Bridge:
                     not isinstance(v, list)
                     or len(v) != 6
                     or not any(v)
-                    or any(type(d) is not int or abs(d) > 180 for d in v)
+                    or any(type(d) is not int for d in v)
                 ):
-                    raise ValueError("Use 1–180 counts per moving joint")
-                if any(
-                    d and not low <= d <= high
-                    for d, (low, high) in zip(v, s.get("bounds", [[-20, 20]] * 6))
-                ):
+                    raise ValueError(
+                        "Use integer offsets with at least one moving joint"
+                    )
+                bounds = s.get("bounds")
+                if not bounds or len(bounds) != len(v):
+                    raise ValueError("Missing Pi travel bounds")
+                if any(d and not low <= d <= high for d, (low, high) in zip(v, bounds)):
                     raise ValueError("Outside Pi travel bounds")
             self.owner = client
             self.send(dict(action="watch", capture=msg["capture"]))

@@ -124,12 +124,12 @@ class PilotTests(unittest.TestCase):
         self.assertFalse(self.writes)
 
     def test_wide_group(self):
-        self.tick(dict(self.ready(), delta=[180, -90, 0, 0, 0, 0]))
-        for _ in range(1200):
+        self.tick(dict(self.ready(), delta=[420, -210, 0, 0, 0, 0]))
+        for _ in range(2700):
             self.tick()
-        self.assertEqual(self.pilot.goals, [2227, 1957, 2047, 2047, 2047, 2047])
+        self.assertEqual(self.pilot.goals, [2467, 1837, 2047, 2047, 2047, 2047])
         self.assertEqual(self.pilot.state, "Holding")
-        self.assertEqual(len(self.writes), 270)
+        self.assertEqual(len(self.writes), 630)
 
     def test_margin(self):
         with self.assertRaises(ValueError):
@@ -148,7 +148,7 @@ class PilotTests(unittest.TestCase):
 
     def test_excess(self):
         with self.assertRaises(ValueError):
-            self.tick(dict(self.ready(), delta=[181] * 6))
+            self.tick(dict(self.ready(), delta=[4096] * 6))
         self.assertFalse(self.writes)
 
 
@@ -168,6 +168,7 @@ class BridgeTests(unittest.TestCase):
             ms=stamp,
             capture=stamp,
             row=[pose, pose],
+            bounds=[[-500, 600]] * 6,
             faults=[False] * 6,
             state="Holding",
             generation="session",
@@ -181,6 +182,17 @@ class BridgeTests(unittest.TestCase):
             capture=stamp,
             generation="session",
         )
+
+    def test_reported_travel(self):
+        with self.assertRaises(ValueError):
+            self.link.command(dict(self.cmd, delta=[601] * 6))
+        self.link.command(dict(self.cmd, delta=[600] * 6))
+
+    def test_unknown_travel(self):
+        del self.link.sample["bounds"]
+        with self.assertRaises(ValueError):
+            self.link.command(self.cmd)
+        self.assertFalse(self.link.process.stdin.getvalue())
 
     def test_one_dispatch(self):
         self.link.command(self.cmd)

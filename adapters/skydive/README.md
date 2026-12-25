@@ -70,11 +70,11 @@ snapshot readers and `/pilot` for checked commands, watch updates and stop.
 3. In Holding, fill the signed offsets for the desired joints in a single group.
    Each increment is relative to the current goal. Verify clearance, select the
    checkbox and click **Send group** once. The Pi checks the observed start,
-   limits, thermal state and feedback on a shared precision schedule. Each joint
-   accepts up to ±180 counts (15.82°) per group, reduced by calibration and
-   tracking margins. The field shows current available travel and converts
-   counts to degrees. The longest axis advances one count per 60 ms nominally
-   (about 10.8 seconds for 180 counts). Other axes finish on the same schedule.
+   limits, thermal state and feedback on a shared precision schedule. The Pi reports each joint’s
+   signed travel from its current goal to its calibrated endpoints with
+   tracking margins. Skydive applies no fixed group distance. Missing ranges
+   disable movement until fresh bounds arrive. The field converts counts to
+   degrees. The longest axis advances one count per 60 ms nominally. Other axes finish on the same schedule.
    Use short groups near contact. Available travel says nothing about obstacles. Compare the returned measured changes with the new image.
    Settling alone does not establish placement or contact.
 4. **Stop progression** latches further writes off. It does not brake the arm

@@ -21,7 +21,7 @@ try {
   }
   await page.route('**/live',route=>route.fulfill({json:stream?
     {...sample,ms:Date.now(),capture:Date.now(),faults:Array(6).fill(false),
-     state:'Holding',generation:'offline-test',pilot:true,result:'Test'}:null}))
+     bounds:Array(6).fill([-700,500]),state:'Holding',generation:'offline-test',pilot:true,result:'Test'}:null}))
   await page.route('**/config',async route=>{
     const config=await (await route.fetch()).json()
     config.pi=false
@@ -58,12 +58,12 @@ try {
   // MuJoCo's gripperframe at the measured counts above, rounded to millimetres.
   assert.equal(await page.textContent('#tool'),'Tool XYZ ≈ 158 / 60 / -4 mm')
   assert.equal(await page.locator('#tool').isVisible(),true)
-  await page.locator('#offsets input').first().fill('4')
+  await page.locator('#offsets input').first().fill('440')
   await page.locator('#offsets input').nth(2).fill('-3')
   await page.check('#clear')
   await page.click('#send')
   await page.waitForFunction(()=>document.querySelector('#receipt').textContent==='Test receipt')
-  assert.deepEqual(commands.find(c=>c.action==='move').delta,[4,0,-3,0,0,0])
+  assert.deepEqual(commands.find(c=>c.action==='move').delta,[440,0,-3,0,0,0])
   assert.equal(await page.isDisabled('#send'),true)
   await page.click('#stop')
   stream=false

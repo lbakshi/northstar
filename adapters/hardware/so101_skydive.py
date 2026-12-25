@@ -22,7 +22,6 @@ NAMES = so101.JOINTS
 KEYS = ("position_counts", "goal_counts", "load_raw", "temperature_c", "current_raw")
 LEADS = (8, 16, 18, 9, 8, 8)
 clock = time.monotonic_ns
-MAX_TRAVEL = 180
 
 
 def travel(arm, goals):
@@ -32,8 +31,8 @@ def travel(arm, goals):
         joint = arm["joints"][name]
         result.append(
             [
-                max(-MAX_TRAVEL, joint["range_min"] + LEAD[name] - goal),
-                min(MAX_TRAVEL, joint["range_max"] - LEAD[name] - goal),
+                joint["range_min"] + LEAD[name] - goal,
+                joint["range_max"] - LEAD[name] - goal,
             ]
         )
     return result
@@ -209,9 +208,7 @@ class Pilot:
                 raise ValueError("Invalid offsets")
             self.frames.extend(group(self.arm, self.goals, values))
             self.interval = PACE["precision"][1] * 1_000_000
-            self.timeout = (
-                4_000_000_000 + max(0, len(self.frames) - 20) * self.interval * 2
-            )
+            self.timeout = 4_000_000_000 + len(self.frames) * self.interval * 2
             self.state = "Moving"
         else:
             raise ValueError("Wrong drive state")

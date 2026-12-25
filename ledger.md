@@ -19,7 +19,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Standard pair recovered](#practice-wrist-surface-results). f950 and 07d8 to check the paired display and stop states in isolated Practice. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice perception integration](docs/so101/Skydive-Perception-Plan.md) | Pair each decision JPEG with relative surfaces and proposed views. Check isolated playback with 07d8. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
-| Skydive portal | Codex (main) | Removing fixed pilot travel caps | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
+| Skydive portal | Codex (main) | [Pi-reported travel](#skydive-pi-reported-travel) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1437,3 +1437,11 @@ A corner near the projection horizon rejected the entire pair. When a full canva
 Using estimated poses, 99.7% of the 4,874 patch centers reprojected to within 35 intensity levels per channel in the first JPEG and 100% in the second. This tests appearance consistency only. Smooth faces remain incomplete. No known scale, clearance or physical authority. The full snapshot excludes stale and disputed samples. Single-image hidden and clear scenes stayed empty and retained their respective stop and success.
 
 All 76 vision and 169 simulation tests passed at the first checkpoint. After sync the 11 new Skydive simulation tests and 5 viewpoint tests passed. The JSON lines worker also fed actual decision snapshots from all four simulated wrist layouts into the published viewpoint selector, with no motion permission. Isolated offline Chromium at 1360 and 390 px verified all four Practice replays and the earlier seed 1 tabletop. No portal, camera policy, planner, live service or device changes here. Next for f950 and 07d8 is isolated Practice playback. Astra can investigate lost registration during the final leg separately.
+
+### Skydive Pi-reported travel
+
+2026-12-25 UTC · Codex on main · Supersedes the distance setting in [live Pi synchronization](#skydive-live-pi-synchronization).
+
+Skydive chooses group distance from observations. Removed the 180-count policy and 20-count fallback across controller, bridge and browser. The Pi reports signed offsets from goals to calibrated endpoints with tracking margins. Missing bounds disable moves. Feedback and fault interlocks remain active. These ranges cannot establish collision clearance or contact.
+
+18 focused tests passed including simulated +420/−210 travel. Offline Chrome dispatched 440 counts to a mock and the WebSocket rehearsal verified simulated settling and stop. Public Chrome matched all six Pi ranges. Authentication and stale request checks passed. First startup latched a serial write timeout during monitoring. After stationary readback and a fresh session, one bus owner, unchanged targets, torque on and Holding with no faults. No physical movement requested or tested. Next pilot should monitor for recurring serial timing faults and verify the path from fresh observations.
