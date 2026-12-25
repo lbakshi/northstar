@@ -85,6 +85,7 @@ class Pilot:
         self.result = "Observing"
         self.state = "Checking"
         self.quiet = self.started = 0
+        self.quiet_since = None
         self.generation = secrets.token_hex(16)
         self.drag = None
         self.move_start = self.first_change = self.last_change = None
@@ -195,6 +196,8 @@ class Pilot:
         # settling need quiet sweeps. Thermal pauses inhibit further travel.
         self.thermal_pause = pending
         self.previous = row
+        if not self.quiet or not steady or pending:
+            self.quiet_since = now
         self.quiet = self.quiet + 1 if steady and not pending else 0
         return powered
 
@@ -362,9 +365,17 @@ class Pilot:
             return
         if not powered:
             self.history.append(row)
-        if request and self.quiet < 40:
+        # Keep startup and thermal re-admission conservative. For normal
+        # travel, use the shared 200 ms hold window across all six encoders.
+        settled = self.quiet >= 40
+        if powered and (self.started or self.state == "Holding"):
+            settled = (
+                self.quiet > 0
+                and min(vector(row, "received_ns")) - self.quiet_since >= QUIET
+            )
+        if request and not settled:
             raise ValueError("Motion or thermal pause")
-        if self.quiet < 40 or (
+        if not settled or (
             not powered and now - self.history[0][NAMES[0]]["received_ns"] < 220_000_000
         ):
             self.state = "Settling" if self.started else "Checking"
@@ -490,7 +501,7 @@ def camera_worker():
         camera.configure(
             camera.create_video_configuration(
                 main={"size": (800, 600), "format": "BGR888"},
-                controls={"FrameRate": 12, "ExposureValue": -1.0},
+                controls={"FrameRate": 24, "ExposureValue": -1.0},
             )
         )
         camera.start()
@@ -519,6 +530,7 @@ def camera_loop(shared):
         for line in worker.stdout:
             stamp, jpeg = line.split()
             shared["frame"] = (int(stamp), jpeg.decode())
+            shared["new_frame"].set()
 
 
 def input_loop(shared, stop):
@@ -560,7 +572,8 @@ def paired_sample(history, capture):
 def output_loop(shared):
     last_frame = None
     while True:
-        time.sleep(0.004)
+        shared["new_frame"].wait()
+        shared["new_frame"].clear()
         frame = shared.get("frame")
         if not frame or frame[0] == last_frame:
             continue
@@ -585,7 +598,7 @@ def main():
 
 
 def serve(port, camera):
-    shared = {"history": deque(maxlen=128)}
+    shared = {"history": deque(maxlen=128), "new_frame": threading.Event()}
     stop = threading.Event()
     pilot = Pilot(lambda name, value, motion: write_goal(port, name, value, motion))
     for fn, args in [

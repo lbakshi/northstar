@@ -101,7 +101,8 @@ across a gap. Never power-cycle the arm to reconnect the camera.
 
 ### Live synchronization
 
-The Pi matches each wrist capture to the nearest measured servo sweep midpoint
+The Pi requests 24 frames per second and wakes the stream on each JPEG.
+It matches each wrist capture to the nearest measured servo sweep midpoint
 within 25 ms, rejecting mismatched control states and generations. Each binary
 `/stream` WebSocket message carries a JSON line and its JPEG. Chrome decodes
 the image before updating the view, measured joint model and diagnostics
@@ -139,7 +140,8 @@ retried on another transport. Reconnection never replays a command.
    disable movement until fresh bounds arrive. The field converts counts to
    degrees. The Pi sends each selected axis its full target on the next fresh sweep.
    Axes start together and can finish at different times. The largest measured
-   distance to target is shown. After 40 quiet sweeps the receipt reports
+   distance to target is shown. Startup and thermal recovery require 40 quiet
+   sweeps. After 200 ms of continuous stillness the motion receipt reports
    milliseconds from Pi acceptance to first and last encoder changes and hold.
    These timings include all selected axes for overlapping groups.
    Motion writes position and maximum running speed together (STS register 46

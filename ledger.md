@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Reviewer active](#skydive-reviewers) | Reduce public feedback delay and retest |
+| Skydive rotary control | Codex on main | [Latency changes tested](#skydive-feedback-latency) | Verify live WebSocket age and wrist timing |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) · [Original pin restored](#skydive-original-pin-restored) | 07d8 integrating an isolated full simulator entry in SO-101 Practice. Preserve live control, owner review and delivery. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1689,3 +1689,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive reviewers
 
 2026-12-25 UTC · Codex on main. Added joshuawyadao alongside lbakshi to skydive-production and installed the same two immutable IDs in the Mac updater. Verified main only, administrator bypass disabled and self-review unchanged. Either reviewer can approve. Five delivery tests passed including synthetic approval and activation by the second ID. No repository role changes.
+
+### Skydive feedback latency
+
+2026-12-25 UTC · Codex on main. Public Chrome eight-second sample before change saw 80 distinct frames, median displayed age 133 ms and p95 372 ms. Request 24 fps, wake on JPEG arrival and reuse diagnostic cards. Use the shared 200 ms stationary interval after normal moves and retain 40 sweeps for startup and thermal recovery. All 47 Skydive tests, isolated portal checks and simulated browser rehearsal passed. Actual frame rate and timing pending.

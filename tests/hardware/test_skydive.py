@@ -219,6 +219,22 @@ class PilotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already active"):
             self.tick(dict(request, action="add", generation=self.pilot.generation))
 
+    def test_quiet_window_restarts_on_motion(self):
+        self.tick(self.ready())
+        for _ in range(17):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Settling")
+        self.bus.images[5][66] = 1
+        self.tick()
+        self.bus.images[5][66] = 0
+        for _ in range(20):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Settling")
+        self.tick()
+        self.assertEqual(self.pilot.state, "Holding")
+        self.tick()
+        self.assertEqual(self.pilot.state, "Holding")
+
     def test_coordinated(self):
         request = self.ready()
         self.tick(request)

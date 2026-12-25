@@ -22,6 +22,7 @@ def camera(shared):
             time.time_ns() // 1_000_000,
             base64.b64encode(frame.getvalue()).decode(),
         )
+        shared["new_frame"].set()
         # Leave CPU for software WebGL on the two-core runner. The real
         # freshness and input-expiry checks remain active in this rehearsal.
         time.sleep(0.16)

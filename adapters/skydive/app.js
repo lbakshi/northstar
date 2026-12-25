@@ -583,7 +583,8 @@ function show(sample,message='No fresh paired sample'){
   $('empty').hidden=!!sample
   $('empty').textContent=message
   $('stamp').textContent=sample?new Date(sample.ms).toISOString().replace('T',' '):missing?'NO SIGNAL':''
-  $('stats').replaceChildren()
+  const stats=$('stats')
+  if(!sample || stats.childElementCount!==names.length || !stats.firstElementChild?.matches('article')) stats.replaceChildren()
   $('alerts').textContent=''
   $('status').textContent=sample?.torque?'Torque · '+sample.torque.map(x=>x?'ON':'OFF').join(' / '):
     sample?'Raw observations':missing?'6 / 6 joint readings missing':'Geometry only'
@@ -612,7 +613,8 @@ function show(sample,message='No fresh paired sample'){
     if(sample.faults?.[i]) flags.push('fault')
     if(temp[i]>=60||temp[i]<5) flags.push('temperature')
     if(load>=120) flags.push('load')
-    const card=document.createElement('article')
+    const card=stats.children[i] || document.createElement('article')
+    card.className=''
     if(flags.length){
       const fault=sample.faults?.[i]
       motors[i].userData.signal=fault?'#b31d35':'#af5000'
@@ -620,11 +622,15 @@ function show(sample,message='No fresh paired sample'){
       card.className=fault?'hot fault':'hot'
       warnings.push('J'+(i+1)+' '+flags.join(' + '))
     }
-    card.innerHTML=`<small>J${i+1}</small>　${name.replace('_',' ')}<br>
+    const markup=`<small>J${i+1}</small>　${name.replace('_',' ')}<br>
       <b>${temp[i]}°C</b>　Load ${load}
       <div class="bar"><div style="width:${Math.min(load/1.5,100)}%"></div></div>
       <small>${counts[i]} ct　Δ ${goals[i]-counts[i]}　I ${current[i]}</small>`
-    $('stats').append(card)
+    if(card.dataset.reading!==markup){
+      card.innerHTML=markup
+      card.dataset.reading=markup
+    }
+    if(!card.parentNode) stats.append(card)
   })
   $('alerts').textContent=warnings.join(' · ')
   draw()
