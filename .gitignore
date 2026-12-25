@@ -9,5 +9,10 @@ __pycache__/
 **/Intermediate/
 **/DerivedDataCache/
 **/Saved/
+# Local Astra spatial memory and manually exported Live maps
+scene-*.json
+skydive-map-*.json
+environment-*.z
+/scenes/*/*.z
 
 /local-archive/
