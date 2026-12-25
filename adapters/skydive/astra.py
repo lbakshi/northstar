@@ -7,12 +7,12 @@ from getpass import getpass
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import time
 
 from .astra_board import Board, serve
+from .astra_report import completion_comment, interruption_report, stop_comment
 from .filming_issues import FilmingIssues, _snapshot
 from .issues import LABEL, IssueQueue
 
@@ -172,31 +172,10 @@ def perform(args, root, api):
     return run_selected(args, root, api, goal, item, queue)
 
 
-def completion_comment(result, *, slow_scan):
-    """Summarize this run only. Never send progress logs or prior lessons to GitHub."""
-    if not result.moves:
-        action = "I checked the wrist camera view without moving the arm."
-    elif slow_scan:
-        action = "I made one slow base turn and checked the new wrist view and joint feedback."
-    elif result.moves == 1:
-        action = "I sent one movement command and checked the new wrist view and joint feedback."
-    else:
-        action = (f"I sent {result.moves} movement commands and checked the wrist view "
-                  "and joint feedback after each.")
-
-    # Model text is untrusted. Fall back to a fixed outcome for links, mentions,
-    # markup, control characters or apparent secrets.
-    detail = result.reason
-    if (not detail.isprintable() or not re.fullmatch(r"""[\w .,!?()"'’“”–—-]+""", detail)
-            or re.search(r"\w\.[a-z]|\w{32,}|\b(password|token|secret|api key)\b", detail, re.I)):
-        detail = "I judged the goal complete from the final wrist view."
-    return f"**Astra completed this task.**\n\n{action}\n\n**Outcome**\n\n{detail}"
-
-
 def run_selected(args, root, api, goal, item, queue, *, password=None, control=None):
     from .astra_guard import Guard
     from .astra_peer import connection
-    from .astra_session import run_goal, spatial
+    from .astra_session import RunProgress, run_goal, spatial
 
     physical = args.command == "supervised"
     slow_scan = physical and getattr(args, "slow_scan", False)
@@ -204,7 +183,7 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
     if physical and password is None:
         password = approve(goal, steps, item, slow_scan=slow_scan)
     current = None
-    outcome = "stopped"
+    progress = RunProgress()
     if queue:
         if control is not None:
             control.check()
@@ -223,7 +202,9 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
             tmp.replace(root / "progress.json")
 
     def work(arm, guard):
+        progress.stage = "preparing the task"
         return run_goal(arm, goal, steps, guard, physical=physical, public_result=queue is not None,
+                        progress=progress,
                         memory=root / ("physical.json" if physical else "rehearsal.json"),
                         mapper=lambda frames: spatial(frames, args.extra), announce=announce)
 
@@ -231,28 +212,39 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
         guard = Guard(current) if control is None else Guard(current, stopped=control.stopped.is_set)
         with guard:
             if physical:
+                progress.stage = "connecting to Skydive"
                 with connection(password, permitted=True, slow_scan=slow_scan) as arm:
                     result = work(arm, guard)
+                    progress.stage = "disconnecting from Skydive"
             else:
                 from sim.so101.planning.filming import Rehearsal
                 result = work(Rehearsal(args.scene), guard)
+            progress.stage = "confirming the GitHub task after the session"
             guard.confirm()
-            outcome = result.outcome
-            return outcome
-    finally:
+    except (Exception, KeyboardInterrupt) as error:
         if queue:
-            # run_goal checks the final scene. finish rechecks the claim before closing.
-            if outcome == "done":
-                summary = completion_comment(result, slow_scan=slow_scan)
+            # An unconfirmed stop needs attention before any network waits.
+            print("Session interrupted. Check the arm at the bench now.", file=sys.stderr, flush=True)
+            outcome, summary = interruption_report(error, progress, slow_scan=slow_scan)
+            try:
                 if not queue.finish(item, outcome, publish=True, summary=summary):
-                    raise InterruptedError("Issue changed at completion. Close was not confirmed.")
-                print(f"Posted the summary and closed GitHub #{item['number']} as completed.")
-            else:
-                queue.finish(item, "stopped")
-                try:
-                    api.withdraw(item)
-                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-                    print("Review issue labels on GitHub. No automatic retry.", file=sys.stderr)
+                    print("Issue changed. Check GitHub before continuing.", file=sys.stderr)
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                print("Check the GitHub report and labels. No automatic retry.", file=sys.stderr)
+        raise
+
+    if queue:
+        # Report only after disconnect. A publishing error is never a second task outcome.
+        if result.outcome == "done":
+            summary = completion_comment(result, slow_scan=slow_scan)
+            if not queue.finish(item, "done", publish=True, summary=summary):
+                raise InterruptedError("Issue changed at completion. Close was not confirmed.")
+            print(f"Posted the summary and closed GitHub #{item['number']} as completed.")
+        else:
+            summary = stop_comment(result, slow_scan=slow_scan)
+            if not queue.finish(item, "stopped", publish=True, summary=summary):
+                raise InterruptedError("Issue changed. Stop report was not confirmed.")
+    return result.outcome
 
 
 def main(argv=None):

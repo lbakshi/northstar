@@ -48,7 +48,7 @@ class Fake(FilmingIssues):
                         issue_url=f"https://api.github.com/repos/lbakshi/northstar/issues/{number}")
         if method == "POST":
             names = [label["name"] for label in row["labels"]]
-            names.append("astra-running")
+            names.extend(field.removeprefix("labels[]=") for field in fields)
         else:
             name = endpoint.rsplit("/", 1)[-1]
             names = [label["name"] for label in row["labels"] if label["name"] != name]
@@ -114,6 +114,18 @@ class FilmingIssuesTests(unittest.TestCase):
         self.assertEqual(api.calls, [])
         with self.assertRaises(RuntimeError):
             api.reserve({key: value for key, value in item.items() if key != "running"})
+
+    def test_fresh_claim_clears_prior_outcome_only_after_reserving(self):
+        api = Fake(issue(1, labels=["astra-task", "other", "astra-failed", "astra-stopped"]))
+        claimed = api.reserve(api.snapshots()[1][0])
+        self.assertEqual(api.calls, [
+            ("issues/1/labels", "POST", ("labels[]=astra-running",)),
+            ("issues/1/labels/astra-failed", "DELETE", ()),
+            ("issues/1/labels/astra-stopped", "DELETE", ()),
+        ])
+        self.assertEqual(api.snapshots(), (claimed, []))
+        self.assertEqual([label["name"] for label in api.rows[1]["labels"]],
+                         ["astra-task", "other", "astra-running"])
 
     def test_withdraw_and_release_remove_only_the_named_label(self):
         api = Fake(issue(1), issue(2, running=True))

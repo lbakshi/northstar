@@ -13,5 +13,7 @@ and sharing wrist images with the signed-in model. While the foreground or
 background runner is active, the arm can move automatically for this task
 without a START prompt, even with Terminal closed.
 Astra posts a public summary of its actions and the visible result before
-closing the issue. Keep private information out of the goal and camera view.
+closing the issue. If a current task fails or stops, Astra explains the attempt
+and leaves the issue open with astra-failed or astra-stopped for review.
+Keep private information out of the goal and camera view.
 -->

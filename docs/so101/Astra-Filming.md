@@ -90,7 +90,16 @@ The runner checks GitHub’s comment receipt and reads the issue again before cl
 
 Manually closing a waiting issue removes it from pickup. Closing an active issue cancels the run on the next claim check. Neither action requests a completion comment. Reopening an issue with both labels makes it appear active again and blocks pickup. To reopen it for discussion alone, remove **astra-task** before reopening.
 
-Stopped or cancelled goals stay open. The runner removes the queue labels if the claim is still current. Control-C interrupts the session. On an interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop. A crash may leave an old claim on GitHub. Review it, remove its task label and create a new issue to try again. Previously claimed IDs do not automatically replay.
+**Unfinished tasks stay open.** After disconnecting, the runner comments on a still-current claim with the reason and what it tried. It distinguishes movement attempts from commands with confirmed feedback. A model stop uses a short public explanation when available. Failures use a fixed description and the step that failed. The runner keeps raw errors, earlier lessons and movement plans out of the report.
+
+| Label | When to look for it |
+| --- | --- |
+| [astra-failed](https://github.com/lbakshi/northstar/labels/astra-failed) | A check failed, the model or controller was unavailable, or the session timed out. |
+| [astra-stopped](https://github.com/lbakshi/northstar/labels/astra-stopped) | Astra decided to stop or the operator interrupted a current task, including with Control-C. |
+
+After confirming the comment, the runner adds the outcome label, removes **astra-task** and **astra-running** and ends the session without starting the next task. A new claim clears the prior outcome label. Previously claimed IDs do not automatically replay.
+
+Closing, editing or withdrawing the task, including **Cancel active**, invalidates the claim. The runner stops writing once it detects that change. A crash, lost confirmation or GitHub error can leave a missing comment or a partial label update. Review the issue and labels before any [new attempt](#requeue-a-stopped-issue-once). On interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop.
 
 ### Delayed wrist feedback
 

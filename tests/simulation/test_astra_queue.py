@@ -262,10 +262,17 @@ class QueueRunner(unittest.TestCase):
         self.work.return_value = GoalResult("stopped", 0, "No view")
         self.run_queue()
         self.work.assert_called_once()
-        self.assertEqual(self.labels(1), {"other"})
+        self.assertEqual(self.labels(1), {"other", "astra-stopped"})
         self.assertIn("astra-task", self.labels(2))
         self.api.close.assert_not_called()
-        self.assertEqual(self.api.rows[1]["comments"], 0)
+        self.assertEqual(self.api.rows[1]["state"], "open")
+        self.assertEqual(self.api.rows[1]["comments"], 1)
+        self.assertIn("No view", self.api.calls[1][2][0])
+        self.assertEqual(self.api.calls[2:], [
+            ("issues/1/labels", "POST", ("labels[]=astra-stopped",)),
+            ("issues/1/labels/astra-task", "DELETE", ()),
+            ("issues/1/labels/astra-running", "DELETE", ()),
+        ])
         self.sleep.assert_not_called()
 
     def test_cancellation_fault_and_interruption_never_advance(self):
@@ -275,10 +282,79 @@ class QueueRunner(unittest.TestCase):
                 self.work.side_effect = error
                 with self.assertRaises(error):
                     self.run_queue()
-                self.assertEqual(self.labels(i), {"other"})
-                self.assertEqual(self.api.rows[i]["comments"], 0)
+                flag = "astra-failed" if error is RuntimeError else "astra-stopped"
+                self.assertEqual(self.labels(i), {"other", flag})
+                self.assertEqual(self.api.rows[i]["comments"], 1)
+                self.assertEqual(self.api.rows[i]["state"], "open")
                 self.assertIn("astra-task", self.labels(9))
                 self.assertEqual(self.work.call_count, i)
+        self.api.close.assert_not_called()
+
+    def test_fault_report_has_no_private_error_or_unverified_movement_and_no_replay(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        failure = ConnectionError("private credentials @example")
+        with patch.object(astra_peer, "connection", side_effect=failure), \
+             self.assertRaises(ConnectionError) as caught:
+            self.run_queue()
+        self.assertIs(caught.exception, failure)
+        self.work.assert_not_called()
+        self.assertEqual(self.labels(1), {"other", "astra-failed"})
+        note, = [f[0] for path, _, f in self.api.calls if path.endswith("/comments")]
+        self.assertIn("connecting to Skydive", note)
+        self.assertIn("connection failed", note)
+        self.assertIn("did not attempt to move", note)
+        self.assertNotIn("private", note)
+        self.assertNotIn("@example", note)
+        self.assertEqual(self.api.rows[1]["state"], "open")
+        self.assertEqual(self.labels(2), {"other", "astra-task"})
+        self.api.rows[1]["labels"].append({"name": "astra-task"})
+        self.assertTrue(IssueQueue(self.root / "queue.json", self.api).seen(self.api.snapshots()[1][0]))
+
+    def test_lost_failure_comment_reply_preserves_initial_fault_and_claim(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        self.work.side_effect = TimeoutError("decision timed out")
+        comment = self.api.comment
+
+        def lose_reply(number, body):
+            self.assertEqual(self.sessions[-1][0], "disconnected")
+            comment(number, body)
+            raise OSError("lost reply")
+
+        with patch.object(self.api, "comment", side_effect=lose_reply), \
+             self.assertRaisesRegex(TimeoutError, "decision timed out"):
+            self.run_queue()
+        self.assertEqual(self.api.rows[1]["comments"], 1)
+        self.assertEqual(len(self.api.calls), 2)
+        self.assertEqual(self.labels(1), {"astra-task", "astra-running", "other"})
+        self.assertEqual(self.labels(2), {"astra-task", "other"})
+        self.api.close.assert_not_called()
+
+    def test_stop_report_stops_writes_after_manual_close_or_changed_flag(self):
+        self.work.return_value = GoalResult("stopped", 1, "No safe view")
+        call = self.api._call
+        for i, phase in enumerate(("comment", "flag", "unconfirmed"), 1):
+            self.api.calls.clear()
+            self.api.rows = {i: issue(i), 9: issue(9)}
+
+            def modify(endpoint, **kwargs):
+                result = call(endpoint, **kwargs)
+                if phase == "comment" and endpoint.endswith("/comments"):
+                    self.api.rows[i].update(state="closed", state_reason="not_planned")
+                if kwargs.get("fields") == ("labels[]=astra-stopped",):
+                    if phase == "flag":
+                        self.api.rows[i]["title"] = "Edited during reporting"
+                    if phase == "unconfirmed":
+                        self.api.rows[i]["labels"].remove({"name": "astra-stopped"})
+                return result
+
+            with self.subTest(phase=phase), patch.object(self.api, "_call", side_effect=modify), \
+                 self.assertRaises((InterruptedError, RuntimeError)):
+                self.run_queue()
+            self.assertEqual(len(self.api.calls), 2 if phase == "comment" else 3)
+            self.assertEqual(self.api.rows[i]["comments"], 1)
+            self.assertIn("astra-running", self.labels(i))
+            self.assertEqual(self.labels(9), {"other", "astra-task"})
+        self.api.close.assert_not_called()
 
     def test_changed_issue_cannot_be_closed_or_followed_by_another(self):
         self.api.rows = {1: issue(1), 2: issue(2)}

@@ -3,10 +3,7 @@
 Labels are shared status, not a lock: GitHub does not offer a conditional label write.
 """
 
-from .issues import GhIssueAPI, _identity
-
-
-RUNNING = "astra-running"
+from .issues import GhIssueAPI, OUTCOME_LABELS, RUNNING, _identity
 
 
 def _snapshot(issue):
@@ -61,11 +58,16 @@ class FilmingIssues(GhIssueAPI):
         fresh = self._fresh(item, running=False)
         self._call(f"issues/{fresh['number']}/labels", method="POST",
                    fields=(f"labels[]={RUNNING}",))
-        changed = _snapshot(self.get(fresh["number"]))
+        issue = self.get(fresh["number"])
+        changed = _snapshot(issue)
         if (changed is None or changed.get("running") is not True
                 or any(changed[key] != fresh[key]
                        for key in ("number", "id", "author_id", "goal"))):
             raise RuntimeError("Issue reservation was not confirmed")
+        for label in OUTCOME_LABELS.values():
+            if any(entry["name"] == label for entry in issue["labels"]):
+                issue = self._change_outcome_label(issue, label, add=False)
+                changed = _snapshot(issue)
         active, _ = self.snapshots()
         if active != changed:
             raise RuntimeError("Issue reservation was not exclusive")
@@ -73,15 +75,7 @@ class FilmingIssues(GhIssueAPI):
 
     def withdraw(self, item):
         fresh = self._fresh(item, running=item.get("running", False))
-        self._call(f"issues/{fresh['number']}/labels/astra-task", method="DELETE")
-        if fresh["running"]:
-            # The withdrawal itself already cancels the session. Remove its
-            # status marker only if the same issue has not been requeued.
-            after = self.get(fresh["number"])
-            names = {label["name"] for label in after["labels"]}
-            if (after["id"] == fresh["id"] and after.get("state") == "open"
-                    and RUNNING in names and "astra-task" not in names):
-                self._call(f"issues/{fresh['number']}/labels/{RUNNING}", method="DELETE")
+        self._remove_queue_labels(fresh)
 
     def release(self, item):
         fresh = self._fresh(item, running=True)

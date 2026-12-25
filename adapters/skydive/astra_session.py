@@ -22,6 +22,15 @@ class GoalResult:
     reason: str
 
 
+@dataclass
+class RunProgress:
+    """Per-run facts only. An attempted move may still be rejected before send."""
+    stage: str = "confirming the GitHub task"
+    attempted: int = 0
+    confirmed: int = 0
+    interruption: str = ""
+
+
 def spatial(frames, extra=None):
     # Vision and MuJoCo have separate pinned Python environments.
     views = [dict(id=s["id"], capture=s["capture"], jpeg=b64encode(s["jpeg"]).decode(),
@@ -56,8 +65,11 @@ def screen_path():
 
 
 def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
-             model=decide, mapper=spatial, announce=print, public_result=False) -> GoalResult:
+             model=decide, mapper=spatial, announce=print, public_result=False,
+             progress=None) -> GoalResult:
     """Guard rechecks the issue before submission and polls during long calls."""
+    progress = progress or RunProgress()
+    progress.stage = "preparing the session and movement checks"
     previous = []
     if memory and memory.exists():
         previous = json.loads(memory.read_text())
@@ -71,8 +83,13 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
     started = time.monotonic()
 
     def cancelled():
-        return (guard.cancelled() or time.monotonic() - started >= 300
-                or getattr(arm, "error", None) is not None)
+        if guard.cancelled():
+            return True
+        if time.monotonic() - started >= 300:
+            progress.interruption = "The five-minute session limit expired."
+        elif getattr(arm, "error", None) is not None:
+            progress.interruption = "The controller feedback stream was interrupted."
+        return bool(progress.interruption)
 
     def check():
         if cancelled():
@@ -80,11 +97,13 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
 
     while True:
         check()
+        progress.stage = "checking the wrist view and arm status"
         sample = arm.observe()
         if physical == bool(sample.get("simulation")):
             raise ValueError("Wrong observation mode")
         frames = (frames + [sample])[-5:]
         announce("Inspecting wrist view and measured joints")
+        progress.stage = "analyzing the wrist view"
         summary = mapper(frames)
         if scan:
             # Preserve the real observation for the scene and collision
@@ -99,31 +118,42 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         else:
             prompt = director.prompt(sample, summary)
         if public_result:
-            prompt = ("For done, the reason will be public on GitHub. Describe only the visible "
-                      "task outcome in one short sentence. Omit personal information, text unrelated "
-                      "to the goal, identifiers, links and telemetry.\n" + prompt)
+            prompt = ("For done or stop, the reason will be public on GitHub. In one short sentence, "
+                      "describe the visible result or what prevented completion. Omit personal "
+                      "information, prior lessons, unrelated text, identifiers, links and telemetry.\n"
+                      + prompt)
         check()
         announce(f"Deciding · {summary['status']} · {summary['tracked_features']} tracked features")
-        request = director.accept(model(prompt, sample["jpeg"], cancelled))
+        progress.stage = "requesting a decision from the model"
+        reply = model(prompt, sample["jpeg"], cancelled)
+        progress.stage = "validating the proposed action"
+        request = director.accept(reply)
         check()
         action = request["action"]
         announce(action.title() + " · " + request["reason"])
         if action == "stop":
             return GoalResult("stopped", director.steps, request["reason"])
+        progress.stage = "rechecking the task authorization"
         guard.confirm()
         check()
         if action == "done":
             if physical:
+                progress.stage = "verifying the final scene"
                 same_scene(sample, arm.observe())
             return GoalResult("done", director.steps, request["reason"])
         if screen:
+            progress.stage = "checking the proposed path for collisions"
             screen(arm.observe(), request["delta"])
         check()
+        progress.stage = "attempting a movement and checking controller feedback"
+        progress.attempted += 1
         feedback = arm.move(sample, request["delta"], cancelled)
         departure = getattr(arm, "departure", None)
         if departure and departure["capture"] > sample["capture"]:
             frames.append(departure)
         lesson = director.feedback(feedback)
+        progress.confirmed += 1
+        progress.stage = "recording the movement feedback locally"
         if memory:
             temp = memory.with_suffix(".new")
             temp.write_text(json.dumps(director.lessons))

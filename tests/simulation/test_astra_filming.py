@@ -285,6 +285,89 @@ class Filming(unittest.TestCase):
                 self.assertIn("one slow base turn", note)
                 self.assertNotIn(reason, note)
                 self.assertIn("final wrist view", note)
+                stop = astra.stop_comment(GoalResult("stopped", 1, reason), slow_scan=True)
+                self.assertIn("one slow base turn", stop)
+                self.assertNotIn(reason, stop)
+                self.assertIn("could not verify", stop)
+                self.assertNotIn("judged the goal complete", stop)
+
+    def test_move_refusal_reports_attempt_separately_from_verified_feedback(self):
+        args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
+        socket = MemorySocket(sample(), refuse=True)
+        stops = []
+        arm = astra_peer.Stream(socket, stops.append, permitted=True)
+        runner = astra_session.run_goal
+
+        def model(prompt, jpeg, cancelled):
+            return decision(prompt, delta=[8, 0, 0, 0, 0, 0], reason="Private plan")
+
+        with patch.object(astra, "approve", return_value="synthetic"), patch("builtins.print"), \
+             patch.object(astra_peer, "connection", return_value=arm), \
+             patch.object(astra_session, "spatial", return_value=dict(status="first", tracked_features=0)), \
+             patch.object(astra_session, "run_goal", side_effect=lambda *a, **kw: runner(*a, **kw, model=model)), \
+             self.assertRaisesRegex(RuntimeError, "Interrupted Skydive stream"):
+            astra.perform(args, self.root, self.api)
+        self.assertEqual(stops, [arm.window])
+        self.assertEqual([cmd["action"] for cmd in socket.commands], ["move"])
+        self.assertEqual(socket.controller, [])
+        note, = [fields[0] for path, _, fields in self.api.calls if path.endswith("/comments")]
+        self.assertIn("attempted a movement", note)
+        self.assertIn("could not confirm", note)
+        self.assertIn("feedback stream was interrupted", note)
+        self.assertNotIn("I sent one", note)
+        self.assertNotIn("Private", note)
+        self.assertEqual(self.api.rows[1]["state"], "open")
+        self.assertIn({"name": "astra-failed"}, self.api.rows[1]["labels"])
+
+    def test_timeout_after_feedback_reports_only_this_runs_confirmed_move(self):
+        args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
+        arm = astra_peer.Stream(MemorySocket(sample()), self.fail, permitted=True)
+        runner = astra_session.run_goal
+
+        def model(prompt, jpeg, cancelled):
+            if json.loads(prompt.splitlines()[-1])["completed_moves_in_this_task"]:
+                raise TimeoutError("private model diagnostic")
+            return decision(prompt, delta=[8, 0, 0, 0, 0, 0], reason="Private plan")
+
+        with patch.object(astra, "approve", return_value="synthetic"), patch("builtins.print"), \
+             patch.object(astra_peer, "connection", return_value=arm), \
+             patch.object(astra_session, "spatial", return_value=dict(status="first", tracked_features=0)), \
+             patch.object(astra_session, "run_goal", side_effect=lambda *a, **kw: runner(*a, **kw, model=model)), \
+             self.assertRaises(TimeoutError):
+            astra.perform(args, self.root, self.api)
+        note, = [fields[0] for path, _, fields in self.api.calls if path.endswith("/comments")]
+        self.assertIn("timed out", note)
+        self.assertIn("one movement command", note)
+        self.assertIn("requesting a decision", note)
+        self.assertNotIn("private", note.lower())
+        self.assertNotIn("capture", note)
+
+    def test_session_deadline_and_feedback_loss_are_faults_even_when_the_model_is_cancelled(self):
+        for fault in ("deadline", "stream"):
+            arm = Mock(error=None, slow_scan=False)
+            arm.observe.side_effect = sample
+            progress = astra_session.RunProgress()
+            clock = Mock()
+            clock.monotonic.return_value = 1
+
+            def model(prompt, jpeg, cancelled):
+                if fault == "deadline":
+                    clock.monotonic.return_value += 300
+                else:
+                    arm.error = OSError("private stream details")
+                self.assertTrue(cancelled())
+                raise InterruptedError("Decision cancelled")
+
+            with self.subTest(fault=fault), Guard() as guard, patch.object(astra_session, "time", clock), \
+                 self.assertRaises(InterruptedError) as caught:
+                astra_session.run_goal(arm, "Observe", 1, guard, physical=True, model=model, progress=progress,
+                                       mapper=lambda _: dict(status="first", tracked_features=0),
+                                       announce=lambda _: None)
+            outcome, note = astra.interruption_report(caught.exception, progress, slow_scan=False)
+            self.assertEqual(outcome, "failed")
+            self.assertIn("five-minute" if fault == "deadline" else "feedback stream", note)
+            self.assertNotIn("private", note)
+            arm.move.assert_not_called()
 
     def test_changed_scene_vetoes_done_and_stopped_goal_stays_open(self):
         args = Namespace(command="supervised", goal=None, issue=None, next=True, steps=2, extra=None)
@@ -294,7 +377,8 @@ class Filming(unittest.TestCase):
         runner = astra_session.run_goal
 
         def model(prompt, jpeg, cancelled):
-            return decision(prompt, action=next(actions))
+            self.assertIn("done or stop", prompt)
+            return decision(prompt, action=next(actions), reason="The cap is hidden.")
 
         with patch.object(astra, "approve", return_value="synthetic"), patch("builtins.print"), \
              patch.object(astra_peer, "connection", return_value=nullcontext(arm)), \
@@ -304,9 +388,16 @@ class Filming(unittest.TestCase):
                 astra.perform(args, self.root, self.api)
             self.assertEqual(astra.perform(args, self.root, self.api), "stopped")
         self.assertEqual(self.api.snapshots(), (None, []))
-        for row in self.api.rows.values():
+        for number, flag in [(1, "astra-failed"), (2, "astra-stopped")]:
+            row = self.api.rows[number]
             self.assertEqual(row["state"], "open")
-            self.assertEqual(row["labels"], [{"name": "other"}])
+            self.assertEqual(row["labels"], [{"name": "other"}, {"name": flag}])
+            self.assertEqual(row["comments"], 1)
+        failure, stop = [fields[0] for path, _, fields in self.api.calls if path.endswith("/comments")]
+        self.assertIn("final scene", failure)
+        self.assertNotIn("cap is hidden", failure)
+        self.assertIn("The cap is hidden.", stop)
+        self.assertIn("without moving", stop)
 
     def test_unconfirmed_close_does_not_withdraw_or_claim_another_issue(self):
         args = Namespace(command="supervised", goal=None, issue=None, next=True, steps=2, extra=None)

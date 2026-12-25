@@ -8,10 +8,10 @@ Leave a useful comment and a visible outcome label on a stopped or failed Astra 
 
 ## Action items
 - [x] Trace the claim, stop, completion and replay paths and check the [work board](../../ledger.md#work-board).
-- [ ] Capture run progress and separate deliberate stops from faults without publishing private data.
-- [ ] Check the open claim around each report, flag the issue and withdraw it from pickup.
-- [ ] Clear previous outcome labels on a fresh claim and preserve unrelated labels.
-- [ ] Exercise successful, stopped, failed, interrupted, stale and uncertain writes with synthetic issues.
+- [x] Capture run progress and separate deliberate stops from faults without publishing private data.
+- [x] Check the open claim around each report, flag the issue and withdraw it from pickup.
+- [x] Clear previous outcome labels on a fresh claim and preserve unrelated labels.
+- [x] Exercise successful, stopped, failed, interrupted, stale and uncertain writes with synthetic issues.
 - [ ] Document the outcomes and review procedure, run simulation checks and publish the evidence.
 
 ## Open questions

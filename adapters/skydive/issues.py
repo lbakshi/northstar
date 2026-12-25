@@ -14,6 +14,8 @@ import threading
 
 REPOSITORY = "lbakshi/northstar"
 LABEL = "astra-task"
+RUNNING = "astra-running"
+OUTCOME_LABELS = {"failed": "astra-failed", "stopped": "astra-stopped"}
 TRUSTED_AUTHORS = {42747310, 38051882}
 
 
@@ -52,6 +54,43 @@ class GhIssueAPI:
         return self._call(f"issues/{number}", method="PATCH",
                           fields=("state=closed", "state_reason=completed"))
 
+    def _change_outcome_label(self, issue, label, *, add):
+        """Change one flag without replacing anyone else's labels. Recheck before proceeding."""
+        item = _identity(issue)
+        if not item or not item.get("running") or label not in OUTCOME_LABELS.values():
+            raise RuntimeError("Cannot confirm the running issue")
+        expected = {entry["name"] for entry in issue["labels"]}
+        endpoint = f"issues/{item['number']}/labels"
+        if add:
+            expected.add(label)
+            self._call(endpoint, method="POST", fields=(f"labels[]={label}",))
+        else:
+            expected.remove(label)
+            self._call(f"{endpoint}/{label}", method="DELETE")
+        after = self.get(item["number"])
+        if (_identity(after) != dict(item, updated_at=after["updated_at"])
+                or {entry["name"] for entry in after["labels"]} != expected
+                or after.get("body") != issue.get("body")
+                or after.get("comments") != issue.get("comments")):
+            raise RuntimeError("Issue changed during status update")
+        return after
+
+    def _remove_queue_labels(self, fresh):
+        number = fresh["number"]
+        self._call(f"issues/{number}/labels/{LABEL}", method="DELETE")
+        if fresh["running"]:
+            # Withdrawal itself cancels the run. Never remove the running
+            # marker from a closed or freshly requeued issue.
+            after = self.get(number)
+            names = {label["name"] for label in after["labels"]}
+            if (after["id"] == fresh["id"] and after.get("state") == "open"
+                    and RUNNING in names and LABEL not in names):
+                self._call(f"issues/{number}/labels/{RUNNING}", method="DELETE")
+
+    def flag_and_withdraw(self, issue, outcome):
+        after = self._change_outcome_label(issue, OUTCOME_LABELS[outcome], add=True)
+        self._remove_queue_labels(_identity(after))
+
 
 def _identity(issue):
     """Return a stable snapshot only for an eligible issue."""
@@ -68,7 +107,7 @@ def _identity(issue):
         return None
     item = {"number": number, "id": issue_id, "author_id": author.get("id"),
             "goal": title, "updated_at": updated}
-    if any(isinstance(label, dict) and label.get("name") == "astra-running" for label in labels):
+    if any(isinstance(label, dict) and label.get("name") == RUNNING for label in labels):
         item["running"] = True
     return item if _valid_snapshot(item, running=None) else None
 
@@ -268,14 +307,14 @@ class IssueQueue:
         with self._lock:
             return self._check(item) is not None
 
-    def _publish(self, item, before, summary):
+    def _publish(self, item, before, summary, outcome):
         number = item["number"]
         comments = before.get("comments")
         if type(comments) is not int or comments < 0:
             raise RuntimeError("Cannot confirm issue comment count")
         try:
             if not isinstance(summary, str) or not summary.strip():
-                raise ValueError("Missing completion summary")
+                raise ValueError("Missing issue summary")
             posted_at = self.api.comment(number, summary)
         except (OSError, ValueError, subprocess.SubprocessError):
             raise RuntimeError("Issue comment was not confirmed. Check GitHub before continuing.") from None
@@ -290,28 +329,33 @@ class IssueQueue:
                     or after["labels"] != before["labels"]
                     or after.get("comments") != comments + 1):
                 return False
+            if outcome in OUTCOME_LABELS:
+                self.api.flag_and_withdraw(after, outcome)
+                return True
             closed = self.api.close(number)
             if (not isinstance(closed, dict) or closed.get("state") != "closed"
                     or closed.get("id") != item["id"]):
                 raise ValueError("Close was not confirmed")
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            if outcome in OUTCOME_LABELS:
+                raise RuntimeError("Summary posted but issue labels were not confirmed. Check GitHub.") from None
             raise RuntimeError("Summary posted but issue close was not confirmed. Check GitHub.") from None
         return True
 
     def finish(self, item: dict, outcome: str, *, publish=False, summary=None) -> bool:
-        if outcome not in ("done", "cancelled", "stopped"):
+        if outcome not in ("done", "cancelled", *OUTCOME_LABELS):
             raise ValueError("Unknown outcome")
         with self._lock:
             if self._state["active"] != item:
                 return False
-            if outcome != "done" or not publish:
+            if not publish or outcome == "cancelled" or (outcome != "done" and not item.get("running")):
                 self._latch()
                 return False
             before = self._check(item)
             if before is None:
                 return False
             try:
-                return self._publish(item, before, summary)
+                return self._publish(item, before, summary, outcome)
             finally:
                 # A failed or uncertain write must never trigger a replay.
                 self._latch()
