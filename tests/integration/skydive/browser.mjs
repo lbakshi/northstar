@@ -62,11 +62,31 @@ try {
     if (legs) assert.deepEqual(report.execution.contacts, [])
     else assert.equal(report.execution, null)
     await page.waitForSelector('#plan:enabled')
+    if (legs) await el('position').fill(String(report.samples.at(-1).at_ms))
     assert.equal(await el('verdict').textContent(), verdict)
+    assert.equal(await el('route-now').getAttribute('data-stopped'), String(reason !== 'reached'))
     assert.equal(await el('pilot').isVisible(), false)
     assert.equal(await el('transport').isVisible(), legs > 0)
     assert.deepEqual(errors, [])
     return report
+  }
+
+  async function checkEvidence(frame) {
+    const {surface, viewpoint, at_ms} = frame
+    assert(surface && viewpoint, 'Practice is missing a surface or a proposed-view report')
+    assert.equal(await el('evidence').getAttribute('data-at-ms'), String(at_ms))
+    assert(await el('exposure').getAttribute('src') === frame.image)
+    assert.equal(await el('map-time').textContent(), (at_ms / 1000).toFixed(3) + ' s')
+    assert.equal(await el('map').getAttribute('data-patches'), String(surface.patch_count))
+    assert.equal(await el('map').isVisible(), surface.patch_count > 0)
+    assert.equal(await el('map-empty').isVisible(), surface.patch_count === 0)
+    assert.equal(await el('evidence').getAttribute('data-reason'), viewpoint.reason)
+    assert.equal(await el('predicted').isVisible(), !!viewpoint.viewpoint_deg)
+    const pose = await el('proposal-pose').textContent()
+    const shown = Array.from(pose.matchAll(/(-?[\d.]+)°/g), match => Number(match[1]))
+    const goal = viewpoint.viewpoint_deg ?? []
+    assert.equal(shown.length, goal.length)
+    assert(shown.every((a, j) => Math.abs(a - goal[j]) <= 0.051))
   }
 
   async function checkWrist(scene, reason, legs, verdict) {
@@ -86,8 +106,10 @@ try {
       if (i) {
         await el('position').fill(String(view.at_ms - 1))
         assert(await el('photo').getAttribute('src') === images[i - 1].image)
+        await checkEvidence(images[i - 1])
         await el('position').fill(String(view.at_ms))
       }
+      await checkEvidence(images[i])
       const angles = (await page.locator('.reading b').allTextContents()).map(parseFloat)
       assert.equal(angles.length, 6)
       assert(angles.every((a, j) => Math.abs(a - view.measured_deg[j]) <= 0.051))
@@ -98,10 +120,35 @@ try {
         return node.getAttribute('src')
       })
       assert(image === images[i].image, 'Displayed JPEG differs from the decision image')
-      const {at_ms, camera_id, calibration} = view
-      frames.push({at_ms, camera_id, calibration, image})
+      const {at_ms, camera_id, calibration, measured_deg} = view
+      const {surface, viewpoint} = images[i]
+      assert.deepEqual(images[i].measured_deg, measured_deg)
+      frames.push({at_ms, camera_id, calibration, measured_deg, image, surface, viewpoint})
     }
+    if (images.length > 1) {
+      await el('position').fill('0')
+      await checkEvidence(images[0])
+      assert.equal(await el('route-now').getAttribute('data-stopped'), 'false')
+      await el('position').fill(String(images[1].at_ms))
+      await checkEvidence(images[1])
+      if (scene === 'wrist-occluded') {
+        assert.equal(report.route_deg.length, 3, 'Expected two planned legs')
+        assert.equal(samples.at(-1).at_ms, images[1].at_ms, 'Task continued past the occlusion')
+        assert.equal(await el('position').getAttribute('max'), String(images[1].at_ms))
+        assert.equal(await el('verdict').textContent(), verdict)
+        assert.equal(await el('route-now').getAttribute('data-stopped'), 'true')
+      }
+      if (process.env.SKYDIVE_PRACTICE_SHOTS === '1') {
+        await page.screenshot({ path: 'adapters/skydive/Saved/integration/' + scene + '.png', fullPage: true })
+      }
+    }
+    await el('clear-preview').click()
+    assert(!await el('evidence').isVisible())
+    assert(!await el('reconstruction').isVisible())
+    assert.equal(await el('exposure').getAttribute('src'), null)
+    assert.equal(await el('map').getAttribute('data-patches'), null)
     runs.push({scene, arm_id: report.arm_id, frames})
+    return report
   }
 
   const direct = await checkScene('direct', 'reached', 1, 'Direct path verified')
@@ -110,7 +157,20 @@ try {
   await checkWrist('wrist', 'reached', 2, 'Detour verified')
   await checkWrist('wrist-clear', 'reached', 1, 'Direct path verified')
   await checkWrist('wrist-hidden', 'need_observation', 0, 'Another view needed')
-  await checkWrist('wrist-occluded', 'need_observation', 1, 'Another view needed')
+  const partial = await checkWrist('wrist-occluded', 'need_observation', 1, 'Another view needed')
+
+  // A late map and a proposal for another camera cannot override a stopped route.
+  const mixed = structuredClone(partial)
+  mixed.images[1].surface.at_ms = mixed.images[0].at_ms
+  mixed.images[1].viewpoint.camera_id = 'other-camera'
+  await page.route(origin + '/practice/preview', route => route.fulfill({json: mixed}), {times: 1})
+  await checkScene('wrist-occluded', 'need_observation', 1, 'Another view needed')
+  assert(await el('exposure').getAttribute('src') === partial.images[1].image)
+  assert.equal(await el('map').getAttribute('data-patches'), null)
+  assert(!await el('map').isVisible())
+  assert(!await el('predicted').isVisible())
+  assert.equal(await el('proposal-pose').textContent(), '')
+
   // The browser must discard an otherwise successful result from the wrong mode.
   await el('scenario').selectOption('direct')
   await page.route(origin + '/practice/preview', route =>
@@ -148,7 +208,7 @@ try {
   await context.close()
   assert.deepEqual(errors, [])
   console.error('Practice passed all seven scenes. No live, pilot, WebSocket or external traffic.')
-  process.stdout.write(JSON.stringify(runs))
+  process.stdout.write(JSON.stringify({runs, lens: setup.practice.lens}))
 } finally {
   await browser.close()
 }

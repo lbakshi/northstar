@@ -13,7 +13,8 @@ Exercise Skydive Practice through an isolated local browser and check the simula
 - [x] Exercise the browser through direct, obstructed, hidden and occluded scenes. Check simulated feedback, decision images and time ordering.
 - [x] Check reset, delayed results and switching modes with synthetic data. Keep missing depth distinct from clearance.
 - [x] Run the [integration checks](../../tests/integration/skydive/README.md) against the published twin and record remaining gaps in the ledger.
-- [ ] Compare the [integrated perception preview](Skydive-Perception-Plan.md) with independently reconstructed wrist evidence and viewpoint proposals.
+- [x] Compare the [integrated perception preview](Skydive-Perception-Plan.md) with independently reconstructed wrist evidence and viewpoint proposals.
+- [x] Reject mispaired evidence and check the proposed observation in a separate simulation without resuming the interrupted task.
 
 ## Open questions
 - None

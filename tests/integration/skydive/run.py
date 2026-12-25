@@ -34,6 +34,7 @@ def check_mapping(run, lens):
         jpeg = base64.b64decode(image["image"][len(prefix):], validate=True)
         frame = Exposure(lens, image["at_ms"], "synthetic", jpeg)
         snapshot = surface.update(frame)
+        assert snapshot == image["surface"], (run["scene"], frame.at_ms, "surface mismatch")
         assert snapshot["simulation"] is True and snapshot["motion_permitted"] is False
         assert snapshot["at_ms"] == image["at_ms"]
         assert snapshot["frame"] == "first_camera_right_down_forward"
@@ -45,10 +46,10 @@ def check_mapping(run, lens):
         if not count:
             assert snapshot["reason"], "Unresolved depth needs an explanation"
     if len(frames) > 1:
-        assert snapshot["landmark_count"] > 0, run["scene"]
-    print(run["scene"], len(frames), "images,", snapshot["landmark_count"], "landmarks,",
-          count, "supported patches.", snapshot["reason"])
-    return count
+        assert snapshot["landmark_count"] > 0 and count > 0, run["scene"]
+    print(run["scene"], len(frames), "image," if len(frames) == 1 else "images,",
+          snapshot["landmark_count"], "landmarks,", count, "supported patches.",
+          snapshot["reason"], flush=True)
 
 
 class PracticeServer(ThreadingHTTPServer):
@@ -70,13 +71,20 @@ class PracticeServer(ThreadingHTTPServer):
             self.shutdown()
             thread.join()
             self.server_close()
-        runs = json.loads(check.stdout)
+        response = json.loads(check.stdout)
+        runs = response["runs"]
         assert [r["scene"] for r in runs] == [
             "wrist", "wrist-clear", "wrist-hidden", "wrist-occluded"
         ]
         lens = Camera(**json.loads((ROOT / "adapters/vision/wrist-v1.json").read_text()))
-        patches = [check_mapping(run, lens) for run in runs]
-        assert any(patches), "None of the simulated wrist pairs produced surfaces"
+        assert Camera(**response["lens"]) == lens
+        for run in runs:
+            check_mapping(run, lens)
+        simulator = ROOT / "sim/so101/Saved/venv/bin/python"
+        subprocess.run(
+            [str(simulator), "-B", str(HERE / "check_views.py")], cwd=ROOT,
+            input=json.dumps(runs, allow_nan=False), text=True, check=True, timeout=60,
+        )
 
 
 if __name__ == "__main__":
