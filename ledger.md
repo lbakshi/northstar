@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Astra issue completion](docs/so101/Issue-Completion-Plan.md) | Codex b945 (detached → main) | In progress | Handle only the final `done` path in astra.py, its completion tests and the closure paragraph in the filming guide. d3c3 owns pickup and the launcher. 07d8 owns requeue and peer feedback. Use fake issues only. |
 | Astra Mac queue runner | Codex d3c3 (detached → main) | In progress | Add opt-in continuous supervised pickup in astra.py, Mac launcher, queue guidance and tests. Leave 07d8’s peer, history and live issue 2 untouched. Test offline only. |
 | [Issue 2 feedback and requeue](docs/so101/Issue-2-Plan.md) | Codex 07d8 (detached → main) | In progress | Check camera delivery and one intentional requeue. Own astra_peer.py and issue history in issues.py, separate from d3c3’s approval, UI and filming guide work. No automatic dispatch or resume. |
 | Astra issue authorization | Codex d3c3 (detached → main) | [Software and GitHub template verified](#astra-issue-authorization) | Use the [updated Mac runner](docs/so101/Astra-Filming.md#one-physical-goal) for the next supervised issue. |
