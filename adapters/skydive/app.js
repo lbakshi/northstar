@@ -440,6 +440,8 @@ function connectStream(token){
 }
 
 async function poll(token){
+  // A queued poll may fire after Live has been replaced by Practice or Replay.
+  if(token!==epoch || isScout || $('mode').value!=='Live') return
   let sample
   try{
     sample=await (await fetch('/live',{signal:AbortSignal.timeout(1200)})).json()
@@ -456,7 +458,7 @@ async function poll(token){
     show(sample)
     if(initial) fit()
   }else if(!last || !fresh(last)) offline()
-  setTimeout(()=>poll(token),180)
+  if(token===epoch && !isScout && $('mode').value==='Live') setTimeout(()=>poll(token),180)
 }
 function fresh(s){
   return [s.ms,s.capture].every(t=>Date.now()>=t && Date.now()-t<2000)

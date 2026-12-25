@@ -1,5 +1,6 @@
 // Practice consumes simulation reports. It has no controller or command interface.
 import * as T from 'three'
+import { createEvidence } from './perception.js'
 
 const $=id=>document.getElementById(id)
 const seconds=ms=>(ms/1000).toFixed(3)+' s'
@@ -52,7 +53,7 @@ function benchView({wrist,lens},arm,gripper,paper,surface){
   post.rotation.x=Math.PI/2
   pov.add(post)
   let renderer
-  function render(hit){
+  function render(hit,prediction){
     arm.updateMatrixWorld(true)
     const bodies=new Set(hit?.pairs.flat())
     housing.material.uniforms.kind.value=bodies.has('camera-housing')?1:.25
@@ -60,12 +61,13 @@ function benchView({wrist,lens},arm,gripper,paper,surface){
       copy.matrix.copy(mesh.matrixWorld)
       mesh.material.uniforms.kind.value=bodies.has(mesh.parent.name)?1:.25
     }
-    if(!$('wrist').hidden){
+    if(prediction || !$('wrist').hidden){
       if(!renderer){
         renderer=new T.WebGLRenderer({canvas:$('wrist'),antialias:true})
         renderer.setSize(lens.width,lens.height,false)
       }
       renderer.render(pov,eye)
+      if(prediction) prediction.getContext('2d').drawImage(renderer.domElement,0,0,prediction.width,prediction.height)
     }
   }
   function layout(obstacle){
@@ -84,19 +86,39 @@ function benchView({wrist,lens},arm,gripper,paper,surface){
     cap.position.copy(metres([x,y,h]))
     posts.add(body,cap)
   }
-  function route(samples){
+  // Joint-space plan and measured feedback are separate. A stopped task can
+  // have a planned second leg even though it never generated a sample there.
+  function route(samples,goals=[],toolAt){
     clearGroup(path)
-    if(samples.length<2) return
-    const points=samples.map(s=>metres(s.tool_mm))
-    const curve=new T.CatmullRomCurve3(points)
-    path.add(new T.Mesh(new T.TubeGeometry(curve,points.length*2,.0018,6,false),
-      new T.MeshBasicMaterial({color:0x178f86})))
-    for(const [i,sample] of samples.entries()){
-      if(i && i!==samples.length-1 && !['endpoint','recheck'].includes(sample.phase)) continue
-      const marker=new T.Mesh(new T.SphereGeometry(.0055),new T.MeshBasicMaterial({color:0x105e54}))
-      marker.position.copy(points[i])
-      path.add(marker)
+    if(goals.length>1){
+      const planned=[toolAt(goals[0])]
+      for(let i=1;i<goals.length;i++){
+        const start=goals[i-1], end=goals[i]
+        for(let j=1;j<=24;j++) planned.push(toolAt(start.map((v,k)=>v+(end[k]-v)*j/24)))
+      }
+      const line=new T.Line(new T.BufferGeometry().setFromPoints(planned),
+        new T.LineDashedMaterial({color:0x36569b,dashSize:.005,gapSize:.003}))
+      line.computeLineDistances()
+      path.add(line)
+      for(let i=0;i<planned.length;i+=24){
+        const node=new T.Mesh(new T.SphereGeometry(.005,12,10),
+          new T.MeshBasicMaterial({color:0x36569b,wireframe:true}))
+        node.position.copy(planned[i])
+        path.add(node)
+      }
     }
+    if(samples.length<2) return
+    for(let i=1;i<samples.length;i++){
+      const a=metres(samples[i-1].tool_mm), b=metres(samples[i].tool_mm)
+      if(a.equals(b)) continue
+      const segment=new T.Mesh(new T.TubeGeometry(new T.LineCurve3(a,b),1,.0018,6,false),
+        new T.MeshBasicMaterial({color:0x178f86}))
+      segment.userData.at=samples[i].at_ms
+      path.add(segment)
+    }
+  }
+  function progress(ms){
+    for(const item of path.children) item.visible=(item.userData.at ?? 0)<=ms
   }
   function includeBench(box){
     box.expandByObject(posts).expandByObject(path)
@@ -107,7 +129,7 @@ function benchView({wrist,lens},arm,gripper,paper,surface){
     route([])
     for(const [mesh] of copies) mesh.material.uniforms.kind.value=.25
   }
-  return {render,layout,route,includeBench,leave}
+  return {render,layout,route,progress,includeBench,leave}
 }
 
 const reasons={
@@ -134,16 +156,27 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
     return label
   })
   let active=false, view, edited=false, pending, result, animation, clock=0, inspecting=false
+  const evidence=createEvidence(bench.lens,ms=>{
+    pause()
+    if(result.samples.length) seek(ms)
+  },(goal,canvas)=>{
+    // Render a suggestion once, before restoring the measured pose below.
+    poseDegrees(goal)
+    view.render(null,canvas)
+  })
   function status(title,detail,tone=''){
     $('verdict').dataset.tone=tone
+    $('verdict').classList.toggle('summary',!!result)
     $('verdict').textContent=title
     $('route-detail').textContent=detail
   }
   function show(angles,label,ms=0,hit=null){
+    const image=hit?null:result?.images.findLast(frame=>frame.at_ms<=ms)
+    evidence.show(result,image)
+    view.progress(ms)
     poseDegrees(angles)
     readings.forEach((el,i)=>el.lastElementChild.textContent=Number(angles[i].toFixed(1))+'°')
     $('legend').textContent=label
-    const image=result?.images.findLast(frame=>frame.at_ms<=ms)
     const exact=image && $('decision').getAttribute('aria-pressed')==='true'
     $('decision').hidden=!image
     $('wrist').hidden=!!exact
@@ -167,6 +200,7 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
     $('position').value=ms
     const sample=result.samples.findLast(s=>s.at_ms<=ms)
     $('elapsed').textContent=seconds(sample.at_ms)+' / '+seconds($('position').max)
+    describe(result,sample.at_ms)
     show(sample.measured_deg,'SIMULATED · '+sample.phase.toUpperCase(),sample.at_ms)
   }
   function play(){
@@ -191,6 +225,7 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
     else {
       inspecting=false
       $('inspect').textContent='Show obstruction'
+      if(result) describe(result,0)
       show(fixture().start_deg,'SIMULATED · START')
     }
   }
@@ -206,6 +241,7 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
     $('inspect').textContent='Back to preview'
     $('decision').setAttribute('aria-pressed','false')
     show(hit.at_deg,'MARGIN VIOLATION · DIRECT PATH',0,hit)
+    $('route-now').hidden=true
     $('stamp').textContent='Inspection'
   }
   function invalidate(){
@@ -215,7 +251,10 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
     result=null
     clock=0
     inspecting=false
+    evidence.clear()
     view.route([])
+    $('clear-preview').hidden=$('route-now').hidden=true
+    $('route-now').textContent=''
     $('plan').disabled=false
     $('plan').textContent='Check path'
     $('inspect').hidden=$('transport').hidden=$('decision').hidden=true
@@ -255,6 +294,7 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
   }
   $('scenario').onchange=()=>reset()
   $('restore-target').onclick=()=>reset()
+  $('clear-preview').onclick=()=>reset(edited)
   function target(){
     invalidate()
     const goal=edited?degreesFromCounts(counts()):fixture().goal_deg
@@ -262,21 +302,34 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
     show(goal,'TARGET · UNCHECKED')
     fit()
   }
-  function present(report){
+  function describe(report,ms){
     const hit=report.direct_obstruction || report.obstruction
-    const reached=report.reason==='reached'
-    const legs=report.execution?.legs.length || 0
+    const finished=ms>=(report.samples.at(-1)?.at_ms ?? 0)
+    const stopped=report.reason!=='reached'
+    const legs=report.execution?.legs.filter(leg=>leg.at_ms<=ms).length || 0
+    const planned=Math.max(0,report.route_deg.length-1)
     const detail=[]
     if(hit) detail.push('Within '+report.clearance_mm+' mm on the direct path · '+collisionText(hit))
-    if(report.views?.at(-1)?.problem) detail.push(report.views.at(-1).problem)
-    if(report.execution){
-      detail.push(legs+(legs===1?' leg':' legs')+' completed in '+seconds(report.execution.time_s*1000))
-      if(report.samples.length>1) detail.push('Teal line · simulated tool path')
-    }else detail.push('No movement simulated')
-    status(reached?(hit?'Detour verified':'Direct path verified'):(reasons[report.reason] || 'Stopped'),
-      detail.join('  ·  '),reached?'':'stop')
+    const problem=report.views?.findLast(v=>v.at_ms<=ms)?.problem
+    if(problem) detail.push(problem)
+    detail.push(planned?'Blue dashes · planned route  /  Teal · measured path':'No movement simulated')
+    const progress=$('route-now')
+    progress.hidden=false
+    progress.dataset.stopped=finished && stopped
+    progress.textContent=(finished && stopped?'Stopped · ':'')+(planned?
+      legs+' / '+planned+(planned===1?' leg':' legs')+' completed':'No route')
+    const path=hit?'Detour':'Direct path'
+    status(stopped?(reasons[report.reason] || 'Stopped'):path+' verified',
+      detail.join('  ·  '),stopped?'stop':'')
+  }
+  function present(report){
+    const hit=report.direct_obstruction || report.obstruction
     $('inspect').hidden=!hit
-    view.route(report.samples)
+    $('clear-preview').textContent='Reset preview'
+    view.route(report.samples,report.route_deg,angles=>{
+      poseDegrees(angles)
+      return gripper.localToWorld(new T.Vector3(...bench.tool_m))
+    })
     $('transport').hidden=report.samples.length<2
     if(report.samples.length){
       $('position').max=report.samples.at(-1).at_ms
@@ -290,6 +343,8 @@ export function createPractice({bench,profile,arm,gripper,paper,sliders,poseDegr
     const request={scene:scene()}
     if(edited) request.goal_counts=counts()
     const controller=pending=new AbortController()
+    $('clear-preview').hidden=false
+    $('clear-preview').textContent='Cancel'
     $('plan').disabled=true
     $('plan').textContent='Checking…'
     status('Running MuJoCo','Testing the direct path and checking simulated joint feedback.')

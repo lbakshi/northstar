@@ -6,7 +6,8 @@
     "start": "python3 server.py",
     "practice": "python3 server.py --practice",
     "test": "node check.mjs",
-    "test:practice": "node check-practice.mjs"
+    "test:practice": "node check-practice.mjs",
+    "test:modes": "node check-modes.mjs"
   },
   "dependencies": {"three": "^0.180.0"},
   "devDependencies": {"playwright-core": "^1.66.1"}

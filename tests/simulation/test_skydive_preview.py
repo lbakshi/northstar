@@ -5,8 +5,10 @@ import json
 import subprocess
 import sys
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from sim.so101.planning.skydive import preview
+from sim.so101.planning.skydive import SURFACE_PYTHON, preview
 
 
 class SkydivePreviewTests(unittest.TestCase):
@@ -37,10 +39,26 @@ class SkydivePreviewTests(unittest.TestCase):
         self.assertGreater(len(report["samples"]), 10)
         self.assertEqual(report["samples"][-1]["at_ms"],
                          round(report["execution"]["time_s"]*1000))
-        for frame in report["images"]:
+        for frame, view in zip(report["images"], report["views"]):
             prefix = "data:image/jpeg;base64,"
             self.assertTrue(frame["image"].startswith(prefix))
             self.assertTrue(base64.b64decode(frame["image"][len(prefix):]).startswith(b"\xff\xd8"))
+            self.assertEqual(frame["measured_deg"], view["measured_deg"])
+            self.assertIsNone(frame["viewpoint_error"])
+            decision = frame["viewpoint"]
+            self.assertEqual(decision["at_ms"], frame["at_ms"])
+            self.assertEqual(decision["measured_deg"], view["measured_deg"])
+            self.assertTrue(decision["simulation"])
+            self.assertFalse(decision["motion_permitted"])
+            if frame["surface_error"] is None:
+                surface = frame["surface"]
+                self.assertEqual(surface["at_ms"], frame["at_ms"])
+                self.assertEqual(surface["camera_id"], decision["camera_id"])
+                self.assertEqual(surface["calibration"], decision["calibration"])
+                self.assertEqual(surface["units"], "initial_baseline")
+                self.assertFalse(surface["motion_permitted"])
+            else:
+                self.assertIsNone(frame["surface"])
         self.assertEqual([f["phase"] for f in report["samples"] if f["phase"] == "recheck"],
                          ["recheck"])
 
@@ -53,9 +71,53 @@ class SkydivePreviewTests(unittest.TestCase):
         self.assertEqual(hidden["reason"], "need_observation")
         self.assertFalse(hidden["samples"])
         self.assertEqual(len(hidden["images"]), 1)
+        self.assertEqual(hidden["images"][0]["measured_deg"], hidden["views"][0]["measured_deg"])
+        self.assertEqual(hidden["images"][0]["viewpoint"]["reason"], "need_observation")
         self.assertEqual(hidden["posts"], [])
         self.assertIsNone(hidden["direct_obstruction"])
         self.assertEqual(len(hidden["joints"]), 6)
+
+    @unittest.skipUnless(SURFACE_PYTHON.is_file(), "Install the separate vision environment")
+    def test_occluded_wrist_keeps_decision_times_and_advisory_route(self):
+        report = preview({"scene": "wrist-occluded"})
+        self.assertEqual(report["reason"], "need_observation")
+        self.assertEqual([image["at_ms"] for image in report["images"]], [0, 602])
+        self.assertEqual([image["viewpoint"]["reason"] for image in report["images"]],
+                         ["missing_surface", "reveal_marker"])
+        self.assertFalse(report["images"][1]["viewpoint"]["motion_permitted"])
+        self.assertGreater(report["images"][1]["surface"]["patch_count"], 0)
+        self.assertEqual(report["samples"][-1]["at_ms"], 602)
+        self.assertEqual(report["samples"][-1]["phase"], "recheck")
+
+    def test_missing_or_timed_out_surface_keeps_camera_and_route(self):
+        for setting in ("missing", "timeout"):
+            with self.subTest(setting=setting):
+                if setting == "missing":
+                    patched = patch("sim.so101.planning.skydive.SURFACE_PYTHON",
+                                    Path("/nonexistent/vision/python"))
+                else:
+                    patched = patch("sim.so101.planning.skydive._read_snapshot",
+                                    side_effect=TimeoutError())
+                with patched:
+                    report = preview({"scene": "wrist-hidden"})
+                self.assertEqual(report["reason"], "need_observation")
+                self.assertFalse(report["samples"])
+                self.assertEqual(len(report["images"]), 1)
+                self.assertIsNone(report["images"][0]["surface"])
+                self.assertEqual(report["images"][0]["surface_error"],
+                                 "Surface reconstruction unavailable")
+                self.assertEqual(report["images"][0]["viewpoint"]["reason"],
+                                 "need_observation")
+
+    def test_unpaired_viewpoint_reply_cannot_be_shown(self):
+        with patch("sim.so101.planning.viewpoints.WristViewpoints.observe",
+                   return_value={"at_ms": 999, "simulation": True,
+                                 "motion_permitted": False}):
+            report = preview({"scene": "wrist-hidden"})
+        self.assertEqual(report["reason"], "need_observation")
+        self.assertIsNone(report["images"][0]["viewpoint"])
+        self.assertEqual(report["images"][0]["viewpoint_error"],
+                         "Viewpoint suggestion unavailable")
 
     def test_goal_counts_are_converted_without_clipping(self):
         counts = [2047, 2047, 2104, 2047, 2047, 1512]

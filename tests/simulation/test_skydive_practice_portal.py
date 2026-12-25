@@ -51,15 +51,18 @@ class PracticePortalTests(unittest.TestCase):
             self.assertEqual(data["practice"]["lens"]["width"], 800)
             self.assertEqual(sky.geometry()[5]["name"], "gripper")
             self.assertEqual(sky.geometry()[5]["tool_m"], data["practice"]["tool_m"])
+            self.assertEqual(self.request("do_GET", "/perception.js")[0], 200)
             with patch.object(sky, "LINK", object()):
                 self.assertNotIn("practice", json.loads(self.request("do_GET", "/config")[1]))
                 self.assertEqual(self.request("do_GET", "/practice.js")[0], 404)
+                self.assertEqual(self.request("do_GET", "/perception.js")[0], 404)
             with patch.object(sky, "CONFIG", {"pi": True}):
                 self.assertNotIn("practice", json.loads(self.request("do_GET", "/config")[1]))
             class Peer(sky.Handler):
                 remote = True
             self.assertNotIn("practice", json.loads(self.request("do_GET", "/config", handler=Peer)[1]))
             self.assertEqual(self.request("do_GET", "/practice.js", handler=Peer)[0], 404)
+            self.assertEqual(self.request("do_GET", "/perception.js", handler=Peer)[0], 404)
 
     def test_valid_preview_uses_fixed_simulation_process(self):
         result = dict(simulation=True, motion_permitted=False, scene="crossing",

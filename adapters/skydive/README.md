@@ -8,10 +8,12 @@ local processes can command hardware. Keep port 8765 private. Use the separate a
 
 ## Practice with the digital twin
 
-From the repository root, set up the simulator and start an isolated copy of Skydive.
+From the repository root, set up the simulator, its separate [vision environment](../vision/README.md) and an isolated copy of Skydive. The two Python environments use different NumPy versions.
 
 ```sh
 ./sim/so101/practice setup
+python3.11 -m venv adapters/vision/Saved/venv
+adapters/vision/Saved/venv/bin/python -m pip install --only-binary=:all: -r adapters/vision/requirements.txt
 cd adapters/skydive
 npm ci
 npm run practice
@@ -19,14 +21,18 @@ npm run practice
 
 Open [Skydive Practice](http://127.0.0.1:8767). This copy skips recorded history, live snapshots, SSH, peer sharing and actuator access. It can run beside another Skydive session. The ordinary local server without Pi options also includes the new tools under **SO-101 → Practice**. Pi and peer sessions keep the original pose-only Practice controls.
 
-1. Choose **Wrist · Detour** and press **Check path**. The [MuJoCo worker](../../sim/so101/planning/skydive.py) runs a fresh simulation. The twin plays the measured motion at half speed. Pause, scrub or change speed. The teal line traces the gripper site, while the collision check covers the whole modeled arm.
+1. Choose **Wrist · Detour** and press **Check path**. The [MuJoCo worker](../../sim/so101/planning/skydive.py) runs a fresh simulation. The twin plays the measured motion at half speed. Blue dashes show the gripper's planned path. Teal traces measured travel up to the playhead. The collision check covers the whole modeled arm. **Run result** summarizes the entire simulation. Leg counts and stop details follow the playhead.
 2. Select **Show obstruction** to inspect the first pose that violates the direct path margin. The highlighted pose is a diagnostic. **Back to preview** returns to the executed simulation. A blocked goal produces no playback.
-3. Compare the moving **Wrist camera** visualization with **Astra image**. The latter holds the actual decision JPEG at its capture time. The moving view uses the same nominal lens pose and simpler surface shading. **Wrist · Partial view** stops at a waypoint. **Wrist · Hidden post** stops before moving.
-4. Choose **Post in path**, **Empty bench** or **Blocked goal** to edit six goal counts. Each starts from the same preset. **Preview combined pose** only shows the endpoint. **Check path** tests the new target against the fixed scene. **Reset target** restores the scenario. Changes invalidate the previous result.
+3. Pause, scrub or select a timestamp under **Decision image**. Compare that exact JPEG with the moving **Wrist camera** visualization. **Astra image** enlarges the latest decision JPEG. The image, map and proposal are held together until another observation. Rewind to 0.000 s to see why one image leaves depth unknown.
+4. At 0.602 s, drag the **Relative map** to orbit the supported patches. Scroll to zoom. The [mapper](../../sim/workspace/reconstruction/practice.py) works in units of the first camera baseline. Missing patches are unknown. No part of this map supplies metric clearance. Without the vision environment the JPEG and arm simulation still work and the map reports unavailable.
+5. Try **Wrist · Partial view**. A jaw hides part of the marker at the waypoint. The second leg stays stopped, even with reconstructed surfaces. The [proposed view](../../docs/so101/Wrist-Viewpoints.md) is a rendered prediction from that decision pose. It supplies no new observation and never moves the arm. **Wrist · Hidden post** stops before moving.
+6. **Reset preview** clears the timeline and evidence. **Cancel** discards a pending reply. Choose **Post in path**, **Empty bench** or **Blocked goal** to edit six goal counts. **Preview combined pose** shows only the endpoint. **Check path** tests the new target. **Reset target** restores the scenario.
 
 Tool XYZ is the estimated gripper site in millimetres from the upright base (+X forward, +Y left, +Z up). The shared display uses measured joint counts for Live and Replay and measured simulation angles for Practice playback. Live has no planner or clearance overlay. The [model alignment](../../sim/so101/twin/README.md) is provisional. A simulated detour around one fixture provides no evidence of physical clearance, unknown obstacles or grasp success.
 
-The local-only `POST /practice/preview` accepts a named scene and optional `goal_counts` for known layouts. One worker runs at a time with a 30 s timeout. Switching views discards a pending result. If the worker is still busy, let that simulation finish before checking again. No request goes to `/pilot`. With the isolated server running, use `npm run test:practice` for a headless Chrome check of all seven scenarios.
+The local-only `POST /practice/preview` accepts a named scene and optional `goal_counts` for known layouts. Each wrist entry in `images` pairs `at_ms`, the JPEG data URI in `image` and `measured_deg` with the matching `surface` and `viewpoint`. An unavailable result is null with a `surface_error` or `viewpoint_error`. Each run has its own surface worker and viewpoint selector. One simulation runs at a time with a 30 s timeout. Switching views discards a pending reply. A cancelled worker can stay busy until it finishes.
+
+With both environments installed and the isolated server running, use `npm run test:practice` for all seven scenarios in headless Chrome. Run `npm run test:modes` for synthetic polling and WebSocket transitions. Practice sends no requests to `/live`, `/stream`, `/link` or `/pilot`. The [independent check](../../tests/integration/skydive/README.md) starts a separate temporary server.
 
 ## Paired Raspberry Pi
 

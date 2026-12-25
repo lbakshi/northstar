@@ -30,6 +30,7 @@ FILES = {
     "/": HERE / "index.html",
     "/app.js": HERE / "app.js",
     "/practice.js": HERE / "practice.js",
+    "/perception.js": HERE / "perception.js",
     "/three.module.js": THREE / "build/three.module.js",
     "/three.core.js": THREE / "build/three.core.js",
     "/orbit.js": THREE / "examples/jsm/controls/OrbitControls.js",
@@ -310,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
                 data = CONFIG if self.path == "/config" else live()
             payload = json.dumps(data).encode()
             mime = "application/json"
-        elif self.path == "/practice.js" and not self.local_practice():
+        elif self.path in ("/practice.js", "/perception.js") and not self.local_practice():
             return self.send_error(404)
         elif self.path in FILES:
             file = FILES[self.path]

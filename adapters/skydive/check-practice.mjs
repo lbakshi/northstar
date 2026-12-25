@@ -3,16 +3,20 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
 const origin='http://127.0.0.1:8767'
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking']})
 try{
   const page=await browser.newPage({viewport:{width:1360,height:960}})
   const errors=[], requests=[]
   page.setDefaultTimeout(40000)
   page.on('pageerror',error=>errors.push(error.message))
+  await page.routeWebSocket(/.*/,socket=>{
+    errors.push('Unexpected WebSocket')
+    return socket.close()
+  })
   await page.route('**/*',route=>{
     const {origin:host,pathname}=new URL(route.request().url())
     requests.push(pathname)
-    if(host!==origin || ['/pilot','/link','/live'].includes(pathname)){
+    if(host!==origin || ['/pilot','/link','/live','/stream'].includes(pathname)){
       errors.push(pathname)
       return route.abort()
     }
@@ -43,6 +47,25 @@ try{
     // The display normalizes a rounded negative zero to 0°.
     assert.deepEqual(angles.map(parseFloat),sample.measured_deg.map(n=>Number(n.toFixed(1)) || 0))
   }
+  async function verifyEvidence(frame){
+    assert(await visible('evidence'))
+    assert.equal(await page.getAttribute('#exposure','src'),frame.image)
+    assert.equal(await page.getAttribute('#evidence','data-at-ms'),String(frame.at_ms))
+    assert.equal(await text('map-time'),(frame.at_ms/1000).toFixed(3)+' s')
+    assert.equal(frame.surface.at_ms,frame.at_ms)
+    assert.equal(frame.viewpoint.at_ms,frame.at_ms)
+    assert.equal(await page.getAttribute('#evidence','data-reason'),frame.viewpoint.reason)
+    assert.equal(await page.getAttribute('#map','data-patches'),String(frame.surface.patch_count))
+    assert.equal(await visible('map'),frame.surface.patch_count>0)
+    assert.equal(await visible('map-empty'),frame.surface.patch_count===0)
+    assert.equal(await visible('predicted'),!!frame.viewpoint.viewpoint_deg)
+    assert.match(await text('reconstruction'),/Excluded from clearance/)
+    if(frame.viewpoint.viewpoint_deg){
+      assert.match(await text('proposal-note'),/Advisory only/)
+      assert(await page.locator('#predicted').evaluate(node=>
+        node.getContext('2d').getImageData(100,100,1,1).data[3]>0))
+    }
+  }
   await page.goto(origin)
   await page.waitForSelector('#practice')
   assert.equal(await page.inputValue('#mode'),'Practice')
@@ -54,31 +77,68 @@ try{
   const waypoint=wrist.samples.find(f=>f.phase==='recheck')
   assert(waypoint)
   await verifySample(wrist.samples[0])
+  await verifyEvidence(wrist.images[0])
+  assert.equal(wrist.images[0].surface.patch_count,0)
+  assert.match(await text('route-now'),/0 \/ 2/)
   const first=await page.locator('#wrist').screenshot()
   await verifySample(waypoint)
+  await verifyEvidence(wrist.images[1])
+  assert(wrist.images[1].surface.patch_count>0)
+  assert.match(await text('route-now'),/1 \/ 2/)
   assert(!first.equals(await page.locator('#wrist').screenshot()))
   await page.click('#decision')
   assert.equal(await page.getAttribute('#photo','src'),wrist.images[1].image)
   await page.locator('#position').fill('0')
+  await verifyEvidence(wrist.images[0])
   assert.equal(await page.getAttribute('#photo','src'),wrist.images[0].image)
   await page.click('#decision')
   await page.click('#motion')
   await page.waitForFunction(()=>document.querySelector('#motion').textContent==='Play')
   await verifySample(wrist.samples.at(-1))
+  await verifyEvidence(wrist.images[1])
+  assert.match(await text('route-now'),/2 \/ 2/)
+  await page.click('#inspect')
+  assert(!await visible('evidence'))
+  await page.click('#inspect')
+  await verifyEvidence(wrist.images[1])
   await scenario('wrist-occluded')
   const partial=await run('need_observation')
   assert.equal(partial.execution.legs.length,1)
   await verifySample(partial.samples.at(-1))
+  await verifyEvidence(partial.images[1])
+  assert.equal(partial.images[1].viewpoint.reason,'reveal_marker')
+  assert.match(await text('route-now'),/Stopped · 1 \/ 2/)
   assert.match(await text('route-detail'),/Incomplete/)
+  await page.locator('#position').fill(String(partial.images[1].at_ms-1))
+  await verifyEvidence(partial.images[0])
+  assert.doesNotMatch(await text('route-detail'),/Incomplete/)
+  assert.doesNotMatch(await text('route-now'),/Stopped/)
+  await page.locator('#exposures button').last().click()
+  await verifyEvidence(partial.images[1])
+  for(const width of [390,320,1360]){
+    await page.setViewportSize({width,height:900})
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  }
+  await page.click('#clear-preview')
+  assert(!await visible('evidence'))
+  assert(!await visible('reconstruction'))
+  assert.equal(await page.getAttribute('#map','data-patches'),null)
+  assert.equal(await page.getAttribute('#exposure','src'),null)
   await scenario('wrist-hidden')
-  await run('need_observation')
+  const hidden=await run('need_observation')
+  await verifyEvidence(hidden.images[0])
+  assert(!await visible('predicted'))
+  assert(!await visible('map'))
   assert.equal(await text('verdict'),'Another view needed')
   assert(await visible('decision'))
   await scenario('wrist-clear')
-  await run('reached')
+  const clear=await run('reached')
+  await verifyEvidence(clear.images[0])
+  assert(!await visible('map'))
   assert.equal(await text('verdict'),'Direct path verified')
   await scenario('crossing')
   const crossing=await run('reached')
+  assert(!await visible('evidence'))
   assert(!await visible('decision'))
   assert.match(await text('route-detail'),/lower arm/)
   await verifySample(crossing.samples[3])
@@ -106,6 +166,21 @@ try{
     await page.setViewportSize({width,height:850})
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
+  // Cancellation must discard even a completed response with a valid map.
+  await scenario('wrist')
+  let finish
+  const gate=new Promise(resolve=>{finish=resolve})
+  await page.route('**/practice/preview',async route=>{
+    await gate
+    await route.fulfill({json:wrist}).catch(()=>{})
+  },{times:1})
+  const sent=page.waitForRequest(r=>r.url()===origin+'/practice/preview')
+  await page.click('#plan')
+  await sent
+  await page.click('#clear-preview')
+  finish()
+  assert.equal(await text('verdict'),'Ready to simulate')
+  assert(!await visible('evidence'))
   // A late result must not overwrite another scene or follow the user into Whoosh.
   let release
   const delayed=new Promise(resolve=>{release=resolve})
@@ -126,5 +201,5 @@ try{
   assert(!await visible('pilot'))
   assert(requests.includes('/practice/preview'))
   assert.deepEqual(errors,[])
-  console.log('Seven scenes, edited target, tool and six angles, wrist JPEGs, playback, cancellation, small screens and isolation passed')
+  console.log('Seven scenes, edited target, measured pose, paired JPEGs, maps, proposals, stops, rewind, cancellation, small screens and isolation passed')
 }finally{await browser.close()}

@@ -80,6 +80,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #plan:hover:not(:disabled){background:#18604e}
 #plan:disabled{opacity:.6}
 #verdict{font-weight:600}
+#verdict.summary:before{content:"Run result · ";font:var(--mono);color:var(--slate)}
 #verdict[data-tone=warn]{color:var(--warning)}
 #verdict[data-tone=stop]{color:var(--fault)}
 #route-detail{line-height:1.5}
@@ -101,6 +102,39 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #practice #scenario{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px}
 #practice h2:before{content:none}
 #preview-actions{display:flex;gap:8px;flex-wrap:wrap}
+#map-fit,#exposures button{font-size:12px;padding:5px 9px}
+#exposures{display:flex;gap:5px;flex-wrap:wrap}
+#exposures [aria-pressed=true]{background:#e4efe8;border-color:var(--ink)}
+#reconstruction .view{display:grid;place-content:center;text-align:center;background:#edf2ee}
+#map-empty{padding:0 20px;max-width:315px;line-height:1.5}
+#map-empty b{display:block;font-size:17px;letter-spacing:-.3px;margin-bottom:6px}
+#map-warning{color:var(--warning)}
+#reconstruction footer{gap:4px 12px}
+#evidence{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:17px}
+#evidence>div{display:flex;align-items:center;gap:15px;padding:14px 16px;min-width:0}
+#evidence>div+div{border-left:1px solid var(--line)}
+#evidence img,#evidence canvas{position:static;width:32%;height:auto;aspect-ratio:4/3;max-width:185px;flex-shrink:0;border-radius:4px}
+#evidence small{display:block;line-height:1.5}
+#evidence h2{margin:0 0 6px}
+#evidence h2:before{content:none}
+#evidence p{margin:6px 0;line-height:1.4}
+#evidence #observation-problem{color:var(--fault)}
+#route-now{font-weight:600}
+#route-now[data-stopped=true]{color:var(--fault)}
+#route-detail{flex:1 1 340px}
+@media(min-width:1051px){
+ .grid:has(#reconstruction:not([hidden])){grid-template-columns:1.22fr 1fr 1fr}
+ .grid:has(#reconstruction:not([hidden])) .view{height:clamp(245px,21vw,360px);min-height:0}
+ .grid:has(#reconstruction:not([hidden])) #quality{display:none}
+}
+@media(max-width:1050px){
+ #evidence{grid-template-columns:1fr}
+ #evidence>div+div{border-left:0;border-top:1px solid var(--line)}
+}
+@media(max-width:520px){
+ #evidence>div{align-items:flex-start;flex-direction:column;gap:10px}
+ #evidence img,#evidence canvas{width:100%;max-width:100%}
+}
 @media(max-width:1050px){#axes:has(.reading:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){#axes:has(.reading:not([hidden])){grid-template-columns:1fr}#practice h2{width:100%}#verdict{margin-left:0}#transport{flex-wrap:wrap}#transport #position{order:4;flex-basis:100%}#practice .row{gap:8px}#practice select{max-width:100%}#practice label{max-width:100%}#workspace-link{order:4}}
 @media(max-width:1050px){#stats,#offsets{grid-template-columns:repeat(3,1fr)}.grid,#axes{grid-template-columns:1fr}.view{height:390px}}
@@ -120,9 +154,9 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <option value="wrist">Wrist · Detour</option><option value="wrist-clear">Wrist · Clear path</option>
 <option value="wrist-occluded">Wrist · Partial view</option><option value="wrist-hidden">Wrist · Hidden post</option>
 </optgroup></select>
-<div id="preview-actions"><button id="plan">Check path</button><button id="inspect" hidden>Show obstruction</button><button id="restore-target" hidden>Reset target</button></div>
+<div id="preview-actions"><button id="plan">Check path</button><button id="inspect" hidden>Show obstruction</button><button id="clear-preview" hidden>Reset preview</button><button id="restore-target" hidden>Reset target</button></div>
 <span class="end" role="status" id="verdict"></span></div>
-<footer><span id="route-detail"></span></footer>
+<footer><span id="route-detail"></span><span id="route-now" hidden></span></footer>
 <footer id="transport" hidden><button id="motion">Play</button>
 <input id="position" type="range" aria-label="Simulation time in milliseconds" value="0" min="0" step="1">
 <span id="elapsed"></span><select id="speed" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5" selected>½×</option><option value="1">1×</option></select>
@@ -134,7 +168,20 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
 <div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
+<section id="reconstruction" hidden>
+<div class="row"><h2 data-id="03">Relative map</h2><button id="map-fit" hidden>Fit map</button><small id="map-time" class="end"></small></div>
+<div class="view"><canvas id="map" hidden aria-label="Reconstructed wrist surfaces in relative camera coordinates. Drag to orbit."></canvas>
+<div id="map-empty"><b>Depth unknown</b><span id="map-reason"></span></div></div>
+<footer><span id="map-count"></span><span id="map-warning"></span><span>Relative scale only · Excluded from clearance</span></footer>
+</section>
 </div>
+<section id="evidence" hidden aria-label="Wrist evidence at the selected time">
+<div><img id="exposure" alt="Actual simulated wrist JPEG used for this decision">
+<div><h2>Decision image</h2><div id="exposures" aria-label="Jump to observation"></div>
+<p id="observation-problem"></p><small id="observation-note"></small></div></div>
+<div><canvas id="predicted" width="400" height="300" hidden aria-label="Proposed camera angle rendered from the simulated bench"></canvas>
+<div><h2 id="proposal-title">Proposed view</h2><p id="proposal-reason"></p><small id="proposal-pose"></small><small id="proposal-note"></small></div></div>
+</section>
 <section hidden id="pilot">
 <div class="row"><h2 data-id="03" >Joint pilot</h2><b id="drive"></b><span id="feedback" role="status"></span>
 <button id="stop" class="end">Stop progression</button></div>
