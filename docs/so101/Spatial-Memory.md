@@ -12,6 +12,14 @@ The physical portal starts passive comparisons on entry. In addition, every dire
 - The arm model, wrist mount, scale and alignment are provisional. The map is never proof of clearance. The planner gets timestamps, sampled positions, possible groups, surface evidence, disputed observations and explicit unknown space. A changed projected appearance can mean movement or occlusion. Withdrawing a point does not establish free space.
 - With insufficient evidence, Astra can choose an additional view from a nominally screened offset. Each view uses one of the existing steps, with a maximum of two extra views for the task. It keeps the jaws fixed, rechecks current feedback, authority and path, then reassesses the next exposure. Observation-only requests stay still. If no useful supported view is available, the model should hold and explain the missing evidence. Slow scan retains its separate single-pan limit. No new motion authorization comes from the map or sync agent.
 
+### How a camera movement is checked
+
+For [camera framing](Astra-Filming.md#framing-a-camera-view), the runner compares up to 32 small target changes and offers up to six different directions or distances per decision. It models the sweep from measured counts to the requested targets. It checks the bench and self-collision separately from distances to every available map point, including earlier points hidden during this task.
+
+The nominal obstacle check samples moving link boxes, jaws and camera housing at intervals of at most 0.4° of summed joint travel. It rejects a point within 13 mm of a sampled box. That screening margin combines the existing 5 mm model margin and 8 mm of extra allowance. It has no measured guarantee for alignment, cables, tracking or stopping distance. Sparse points can rule out a path. Missing points cannot establish free space.
+
+The predicted pixel shift uses a hypothetical point 200 mm ahead of the lens. It helps compare directions. Fresh wrist images determine whether the framing actually improved. This check can run locally when the website relay is unavailable.
+
 ## What survives
 
 Each Mac uses `~/Library/Application Support/Northstar/Astra`. The working cache and immutable version files are scoped to arm ID, workspace, base frame and calibration fingerprint. By default the stable bench host identifies the workspace. Set the same `NORTHSTAR_WORKSPACE` on both Macs before setup and task launch if using another workspace. Change it after moving the bench or changing a physical mount that the profile cannot detect. Never copy poses into commands. Restoring a map cannot resume a task.

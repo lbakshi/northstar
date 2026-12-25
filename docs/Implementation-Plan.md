@@ -8,11 +8,11 @@ Help Astra compare small wrist-camera movements against the available map and cu
 
 ## Action items
 - [x] Review the [spatial memory guide](so101/Spatial-Memory.md), [queue guide](so101/Astra-Filming.md) and the first-view stop.
-- [ ] Check full interpolated arm geometry against mapped hazards and retain uncertainty.
-- [ ] Offer several small fixed-jaw options with predicted framing changes and reject repeats.
-- [ ] Reassess alternative plans within a single task without overriding stops, budget, cancellation or fresh feedback checks.
-- [ ] Exercise synthetic obstacles, sparse history, failures and a private offline wrist replay. Run simulation discovery and Skydive checks.
-- [ ] Update the two guides and ledger. Publish the runner and verify the active version before any separately attended retry.
+- [x] Check full interpolated arm geometry against mapped hazards and retain uncertainty.
+- [x] Offer several small fixed-jaw options with predicted framing changes and reject repeats.
+- [x] Reassess alternative plans within a single task without overriding stops, budget, cancellation or fresh feedback checks.
+- [x] Exercise synthetic obstacles, sparse history, failures and a private offline wrist replay. Run simulation discovery and Skydive checks.
+- [x] Update the two guides and ledger. Publish the runner and verify the active version before any separately attended retry.
 
 ## Open questions
 - None.

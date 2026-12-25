@@ -13,6 +13,8 @@ The [reviewed v1](so101/practice-v1.md) and [frozen v2](so101/practice-v2.md) pr
 3. Write down the intended effect. Use `move` for absolute degrees and `nudge` for increments from the previous **target**. Check the resulting targets against the allowed joints and limits before sending. Inspect the returned measurements after every move.
 4. Check the requested goal separately from tracking. Require a settled pose with at most 0.25° of tracking error and 1°/s speed per joint. The coordinator also checks contacts and tool height throughout motion and settling. Stop when the goal is within tolerance.
 
+For a [wrist framing rehearsal](so101/Astra-Filming.md#framing-a-camera-view), compare proposed image shifts, choose a screened fixed-jaw movement and inspect the next exposure. The offline rehearsal verified one simulated move and a newer image. A predicted improvement, a nominal obstacle check or reaching a target alone cannot verify framing. Keep private replay and simulated timing separate from physical evidence.
+
 ## Correct from feedback
 
 | Task | What worked in practice | Where it can mislead |

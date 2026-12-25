@@ -12,6 +12,7 @@ from coordination.astra.director import Director
 from coordination.astra.view_choice import choose_view
 from .astra_model import decide
 from .astra_peer import same_scene
+from .framing_session import CameraPlan, INSTRUCTIONS, framing_goal
 
 ROOT = Path(__file__).resolve().parents[2]
 VISION = ROOT / "adapters/vision/Saved/venv/bin/python"
@@ -86,7 +87,7 @@ def observation_only(goal):
 
 def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
              model=decide, mapper=spatial, announce=print, public_result=False,
-             progress=None) -> GoalResult:
+             progress=None, attended_framing=False) -> GoalResult:
     """Guard rechecks the issue before submission and polls during long calls."""
     from .environment_agent import around_task
 
@@ -96,11 +97,13 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
     with around_task(memory.parent if physical and memory else None):
         return _run_goal(arm, goal, steps, guard, physical=physical, memory=memory,
                          model=model, mapper=mapper, announce=announce,
-                         public_result=public_result, progress=progress, started=started)
+                         public_result=public_result, progress=progress, started=started,
+                         attended_framing=attended_framing)
 
 
 def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
-              announce, public_result, progress, started):
+              announce, public_result, progress, started, attended_framing):
+    from .mapped_path import MappedPath
     from .task_scene import TaskScene
 
     progress = progress or RunProgress()
@@ -111,12 +114,21 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         if not isinstance(previous, list) or not all(isinstance(v, str) for v in previous):
             raise ValueError("Invalid local outcomes")
     scan = physical and getattr(arm, "slow_scan", False) is True
+    if attended_framing and (not physical or scan or steps > 6):
+        raise ValueError("Invalid attended framing mode")
     director = Director(goal, max_steps=1 if scan else steps, max_counts=64 if scan else 24,
                         lessons=previous)
     screen = screen_path() if physical else None
     scene = TaskScene(physical=physical, root=memory.parent if memory else None,
                       publish=getattr(arm, "publish_scene", None))
     stationary = observation_only(goal)
+    framing = None
+    if not scan and not stationary and (attended_framing or framing_goal(goal)):
+        framing = CameraPlan(attended=attended_framing)
+    mapped = MappedPath() if framing else None
+    # Retain mapped hazards for this task even if a later appearance mismatch
+    # removes them from the displayed scene. Occlusion does not clear a path.
+    hazards = {tuple(row[:3]): row for row in scene.rows}
     exploratory = 0
     last_view = None
     frames = []
@@ -134,17 +146,51 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         if cancelled():
             raise InterruptedError("Session cancelled, expired or disconnected")
 
-    def clear(delta):
-        if cancelled():
-            return False
+    def nominal(s, delta):
         if physical:
-            screen(sample, delta)
+            try:
+                screen(s, delta)
+            except ValueError as exc:
+                if str(exc) in ("Nominal table or self collision", "Pose outside joint limits"):
+                    return False
+                raise
             return True
         from sim.so101.twin.profile import model_angles_deg
         checker = arm.checker
-        end = [a+b for a,b in zip(sample["row"][1], delta, strict=True)]
-        return checker.clear(model_angles_deg(checker.model, sample["row"][0]),
+        end = [a+b for a,b in zip(s["row"][1], delta, strict=True)]
+        return checker.clear(model_angles_deg(checker.model, s["row"][0]),
                              model_angles_deg(checker.model, end))
+
+    def assess(delta):
+        check()
+        report = mapped.assess(sample, delta, rows,
+                               tracking_limits=framing.tracking_limits if framing else (2,) * 6)
+        if not report["blocked"] and not nominal(sample, delta):
+            report.update(blocked=True, reason="Nominal obstacle or joint limit")
+        return report
+
+    def clear(delta):
+        if cancelled():
+            return False
+        return not assess(delta)["blocked"] if mapped else nominal(sample, delta)
+
+    def verify_path(current, delta):
+        check()
+        screen(current, delta)
+        if framing:
+            travel = [g+d-m for m, g, d in zip(*current["row"][:2], delta, strict=True)]
+            if max(map(abs, travel)) > 24 or sum(map(abs, travel)) > 32:
+                raise ValueError("Measured framing travel exceeds limits")
+        if mapped.assess(current, delta, rows,
+                         tracking_limits=framing.tracking_limits if framing else (2,) * 6)["blocked"]:
+            raise ValueError("Mapped path veto before movement")
+        check()
+        progress.attempted += 1
+
+    def observe_scene(s):
+        summary = scene.observe(s)
+        hazards.update((tuple(row[:3]), row) for row in scene.rows)
+        return summary
 
     while True:
         check()
@@ -152,21 +198,35 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         sample = arm.observe()
         if physical == bool(sample.get("simulation")):
             raise ValueError("Wrong observation mode")
+        if physical and framing:
+            sample = framing.measured_start(arm, sample)
+            check()
         frames = (frames + [sample])[-5:]
         announce("Inspecting wrist view and measured joints")
         progress.stage = "analyzing the wrist view"
-        context = scene.observe(sample)
+        context = observe_scene(sample)
+        rows = list(hazards.values())
+        if mapped is None and physical and not scan and not stationary and rows:
+            mapped = MappedPath()
         if context["published"] is False:
             announce("Task map saved locally. Live relay unavailable.")
         check()
         summary = dict(mapper(frames), task_scene=context, observation_only=stationary)
         check()
-        needed = (not stationary and not scan and director.steps < director.max_steps
+        needed = (not stationary and not scan and not framing and director.steps < director.max_steps
                   and (summary.get("pending_change") or summary["status"] != "mapped"
                        or summary["tracked_features"] < 8))
         summary["viewpoint"] = choose_view(
             sample, project=scene.geometry.eye, clear=clear, previous=last_view,
             limit=director.max_counts, attempts=exploratory, needed=bool(needed))
+        if framing:
+            progress.stage = "checking alternative camera paths"
+            summary["framing"] = framing.options(sample, assess, cancelled,
+                                                  remaining=director.max_steps-director.steps,
+                                                  physical=physical)
+            options = summary["framing"]["options"]
+            announce(f"Comparing {len(options)} camera options against {len(rows)} map points")
+            check()
         if scan:
             # Preserve the real observation for the scene and collision
             # checks. Only the advisor sees the restricted action space.
@@ -179,6 +239,8 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
                       "After that view, report done or stop.\n" + director.prompt(advice, summary))
         else:
             prompt = director.prompt(sample, summary)
+            if framing:
+                prompt = INSTRUCTIONS + prompt
         if public_result:
             prompt = ("For done or stop, the reason will be public on GitHub. In one short sentence, "
                       "describe the visible result or what prevented completion. Omit personal "
@@ -207,12 +269,20 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         progress.stage = "rechecking the task authorization"
         guard.confirm()
         check()
+        if action == "replan":
+            framing.reconsider(sample, options)
+            same_scene(sample, arm.observe())
+            check()
+            continue
         if action == "done":
             if physical:
                 progress.stage = "verifying the final scene"
                 same_scene(sample, arm.observe())
             return GoalResult("done", director.steps, request["reason"])
-        if screen:
+        # A mapped fixed-jaw path is checked again inside Stream.move on the
+        # precise pair being sent. Ordinary manipulation keeps its own screen.
+        use_map = physical and mapped is not None and not request["delta"][5]
+        if screen and not use_map:
             progress.stage = "checking the proposed path for collisions"
             screen(arm.observe(), request["delta"])
         check()
@@ -220,17 +290,22 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             exploratory += 1
             last_view = scene.last.eye
         progress.stage = "attempting a movement and checking controller feedback"
-        progress.attempted += 1
-        feedback = arm.move(sample, request["delta"], cancelled)
+        if use_map:
+            feedback = arm.move(sample, request["delta"], cancelled, verify_path=verify_path)
+        else:
+            progress.attempted += 1
+            feedback = arm.move(sample, request["delta"], cancelled)
         check()
         departure = getattr(arm, "departure", None)
         if departure and departure["capture"] > sample["capture"]:
-            scene.observe(departure)
+            observe_scene(departure)
             frames.append(departure)
         lesson = director.feedback(feedback)
         progress.confirmed += 1
         progress.stage = "recording the movement feedback locally"
-        scene.observe(feedback)
+        observe_scene(feedback)
+        if framing:
+            framing.moved(next(o for o in options if o["delta"] == request["delta"]))
         if memory:
             temp = memory.with_suffix(".new")
             temp.write_text(json.dumps(director.lessons))

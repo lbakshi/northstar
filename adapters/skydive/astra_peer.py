@@ -198,7 +198,7 @@ class Stream:
                 self.condition.wait(min(.025, remaining))
         return False
 
-    def move(self, before, delta, cancelled):
+    def move(self, before, delta, cancelled, *, verify_path=None):
         if not self.permitted or not self.armed:
             raise PermissionError("No supervised motion grant")
         current = self.observe()
@@ -209,6 +209,10 @@ class Stream:
                     for d, (low, high) in zip(delta, current["bounds"]))):
             raise ValueError("Invalid or out-of-bounds request")
         expected = [g+d for g,d in zip(current["row"][1], delta)]
+        if verify_path is not None:
+            # Screen the actual measured start used by this packet, including
+            # any small drift since the planner's exposure. No command on veto.
+            verify_path(current, delta)
         if self.slow_scan:
             # The model and collision screen use goal offsets. The Pi scan
             # accepts only a measured-origin pan with the same final target.

@@ -83,6 +83,16 @@ For a direct goal, replace `--next` with the quoted goal. Check the goal before 
 
 Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. Only `--queue` advances automatically. All three issue selectors support a [new attempt by label](#requeue-a-stopped-issue-once).
 
+### Framing a camera view
+
+For a goal such as “Frame the whole tree in the wrist camera,” Astra compares small camera movements before choosing one. It predicts which way a feature near image center might shift and checks the measured arm path against the nominal bench, the arm itself and the available [map points](Spatial-Memory.md#reading-the-evidence). A complete room model is unnecessary. A clear-looking image, a gap between points or an accepted candidate cannot prove clearance.
+
+**For one attended camera test**, keep both continuous runners off. Confirm the arm is empty, its full sweep and cables are clear, and someone is at the independent stop. Check fresh Holding feedback. Only then use `supervised --issue NUMBER --attended-framing` for the reviewed, labelled issue. A specific direct goal also works. The flag records that confirmation for this task alone. An issue title cannot supply it. An already running process must be stopped and relaunched to pick up new code.
+
+- The jaws stay fixed. Framing proposals change at most two targets, by 8 or 16 counts each at ordinary speed. Travel from the measured pose to the target is capped at 24 counts on each axis and 32 summed across all six. These are planning limits, not speed settings.
+- If a joint is holding more than two counts from its goal, attended framing needs two stable paired readings within the controller's per-joint tracking allowances. It rechecks the actual starting pose and path before sending. Drift, a stale view or a veto prevents dispatch.
+- Astra can request a second set of angles at the same hold using fresh feedback. It cannot replay a failed command or undo a stop. It checks the next image after each settled move, within the five-minute session and at most six moves in this mode. A partial view should be described as partial.
+
 ### GitHub completion and stops
 
 For `--issue`, `--next` and `--queue`, Astra judges completion from the wrist view. After the final scene, arm and claim checks, the runner posts one **public comment** using the Mac’s signed-in GitHub account. It summarizes the current run’s actions and Astra’s assessment of the visible outcome. For example, an observation may need no movement. A scan or a series of movement commands includes a check of the new view and joint feedback. The runner sends no images, raw joint readings or session logs to GitHub. Keep sensitive material out of view. If the assessment contains a link, mention or other unsupported text, the comment uses a general completion statement.

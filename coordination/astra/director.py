@@ -13,7 +13,7 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "observation_id": {"type": "string"},
-        "action": {"type": "string", "enum": ["move", "view", "stop", "done"]},
+        "action": {"type": "string", "enum": ["move", "view", "replan", "stop", "done"]},
         "delta": {"type": "array", "items": {"type": "integer"}},
         "reason": {"type": "string"},
     },
@@ -157,7 +157,8 @@ class Director:
             "without new evidence. Claim done only when this fresh image visibly "
             "supports the completed goal; explain the visible evidence in reason. "
             "After a move, wait for settled measured feedback and another image. "
-            "For stop or done return six zero offsets. Echo observation_id exactly. "
+            "Use replan only when framing.replan_available is true. "
+            "For replan, stop or done return six zero offsets. Echo observation_id exactly. "
             "Your decision is advisory; a separate controller checks motion. "
             "In simulation, a collision checker will test exploratory viewpoints. "
             "Only moves in this task count toward its goal. Historical outcomes "
@@ -175,11 +176,16 @@ class Director:
         if reply["observation_id"] != self._current["observation_id"]:
             raise ValueError("Reply does not match current exposure")
         action, reason = reply["action"], reply["reason"]
-        if action not in ("move", "view", "stop", "done"):
+        if action not in ("move", "view", "replan", "stop", "done"):
             raise ValueError("Unknown action")
         if not isinstance(reason, str) or not reason.strip() or len(reason) > 300:
             raise ValueError("Expected a concise reason")
         delta = _six(reply["delta"], "Delta")
+        framing = (self._current_spatial or {}).get("framing")
+        if framing is not None and action in ("view", "move"):
+            if (action != "move" or delta[5] or sum(map(abs, delta)) > 32
+                    or list(delta) not in [option["delta"] for option in framing["options"]]):
+                raise ValueError("Choose an offered fixed-jaw camera movement")
         if action == "view":
             offered = (self._current_spatial or {}).get("viewpoint")
             if not offered or list(delta) != offered.get("delta") or delta[5]:
@@ -196,7 +202,11 @@ class Director:
             self._pending = (self._current, delta)
             self._last_plan = reason.strip()
         elif any(delta):
-            raise ValueError("Stop and done require zero offsets")
+            raise ValueError("Stop, replan and done require zero offsets")
+        elif action == "replan":
+            if not framing or framing.get("replan_available") is not True:
+                raise ValueError("No further framing review available")
+            self._last_plan = reason.strip()
         else:
             self._ended = True
         self._observation_memory.remember(self._current["capture"], reason.strip(),
