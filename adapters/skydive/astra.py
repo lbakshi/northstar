@@ -17,7 +17,9 @@ from .issues import LABEL, IssueQueue
 
 
 STATE = Path.home() / "Library/Application Support/Northstar/Astra"
-POLL_SECONDS = 10
+POLL_SECONDS = 30
+IDLE_AFTER_SECONDS = 10 * 60
+IDLE_POLL_SECONDS = 5 * 60
 
 
 @contextmanager
@@ -102,6 +104,7 @@ def run_queue(args, root, api):
           f"Ordinary pilot · up to {args.steps} moves per issue.")
     queue = IssueQueue(root / "queue.json", api)
     password = None
+    idle_since = time.monotonic()
     idle_status = None
     while True:
         require_terminal()
@@ -109,19 +112,23 @@ def run_queue(args, root, api):
         try:
             active, tasks = api.snapshots()
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            if idle_status != "offline":
-                print("GitHub unavailable. Waiting for a fresh queue.", file=sys.stderr, flush=True)
-                idle_status = "offline"
-            time.sleep(POLL_SECONDS)
-            continue
-        if active:
-            raise RuntimeError("A goal is already claimed. Review the running issue first.")
-        item = next((task for task in tasks if not queue.seen(task)), None)
+            item = None
+            status = "GitHub unavailable. Waiting for a fresh queue."
+            stream = sys.stderr
+        else:
+            if active:
+                raise RuntimeError("A goal is already claimed. Review the running issue first.")
+            item = next((task for task in tasks if not queue.seen(task)), None)
+            status = f"Waiting for eligible {LABEL} issues."
+            stream = sys.stdout
         if item is None:
-            if idle_status != "waiting":
-                print(f"Waiting for eligible {LABEL} issues · checking every {POLL_SECONDS} seconds.", flush=True)
-                idle_status = "waiting"
-            time.sleep(POLL_SECONDS)
+            elapsed = time.monotonic() - idle_since
+            delay = IDLE_POLL_SECONDS if elapsed >= IDLE_AFTER_SECONDS else POLL_SECONDS
+            message = f"{status} Checking every {delay} seconds."
+            if message != idle_status:
+                print(message, file=stream, flush=True)
+                idle_status = message
+            time.sleep(delay)
             continue
 
         idle_status = None
@@ -131,6 +138,7 @@ def run_queue(args, root, api):
         result = run_selected(args, root, api, item["goal"], item, queue, password=password)
         if result != "done":
             return result
+        idle_since = time.monotonic()
 
 
 def perform(args, root, api):

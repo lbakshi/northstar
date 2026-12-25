@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -48,7 +49,11 @@ class QueueRunner(unittest.TestCase):
         self.enterContext(patch("builtins.input", side_effect=AssertionError("Unexpected prompt")))
         self.login = self.enterContext(patch.object(astra, "getpass", return_value="synthetic"))
         self.work = self.enterContext(patch.object(astra_session, "run_goal", return_value="done"))
-        self.sleep = self.enterContext(patch("time.sleep", side_effect=KeyboardInterrupt))
+        # Simulate only the runner's clock. The active issue guard keeps its own timing.
+        self.clock = self.enterContext(patch.object(astra, "time", wraps=time))
+        self.clock.monotonic.return_value = 1000
+        self.sleep = self.clock.sleep
+        self.sleep.side_effect = KeyboardInterrupt
 
     def run_queue(self, *args):
         astra.main(["supervised", "--queue", *args])
@@ -61,7 +66,7 @@ class QueueRunner(unittest.TestCase):
         polls = []
 
         def idle(seconds):
-            self.assertEqual(seconds, 10)
+            self.assertEqual(seconds, 30)
             with self.assertRaises(RuntimeError), astra.exclusive(self.root):
                 self.fail("The Mac lock was released while watching")
             polls.append(seconds)
@@ -94,12 +99,53 @@ class QueueRunner(unittest.TestCase):
         with astra.exclusive(self.root):
             self.assertIsNone(self.api.snapshots()[0])
 
+    def test_idle_backoff_then_immediate_batch_and_fresh_idle_window(self):
+        self.api.rows = {1: issue(1, author=999)}
+        waits = []
+
+        def idle(seconds):
+            waits.append(seconds)
+            self.clock.monotonic.return_value += seconds
+            if len(waits) == 21:
+                self.login.assert_not_called()
+                self.api.rows.update({2: issue(2), 3: issue(3)})
+            elif len(waits) == 22:
+                raise KeyboardInterrupt
+
+        def work(*args, **kwargs):
+            self.clock.monotonic.return_value += 240
+            return "done"
+
+        self.sleep.side_effect = idle
+        self.work.side_effect = work
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_queue()
+        self.assertEqual(waits, [30] * 20 + [300, 30])
+        self.assertEqual([c.args[0] for c in self.api.close.call_args_list], [2, 3])
+
+    def test_idle_read_failure_and_recovery_use_elapsed_time(self):
+        self.api.list = Mock(side_effect=[[], subprocess.TimeoutExpired("gh", 8), []])
+
+        def idle(seconds):
+            if self.sleep.call_count == 1:
+                self.clock.monotonic.return_value += 600
+            elif self.sleep.call_count == 2:
+                self.clock.monotonic.return_value += seconds
+            else:
+                raise KeyboardInterrupt
+
+        self.sleep.side_effect = idle
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_queue()
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [30, 300, 300])
+        self.login.assert_not_called()
+
     def test_idle_timeout_retries_only_the_read_and_uses_fresh_queue(self):
         self.api.rows = {1: issue(1)}
         self.api.list = Mock(side_effect=subprocess.TimeoutExpired("gh", 8))
 
         def recover(seconds):
-            self.assertEqual(seconds, 10)
+            self.assertEqual(seconds, 30)
             self.login.assert_not_called()
             self.api.list = lambda: list(self.api.rows.values())
             self.api.rows = {2: issue(2, title="After recovery")}

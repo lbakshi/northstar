@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Astra idle polling](docs/so101/Queue-Polling-Plan.md) | Codex d3c3 (detached → main) | In progress | Only idle waits in `run_queue`, timing tests and the Pickup paragraph. b945 retains completion and monitor work. Verify immediate handoff and unchanged stops offline. |
+| [Astra idle polling](docs/so101/Queue-Polling-Plan.md) | Codex d3c3 (detached → main) | [Verified offline](#astra-idle-polling) | Use the [updated runner](docs/so101/Astra-Filming.md#continuous-supervised-pickup) at the next attended session. New issues can wait up to five minutes after prolonged inactivity. |
 | [Astra completion comments and closed issues](docs/Implementation-Plan.md) | Codex b945 (detached → main) | In progress | Summarize each successful run on GitHub before closing. Verify manually and automatically closed issues disappear from both Macs. Use synthetic issues and peers only. |
 | [Astra direct goal approval](docs/so101/Goal-Approval-Plan.md) | Codex 0b49 (detached → main) | [Software verified](#astra-direct-goal-approval) | Use the updated supervised runner for direct and labelled tasks, including [continuous pickup](#continuous-astra-pickup). |
 | [Astra issue completion](docs/so101/Issue-Completion-Plan.md) | Codex b945 (detached → main) | [All three modes verified offline](#astra-completion-decision) | Use an updated runner. See [GitHub completion and stops](docs/so101/Astra-Filming.md#github-completion-and-stops) before reopening a task. |
@@ -1823,3 +1823,9 @@ On `a2afd45` with these edits, 40 focused tests passed. Of 233 simulation tests,
 With the queue changes on `553b245`, 257 simulation tests passed. After integrating `c2a4164`, 65 focused tests passed. The synthetic CLI completed two in-memory movements on separate connections, confirmed both closes in order and waited for more work. A separate launcher test from outside the checkout used a temporary home, fake GitHub and an isolated terminal. It polled twice without login or a claim, then exited on interrupt. The headless monitor passed desktop, mobile and demo checks. No live issue writes, physical operation, login service or website deployment from this work.
 
 2026-12-25 UTC · Codex d3c3. All 258 simulation tests passed on the integrated [queue runner](https://github.com/lbakshi/northstar/commit/5b7db55b4099bff83aa7a6e3f58a680fbe411c2d), including the reviewed retry and [automatic closure](#astra-completion-decision). The physical runner was left off. A read-only GitHub check showed issue 2 open with `astra-task`. Review the [bench handoff](#issue-2-wrist-feedback) before starting.
+
+## Astra idle polling
+
+2026-12-25 UTC · Codex d3c3, detached → main. To reduce idle GitHub reads, the [Mac runner](adapters/skydive/astra.py) replaces the ten-second wait in [continuous pickup](#continuous-astra-pickup) with 30 seconds for the first ten idle minutes and five minutes thereafter. The same schedule covers temporary idle read failures. Launch and confirmed completion still trigger an immediate check. Each completion resets the timer. The separate monitor and active safety checks are unchanged.
+
+With the polling changes on `f582936`, 67 focused tests and all 260 simulation tests passed. A synthetic clock verified the switch at 600 seconds, read recovery and a conflicting claim before login. The isolated Mac launcher read a fake empty queue twice about 30 seconds apart and stopped on interrupt. Two simulated tasks ran in order without a wait between them, followed by a 30-second wait. No live issue changes, hardware access or deployment from these checks.

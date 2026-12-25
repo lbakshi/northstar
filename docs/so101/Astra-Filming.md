@@ -40,7 +40,8 @@ Open [Run Astra Arm.command](../../adapters/skydive/Run%20Astra%20Arm.command) o
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --queue
 ```
 
-- **Pickup** checks GitHub on launch and every ten seconds while idle. The runner selects the oldest eligible issue it has permission to claim. It skips previously consumed issues unless you arranged a [one-time requeue](#requeue-a-stopped-issue-once). Only the idle read retries a temporary GitHub error.
+- **Pickup** checks GitHub immediately on launch. While idle, the runner checks every 30 seconds for ten minutes, then every five minutes. Each completed task resets the ten-minute window. Only idle reads retry temporary GitHub errors, on the same schedule. Active safety checks keep their own timing.
+- **Selection** starts with the oldest eligible issue the runner can claim. It skips previously consumed issues unless you arranged a [one-time requeue](#requeue-a-stopped-issue-once).
 - **Each goal** gets a fresh claim, Skydive connection, wrist observations, move budget and five-minute limit. The runner looks up the peer password when the first task arrives and keeps it in memory for this run. Use `--queue --slow-scan` for one controller-paced pan per issue. Ordinary mode defaults to six moves per issue.
 - **Completion** closes the unchanged issue automatically with its labels intact. After GitHub confirms closure, the runner checks the queue again immediately. It keeps waiting when the queue empties.
 - **Control-C** ends the runner, including while idle. Stop it before leaving the bench, relabelling a stopped task or switching pilots. Cancelling the active issue, an existing claim, a fault or a failed handoff ends the run without starting another task. Check the queue and measured hold before launching again. Use the independent bench stop for immediate intervention.
