@@ -70,7 +70,11 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
-  const page=await browser.newPage()
+  const page=await browser.newPage({viewport:{width:1120,height:850},deviceScaleFactor:0.65})
+  page.on('pageerror',e=>console.error(e.message))
+  page.on('response',async r=>{
+    if(r.url().endsWith('/pilot') && !r.ok()) console.error('Command rejected',await r.text())
+  })
   page.setDefaultTimeout(6000)
   await page.goto('http://127.0.0.1:'+process.argv[1])
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding')
@@ -82,12 +86,20 @@ try{
   await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('[0, 0, 0, 0, 32, -3]'))
   console.log(await page.textContent('#feedback'))
   await page.getByRole('button',{name:'J5 wrist roll',exact:true}).click()
-  await page.locator('#scene').scrollIntoViewIfNeeded()
-  const arrow=await page.locator('#raise').boundingBox()
-  await page.mouse.move(arrow.x+12,arrow.y+12)
+  const arrow=page.locator('#raise')
+  await arrow.hover()
+  const box=await arrow.boundingBox()
+  await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding' &&
+    document.querySelector('#knob').getAttribute('aria-disabled')==='false')
   await page.mouse.down()
-  await page.mouse.move(arrow.x+30,arrow.y+35,{steps:4})
-  await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Dragging')
+  await page.mouse.move(box.x+30,box.y+35)
+  try{
+    await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Dragging')
+  }catch(error){
+    console.error(await page.locator('#pilot').innerText(),await page.locator('#turn').innerText(),
+      await page.locator('#stamp').innerText())
+    throw error
+  }
   await page.waitForTimeout(250)
   await page.mouse.up()
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding')
