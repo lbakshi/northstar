@@ -26,6 +26,11 @@ class Filming(unittest.TestCase):
         self.root = Path(folder.name)
         self.api = Fake(issue(1), issue(2))
 
+    def prepare_screen(self):
+        # First-time model loading can outlast a synthetic wrist frame's freshness window.
+        screen = astra_session.screen_path()
+        self.enterContext(patch.object(astra_session, "screen_path", return_value=screen))
+
     def test_clear_waiting_then_cancel_active_across_two_views(self):
         active = self.api.reserve(self.api.snapshots()[1][0])
         queue = IssueQueue(self.root / "queue", self.api)
@@ -254,6 +259,7 @@ class Filming(unittest.TestCase):
     def test_summary_counts_only_this_goal_and_omits_private_feedback(self):
         args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
         (self.root / "physical.json").write_text(json.dumps(["Private lesson from another goal"]))
+        self.prepare_screen()
         socket = MemorySocket(sample())
         arm = astra_peer.Stream(socket, self.fail, permitted=True)
         runner = astra_session.run_goal
@@ -293,6 +299,7 @@ class Filming(unittest.TestCase):
 
     def test_move_refusal_reports_attempt_separately_from_verified_feedback(self):
         args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
+        self.prepare_screen()
         socket = MemorySocket(sample(), refuse=True)
         stops = []
         arm = astra_peer.Stream(socket, stops.append, permitted=True)
@@ -313,7 +320,7 @@ class Filming(unittest.TestCase):
         note, = [fields[0] for path, _, fields in self.api.calls if path.endswith("/comments")]
         self.assertIn("attempted a movement", note)
         self.assertIn("could not confirm", note)
-        self.assertIn("feedback stream was interrupted", note)
+        self.assertIn("refused the command or its receipt did not match", note)
         self.assertNotIn("I sent one", note)
         self.assertNotIn("Private", note)
         self.assertEqual(self.api.rows[1]["state"], "open")
@@ -321,6 +328,7 @@ class Filming(unittest.TestCase):
 
     def test_timeout_after_feedback_reports_only_this_runs_confirmed_move(self):
         args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
+        self.prepare_screen()
         arm = astra_peer.Stream(MemorySocket(sample()), self.fail, permitted=True)
         runner = astra_session.run_goal
 

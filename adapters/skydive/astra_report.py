@@ -52,6 +52,11 @@ def failure_reason(error):
         "Move budget exhausted": "The task reached its movement limit.",
         "Move exceeds count or observed travel bounds": "The proposed move exceeded a travel limit.",
         "Interrupted Skydive stream": "The controller feedback stream was interrupted.",
+        "Skydive command refused or not paired": "The controller refused the command or its receipt did not match.",
+        "Temperature needs review": "A motor temperature was outside the allowed range.",
+        "Controller intervention during task": "The controller reported an intervention during the task.",
+        "Wrong device, missing drive feedback, stop or fault": "The controller could not confirm a ready arm.",
+        "Slow scan unavailable on this controller": "The controller did not support the requested slow scan.",
         "Missing Skydive command receipt": "The controller did not confirm receipt of the command.",
         "No confirmed settling": "I could not confirm that the arm settled in time.",
         "Unexpected settled target": "The arm feedback did not match the requested target.",
@@ -61,6 +66,11 @@ def failure_reason(error):
     }
     if len(error.args) == 1 and isinstance(error.args[0], str):
         message = error.args[0]
+        if message == "Interrupted Skydive stream" and isinstance(error.__cause__, ValueError):
+            # The reader wraps device faults. Keep unknown causes private.
+            cause = error.__cause__.args
+            if len(cause) == 1 and isinstance(cause[0], str) and cause[0] in known:
+                return known[cause[0]]
         if message in known:
             return known[message]
         if message.startswith("No fresh wrist frame within "):
@@ -74,9 +84,9 @@ def failure_reason(error):
     return "An unexpected error interrupted the task."
 
 
-def interruption_report(error, progress, *, slow_scan):
+def interruption_report(error, progress, *, slow_scan, operator_stop=False):
     outcome = "failed"
-    if isinstance(error, KeyboardInterrupt):
+    if isinstance(error, KeyboardInterrupt) or (operator_stop and isinstance(error, InterruptedError)):
         outcome, reason = "stopped", "The operator interrupted the session."
     elif isinstance(error, InterruptedError):
         if progress.interruption:

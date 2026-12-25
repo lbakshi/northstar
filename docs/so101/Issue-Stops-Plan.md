@@ -12,7 +12,7 @@ Leave a useful comment and a visible outcome label on a stopped or failed Astra 
 - [x] Check the open claim around each report, flag the issue and withdraw it from pickup.
 - [x] Clear previous outcome labels on a fresh claim and preserve unrelated labels.
 - [x] Exercise successful, stopped, failed, interrupted, stale and uncertain writes with synthetic issues.
-- [ ] Document the outcomes and review procedure, run simulation checks and publish the evidence.
+- [x] Document the outcomes and review procedure, run simulation checks and publish the evidence.
 
 ## Open questions
 - None.

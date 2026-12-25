@@ -225,7 +225,9 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
         if queue:
             # An unconfirmed stop needs attention before any network waits.
             print("Session interrupted. Check the arm at the bench now.", file=sys.stderr, flush=True)
-            outcome, summary = interruption_report(error, progress, slow_scan=slow_scan)
+            outcome, summary = interruption_report(
+                error, progress, slow_scan=slow_scan,
+                operator_stop=control is not None and control.stopped.is_set())
             try:
                 if not queue.finish(item, outcome, publish=True, summary=summary):
                     print("Issue changed. Check GitHub before continuing.", file=sys.stderr)

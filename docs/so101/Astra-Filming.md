@@ -95,7 +95,7 @@ Manually closing a waiting issue removes it from pickup. Closing an active issue
 | Label | When to look for it |
 | --- | --- |
 | [astra-failed](https://github.com/lbakshi/northstar/labels/astra-failed) | A check failed, the model or controller was unavailable, or the session timed out. |
-| [astra-stopped](https://github.com/lbakshi/northstar/labels/astra-stopped) | Astra decided to stop or the operator interrupted a current task, including with Control-C. |
+| [astra-stopped](https://github.com/lbakshi/northstar/labels/astra-stopped) | Astra decided to stop or the operator interrupted a current task with Control-C or Stop Astra Background. |
 
 After confirming the comment, the runner adds the outcome label, removes **astra-task** and **astra-running** and ends the session without starting the next task. A new claim clears the prior outcome label. Previously claimed IDs do not automatically replay.
 

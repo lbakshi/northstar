@@ -50,6 +50,7 @@ class QueueRunner(unittest.TestCase):
         self.enterContext(patch("builtins.print"))
         self.enterContext(patch("builtins.input", side_effect=AssertionError("Unexpected prompt")))
         self.login = self.enterContext(patch.object(astra, "getpass", return_value="synthetic"))
+        self.run_goal = astra_session.run_goal
         self.work = self.enterContext(patch.object(
             astra_session, "run_goal", return_value=GoalResult("done", 1, "The cap is visible")))
         # Simulate only the runner's clock. The active issue guard keeps its own timing.
@@ -84,6 +85,7 @@ class QueueRunner(unittest.TestCase):
         self.login.assert_not_called()
 
     def test_background_stop_reaches_moving_peer_and_blocks_next_goal(self):
+        from tests.simulation.test_astra_director import decision
         from tests.simulation.test_astra_peer import MemorySocket, sample
 
         self.api.rows = {1: issue(1), 2: issue(2)}
@@ -92,6 +94,8 @@ class QueueRunner(unittest.TestCase):
 
         def work(arm, goal, steps, guard, **kwargs):
             self.assertIn("#1", control.status)
+            # Load the collision model before starting the synthetic frame's freshness window.
+            screen = astra_session.screen_path()
             socket = MemorySocket(sample(), settle=False)
             send = socket.send
 
@@ -101,8 +105,11 @@ class QueueRunner(unittest.TestCase):
                     control.stopped.set()
 
             socket.send = stop_after_send
-            with astra_peer.Stream(socket, stops.append, permitted=True) as peer:
-                peer.move(peer.observe(), [2, 0, 0, 0, 0, 0], guard.cancelled)
+            with patch.object(astra_session, "screen_path", return_value=screen), \
+                 astra_peer.Stream(socket, stops.append, permitted=True) as peer:
+                kwargs["mapper"] = lambda _: dict(status="first", tracked_features=0)
+                kwargs["model"] = lambda prompt, *_: decision(prompt, delta=[2, 0, 0, 0, 0, 0])
+                self.run_goal(peer, goal, steps, guard, **kwargs)
 
         self.work.side_effect = work
         with self.assertRaisesRegex(InterruptedError, "Cancelled during travel"):
@@ -110,6 +117,12 @@ class QueueRunner(unittest.TestCase):
         self.assertEqual(len(stops), 1)
         self.work.assert_called_once()
         self.api.close.assert_not_called()
+        self.assertEqual(self.api.rows[1]["state"], "open")
+        self.assertEqual(self.labels(1), {"other", "astra-stopped"})
+        note, = [fields[0] for path, _, fields in self.api.calls if path.endswith("/comments")]
+        self.assertIn("operator interrupted", note)
+        self.assertIn("attempted a movement", note)
+        self.assertIn("could not confirm", note)
         self.assertEqual(self.labels(2), {"other", "astra-task"})
 
     def test_background_drains_queue_then_stop_interrupts_long_wait(self):
