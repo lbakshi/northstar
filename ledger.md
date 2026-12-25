@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Physical overlap verified](#skydive-speed-baseline) · Improve response | Repeat public UI trials |
+| Skydive rotary control | Codex on main | [Pacing and socket tested](#skydive-feedback-pacing) | Deploy and retime through public UI |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1659,3 +1659,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive speed baseline
 
 2026-12-25 UTC · Codex on main. Public Chrome input on a9bed89 started J6 while J5 had 88 steps left. J5/J6 grouped −240/+90 settled in 12.41 s, +358/−100 in 16.86 s. Quick drags had no measurable travel. Targets restored. Owner requested faster progression and live drag retest through computer use.
+
+### Skydive feedback pacing
+
+2026-12-25 UTC · Codex on main. Replaced per-step six-axis stillness waits with measured tracking checks and a 25 ms deadline schedule. Admission and final settling still require quiet readings. Drive settings, lag, timing, thermal, current, speed and fault checks remain. Ordered WebSocket input carries commands, release and feedback watches, with independent HTTP stop. Isolated Chrome and simulated serial rehearsal passed, including concurrent movement. Unit tests verified 40 steps in one simulated second with continuous moving feedback, thermal pause and tracking stall. Physical results pending.

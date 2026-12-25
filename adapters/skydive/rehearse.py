@@ -73,6 +73,8 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1120,height:850},deviceScaleFactor:0.65})
+  const posts=[]
+  page.on('request',r=>{if(r.url().endsWith('/pilot')) posts.push(r.postDataJSON().action)})
   page.on('pageerror',e=>console.error(e.message))
   page.on('response',async r=>{
     if(r.url().endsWith('/pilot') && !r.ok()) console.error('Command rejected',await r.text())
@@ -116,6 +118,7 @@ try{
   await page.getByRole('button',{name:'Add joints'}).click()
   await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('[0, 0, 0, 0, 96, 10]'))
   console.log('Parallel',await page.textContent('#feedback'))
+  assert.deepEqual(posts,[], 'Motion MUST use the authenticated WebSocket')
   await page.click('#stop')
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Stopped')
   console.log('Simulated stop confirmed')

@@ -360,7 +360,7 @@ function endDrag(){
   dragStart=null
   if(!d?.sent) return
   // Wait only for initial ownership. Later responses cannot reopen a released drag.
-  if(!d.busy || d.accepted) releaseDrag(d)
+  if(d.ordered || !d.busy || d.accepted) releaseDrag(d)
 }
 function releaseDrag(d){
   if(d.released) return
@@ -371,11 +371,12 @@ function releaseDrag(d){
 }
 async function followPointer(){
   const d=dragStart
-  if(!d || d.busy || (!d.sent && d.target===d.base)) return
+  if(!d || (d.busy && !d.ordered) || (!d.sent && d.target===d.base)) return
   if(document.hidden || last?.generation!==d.generation || !last.pilot ||
       !['Holding','Dragging','Moving','Settling'].includes(last.state) || last.faults.some(Boolean) ||
       Date.now()-last.capture>=last.drag_ms) return endDrag()
   if(d.sent===last.capture) return
+  d.ordered=!!last.pilot_socket
   d.sent=last.capture
   d.busy=true
   sentGeneration=d.generation
@@ -487,7 +488,27 @@ function buttons(){
       offsets.some(i=>Number(i.value)))))
 }
 const pilotWindow=crypto.randomUUID()
+const receipts=new Map()
+let sequence=0
+function socketCommand(ws,body){
+  return new Promise((resolve,reject)=>{
+    if(ws?.readyState!==WebSocket.OPEN) return reject(Error('Live link unavailable'))
+    const seq=++sequence
+    const timeout=setTimeout(()=>finish(false,'Command unconfirmed · check telemetry'),1000)
+    function finish(ok,message){
+      clearTimeout(timeout)
+      receipts.delete(seq)
+      if(ok) resolve(message)
+      else reject(Error(message))
+    }
+    receipts.set(seq,{ws,finish})
+    try{ ws.send(JSON.stringify({...body,seq,window:pilotWindow})) }
+    catch(e){finish(false,e.message)}
+  })
+}
 async function post(body){
+  // Never replay a motion through a second transport on failure.
+  if(last?.pilot_socket && body.action!=='stop') return socketCommand(socket,body)
   const response=await fetch('/pilot',{method:'POST',headers:{'Content-Type':'application/json',
     'X-Skydive':'pilot','X-Pilot-Window':pilotWindow},body:JSON.stringify(body),signal:AbortSignal.timeout(1000)})
   const message=await response.text()
@@ -662,6 +683,12 @@ function connectStream(token){
   let newest=-1
   const active=()=>socket===ws && epoch===token
   ws.onmessage=async event=>{
+    if(typeof event.data==='string'){
+      const reply=JSON.parse(event.data)
+      const entry=receipts.get(reply.seq)
+      if(entry?.ws===ws) entry.finish(reply.ok,reply.message)
+      return
+    }
     const bytes=new Uint8Array(event.data)
     const split=bytes.indexOf(10)
     if(split<1) return ws.close()
@@ -691,6 +718,7 @@ function connectStream(token){
     }
   }
   ws.onclose=()=>{
+    for(const entry of receipts.values()) if(entry.ws===ws) entry.finish(false,'Live link closed')
     if(!active()) return
     socket=null
     offline()

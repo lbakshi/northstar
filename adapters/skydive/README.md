@@ -109,8 +109,11 @@ together. Check capture age, sweep duration and pairing skew separately.
 The six motors are sampled sequentially. Clock offsets affect apparent age.
 
 At most two pairs await browser acknowledgement. Slow viewers skip older
-samples. Reconnection never replays a command. Keep using `/live` for local
-snapshot readers and `/pilot` for checked commands, watch updates and stop.
+samples. When the stream advertises `pilot_socket`, the browser sends checked
+commands, drag targets, release and watch updates over that same ordered
+connection. Receipts carry sequence numbers. Stop retains its independent
+`/pilot` path. Polling clients also use `/pilot`. A failed command is never
+retried on another transport. Reconnection never replays a command.
 
 ### Computer use
 
@@ -136,6 +139,9 @@ snapshot readers and `/pilot` for checked commands, watch updates and stop.
    tracking margins. Skydive applies no fixed group distance. Missing ranges
    disable movement until fresh bounds arrive. The field converts counts to
    degrees. The longest axis advances one count per 25 ms nominally, subject to tracking and thermal checks. Other axes finish on the same schedule.
+   Progression checks measured lag on every step and does not require a
+   stationary reading between steps. Initial admission and final settling
+   still require 40 quiet sweeps. Neither speed nor torque registers change.
    Use short groups near contact. Available travel says nothing about obstacles. Compare the returned measured changes with the new image.
    Settling alone does not establish placement or contact.
 4. **Stop progression** latches further writes off. It does not brake the arm

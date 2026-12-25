@@ -18,6 +18,24 @@ def packet(sample):
     return json.dumps(meta, separators=(",", ":")).encode() + b"\n" + jpeg
 
 
+def pilot_reply(handler, link, payload):
+    """Use the same session, window ownership and command checks as POST."""
+    data = json.loads(payload)
+    if not isinstance(data, dict) or type(data.get("seq")) is not int:
+        raise ValueError("Missing sequence")
+    seq = data.pop("seq")
+    window = data.pop("window", "")
+    if not handler.local_host() or not handler.stream_allowed():
+        raise ValueError("Session ended")
+    if not isinstance(window, str) or not window or len(window) > 64:
+        raise ValueError("Invalid pilot window")
+    try:
+        result = link.command(data, ("peer" if handler.remote else "local", window))
+        return json.dumps(dict(seq=seq, ok=True, message=result))
+    except (KeyError, TypeError, IndexError, ValueError) as exc:
+        return json.dumps(dict(seq=seq, ok=False, message=str(exc)))
+
+
 def serve(handler, link):
     # BaseHTTPRequestHandler has already consumed the upgrade headers. Feed
     # the handshake to the same protocol parser that handles control frames.
@@ -30,7 +48,7 @@ def serve(handler, link):
     sock = handler.connection
     sock.settimeout(2)
     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    protocol = ServerProtocol(origins=[handler.origin()], max_size=64)
+    protocol = ServerProtocol(origins=[handler.origin()], max_size=1024)
 
     def flush():
         for data in protocol.data_to_send():
@@ -56,22 +74,29 @@ def serve(handler, link):
                 break
             if len(pending) < 2:
                 with link.updated:
-                    link.updated.wait_for(lambda: link.sample is not last, timeout=0.05)
                     sample = link.sample
                 if sample is not None and sample is not last:
                     last = sample
                     if 0 <= time.time() * 1000 - sample["capture"] < 750:
-                        protocol.send_binary(packet(sample))
+                        protocol.send_binary(packet(dict(sample, pilot_socket=True)))
                         pending[str(sample["capture"]).encode()] = time.monotonic()
                         flush()
-            if select.select([sock], [], [], 0.05 if len(pending) >= 2 else 0)[0]:
+            # Service pointer updates and releases between camera frames.
+            if select.select([sock], [], [], 0.005)[0]:
                 data = sock.recv(1024)
                 if not data:
                     break
                 protocol.receive_data(data)
                 for event in protocol.events_received():
                     if isinstance(event, Frame) and event.opcode == Opcode.TEXT:
-                        pending.pop(bytes(event.data), None)
+                        payload = bytes(event.data)
+                        if payload.isdigit():
+                            pending.pop(payload, None)
+                        elif event.fin:
+                            reply = pilot_reply(handler, link, payload)
+                            protocol.send_text(reply.encode())
+                        else:
+                            raise ValueError("Fragmented pilot message")
                 flush()
         if protocol.state is State.OPEN:
             protocol.send_close(1001)

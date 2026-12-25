@@ -82,12 +82,39 @@ class PilotTests(unittest.TestCase):
         self.tick()
         self.assertTrue(self.writes)
 
+    def test_feedback_pacing_under_motion(self):
+        self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 80, 0]))
+        self.bus.images[5][66] = 1
+        _set_word(self.bus.images[5], 58, 42)
+        for _ in range(100):
+            self.tick()
+        self.assertEqual(len(self.writes), 40)
+        self.assertEqual(self.pilot.quiet, 0)
+        self.bus.images[5][63] = 61
+        for _ in range(8):
+            self.tick()
+        self.assertEqual(len(self.writes), 40)
+        self.bus.images[5][63] = 30
+        self.tick()
+        self.assertEqual(len(self.writes), 41)
+        _set_word(self.bus.images[5], 58, 200)
+        with self.assertRaises(ValueError):
+            self.tick()
+
+    def test_stuck_encoder_cannot_build_up_travel(self):
+        self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 100, 0]))
+        self.bus.images[5][66] = 1
+        with self.assertRaisesRegex(ValueError, "Tracking stalled"):
+            for _ in range(90):
+                _set_word(self.bus.images[5], 56, 2047)
+                self.tick()
+        self.assertEqual(len(self.writes), sky.LEADS[4])
+
     def test_drag_retarget_release(self):
         request = dict(self.ready(), action="drag", joint=4, target=2400, capture=1000)
         with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
             self.tick(request)
-            for _ in range(3):
-                self.tick()
+            self.tick()  # First fresh sweep after the grab.
             self.assertEqual(self.pilot.goals[4], 2048)
         with patch.object(sky.time, "time_ns", return_value=1_040_000_000):
             self.tick(dict(request, capture=1040, target=1800))
@@ -270,6 +297,22 @@ class BridgeTests(unittest.TestCase):
             capture=stamp,
             generation="session",
         )
+
+    def test_socket_rechecks_auth_and_window(self):
+        from adapters.skydive.stream import pilot_reply
+        from unittest.mock import Mock
+        import json
+
+        handler = Mock(remote=True)
+        payload = json.dumps(dict(self.cmd, seq=1, window="test"))
+        handler.stream_allowed.return_value = False
+        with self.assertRaises(ValueError):
+            pilot_reply(handler, self.link, payload)
+        self.assertEqual(self.link.process.stdin.tell(), 0)
+        handler.stream_allowed.return_value = True
+        self.assertTrue(json.loads(pilot_reply(handler, self.link, payload))["ok"])
+        self.assertEqual(self.link.owner, ("peer", "test"))
+        self.assertFalse(json.loads(pilot_reply(handler, self.link, payload))["ok"])
 
     def test_drag_ownership_and_limits(self):
         client = ("peer", "one")

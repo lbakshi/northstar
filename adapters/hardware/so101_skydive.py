@@ -130,6 +130,9 @@ class Pilot:
                 if change > 3 or not 0 < v["received_ns"] - old["received_ns"] <= FRESH:
                     raise ValueError(f"{n} feedback discontinuity")
                 steady &= not (change or v["moving"] or v["speed_raw"])
+        # During travel the encoder should be moving. Only admission and
+        # settling need quiet sweeps. Thermal pauses still inhibit every write.
+        self.thermal_pause = pending
         self.previous = row
         self.quiet = self.quiet + 1 if steady and not pending else 0
         return powered
@@ -216,7 +219,7 @@ class Pilot:
         if self.frames or self.drag is not None:
             if not permit():
                 raise ValueError("Pilot link expired")
-            if self.quiet and now - self.last >= TRANSIT_NS:
+            if not self.thermal_pause and now >= self.next_step:
                 target = self.frames[0].copy() if self.frames else {}
                 if drag_step:
                     target.update(drag_step)
@@ -238,6 +241,8 @@ class Pilot:
                     self.frames.popleft()
                     if not self.frames and self.drag is not None:
                         self.state = "Dragging"
+                # Carry sub-sweep timing error, never replay missed steps.
+                self.next_step = max(self.next_step + TRANSIT_NS, now + TRANSIT_NS // 2)
                 self.last = now
                 self.quiet = 0
             return
@@ -273,11 +278,13 @@ class Pilot:
             self.state = "Dragging"
             self.origin = pos
             self.started = self.last = now
+            self.next_step = now
             self.drag_capture = -1
             self.follow(row, now, request, permit)
             return
         self.generation = secrets.token_hex(16)
         self.started = self.last = now
+        self.next_step = now + TRANSIT_NS
         self.origin = pos
         self.quiet = 0
         if not powered and request["action"] == "engage":
@@ -335,7 +342,7 @@ class Pilot:
             )
             return
         diff = self.target - self.goals[i]
-        if not diff or not self.quiet or now - self.last < TRANSIT_NS:
+        if not diff:
             return
         goal = self.goals[i] + (1 if diff > 0 else -1)
         return {NAMES[i]: goal}
