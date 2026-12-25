@@ -222,18 +222,75 @@ function poseDegrees(angles){
   }
 }
 let sentGeneration='', pilotSession='', watching=false
-const offsets=names.map(name=>{
-  const label=document.createElement('label')
-  label.textContent=name.replace('_',' ')
+let selectedJoint=0, dragStart=null
+const knob=$('knob')
+const offsets=names.map((name,index)=>{
+  const label=document.createElement('div')
+  const pick=document.createElement('button')
+  pick.textContent=name.replace('_',' ')
+  pick.onclick=()=>selectJoint(index)
   const input=document.createElement('input')
   Object.assign(input,{type:'number',value:0,required:true})
   input.oninput=()=>{ $('clear').checked=false; buttons() }
   const range=document.createElement('small')
-  label.append(input,range)
+  input.setAttribute('aria-label',pick.textContent+' offset')
+  input.onfocus=()=>selectJoint(index)
+  label.append(pick,input,range)
   $('offsets').append(label)
   return input
 })
+function selectJoint(index){
+  dragStart=null
+  selectedJoint=index
+  drawDial()
+}
+function drawDial(){
+  const input=offsets[selectedJoint]
+  offsets.forEach((item,i)=>item.previousElementSibling.setAttribute('aria-pressed',String(i===selectedJoint)))
+  const title=input.previousElementSibling.textContent
+  const count=Number(input.value), degrees=count*360/p.counts_per_turn
+  const valid=input.validity.valid && !input.disabled
+  if(!valid) dragStart=null
+  $('joint-name').textContent=title
+  $('turn').textContent=valid?degrees.toFixed(2)+'° · '+count+' ct':input.disabled?'Unavailable':'Check offset'
+  $('needle').hidden=!valid
+  $('needle').style.transform='rotate('+degrees+'deg)'
+  $('raise').disabled=!valid || count>=Number(input.max)
+  $('lower').disabled=!valid || count<=Number(input.min)
+  knob.setAttribute('aria-label',title+' pending offset')
+  knob.setAttribute('aria-disabled',String(!valid))
+  knob.setAttribute('aria-valuetext',$('turn').textContent)
+  for(const [attr,value] of Object.entries({min:input.min,max:input.max,now:count}))
+    knob.setAttribute('aria-value'+attr,value)
+}
+function adjustDial(value){
+  const input=offsets[selectedJoint]
+  if(input.disabled || !input.validity.valid) return
+  input.value=Math.max(Number(input.min),Math.min(Number(input.max),value))
+  input.dispatchEvent(new Event('input'))
+}
+function nudge(sign){
+  adjustDial(Number(offsets[selectedJoint].value)+sign*Number($('increment').value))
+}
+$('raise').onclick=()=>nudge(1)
+$('lower').onclick=()=>nudge(-1)
+knob.onkeydown=e=>{
+  if(!['ArrowUp','ArrowDown'].includes(e.key)) return
+  e.preventDefault()
+  nudge(e.key==='ArrowUp'?1:-1)
+}
+knob.onpointerdown=e=>{
+  if(e.button!==0 || !e.isPrimary || knob.getAttribute('aria-disabled')==='true') return
+  knob.setPointerCapture(e.pointerId)
+  dragStart={id:e.pointerId,y:e.clientY,count:Number(offsets[selectedJoint].value)}
+}
+knob.onpointermove=e=>{
+  if(dragStart?.id===e.pointerId)
+    adjustDial(dragStart.count+Math.round((dragStart.y-e.clientY)*p.counts_per_turn/720))
+}
+knob.onlostpointercapture=()=>{dragStart=null}
 function zero(){
+  dragStart=null
   offsets.forEach(input=>input.value=0)
   $('clear').checked=false
   buttons()
@@ -258,6 +315,7 @@ function buttons(){
     input.nextElementSibling.textContent=last?.pilot?
       (input.validity.valid?degrees.toFixed(2)+'°':'Out of range')+' · '+min+'…+'+max:'—'
   })
+  drawDial()
   $('send').disabled=!(last?.pilot && last.generation && sentGeneration!==last.generation &&
     $('clear').checked && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
     (passive || (last.state==='Holding' && offsets.every(i=>!i.disabled && i.validity.valid) &&

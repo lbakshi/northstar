@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | Building joint selection and offset dial | Verify in isolated Chrome before production review |
+| Skydive rotary control | Codex on main | [Chrome checks passed](#skydive-joint-dial) | Owner review for production |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1621,3 +1621,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive Arducam activation
 
 2026-12-25 UTC · Codex on main. Owner authorized [release 465ac0d](https://github.com/lbakshi/northstar/actions/runs/51702228680) after verification passed. Mac updater activated run 6 with the restored workflow. Confirmed the public hostname served that revision in Chrome before and after browser restart. Checked Arducam V3 close-up, Fit view, live wrist feed, Holding telemetry, remembered login and logout (401 on protected config). No motion commanded. Optical alignment remains uncalibrated.
+
+### Skydive joint dial
+
+2026-12-25 UTC · Codex on main. Select a joint, drag vertically or use the arrow buttons or keys. Steps of 1, 10 or 100 counts adjust only pending offsets. Editing resets clearance. Verified drag, keyboard, bounds, grouped submission and zeroing in isolated Chrome. All 18 website tests and simulated motion and stop passed. No hardware commands. Production awaits owner review.
