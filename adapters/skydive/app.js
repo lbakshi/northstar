@@ -68,7 +68,8 @@ const pen=new T.ShaderMaterial({
       }
       if(ink==0.) discard;
       vec3 color=center.a>.85?vec3(.78,.05,.14):
-                 center.a>.6?vec3(.88,.39,.01):vec3(.025,.24,.19);
+                 center.a>.6?vec3(.88,.39,.01):
+                 center.a>.4?vec3(.02,.40,.50):vec3(.025,.24,.19);
       gl_FragColor=vec4(color,ink);
     }`
 })
@@ -109,6 +110,33 @@ for(const [i,link] of links.entries()){
     assets.get(part.mesh).then(g=>mount(container,part,new T.Mesh(g,material)))
   }
 }
+// The V3 mount bolts to the wrist roll follower, upstream of the moving jaw.
+const gripper=joints[4][0]
+const wristKit=new T.Group()
+wristKit.name='Arducam B0033 · V3'
+gripper.add(wristKit)
+function attachCamera(){
+  const bytes=Uint8Array.from(atob($('b0033-v3').content.textContent),c=>c.charCodeAt(0))
+  const data=new DataView(bytes.buffer)
+  let offset=0
+  function word(){offset+=2;return data.getUint16(offset-2,true)}
+  for(const name of ['V3 mount','Fasteners','B0033 board and lens']){
+    const vertices=word(), triangles=word()
+    const xyz=new Float32Array(vertices*3)
+    for(let i=0;i<xyz.length;i++,offset+=2) xyz[i]=data.getInt16(offset,true)/100000
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.BufferAttribute(xyz,3))
+    geo.setIndex(Array.from({length:triangles*3},word))
+    const flat=geo.toNonIndexed()
+    flat.computeVertexNormals()
+    const material=surface()
+    material.uniforms.kind.value=.5
+    const mesh=new T.Mesh(flat,material)
+    mesh.name=name
+    wristKit.add(mesh)
+  }
+}
+attachCamera()
 await Promise.all(assets.values())
 
 let swarm=false, isScout=false, timer, epoch=0, last=null, demo
@@ -145,6 +173,7 @@ const draw = ()=>{
 function fit(){
   const box = new T.Box3().setFromObject(arm)
   if(demo?.active) demo.includeBench(box)
+  camera.up.set(0,0,1)
   box.getCenter(controls.target)
   const radius = box.getSize(new T.Vector3()).length()/2
   camera.position.copy(controls.target).addScaledVector(
@@ -153,6 +182,15 @@ function fit(){
   draw()
 }
 $('reset').onclick=fit
+$('wrist-detail').onclick=()=>{
+  const center=new T.Box3().setFromObject(wristKit).getCenter(controls.target)
+  const q=gripper.getWorldQuaternion(new T.Quaternion())
+  camera.up.set(0,1,0).applyQuaternion(q)
+  const side=new T.Vector3(.72,-.42,-1).normalize().applyQuaternion(q)
+  camera.position.copy(center).addScaledVector(side,.165/Math.min(camera.aspect,1))
+  controls.update()
+  draw()
+}
 controls.addEventListener('change',draw)
 new ResizeObserver(()=>{
   const {clientWidth:w,clientHeight:h}=$('scene')
@@ -166,7 +204,6 @@ new ResizeObserver(()=>{
   fit()
 }).observe($('scene'))
 
-const gripper=joints[4][0]
 const tool=links[5].tool_m
 function degreesFromCounts(counts){
   const a=p.assumptions

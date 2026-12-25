@@ -19,7 +19,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
-| Skydive portal | Codex (main) | [Stable hostname](#skydive-workers-hostname) · Arducam V3 model in progress | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
+| Skydive portal | Codex (main) | [Stable hostname](#skydive-workers-hostname) · [V3 camera](#skydive-arducam-v3) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). [AIR65 local observer](adapters/skydive/README.md#air65-r-and-so-101-on-one-screen) verified. [Swarm bench verified](#skydive-swarm-bench). Check clearance separately before any physical arm task |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1612,3 +1612,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive Workers hostname
 
 2026-12-25 UTC · Codex on main · [Route and recovery](adapters/skydive/delivery/edge/README.md). No DNS zone was available for the earlier named tunnel plan. Deployed the persistent workers.dev route and installed a 45-second registration agent. Initial TLS issuance and a rejected generic client request delayed activation. After using the gateway client identifier, pickup exited 0. Verified authenticated Chrome on the fixed address, Swarm, live 800 px wrist imagery, remembered login across browser restart and logout 401. No controller restart. Skydive’s 3D panel is next.
+
+### Skydive Arducam V3
+
+2026-12-25 UTC · Codex on main. Reused the [V3 kit](embedded/so-101/arducam/README.md) in the web model. The mount, hardware, board and lens share the MJCF gripper frame before jaw rotation. Added camera close-up and retained whole-arm Fit view. Verified both views visually in isolated Chrome. Offline portal checks and simulated pilot rehearsal passed. Nominal geometry only. No controller changes or physical movements. Review the website release before activation.
