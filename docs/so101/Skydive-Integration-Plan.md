@@ -18,8 +18,8 @@ Require the isolated Skydive Practice browser and camera checks before GitHub ca
 - [x] Review the [website workflow](../../.github/workflows/skydive.yml), [delivery guide](../../adapters/skydive/delivery/README.md), updater, installer and release tests.
 - [x] Add a required Practice job to each website run. Preserve pilot verification, release triggers, production review and read-only access.
 - [x] Check that a failed, cancelled or skipped prerequisite cannot request approval. Run the isolated suite, mock transitions and delivery tests.
-- [ ] Confirm the published jobs run on the same revision in GitHub Actions. Leave approval to the owner.
-- [ ] Pin the verified workflow revision for fresh installs. Document the existing Mac handoff, older pending runs and test commands in the delivery and integration guides. Record results in the ledger.
+- [x] Confirm the published jobs run on the same revision in [GitHub Actions](https://github.com/lbakshi/northstar/actions/runs/51696190727). Leave approval to the owner.
+- [x] Pin the verified workflow revision for fresh installs. Document the [existing Mac handoff](../../adapters/skydive/delivery/README.md#adopt-the-practice-workflow-on-an-existing-mac), older pending runs and test commands in the delivery and integration guides. Record results in the [ledger](../../ledger.md#skydive-practice-before-production-review).
 
 ## Open questions
 - None
