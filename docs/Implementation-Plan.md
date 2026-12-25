@@ -1,20 +1,18 @@
 # Plan
 
-Let Astra use camera evidence to choose better angles when it has unresolved landmarks or incomplete coverage in an unfamiliar scene.
+Use the existing trusted `astra-task` label to approve one supervised physical goal so the operator can run a queued issue without typing `START`.
 
 ## Scope
-- In: Simulated view choices, camera evidence, survey diagnostics, replay, tests and reproducible comparisons.
-- Out: Hardware, teleoperation, pretraining, route scripts, ground truth in planning and surface reconstruction work.
+- In: GitHub issue creation, the Mac queue and supervised runner, offline tests and the operator guide.
+- Out: Automatic dispatch, changes to trusted authors, physical trials, controller changes and website deployment.
 
 ## Action items
-- [x] Check the survey, mapper, review logic and ten incomplete results at 05cb1b1.
-- [x] Trace where the remaining image budget goes and distinguish weak coverage from open questions.
-- [x] Choose rechecks using predicted overlap, useful new baselines and prior outcomes. Keep registration and corroboration requirements.
-- [x] Preserve explicit image limits and bound automatic extensions to registered rechecks and continuing coverage gains.
-- [x] Expose the reason for each extra angle and outstanding gaps in the offline report and replay.
-- [x] Add focused vision tests for adaptive decisions, stale or unhelpful evidence and bounded stops.
-- [x] Compare the original cases and fresh layouts at the same budget. Run vision and simulation regressions and check replay behavior.
-- [x] Update README.md, sim/workspace/README.md and the [ledger](../ledger.md#adaptive-camera-angles) with evidence and limits.
+- [x] Trace issue selection, claim, cancellation, replay protection and completion from the [filming guide](so101/Astra-Filming.md) through the Skydive adapter.
+- [ ] Test both issue selectors, ineligible and withdrawn issues, direct approval and verified closure with fake GitHub and peer connections.
+- [ ] Skip the start prompt only for eligible issues. Preserve terminal supervision, authentication and fresh checks before motion.
+- [ ] Add a GitHub task template and explain label approval in the queue, CLI and filming guide.
+- [ ] Run the focused Astra and issue tests, Python unittest discovery in tests/simulation and the headless Skydive queue fixture.
+- [ ] Record the verified behavior and limits in the [ledger](../ledger.md) and publish to main.
 
 ## Open questions
 - None.
