@@ -4,7 +4,7 @@ Show the wrist mapper’s measured observations in the Live SO-101 twin so one c
 
 ## Scope
 - In: The existing Skydive website, its offline fixtures, viewer instructions and ledger.
-- Out: [Mapping and recognition](Live-Map-Plan.md), changes to motion, new services, approval policy, deployment and physical operation.
+- Out: [Mapping and recognition](Live-Map-Plan.md), changes to motion, approval policy, bench deployment and physical operation.
 
 ## Action items
 - [x] Trace paired poses, the outline pass, the [private replay](../../ledger.md#issue-2-wrist-feedback) and the [two-file release](../../adapters/skydive/delivery/README.md).
@@ -24,10 +24,10 @@ Show the wrist mapper’s measured observations in the Live SO-101 twin so one c
 ## Restore the last scan on refresh
 
 - [x] Check the [release boundaries](Spatial-Memory.md#release-boundaries), queue, bench access and local maps. The operator confirmed the bench Mac is unavailable.
-- [ ] Reuse the versioned map library and encrypted transport. Keep credentials and keys off the website and all readable observations out of Git.
-- [ ] Restore one compatible, unambiguous saved scene as history in the Live twin. Retain fresh observations, clearing, pilot isolation and the existing relay path.
-- [ ] Verify refresh, changed history, conflicts, stale data, mode transitions and no motion using isolated browser fixtures and recorded observations.
-- [ ] Check the local runner against current main. Preserve all claim, supervision, stop and approval requirements. No physical task.
+- [x] Reuse the versioned map library and encrypted transport. Keep credentials and keys off the website and all readable observations out of Git.
+- [x] Restore one compatible, unambiguous saved scene as history in the Live twin. Use an optional local Firefox companion on older portals. Retain fresh observations, clearing, pilot isolation and the existing relay path.
+- [x] Verify refresh, changed history, conflicts, stale data, mode transitions and no motion using isolated browser fixtures and recorded observations.
+- [x] Check the local runner against current main. Preserve all claim, supervision, stop and approval requirements. No physical task.
 - [ ] Update [the map guide](Spatial-Memory.md), publish through normal website review and record the actual installation and verification status in the ledger.
 
 ## Open questions

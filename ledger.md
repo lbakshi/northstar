@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | [Astra camera path assessment](docs/Implementation-Plan.md) | Codex 07d8 (detached → main) | In progress | Test small framing alternatives, mapped obstacle checks and cancellation offline before a supervised retry. |
-| [Live scene restoration](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | In progress | Restore compatible history on refresh without a bench install. Consume 07d8’s version store and opt-in sync. Preserve approval, stop controls and local privacy. No movement or issue changes. |
+| [Live scene restoration](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Verified in isolated Firefox](#saved-scan-in-firefox) | Install the viewer on the runner Mac and check website review. Only the release boundaries paragraph in Spatial-Memory.md needs a companion link. Leave camera planning to 07d8. |
 | [Encrypted environment sharing](docs/so101/Encrypted-Maps-Plan.md) | Codex 07d8 (detached → main) | [Verified offline](#live-map-interface) | [Single-repo setup](docs/so101/Spatial-Memory.md#one-repository-with-encrypted-maps) requires a local key shared privately and explicit activation on both Macs. Local-only by default. |
 | [Astra queue advancement](#astra-queue-advancement) | Codex b945 (detached → main) | Verified offline | Use the updated [continuous runner](docs/so101/Astra-Filming.md#continuous-supervised-pickup) at the next supervised launch. A reported task failure or stop leaves the queue free to take other work. |
 | [Astra retries by label](#astra-retries-by-label) | Codex b945 (detached → main) | Verified offline | With the updated runner, [reapply astra-task once](docs/so101/Astra-Filming.md#requeue-a-stopped-issue-once) after reviewing the bench, title and outcome. No live retry was requested. |
@@ -1940,3 +1940,13 @@ After syncing `0540164`, the website files remained unchanged. Updated the viewe
 ## Astra camera path assessment
 
 Codex 07d8 on `3a8fbd0`. Issue #4 stopped at the first view without a command. The physical screen checked the table and arm itself. We will use the available map to reject or deprioritize nearby hazards, compare small alternative actions and explain remaining uncertainty. A stopped session cannot restart itself. Scope is the local pilot, offline tests and operator guidance. The website and deployment pipeline stay separate.
+
+## Saved scan in Firefox
+
+2026-12-25 UTC · Codex a316. Run 26 reached the website. The authenticated bench still lacked `scene_v1` and returned 404 for the scene route. The operator has no access to install the portal relay there. With explicit approval, used 07d8’s encrypted Northstar sync on the runner Mac. Replayed five existing wrist views and measured poses through Astra. A fresh download of `3a8fbd0` recovered all 25 saved points with identical coordinates, colors and capture times. Only encrypted archives entered Git. The key, readable geometry and recordings stay private.
+
+The [Firefox companion](adapters/skydive/README.md#restore-a-saved-scan-in-firefox) checks for updates on Live entry and sends one compatible scene to the official tab it opened. The website retains its connection policy and two-file review. The companion has no controller route. Saved points are uncertain history. The archive carries no face support. Fresh browser comparisons can still add surfaces. The existing live relay takes priority on updated portals.
+
+On `3a8fbd0` with these edits, isolated headless Firefox loaded the private launcher and rendered the saved 25 points twice with identical positions and colors alongside a recorded pose. The intercepted portal made no pilot requests. Synthetic Firefox and Chromium checks covered version changes, clears, access restrictions and Practice isolation. Seven reader, seven encryption, 79 Astra and 91 Skydive tests passed, along with the Live map and mode checks and simulated pilot rehearsal. The independent browser replay still produced 26 points and six patches from the five views. The difference comes from using two different matchers. Synced `84f7def` with planning notes only.
+
+With the operator confirming attendance and an independent stop, resumed normal supervised pickup from the main checkout at `3a8fbd0` with an empty queue. No issue writes, controller changes, physical commands or deployment approvals from this task. Real alignment and the bench relay remain unverified.

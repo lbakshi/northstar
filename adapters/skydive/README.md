@@ -235,7 +235,29 @@ Point centers show captured colors. Teal circles mark recent observations. Amber
 
 **Surroundings** and **Opacity** affect only the drawing. **Stop map** pauses comparisons in this tab and retains estimates. It still stops a slow scan initiated from this tab. After 15 seconds without a match, feed loss or a pause, the map labels old estimates as history. Reconnecting requires a new paired reference. **Clear map** removes this tab’s points, patches and reference, leaving Astra’s saved map and the current capture setting alone. Leaving Live drops tab data. **Save for Astra** downloads an optional local geometry snapshot without images. Keep it private.
 
-With the updated bench runtime the authenticated site also shows the latest Astra task geometry to late viewers. When the runner supplies an environment check, the readout shows its status, a short ID if available and confidence in the visual match. This gives no measure of physical accuracy. The website release alone supports tab mapping. The read-only viewer needs the [separate runtime handoff](#release-and-bench-handoff) for automatic runner updates. No mapping control starts a physical movement.
+With the updated bench runtime the authenticated site also shows the latest Astra task geometry to late viewers. When the runner supplies an environment check, the readout shows its status, a short ID if available and confidence in the visual match. This gives no measure of physical accuracy. Continuous runner updates need the [separate runtime handoff](#release-and-bench-handoff). Older portals can restore a saved scan on refresh as described below. No mapping control starts a physical movement.
+
+### Restore a saved scan in Firefox
+
+On the Mac with Astra's [saved environments](../../docs/so101/Spatial-Memory.md#what-survives), open **Open Skydive.html** in Firefox with **⌘O**, then **⇧⌘G** and the path below. Choose **Open Skydive** and sign in as usual. Keep the **Saved surroundings** tab open. In the Skydive tab it opened, choose **SO-101 → Live** and use **⌘R** when stationary to check for the latest saved scan. Look for **Saved scan**, its UTC capture time and amber diamonds in the twin. Use **Fit view** to include distant points.
+
+```text
+~/Library/Application Support/Northstar/Astra/Open Skydive.html
+```
+
+Opening the website directly or closing the companion breaks the link. Open the file again to reconnect. Keep the file private. It contains a temporary ticket for this Mac and changes when the viewer restarts. The companion sends only historical geometry to the official Skydive tab it opened. It has no pilot route. It never gives the website a key, Git access or camera images. The bench relay takes priority when available.
+
+The companion checks the configured replica at Live entry. An offline copy can be older. If an Astra task has the library locked, try again after it finishes. Conflicting versions or multiple possible environments stay hidden. Saved points retain their original timestamps and colors. Surfaces require fresh supporting views. **Clear map** clears this tab. Reloading can restore saved points. Only Astra's saved versions participate in sync. Browser comparisons stay in this tab.
+
+For first-time setup on macOS, use a stable, reviewed checkout and the same Python environment and workspace as Astra. [Encrypted sharing](../../docs/so101/Spatial-Memory.md#one-repository-with-encrypted-maps) is optional. From the repository root run
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.map_companion install
+```
+
+This starts a per-user login service on `127.0.0.1:8781` and writes the private launcher above. To uninstall just the viewer, run the same command with `remove` in place of `install`. This keeps Astra, its maps and sync settings intact.
+
+From `adapters/skydive`, run `node check-saved-map.mjs` for a simulated portal and temporary map library in headless Chromium. Set `SKYDIVE_FIREFOX` to a matching Playwright Firefox executable for the Firefox check. No sign-in or bench connection is needed.
 
 ### Slow scan
 

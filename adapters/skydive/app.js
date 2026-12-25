@@ -468,7 +468,8 @@ function createLiveMap(){
   let enabled=false, previous=null, lastFresh=0, lastWork=-Infinity, pending=null
   let cloud=sessionCloud(), sceneData=null, pairs=0, matchTime=0, matchedShift=0
   let remoteStamp=0, clearedThrough=0, remote=[], local=null
-  let remotePatches=[], remoteGroups=[]
+  let remotePatches=[], remoteGroups=[], savedPort=null
+  const saved=$('live-map-saved')
   let interrupted=true
   function setStatus(message){
     if(status.textContent!==message) status.textContent=message
@@ -499,6 +500,8 @@ function createLiveMap(){
     if((enabled || sceneData) && (lastFresh || status.textContent!==message)) resetPair(message)
   }
   function clear(){
+    savedPort?.close();savedPort=null
+    saved.hidden=true
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
     remote=[];remotePatches=[];remoteGroups=[];local=null
     count.textContent=''
@@ -515,6 +518,9 @@ function createLiveMap(){
     else {
       if(physical && !enabled) start(true)
       if(scene_v1) readScene(epoch)
+      else if(physical && peer && window.opener && location.origin==='https://skydive.northstar-bench.workers.dev'){
+        requestHistory(epoch)
+      }
     }
     updateScan()
   }
@@ -584,6 +590,61 @@ function createLiveMap(){
     label.textContent=valid?'Last environment check'+(environment?' · '+environment.slice(0,8):'')+
       ' · '+status+' · '+Math.round(confidence*100)+'% visual confidence':''
   }
+  // Only a companion that opened this authenticated Live tab receives the
+  // reply port. No website credentials, photos or telemetry leave this page.
+  function requestHistory(token){
+    const {port1,port2}=new MessageChannel()
+    savedPort?.close()
+    savedPort=port1
+    port1.onmessage=({data})=>{
+      if(token!==epoch || panel.hidden || savedPort!==port1) return
+      port1.close();savedPort=null
+      if(data?.status==='saved' && data.scene?.points?.length &&
+          applyScene(data.scene,token,true)){
+        saved.textContent='Saved scan · '+new Date(data.scene.capture_ms).toISOString().slice(0,19).replace('T',' ')+' UTC'+
+          (data.sync==='offline'?' · Offline copy':'')
+      }else if(data?.status==='empty') saved.textContent='No saved scan'
+      else if(data?.status==='ambiguous') saved.textContent='Saved environment uncertain'
+      else saved.textContent=data?.sync==='busy'?'Saved map updating':'Saved map unavailable'
+      saved.hidden=false
+    }
+    window.opener.postMessage('skydive.saved-scene.v1','http://127.0.0.1:8781',[port2])
+  }
+  function applyScene(data,token,historical=false){
+    if(token!==epoch || panel.hidden || !data || data.device_id!==p.arm_id ||
+      data.frame!=='nominal_arm_base_mm' || !Number.isSafeInteger(data.capture_ms) ||
+      data.capture_ms<=Math.max(remoteStamp,clearedThrough) || data.capture_ms>Date.now() ||
+      !Array.isArray(data.points) || data.points.length>4096) return
+    const rows=data.points
+    if(!rows.every(r=>Array.isArray(r) && r.length===7 &&
+      r.slice(0,3).every(x=>Number.isFinite(x) && Math.abs(x)<=3000) &&
+      r.slice(3,6).every(x=>Number.isInteger(x) && x>=0 && x<=255) &&
+      Number.isSafeInteger(r[6]) && r[6]>0 && r[6]<=data.capture_ms)) return
+    remoteStamp=data.capture_ms
+    const observed=rows.map(r=>({
+      xyz:new T.Vector3(...r.slice(0,3)).multiplyScalar(.001),color:r.slice(3,6),capture:r[6]}))
+    remote=observed.filter(p=>p.capture>clearedThrough)
+    const supported=(indices,min,max)=>Array.isArray(indices) && indices.length>=min && indices.length<=max &&
+      indices.every(i=>Number.isInteger(i) && observed[i] && observed[i].capture===observed[indices[0]].capture) &&
+      new Set(indices).size===indices.length
+    const lookup=i=>observed[i]
+    remotePatches=Array.isArray(data.patches)?data.patches.slice(0,4096)
+      .filter(indices=>supported(indices,3,3)).map(indices=>indices.map(lookup)):[]
+    remoteGroups=Array.isArray(data.objects)?data.objects.slice(0,12)
+      .filter(o=>['neutral','dark','mixed','red','green','blue','yellow'].includes(o?.kind) &&
+        supported(o.indices,4,160)).map(o=>({kind:o.kind,group:o.indices.map(lookup)})):[]
+    if(!remote.length && !local && sceneData) clear()
+    showRecognition(remoteStamp>clearedThrough ? data.recognition : null)
+    if(!remote.length && !local) return
+    const latest=Math.max(0,...remote.map(p=>p.capture))
+    if(!local || latest>matchTime){
+      matchTime=latest;matchedShift=0
+      interrupted=historical || !lastFresh || latest!==remoteStamp
+    }
+    if(!enabled && !historical) $('live-map-origin').textContent='Astra task map · Automatic updates'
+    present(enabled || historical?status.textContent:'Astra map · Nominal base frame')
+    return true
+  }
   // Astra owns this snapshot even if no browser is open. Read only on a
   // capable Live portal. A new snapshot replaces removed or disputed points.
   async function readScene(token){
@@ -592,38 +653,7 @@ function createLiveMap(){
       const reply=await fetch('/astra/scene',{cache:'no-store',signal:AbortSignal.timeout(1800)})
       if(!reply.ok) return
       const data=await reply.json()
-      if(token!==epoch || panel.hidden || !data || data.device_id!==p.arm_id ||
-        data.frame!=='nominal_arm_base_mm' || !Number.isSafeInteger(data.capture_ms) ||
-        data.capture_ms<=remoteStamp || data.capture_ms>Date.now() ||
-        !Array.isArray(data.points) || data.points.length>4096) return
-      const rows=data.points
-      if(!rows.every(r=>Array.isArray(r) && r.length===7 &&
-        r.slice(0,3).every(x=>Number.isFinite(x) && Math.abs(x)<=3000) &&
-        r.slice(3,6).every(x=>Number.isInteger(x) && x>=0 && x<=255) &&
-        Number.isSafeInteger(r[6]) && r[6]>0 && r[6]<=data.capture_ms)) return
-      remoteStamp=data.capture_ms
-      const observed=rows.map(r=>({
-        xyz:new T.Vector3(...r.slice(0,3)).multiplyScalar(.001),color:r.slice(3,6),capture:r[6]}))
-      remote=observed.filter(p=>p.capture>clearedThrough)
-      const supported=(indices,min,max)=>Array.isArray(indices) && indices.length>=min && indices.length<=max &&
-        indices.every(i=>Number.isInteger(i) && observed[i] && observed[i].capture===observed[indices[0]].capture) &&
-        new Set(indices).size===indices.length
-      const lookup=i=>observed[i]
-      remotePatches=Array.isArray(data.patches)?data.patches.slice(0,4096)
-        .filter(indices=>supported(indices,3,3)).map(indices=>indices.map(lookup)):[]
-      remoteGroups=Array.isArray(data.objects)?data.objects.slice(0,12)
-        .filter(o=>['neutral','dark','mixed','red','green','blue','yellow'].includes(o?.kind) &&
-          supported(o.indices,4,160)).map(o=>({kind:o.kind,group:o.indices.map(lookup)})):[]
-      if(!remote.length && !local && sceneData) clear()
-      showRecognition(remoteStamp>clearedThrough ? data.recognition : null)
-      if(!remote.length && !local) return
-      const latest=Math.max(0,...remote.map(p=>p.capture))
-      if(!local || latest>matchTime){
-        matchTime=latest;matchedShift=0
-        interrupted=!lastFresh || latest!==remoteStamp
-      }
-      if(!enabled) $('live-map-origin').textContent='Astra task map · Automatic updates'
-      present(enabled?status.textContent:'Astra map · Nominal base frame')
+      applyScene(data,token)
     }catch{
       if(token===epoch && remote.length){interrupted=true;updateAge()}
     }finally{

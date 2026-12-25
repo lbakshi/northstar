@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skydive · Saved map</title>
+
+<style nonce="{{nonce}}">
+*{box-sizing:border-box}
+body{background:#f5f6f0;color:#103e34;margin:0;border-top:5px solid #103e34;font:16px/1.5 system-ui,sans-serif}
+main{max-width:32rem;margin:12vh auto;padding:1.5rem}
+small,output{display:block;font:13px/1.5 ui-monospace,monospace}
+small{color:#91213b;letter-spacing:.08em}
+h1{letter-spacing:-.04em;font-size:2rem;margin:.6rem 0}
+p,output{color:#4e655f}
+button{cursor:pointer;border:0;color:white;font:600 1rem system-ui,sans-serif;background:#103e34;border-radius:6px;padding:.8rem 1.25rem;margin:.5rem 0 1.25rem}
+button:hover{background:#215046}
+output{padding-top:1rem;border-top:1px solid #cddbd2}
+</style>
+<main>
+<small>SKYDIVE　/　SO-101</small>
+<h1>Saved surroundings</h1>
+<p>Keep this tab open. When you refresh the Live twin, it will check for the latest saved scan. Historical points appear as amber diamonds.</p>
+<button type="button">Open Skydive ↗</button>
+<output>Waiting for the Live twin</output>
+</main>
+<script nonce="{{nonce}}">
+const portal='{{origin}}', status=document.querySelector('output')
+let viewer, generation=0
+document.querySelector('button').onclick=()=>{
+  if(viewer && !viewer.closed) return viewer.focus()
+  viewer=window.open(portal+'/','_blank')
+  status.textContent=viewer?'Waiting for the Live twin':'Allow this page to open Skydive in a new tab.'
+}
+window.addEventListener('message',async event=>{
+  if(!viewer || event.source!==viewer || event.origin!==portal ||
+     event.data!=='skydive.saved-scene.v1' || event.ports.length!==1) return
+  const port=event.ports[0], current=++generation
+  const messages={empty:'No saved points',ambiguous:'More than one possible map',unavailable:'Saved map unavailable'}
+  try{
+    let result
+    for(let i=0;i<3;i++){
+      const response=await fetch('/refresh',{method:'POST',cache:'no-store',headers:{'X-Map-Viewer':'{{ticket}}'}})
+      if(!response.ok) throw Error()
+      result=await response.json()
+      if(current!==generation) return
+      if(result.sync!=='busy' || i===2) break
+      await new Promise(resolve=>setTimeout(resolve,800))
+    }
+    port.postMessage(result)
+    const count=result.scene?.points.length
+    status.textContent=(count?count+' historical points':messages[result.status])+' · '+
+      ({current:'Sync complete',offline:'Offline',local:'On this Mac',busy:'Map update in progress'})[result.sync]
+  }catch{
+    status.textContent='Reopen the private launcher to reconnect.'
+    port.postMessage({status:'unavailable',sync:'offline'})
+  }finally{port.close()}
+})
+</script></html>
