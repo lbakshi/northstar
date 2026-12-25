@@ -97,6 +97,12 @@ The serial feedback watchdog is separate. Hardware timing remains unverified.
 Run `python3 rehearse.py` with Chrome and Pillow installed for an isolated
 browser test using synthetic frames and the six-motor register simulator.
 
+## Publishing the live website
+
+Use the [protected release and rollback guide](delivery/README.md) for the
+installed bench portal. Its credentials and active website live outside Git.
+The development launch below is separate and reads files from this checkout.
+
 ## Temporary peer access
 
 With cloudflared installed, use `npm start -- --pi --pilot --peer` for a

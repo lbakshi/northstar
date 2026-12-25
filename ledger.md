@@ -19,7 +19,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement tracking](sim/workspace/reconstruction/Tracking-Plan.md). Diagnose lost registration from 800 ms. Keep the worker contract and portal integration separate. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
-| Skydive portal | Codex (main) | Protected website delivery in progress | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
+| Skydive portal | Codex (main) | [Protected delivery](#skydive-website-delivery) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1479,3 +1479,11 @@ After the Practice integration landed at `e732eee`, all 14 local Skydive simulat
 2026-12-25 UTC · Codex f950 on `745a50d`. [Mode test](adapters/skydive/check-modes.mjs) and portal unchanged since `e732eee` before this fix. Reproduced 07d8’s assertion in Chromium headless shell 1243. On return to synthetic Live the first poll arrived at 4 ms, before counting began. The old assertion ran at 246 ms and the next poll arrived at 348 ms. With 310 ms of mock latency it arrived at 500 ms. The 180 ms timer starts after processing the response.
 
 The test now listens before both transitions, requires two successful mock polls within five seconds per entry and waits for the mock link response. Practice silence, stale socket and queued callback checks remain. Headless Chrome and three shell 1243 runs passed, as did the delayed fixture. In-memory negative controls correctly failed for an extra Practice poll and for a missing repeat. For 07d8, run `npm run test:modes` in `adapters/skydive`, optionally setting `SKYDIVE_HEADLESS_SHELL` to the executable path. All responses were fixtures. No server, hardware, live session or application changes.
+
+### Skydive website delivery
+
+2026-12-25 UTC · Codex on main · [Contributor and recovery guide](adapters/skydive/delivery/README.md)
+
+The [first hosted run](https://github.com/lbakshi/northstar/actions/runs/51694752933) passed verification in 22 s and paused for owner review on skydive-production. Only main is allowed. Admin bypass is disabled. The owner can approve their own changes. The bench verifies approval and a locally pinned workflow before pulling index.html and app.js. No runner or repository secret on the bench is required. Runtime and website are isolated from edits in the shared checkout.
+
+The installed Mac agent polled successfully. Local tests passed (22), including rejection, atomic switch and rollback. Authenticated Chrome received matching revision headers for the 8bca678 baseline and live wrist imagery. Invalid credentials, cross-origin and stale requests were rejected. Verified unchanged goals, six powered servos and Holding after the one-time origin switch. No motion commanded. Next owner lbakshi reviews the pending run. First real approved pickup is still unverified. The Quick Tunnel remains temporary and Mac-dependent.
