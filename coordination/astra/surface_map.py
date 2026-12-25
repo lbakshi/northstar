@@ -20,6 +20,8 @@ _FIELDS = ("vehicle_id", "camera_id", "calibration", "at_ms", "time_source", "im
            "pending_change", "changes_px")
 STRIDE = 2
 STALE_MS = 3000
+MIN_RECTIFIED_Z = .35
+MAX_CANVAS = 3_000_000
 EMPTY = np.empty((0, 12), np.float32)
 
 
@@ -95,6 +97,26 @@ def _read(camera, s):
     return _View(camera, s["at_ms"], image, pose, tracks), blake2b(jpeg, digest_size=16).digest()
 
 
+def _tracked_window(left, right, axes, focal, xyz):
+    """Find a finite stereo window when an outer corner approaches the horizon."""
+    valid = np.ones(len(xyz), bool)
+    rays = []
+    for view in (left, right):
+        uv, z = view.project(xyz)
+        local = (xyz - view.center) @ axes.T
+        valid &= (z > 0) & (local[:, 2] >= MIN_RECTIFIED_Z * z)
+        valid &= (uv >= 0).all(axis=1) & (uv < [view.camera.width, view.camera.height]).all(axis=1)
+        rays.append(local)
+    if valid.sum() < 6:
+        return None
+    # Include both ends of each correspondence and leave room for nearby texture.
+    points = np.vstack([r[valid] for r in rays])
+    uv = points[:, :2] * focal / points[:, 2:]
+    margin = .1 * min(left.camera.height, right.camera.height)
+    low, high = np.percentile(uv, [2, 98], axis=0)
+    return [low - margin, high + margin], xyz[valid]
+
+
 def _rectify(left, right):
     """Rotate both cameras so disparity runs left to right, even for vertical travel."""
     line = right.center - left.center
@@ -106,18 +128,25 @@ def _rectify(left, right):
     y /= np.linalg.norm(y)
     axes = np.array([x, y, np.cross(x, y)])
     focal = min(left.camera.fx, right.camera.fx)
+    xyz = np.array(list(left.tracks.values()))
     corners = []
     for view in (left, right):
         c = view.camera
         uv = np.array([[0., 0], [c.width, 0], [0, c.height], [c.width, c.height]])
         rays = cv.undistortPoints(uv, view.K, np.array(c.distortion, float)).reshape(-1, 2)
         local = np.c_[rays, np.ones(4)] @ view.pose[:, :3] @ axes.T
-        if local[:, 2].min() < .35:
-            return None
+        if local[:, 2].min() < MIN_RECTIFIED_Z:
+            break
         corners.extend(local[:, :2] * focal / local[:, 2:])
+    cropped = len(corners) < 8 or np.prod(np.ptp(corners, axis=0)) > MAX_CANVAS
+    if cropped:
+        window = _tracked_window(left, right, axes, focal, xyz)
+        if window is None:
+            return None
+        corners, xyz = window
     lower = np.floor(np.min(corners, axis=0))
     size = np.ceil(np.max(corners, axis=0) - lower).astype(int)
-    if np.prod(size) > 3_000_000:
+    if np.prod(size) > MAX_CANVAS:
         return None
     K = np.array([[focal, 0, -lower[0]], [0, focal, -lower[1]], [0, 0, 1.]])
 
@@ -127,10 +156,18 @@ def _rectify(left, right):
         image = cv.remap(view.image, *maps, cv.INTER_LINEAR)
         valid = ((maps[0] >= 2) & (maps[0] < view.camera.width - 2)
                  & (maps[1] >= 2) & (maps[1] < view.camera.height - 2))
+        if cropped:
+            # The inverse ray must face the source camera and still pass the
+            # original projection floor when normalized to source depth one.
+            a, b, c = axes @ view.pose[2, :3]
+            row, col = np.ogrid[:size[1], :size[0]]
+            z = a * (col + lower[0]) + b * (row + lower[1]) + c * focal
+            valid &= (z > 0) & (z * MIN_RECTIFIED_Z <= focal)
+            image[~valid] = 0
+            valid = cv.erode(valid.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
         return image, valid
 
     # Constrain search with sparse landmarks observed in this exposure.
-    xyz = np.array(list(left.tracks.values()))
     local = (xyz - left.center) @ axes.T
     disparity = focal * baseline / local[:, 2]
     near, far = np.percentile(disparity, [2, 98])
@@ -154,10 +191,7 @@ def _match(a, b, start, span):
     return run(a, b), run(b[:, ::-1], a[:, ::-1])[:, ::-1]
 
 
-def _stereo(left, right):
-    pair = _rectify(left, right)
-    if pair is None:
-        return EMPTY
+def _stereo(left, right, pair):
     axes, lower, focal, baseline, start, span, (a, va), (b, vb) = pair
     gray, other = (cv.cvtColor(im, cv.COLOR_BGR2GRAY) for im in (a, b))
     d, back = _match(gray, other, start, span)
@@ -415,7 +449,10 @@ class SurfaceMap:
         ref = _reference(view, (v for v in candidates if v.key[:2] not in blocked))
         if ref is None:
             return hold("Insufficient tracked overlap or parallax.")
-        new = _stereo(view, ref)
+        pair = _rectify(view, ref)
+        if pair is None:
+            return hold("No stable overlap within the stereo projection and disparity limits.")
+        new = _stereo(view, ref, pair)
         if not len(new):
             return hold("No reliable two-way matches.")
         if corrected:

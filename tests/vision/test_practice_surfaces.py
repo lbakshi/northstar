@@ -85,3 +85,18 @@ class PracticeSnapshots(unittest.TestCase):
         self.assertEqual(fresh["origin"]["at_ms"], 6000)
         self.assertFalse(fresh["stale"])
         self.assertEqual(fresh["patch_count"], 0)
+
+    def test_disputed_patches_are_withheld_until_another_view(self):
+        run = PracticeSurfaces()
+        run.update(image(0))
+        run.update(image(250, .45))
+        prior = run.update(image(500, .7))
+        held = run.update(image(750, .7, plate_shift=.25))
+        self.assertTrue(held["pending_change"] and held["disputed"])
+        self.assertGreater(held["disputed_count"], 0)
+        self.assertGreater(held["patch_count"], 0)
+        self.assertEqual(held["patch_count"] + held["disputed_count"], prior["patch_count"])
+        self.assertEqual(len(b64decode(held["patches_b64"])), held["patch_count"] * 40)
+        checked = run.update(image(1000, .95, plate_shift=.25))
+        self.assertFalse(checked["pending_change"] or checked["disputed"])
+        self.assertFalse(checked["motion_permitted"])

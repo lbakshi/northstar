@@ -50,11 +50,16 @@ def _behind_first_pair(patches, lens, first):
 
 
 def reconstruct(profile, frames):
+    return reconstruct_views(observations(profile, frames))
+
+
+def reconstruct_views(views):
+    """Build a causal replay from ordered (lens, paired observation, caption) triples."""
     model = SurfaceMap()
     playback, times = [], []
     first = None
     around_edge = False
-    for lens, frame, decision in observations(profile, frames):
+    for lens, frame, decision in views:
         snapshot = observation(frame)
         if frame["epoch"] != model.epoch:
             first, around_edge = None, False

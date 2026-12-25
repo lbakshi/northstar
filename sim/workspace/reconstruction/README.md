@@ -19,6 +19,68 @@ Open `edge/wrist.html` in a WebGL 2 browser. Select **Pause at milestones**, the
 
 The edge cue uses only estimates. It fires when at least 100 new samples lie over 15% farther back along previously supported first-camera rays, binned in 4 × 4 pixels. Pose drift can trigger this heuristic. The [separate visibility test](../../../tests/vision/test_surface_replay.py) checks the seed 1 example against hidden geometry after capture.
 
+## Replay the SO-101 Practice wrist
+
+Use the [SO-101 simulator](../../so101/README.md) for capture and the [vision environment](../../../adapters/vision/README.md#rehearse-without-a-device) for reconstruction. Both used Python 3.11 in this checkout. Each keeps its own pinned NumPy. The vision worker needs only the [vision requirements](../../../adapters/vision/requirements.txt). No real camera, arm, browser session, server or network connection is needed.
+
+Run from the repository root. Omit `--replay` to read complete snapshots on stdout. For the two decision images alone, omit the trailing `160` after `wrist`. For the occluded stop use `wrist-occluded` alone. Select another output name to keep earlier files.
+
+```sh
+OUT=sim/workspace/Saved/reconstruction/practice/route
+mkdir -p "$OUT"
+sim/so101/Saved/venv/bin/python -B - wrist 160 <<'PY' > "$OUT/input.jsonl"
+from base64 import b64encode
+from dataclasses import asdict
+import json, sys
+from sim.so101.planning import run_scene
+from sim.so101.planning.wrist import capture
+
+interval = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+frames = {}
+
+def sample(model, data, phase):
+    ms = round(data.time * 1000)
+    if interval and ms % interval == 0 and ms not in frames:
+        frames[ms] = capture(model, data)
+
+def decision(frame):
+    frames[frame.at_ms] = frame
+
+report = run_scene(sys.argv[1], on_frame=decision, sample=sample)
+print(report["reason"], file=sys.stderr)
+for ms, f in sorted(frames.items()):
+    print(json.dumps(dict(camera=asdict(f.camera), at_ms=f.at_ms,
+                          time_source=f.time_source, jpeg_base64=b64encode(f.jpeg).decode())))
+PY
+adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice \
+    --replay "$OUT/wrist.html" < "$OUT/input.jsonl"
+```
+
+The optional samples render extra poses from simulation, with decision images taking priority at equal times. Each exposure is processed once in simulated time order. Only camera data crosses the process boundary. At 160 ms the printed edges of the bench and part of the red cap emerge. At 602 ms, step 5 matches the last decision time. In this example the map grows once more at 640 ms. From 800 through 1,120 ms tracking is lost. Those images cannot add depth. The map stays incomplete over untextured regions. The occluded run still stops with `need_observation` even when substantial geometry is visible. The map supplies no clearance measurement or authority to continue.
+
+### Read one snapshot at a time
+
+With the vision packages, pass each synthetic [Exposure](../../../interfaces/observations/camera.py) to one mapper per run.
+
+```python
+from sim.workspace.reconstruction.practice import PracticeSurfaces
+
+mapper = PracticeSurfaces()
+snapshot = mapper.update(frame)
+```
+The equivalent worker command is `adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice`. Send the four JSON fields shown above, one line per synthetic exposure. Read one flushed JSON line per input. Neither interface reads a wall clock. Reject a failed worker's output and start a new instance on reset. Preserve the run identity outside the worker so a delayed previous response cannot replace a new scene.
+
+| Snapshot fields | Meaning |
+| --- | --- |
+| `simulation`, `motion_permitted` | Always true and false respectively. |
+| `vehicle_id`, `camera_id`, `calibration`, `at_ms` | Match these against the current image. One camera and calibration per run, strictly increasing simulation time. |
+| `epoch`, `origin`, `frame`, `units`, `pose` | Origin identity and time, or null before initialization. Coordinates are `first_camera_right_down_forward` in `initial_baseline` units. The 3 × 4 pose maps the origin frame to this camera and is null without registration. Clear prior geometry across epochs. |
+| `status`, `landmark_count`, `reason` | Sparse tracking status, retained landmarks and this step's surface result. A mapped image can still lack reliable depth. |
+| `pending_change`, `disputed`, `disputed_count`, `stale`, `stale_count` | An open question sets the dispute flag even if it affects no existing patch. Disputed and stale counts can overlap. Both classes are withheld. |
+| `patch_count`, `patches_b64` | Replace the entire visible set. Decode 40 bytes per supported patch in the layout below. This includes remembered evidence that remains fresh. An empty payload means unknown. |
+
+Ordinary stereo uses the full rectified views. When a corner approaches the projection horizon or the full canvas is too large, at least six fresh landmarks must project safely inside both images. The experimental crop covers the 2nd to 98th percentiles of their projected coordinates plus 10% of the smaller image height. Both views still require a forward ray, normalized rectified Z of at least 0.35 and a valid texture neighborhood. The size, disparity, color, texture, parallax and reverse-match checks still apply. A missing window or rejected match adds nothing.
+
 ## Compare the same layout
 
 ```sh

@@ -10,9 +10,9 @@ Connect calibrated synthetic SO-101 wrist exposures to timestamped, relative tex
 - [x] Agree on a camera-only interface and separate the vision and simulator environments.
 - [x] Reproduce missing depth on the committed wrist decision pair.
 - [x] Publish the Python and JSON lines interface with validation and no motion permission.
-- [ ] Locate the rejected evidence and preserve matching, review and freshness requirements.
-- [ ] Exercise decision frames, intermediate views and occluded stops in isolated simulation.
-- [ ] Check the replay and document measured results and remaining limits for the portal and integration owners.
+- [x] Locate the rejected evidence and preserve matching, review and freshness requirements.
+- [x] Exercise decision frames, intermediate views and occluded stops in isolated simulation.
+- [x] Check the replay and document measured results and remaining limits for the portal and integration owners.
 
 ## Open questions
 - None

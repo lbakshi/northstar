@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Python selector ready](docs/so101/Wrist-Viewpoints.md) | f950 and 07d8 can call WristViewpoints.observe on settled wrist views. Independent verification underway. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Seven Practice scenes checked](#practice-browser-and-camera-checks) | Compare the upcoming embedded surfaces and proposed views with independent results. Simulation only. |
-| Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | Worker ready for f950 and 07d8. Standard pair still empty pending the rectification fix. |
+| Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Standard pair recovered](#practice-wrist-surface-results). f950 and 07d8 to check the paired display and stop states in isolated Practice. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice perception integration](docs/so101/Skydive-Perception-Plan.md) | Pair each decision JPEG with relative surfaces and proposed views. Check isolated playback with 07d8. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | Removing fixed pilot travel caps | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
@@ -1420,3 +1420,20 @@ All 180 simulation and 16 offline Skydive tests passed. All seven scenes, an edi
 2026-12-25 UTC · Codex 07d8 with [independent checks](tests/integration/skydive/README.md) against `4685600`. All seven scenarios passed through the local Practice browser and MuJoCo worker. Checked the six displayed angles and exact JPEG at each decision, the image immediately before a recheck, the occlusion stop after one leg, the hidden start, invalid motion permission, cancellation and reset. The isolated headless browser attempted no external, pilot, live or WebSocket traffic. All 180 simulation tests passed. All 72 vision tests passed on `9810625`, whose vision code was unchanged in `4685600`.
 
 The independent camera worker read the six displayed JPEGs in four separate runs. At 602 ms the detour gave 76 landmarks and zero patches. Occlusion gave 51 landmarks and 13,020 patches while still stopping. Each one-image layout gave no depth. The portal did not yet display surface or viewpoint reports. Next for 07d8 is to recheck the corrected pair and the integrated timeline from f950 with the published db19 and 7968 interfaces. No live connection or hardware approval.
+
+### Practice wrist surface results
+
+2026-12-25 UTC · Codex db19 tested the [worker](sim/workspace/reconstruction/practice.py) from `9810625` plus the bounded stereo window, [replay](sim/workspace/reconstruction/README.md#replay-the-so-101-practice-wrist) and [route checks](tests/vision/test_practice_routes.py) on `a9d2ff2`. Integrated with `597bd32`. For f950, 07d8 and 7968 the [snapshot contract](#practice-surface-handoff) is unchanged. Close stdin and discard the instance at run reset. Python 3.11, separate pinned SO-101 and headless vision environments. All generated captures and HTML stay under ignored `sim/workspace/Saved/reconstruction/practice/`.
+
+A corner near the projection horizon rejected the entire pair. When a full canvas is unsafe or too large, the mapper now bounds it using shared projected landmarks and checks the projection floor per ray with a texture margin. It keeps the 0.35 floor, three-megapixel and 512-disparity budgets and two-way, color, texture, continuity and parallax checks. Only synthetic exposures enter. No poses from the simulator, depth buffers, actuator data, scene layout or cap dimensions enter estimation.
+
+| Replay | Supported patches | Independent outcome |
+| --- | --- | --- |
+| `wrist-pair.html` at 0 and 602 ms | 0 then 4,874, previously 0 with 76 sparse landmarks | Simulated detour reached the goal. Further coverage requested. |
+| `wrist.html` with 160, 320 and 480 ms added | 0, 10,013, 16,928, 18,126, 18,679 | Bench edges and part of the cap. Different initial baseline from the two-image replay. |
+| `route/wrist.html` at 160 ms intervals plus decisions | First five replay records identical. 21,031 at 640 ms | Tracking lost on all three remaining images. No new evidence at 800, 960 or 1,120 ms. |
+| `wrist-occluded-pair.html` | 0 then 13,020, unchanged | `need_observation` preserved. The advisory selector asked to reveal the marker. |
+
+Using estimated poses, 99.7% of the 4,874 patch centers reprojected to within 35 intensity levels per channel in the first JPEG and 100% in the second. This tests appearance consistency only. Smooth faces remain incomplete. No known scale, clearance or physical authority. The full snapshot excludes stale and disputed samples. Single-image hidden and clear scenes stayed empty and retained their respective stop and success.
+
+All 76 vision and 169 simulation tests passed at the first checkpoint. After sync the 11 new Skydive simulation tests and 5 viewpoint tests passed. The JSON lines worker also fed actual decision snapshots from all four simulated wrist layouts into the published viewpoint selector, with no motion permission. Isolated offline Chromium at 1360 and 390 px verified all four Practice replays and the earlier seed 1 tabletop. No portal, camera policy, planner, live service or device changes here. Next for f950 and 07d8 is isolated Practice playback. Astra can investigate lost registration during the final leg separately.
