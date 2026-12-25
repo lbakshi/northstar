@@ -61,21 +61,22 @@ article b{font-size:18px;letter-spacing:-.5px}
 .fault{background:#fff0f1;box-shadow:inset 0 3px var(--fault)}
 .fault .bar div{background:var(--fault)}
 .absent small:last-child{display:block;color:var(--fault);margin-top:5px}
-#rotary{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:12px;margin:12px 17px 0;background:#f3f7f4;border:1px solid #d2dfd5;border-radius:8px}
-#offsets button{font:inherit;text-transform:capitalize;padding:8px 4px}
-#offsets button[aria-pressed=true]{background:#164c40;color:white}
-#knob{width:92px;height:92px;position:relative;border-radius:50%;background:repeating-conic-gradient(#66887e 0deg 1deg,transparent 1deg 10deg);touch-action:none;cursor:ns-resize;user-select:none}
-#knob:before{content:"";position:absolute;inset:7px;border-radius:50%;background:white;border:1px solid #92b2a6;box-shadow:0 2px 4px #183e3226}
-#needle{position:absolute;inset:4px 44px 46px;background:#14644f;transform-origin:bottom;border-radius:3px}
-#knob:after{content:"";position:absolute;inset:39px;border-radius:50%;background:#164c40}
-#rotary b{display:block;text-transform:capitalize}
-#turn{display:block;min-width:20ch;font:600 18px monospace;color:#164c40;margin:4px 0}
-#jog{display:grid;gap:5px}
-#jog button{min-width:54px;font-size:18px}
+#scene{overflow:hidden}
+#leaders.pickable circle{pointer-events:all;cursor:pointer;r:6px}
+.joint-pin,#rotary,#turn{position:absolute;z-index:3;transform:translate(-50%,-50%)}
+.joint-pin{width:39px;height:27px;padding:0;font:var(--mono);border-color:currentColor}
+.joint-pin[aria-pressed=true]{background:#164c40;color:white!important}
+#rotary{width:100px;height:100px;pointer-events:none;z-index:2}
+#knob{position:absolute;inset:0;border:2px solid #0875a1;border-radius:50%;box-shadow:0 0 0 2px white,inset 0 0 0 2px white;cursor:ns-resize;touch-action:none;pointer-events:auto}
+#needle{position:absolute;inset:0;pointer-events:none}
+#needle:after{content:"";position:absolute;top:-6px;left:42px;width:12px;height:12px;background:#0875a1;border:2px solid white;border-radius:50%}
+#rotary button{position:absolute;pointer-events:auto;top:13px;width:32px;height:32px;border-radius:50%;background:#07658b;color:white;padding:0;border:2px solid white}
+#rotary #lower{top:55px}
+#turn{white-space:nowrap;font:var(--mono);background:#fff;color:#075e81;border:1px solid #0875a1;padding:5px 8px;border-radius:4px;pointer-events:none;text-transform:capitalize;z-index:2}
 #pilot{margin:0 0 16px}
 #axes,#offsets{display:grid;grid-template-columns:repeat(2,1fr);padding:14px 17px;gap:12px}
 #offsets{grid-template-columns:repeat(6,1fr);padding-block:0}
-#offsets>div{display:flex;min-width:0;flex-direction:column;align-items:stretch;gap:6px;text-transform:capitalize}
+#offsets label{flex-direction:column;align-items:stretch;gap:6px;text-transform:capitalize}
 input[type=number]{padding:8px;width:100%;cursor:text}
 output{width:4em}
 #stop{background:#fff;color:var(--fault);border-color:#cd7882}
@@ -149,7 +150,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 @media(max-width:1050px){#axes:has(.reading:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){#axes:has(.reading:not([hidden])){grid-template-columns:1fr}#practice h2{width:100%}#verdict{margin-left:0}#transport{flex-wrap:wrap}#transport #position{order:4;flex-basis:100%}#practice .row{gap:8px}#practice select{max-width:100%}#practice label{max-width:100%}#workspace-link{order:4}}
 @media(max-width:1050px){#stats,#offsets{grid-template-columns:repeat(3,1fr)}.grid,#axes{grid-template-columns:1fr}.view{height:390px}}
-@media(max-width:650px){header{gap:8px;padding:8px 3%}nav button{background:transparent;color:#dae8df;padding:12px 9px}#access{width:100%;font-size:10px}#stats,#offsets{grid-template-columns:repeat(2,1fr)}#identity{order:3;width:100%}#mode{min-width:auto}.view{height:310px}#quality{display:none}h1{font-size:21px}#stamp{font-size:10px}#offsets>div{display:flex;min-width:0;gap:4px}article,.absent{padding:9px}.grid section>.row{padding-inline:12px}}
+@media(max-width:650px){header{gap:8px;padding:8px 3%}nav button{background:transparent;color:#dae8df;padding:12px 9px}#access{width:100%;font-size:10px}#stats,#offsets{grid-template-columns:repeat(2,1fr)}#identity{order:3;width:100%}#mode{min-width:auto}.view{height:310px}#quality{display:none}h1{font-size:21px}#stamp{font-size:10px}#offsets label{gap:4px}article,.absent{padding:9px}.grid section>.row{padding-inline:12px}}
 .airbar{margin:17px 0 12px;min-height:36px}
 .airbar b{font:var(--mono);padding:7px 11px;background:#e4ebe4;border-radius:4px}
 .airbar .bad{color:#9c233d;background:#f8e6e6}
@@ -295,7 +296,12 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <div id="arm-body"><div class="body-tag">SO-101<small>FOLLOWER · 6 AXES</small></div>
 <div class="grid" id="arm-grid">
 <section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="wrist-detail" title="Focus on the wrist camera and V3 mount">Arducam V3</button><button id="reset">Fit view</button></div>
-<div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg></div><footer><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
+<div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg>
+<div id="rotary" hidden>
+<div id="knob" role="slider" tabindex="0" aria-orientation="vertical"><span id="needle"></span></div>
+<button id="raise" aria-label="Increase joint offset">▲</button>
+<button id="lower" aria-label="Decrease joint offset">▼</button>
+</div><span id="turn" hidden></span></div><footer><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
 <div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
@@ -317,12 +323,6 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <div class="row"><h2 data-id="03" >Joint pilot</h2><b id="drive"></b><span id="feedback" role="status"></span>
 <button id="stop" class="end">Stop progression</button></div>
 <div id="offsets"></div>
-<div id="rotary">
-<div id="knob" role="slider" tabindex="0" aria-orientation="vertical"><span id="needle"></span></div>
-<div id="jog"><button id="raise" aria-label="Increase joint offset">▲</button><button id="lower" aria-label="Decrease joint offset">▼</button></div>
-<div><b id="joint-name"></b><span id="turn"></span><small>Pending offset · Drag up or down</small></div>
-<label>Step <select id="increment"><option value="1">1 count</option><option value="10" selected>10 counts</option><option value="100">100 counts</option></select></label>
-</div>
 <div class="row"><small>Signed offsets · 4096 counts / turn · Check full sweep</small>
 <button id="zero">Zero offsets</button>
 <label><input type="checkbox" id="clear">Clear path and supported arm verified</label>

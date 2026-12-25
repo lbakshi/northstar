@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | Moving controls onto the schematic per owner feedback | Supersede separate dial 6b9c905 |
+| Skydive rotary control | Codex on main | [On-model ring verified](#skydive-schematic-joint-control) | Review corrected release only |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1625,3 +1625,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive joint dial
 
 2026-12-25 UTC · Codex on main. Select a joint, drag vertically or use the arrow buttons or keys. Steps of 1, 10 or 100 counts adjust only pending offsets. Editing resets clearance. Verified drag, keyboard, bounds, grouped submission and zeroing in isolated Chrome. All 18 website tests and simulated motion and stop passed. No hardware commands. Production awaits owner review.
+
+### Skydive schematic joint control
+
+2026-12-25 UTC · Codex on main. Owner clarified the [joint dial](#skydive-joint-dial) belongs on the 3D schematic. Supersedes 6b9c905. Removed separate control. J1–J6 and joint markers select a ring anchored at the projected joint. Vertical drag and arrows edit pending offsets without changing measured pose. Isolated Chrome verified switching joints, drag, keyboard, bounds, clearance reset and grouped submission. All 18 tests and simulated move and stop passed. No physical motion. Production review pending.

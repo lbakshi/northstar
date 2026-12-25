@@ -143,12 +143,19 @@ let swarm=false, isScout=false, timer, epoch=0, last=null, demo
 const draw = ()=>{
   renderOutlines()
   const overlay=$('leaders')
-  if(isScout || !arm.visible){overlay.replaceChildren();return}
+  if(isScout || !arm.visible){
+    pins.forEach(pin=>pin.hidden=true)
+    hideDial()
+    overlay.replaceChildren()
+    return
+  }
   const w=overlay.clientWidth,h=overlay.clientHeight
   const points=joints.map(([j],i)=>{
     const p=j.getWorldPosition(new T.Vector3()).project(camera)
     return {i,x:(p.x+1)*w/2,y:(1-p.y)*h/2,z:p.z}
   }).filter(({x,y,z})=>x>0&&x<w&&y>0&&y<h&&Math.abs(z)<1)
+  pins.forEach((pin,i)=>pin.hidden=!last?.pilot || !points.some(point=>point.i===i))
+  if(selectedJoint===null || pins[selectedJoint].hidden) hideDial()
   const groups=[points.filter(p=>p.x<w/2),points.filter(p=>p.x>=w/2)]
   const shapes=[]
   groups.forEach((group,side)=>{
@@ -159,15 +166,28 @@ const draw = ()=>{
       const yy=Math.min(h-20-(group.length-index-1)*28,Math.max(lastY+28,y))
       lastY=yy
       const color=motors[i].userData.signal || '#346556'
+      const pin=pins[i]
+      if(last?.pilot){
+        pin.style.left=end+'px'
+        pin.style.top=yy+'px'
+        pin.style.color=color
+        pin.setAttribute('aria-pressed',String(i===selectedJoint))
+        if(i===selectedJoint) positionDial(x,y,w,h)
+      }
       const elbow=end+(side?-1:1)*Math.max(24,Math.abs(x-end)*.56)
       shapes.push(`<g stroke="${color}" fill="#fff">
         <path d="M${x},${y} L${elbow},${yy} H${end}" fill="none" opacity=".72"/>
-        <circle cx="${x}" cy="${y}" r="3.5"/>
+        <circle data-joint="${i}" cx="${x}" cy="${y}" r="3.5"/>
         <rect x="${end-16}" y="${yy-10}" width="32" height="20" rx="3"/>
         <text x="${end}" y="${yy+4}" text-anchor="middle" stroke="none" fill="${color}">J${i+1}</text></g>`)
     })
   })
   overlay.innerHTML=shapes.join('')
+  overlay.classList.toggle('pickable',!!last?.pilot)
+}
+$('leaders').onpointerdown=e=>{
+  if(e.button===0 && last?.pilot && e.target.hasAttribute('data-joint'))
+    selectJoint(Number(e.target.dataset.joint))
 }
 
 function fit(){
@@ -222,37 +242,60 @@ function poseDegrees(angles){
   }
 }
 let sentGeneration='', pilotSession='', watching=false
-let selectedJoint=0, dragStart=null
-const knob=$('knob')
-const offsets=names.map((name,index)=>{
-  const label=document.createElement('div')
-  const pick=document.createElement('button')
-  pick.textContent=name.replace('_',' ')
-  pick.onclick=()=>selectJoint(index)
+const offsets=names.map(name=>{
+  const label=document.createElement('label')
+  label.textContent=name.replace('_',' ')
   const input=document.createElement('input')
   Object.assign(input,{type:'number',value:0,required:true})
   input.oninput=()=>{ $('clear').checked=false; buttons() }
   const range=document.createElement('small')
-  input.setAttribute('aria-label',pick.textContent+' offset')
-  input.onfocus=()=>selectJoint(index)
-  label.append(pick,input,range)
+  label.append(input,range)
   $('offsets').append(label)
   return input
 })
-function selectJoint(index){
+let selectedJoint=null, dragStart=null
+const knob=$('knob')
+const pins=names.map((name,i)=>{
+  const button=document.createElement('button')
+  button.className='joint-pin'
+  button.textContent='J'+(i+1)
+  button.title=name.replace('_',' ')+' · Select and drag ring vertically'
+  button.setAttribute('aria-label',button.textContent+' '+name.replace('_',' '))
+  button.hidden=true
+  button.onclick=()=>selectJoint(i)
+  $('scene').append(button)
+  return button
+})
+function selectJoint(i){
   dragStart=null
-  selectedJoint=index
+  selectedJoint=selectedJoint===i?null:i
+  draw()
+}
+function hideDial(){
+  dragStart=null
+  $('rotary').hidden=$('turn').hidden=true
+}
+function positionDial(x,y,w,h){
+  const right=x<w/2
+  const ring=$('rotary'), caption=$('turn')
+  ring.hidden=caption.hidden=false
+  ring.style.left=x+'px'
+  ring.style.top=y+'px'
+  for(const id of ['raise','lower']) $(id).style.left=(right?78:-10)+'px'
   drawDial()
+  const margin=104
+  caption.style.left=Math.max(margin,Math.min(w-margin,x))+'px'
+  caption.style.top=(y>h-90?y-72:y+72)+'px'
 }
 function drawDial(){
+  if(selectedJoint===null) return
   const input=offsets[selectedJoint]
-  offsets.forEach((item,i)=>item.previousElementSibling.setAttribute('aria-pressed',String(i===selectedJoint)))
-  const title=input.previousElementSibling.textContent
+  const title=names[selectedJoint].replace('_',' ')
   const count=Number(input.value), degrees=count*360/p.counts_per_turn
   const valid=input.validity.valid && !input.disabled
   if(!valid) dragStart=null
-  $('joint-name').textContent=title
-  $('turn').textContent=valid?degrees.toFixed(2)+'° · '+count+' ct':input.disabled?'Unavailable':'Check offset'
+
+  $('turn').textContent=title+' · '+(valid?'Δ '+degrees.toFixed(2)+'°':input.disabled?'Unavailable':'Check offset')
   $('needle').hidden=!valid
   $('needle').style.transform='rotate('+degrees+'deg)'
   $('raise').disabled=!valid || count>=Number(input.max)
@@ -270,7 +313,8 @@ function adjustDial(value){
   input.dispatchEvent(new Event('input'))
 }
 function nudge(sign){
-  adjustDial(Number(offsets[selectedJoint].value)+sign*Number($('increment').value))
+  if(selectedJoint===null) return
+  adjustDial(Number(offsets[selectedJoint].value)+sign*10)
 }
 $('raise').onclick=()=>nudge(1)
 $('lower').onclick=()=>nudge(-1)
@@ -280,7 +324,7 @@ knob.onkeydown=e=>{
   nudge(e.key==='ArrowUp'?1:-1)
 }
 knob.onpointerdown=e=>{
-  if(e.button!==0 || !e.isPrimary || knob.getAttribute('aria-disabled')==='true') return
+  if(selectedJoint===null || e.button!==0 || !e.isPrimary || knob.getAttribute('aria-disabled')==='true') return
   knob.setPointerCapture(e.pointerId)
   dragStart={id:e.pointerId,y:e.clientY,count:Number(offsets[selectedJoint].value)}
 }
@@ -349,10 +393,13 @@ $('send').onclick=async()=>{
 }
 function pilot(sample){
   const enabled=!!sample?.pilot
+  if(enabled) $('hint').textContent='Select J1–J6 · Drag ring up/down · Δ pending'
+  else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
   $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':radioBench && (isScout||swarm)?'ASTRA　 /　 DISARMED CHECKS':'ASTRA　 /　 READ ONLY'
   if(!enabled || sample.generation!==pilotSession){
+    selectedJoint=null
     zero()
     pilotSession=enabled?sample.generation:''
   }
