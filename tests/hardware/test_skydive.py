@@ -50,6 +50,8 @@ class PilotTests(unittest.TestCase):
         image = self.bus.images[sky.NAMES.index(name) + 1]
         if motion:
             _set_word(image, 46, 0)
+            if name == "wrist_roll":
+                image[41] = sky.ROLL_ACCEL
         image[40] = 1
         _set_word(image, 42, value)
         _set_word(image, 56, value)
@@ -87,15 +89,9 @@ class PilotTests(unittest.TestCase):
         _set_word(self.bus.images[5], 58, 1300)
         for _ in range(5):
             self.tick()
-        self.assertEqual(self.pilot.goals[4], 2087)
+        self.assertEqual(self.pilot.goals[4], 2127)
         self.assertEqual(self.pilot.quiet, 0)
-        self.bus.images[5][63] = 61
-        for _ in range(8):
-            self.tick()
-        self.assertEqual(len(self.writes), 5)
-        self.bus.images[5][63] = 30
-        self.tick()
-        self.assertEqual(len(self.writes), 6)
+        self.assertEqual(len(self.writes), 1)
         _set_word(self.bus.images[5], 46, 42)
         with self.assertRaises(ValueError):
             self.tick()
@@ -104,25 +100,47 @@ class PilotTests(unittest.TestCase):
         sky.write_goal(self.bus, sky.NAMES[4], 2055, True)
         self.assertEqual(self.bus.images[5][42:48], bytes([7, 8, 0, 0, 0, 0]))
         self.assertEqual(self.bus.images[5][48], 80)
+        self.assertEqual(self.bus.images[5][41], sky.ROLL_ACCEL)
+        _set_word(self.bus.images[5], 56, 2054)
         self.tick()
         self.assertFalse(self.writes)
         self.assertEqual(self.pilot.speeds, [42] * 4 + [0, 42])
 
-    def test_stuck_encoder_cannot_build_up_travel(self):
+    def test_stuck_encoder_stops_at_measured_position(self):
         self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 100, 0]))
         self.bus.images[5][66] = 1
         with self.assertRaisesRegex(ValueError, "Tracking stalled"):
             for _ in range(90):
                 _set_word(self.bus.images[5], 56, 2047)
                 self.tick()
-        self.assertEqual(len(self.writes), 1)
+        self.assertEqual(self.writes, [("wrist_roll", 2147), ("wrist_roll", 2047)])
+
+    def test_disconnect_during_full_goal(self):
+        self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 120, 0]))
+        self.tick()
+        _set_word(self.bus.images[5], 56, 2061)
+        with self.assertRaisesRegex(ValueError, "Pilot link expired"):
+            self.tick(permit=False)
+        self.assertEqual(self.writes, [("wrist_roll", 2167), ("wrist_roll", 2061)])
+        self.assertEqual(self.bus.images[5][40], 1)
+
+    def test_drag_expiry_during_travel(self):
+        request = dict(self.ready(), action="drag", joint=4, target=2400, capture=1000)
+        with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
+            self.tick(request)
+            self.tick()
+        _set_word(self.bus.images[5], 56, 2071)
+        with patch.object(sky.time, "time_ns", return_value=1_351_000_000):
+            self.tick()
+        self.assertEqual(self.writes, [("wrist_roll", 2400), ("wrist_roll", 2071)])
+        self.assertFalse(self.pilot.tracking)
 
     def test_drag_retarget_release(self):
         request = dict(self.ready(), action="drag", joint=4, target=2400, capture=1000)
         with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
             self.tick(request)
             self.tick()  # First fresh sweep after the grab.
-            self.assertEqual(self.pilot.goals[4], 2055)
+            self.assertEqual(self.pilot.goals[4], 2400)
         with patch.object(sky.time, "time_ns", return_value=1_040_000_000):
             self.tick(dict(request, capture=1040, target=2047))
             self.tick()
@@ -148,6 +166,7 @@ class PilotTests(unittest.TestCase):
     def test_parallel_groups_preserve_initial_schedule(self):
         first = dict(self.ready(), delta=[120, 0, 0, 0, 0, 0])
         self.tick(first)
+        self.bus.images[1][66] = 1
         for _ in range(6):
             self.tick()
         more = dict(
@@ -156,19 +175,22 @@ class PilotTests(unittest.TestCase):
             generation=self.pilot.generation,
             delta=[0, 0, 0, 0, -200, 0],
         )
+        self.bus.images[5][66] = 1
         self.tick(more)
         self.tick()
         self.tick()
         self.assertEqual(self.pilot.busy(), [0, 4])
-        self.assertEqual(self.pilot.goals, [2119, 2047, 2047, 2047, 2023, 2047])
+        self.bus.images[1][66] = self.bus.images[5][66] = 0
+        self.assertEqual(self.pilot.goals, [2167, 2047, 2047, 2047, 1847, 2047])
         for _ in range(65):
             self.tick()
         self.assertEqual(self.pilot.goals, [2167, 2047, 2047, 2047, 1847, 2047])
-        self.assertEqual(len(self.writes), 40)
+        self.assertEqual(len(self.writes), 2)
 
     def test_drag_release_preserves_running_group(self):
         first = dict(self.ready(), delta=[125, 0, 0, 0, 0, 0])
         self.tick(first)
+        self.bus.images[1][66] = 1
         request = dict(
             first,
             action="drag",
@@ -181,13 +203,14 @@ class PilotTests(unittest.TestCase):
             self.tick(request)
             for _ in range(8):
                 self.tick()
-            self.assertEqual(self.pilot.goals[0], 2119)
-            self.assertEqual(self.pilot.goals[4], 2119)
+            self.assertEqual(self.pilot.goals[0], 2172)
+            self.assertEqual(self.pilot.goals[4], 2200)
             self.tick(dict(action="release"))
             self.assertEqual(self.pilot.busy(), [0])
+        self.bus.images[1][66] = 0
         for _ in range(130):
             self.tick()
-        self.assertEqual(self.pilot.goals, [2172, 2047, 2047, 2047, 2119, 2047])
+        self.assertEqual(self.pilot.goals, [2172, 2047, 2047, 2047, 2200, 2047])
         self.assertEqual(self.pilot.state, "Holding")
 
     def test_disallow_overwrite(self):
@@ -204,13 +227,14 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.pilot.state, "Holding")
         self.assertEqual(self.pilot.goals, [2049, 2046, 2047, 2047, 2047, 2047])
         self.assertEqual(len(self.writes), 2)
+        self.assertIn("Pi first 20 ms · last 20 ms",self.pilot.result)
         with self.assertRaises(ValueError):
             self.tick(request)
 
     def test_engage(self):
         for image in self.bus.images.values():
             image[40] = 0
-            _set_word(image,46,0)
+            _set_word(image, 46, 0)
         request = self.ready()
         self.assertEqual(self.pilot.state, "Passive")
         self.tick(dict(request, action="engage"))
@@ -252,7 +276,7 @@ class PilotTests(unittest.TestCase):
             self.tick()
         self.assertEqual(self.pilot.goals, [2467, 1837, 2047, 2047, 2047, 2047])
         self.assertEqual(self.pilot.state, "Holding")
-        self.assertEqual(len(self.writes), 106)
+        self.assertEqual(len(self.writes), 2)
 
     def test_margin(self):
         with self.assertRaises(ValueError):

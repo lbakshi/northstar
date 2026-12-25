@@ -126,8 +126,7 @@ retried on another transport. Reconnection never replays a command.
 3. In Holding, select J1–J6 and drag the ring to move that joint immediately.
    Drag straight in the direction of the arrow or tangent where you grabbed
    the ring. You can move outside it. Hold Shift for one count per pixel.
-   Hold the pointer at the target to let the servo catch up. Release to stop
-   advancing the goal. An arrow tap or arrow key moves up to ten counts.
+   Hold the pointer at the target to let the servo catch up. Release requests a hold at the measured position. An arrow tap or arrow key moves up to ten counts.
    While moving, the same pilot window can nudge or drag a free joint or
    use **Add joints** to start additional axes. Busy joints keep their
    targets. Releasing a drag leaves other scheduled joints moving.
@@ -138,17 +137,22 @@ retried on another transport. Reconnection never replays a command.
    signed travel from its current goal to its calibrated endpoints with
    tracking margins. Skydive applies no fixed group distance. Missing ranges
    disable movement until fresh bounds arrive. The field converts counts to
-   degrees. Each sweep advances coordinated goals as far as measured tracking
-   allows. Independent groups and drags progress separately. Admission and
-   settling require 40 quiet sweeps. Motion writes position and maximum running
-   speed together on selected axes (STS register 46 = 0 with phase bit 3 set).
-   This volatile speed persists after motion. Restart preserves it. Acceleration,
-   torque limits and EEPROM stay unchanged. See the [STS register table](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md).
+   degrees. The Pi sends each selected axis its full target on the next fresh sweep.
+   Axes start together and can finish at different times. The largest measured
+   distance to target is shown. After 40 quiet sweeps the receipt reports
+   milliseconds from Pi acceptance to first and last encoder changes and hold.
+   These timings include all selected axes for overlapping groups.
+   Motion writes position and maximum running speed together (STS register 46
+   = 0 with phase bit 3 set). Wrist roll also sets register 41 to 10, nominally
+   87.9°/s². These volatile settings persist on powered restart. Other axes'
+   acceleration, torque limits and EEPROM stay unchanged. See the [STS register table](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md).
    Use short groups near contact. Available travel says nothing about obstacles. Compare the returned measured changes with the new image.
    Settling alone does not establish placement or contact.
-4. **Stop progression** latches further writes off. It does not brake the arm
-   or release torque. Verify stopped feedback and support locally. A lost feed
-   also inhibits progression after watchdog expiry. Do not rely on network
+4. **Stop progression** cancels outstanding movement by targeting fresh measured
+   positions and latches off further movement. Watchdog expiry also requests a
+   powered hold. Verify stopped feedback and support locally. A controller crash,
+   invalid feedback or bus failure can leave a servo pursuing its full target.
+   Keep the whole path clear and do not rely on network
    timing for emergency stopping. Inspect and resolve any fault before a fresh
    session. No automatic command retry or automatic release.
 

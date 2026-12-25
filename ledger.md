@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | Implement direct wrist targets and powered stop | Verify public timing after deployment |
+| Skydive rotary control | Codex on main | [Full targets ready](#skydive-full-targets) | Deploy and time public wrist tests |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1677,3 +1677,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive wrist timing
 
 2026-12-25 UTC · Codex on main, 63fbff4 controller. Public Chrome computer use only. J5 offsets −20, −120, +120, +20 took 0.982, 3.053, 3.077, 0.951 s from initiating Send group to visible Holding. Main sweeps measured −118 and +116 counts. First visible encoder changes at 284 and 423 ms. Moving targets commonly led feedback by eight counts. Compare [previous run](#skydive-speed-retest) cautiously because that included J6. Camera view, all six measured positions and goals returned to start with torque on, J5 at 33°C. No payload or other axes tested. Next isolate following error and acceleration effects.
+
+### Skydive full targets
+
+2026-12-25 UTC · Codex on main. Removed incremental following windows on all teleop axes. Each selected motor receives the full calibrated goal and its own progress watchdog. Wrist roll acceleration changes from 1 to 10 on motion. Other acceleration settings unchanged. Stop, release, stall and watchdog cancellation request measured powered holds with valid feedback. A controller or serial failure can leave a full target outstanding. Keep the path clear. The receipt shows Pi acceptance to first and last measured changes and Holding. 297 hardware tests and the browser rehearsal passed including Stop during simulated movement. Powered takeover and timing pending.

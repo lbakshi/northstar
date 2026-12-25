@@ -19,7 +19,7 @@ from .so101_wrist_trial import _packet, _write_ack, VIEW_JOINTS
 
 NAMES = so101.JOINTS
 KEYS = ("position_counts", "goal_counts", "load_raw", "temperature_c", "current_raw")
-LEADS = (8, 16, 18, 9, 8, 8)
+ROLL_ACCEL = 10  # STS register 41, nominally 87.9 degrees/s²
 clock = time.monotonic_ns
 DRAG_MS = 350
 
@@ -47,20 +47,6 @@ def group(arm, goals, values):
     return {i: g + d for i, (g, d) in enumerate(zip(goals, values)) if d}
 
 
-def advance(targets, goals, pos):
-    # Use one common fraction per group. A slow axis holds its partners
-    # back without delaying independent groups or a live drag.
-    fraction = 1.0
-    for i, end in targets.items():
-        delta = end - goals[i]
-        if delta:
-            room = LEADS[i] + (pos[i] - goals[i]) * (1 if delta > 0 else -1)
-            fraction = min(fraction, max(0, room) / abs(delta))
-    return {
-        i: goals[i] + round((end - goals[i]) * fraction) for i, end in targets.items()
-    }
-
-
 def write_goal(port, name, value, motion):
     if not motion:
         return _packet(port, 42, value, name)
@@ -68,7 +54,15 @@ def write_goal(port, name, value, motion):
     if not joint["range_min"] + 5 <= value <= joint["range_max"] - 5:
         raise ValueError("Invalid teleop goal")
     # Atomic STS position, time and running speed. Phase bit 3 checked
-    # in every sweep. Leave acceleration and torque limit untouched.
+    # in every sweep. Only the roll joint changes acceleration.
+    if name == "wrist_roll":
+        _write_ack(
+            port,
+            joint["id"],
+            41,
+            bytes([ROLL_ACCEL]) + value.to_bytes(2, "little") + bytes(4),
+        )
+        return
     _write_ack(port, joint["id"], 42, value.to_bytes(2, "little") + bytes(4))
 
 
@@ -84,7 +78,7 @@ class Pilot:
         self.history = deque(maxlen=100)
         self.goals = self.drive = self.previous = self.hold = None
         self.groups = []
-        self.stalled = {}
+        self.tracking = {}
         self.timeout = 4_000_000_000
         self.reason = ""
         self.result = "Observing"
@@ -92,6 +86,28 @@ class Pilot:
         self.quiet = self.started = 0
         self.generation = secrets.token_hex(16)
         self.drag = None
+        self.move_start = self.first_change = self.last_change = None
+
+    def freeze(self, row, axes):
+        # Cancel outstanding goals only on known powered motors. No retries,
+        # torque changes or use of unvalidated positions after a bus error.
+        for i in list(axes):
+            if i not in self.tracking:
+                continue
+            n = NAMES[i]
+            v = row[n]
+            pos = v["position_counts"]
+            if (
+                v["goal_counts"] != self.goals[i]
+                or v["torque"] != 1
+                or v["fault"]
+                or not 0 <= clock() - v["received_ns"] <= FRESH
+            ):
+                raise ValueError("Cannot confirm powered stop")
+            if pos != self.goals[i]:
+                self.write(n, pos, False)
+                self.goals[i] = pos
+            del self.tracking[i]
 
     def stop(self, reason):
         self.groups.clear()
@@ -114,6 +130,12 @@ class Pilot:
         if self.drive is None:
             self.drive = drive
             self.speeds = vector(row, "speed_setting_raw")
+            self.accels = vector(row, "acceleration")
+            if any(
+                a != 1 and not (i == 4 and a == ROLL_ACCEL)
+                for i, a in enumerate(self.accels)
+            ):
+                raise ValueError("Unexpected acceleration")
             if powered:
                 self.goals = goals
         if (
@@ -133,7 +155,7 @@ class Pilot:
             if (
                 invalid
                 or v["goal_time_raw"]
-                or v["acceleration"] != 1
+                or v["acceleration"] != self.accels[i]
                 or not (v["phase_raw"] & 8)
                 or v["speed_setting_raw"] != self.speeds[i]
                 or not 80 <= drive[i] <= (80, 140, 150, 80, 80, 80)[i]
@@ -142,7 +164,8 @@ class Pilot:
                 or v["moving"] not in (0, 1)
                 or not 0 <= now - v["received_ns"] <= FRESH
                 or powered
-                and abs(v["position_counts"] - goals[i]) > LEADS[i] + 2
+                and i not in self.tracking
+                and abs(v["position_counts"] - goals[i]) > LEAD[n] + 2
             ):
                 raise ValueError(f"{n} feedback or setup outside bench profile")
             if self.previous:
@@ -150,6 +173,9 @@ class Pilot:
                 change = abs(v["position_counts"] - old["position_counts"])
                 if not 0 < v["received_ns"] - old["received_ns"] <= FRESH:
                     raise ValueError(f"{n} feedback discontinuity")
+                if change and self.move_start is not None and i in self.measured_axes:
+                    self.first_change = self.first_change or now
+                    self.last_change = now
                 steady &= not (change or v["moving"] or v["speed_raw"])
         # During travel the encoder should be moving. Only admission and
         # settling need quiet sweeps. Thermal pauses still inhibit every write.
@@ -166,7 +192,11 @@ class Pilot:
 
     def remaining(self):
         return max(
-            (abs(end - self.goals[i]) for g in self.groups for i, end in g.items()),
+            (
+                abs(end - self.previous[NAMES[i]]["position_counts"])
+                for g in self.groups
+                for i, end in g.items()
+            ),
             default=0,
         )
 
@@ -175,7 +205,13 @@ class Pilot:
             raise ValueError("Invalid offsets")
         if any(values[i] for i in self.busy()):
             raise ValueError("Joint already active")
-        self.groups.append(group(self.arm, self.goals, values))
+        targets = group(self.arm, self.goals, values)
+        self.groups.append(targets)
+        if self.move_start is None:
+            self.move_start = now
+            self.first_change = self.last_change = None
+            self.measured_axes = set()
+        self.measured_axes.update(targets)
         self.timeout = max(
             self.timeout,
             now - self.started + 4_000_000_000 + max(map(abs, values)) * 120_000_000,
@@ -186,6 +222,20 @@ class Pilot:
         if self.reason:
             return
         powered = self.check(row, limits, now)
+        try:
+            self.control(row, now, request, permit, powered)
+        except Exception:
+            self.freeze(
+                row,
+                [
+                    i
+                    for i in self.tracking
+                    if row[NAMES[i]]["goal_counts"] == self.goals[i]
+                ],
+            )
+            raise
+
+    def control(self, row, now, request, permit, powered):
         pos = vector(row, "position_counts")
         if (
             self.started
@@ -247,27 +297,40 @@ class Pilot:
             if not permit():
                 raise ValueError("Pilot link expired")
             if self.thermal_pause:
+                if self.tracking:
+                    raise ValueError("Thermal pause during movement")
                 return
             active = self.groups.copy()
             if drag_step:
                 active.append(drag_step)
             for g in active:
-                next_goals = advance(g, self.goals, pos)
-                if next_goals == {i: self.goals[i] for i in g}:
-                    if now - self.stalled.setdefault(tuple(g), now) > 400_000_000:
-                        raise ValueError("Tracking stalled")
+                for i, value in g.items():
+                    if value == self.goals[i]:
+                        continue
+                    self.send(NAMES[i], value, row, permit, motion=True)
+                    self.goals[i] = value
+                    self.speeds[i] = 0
+                    if i == 4:
+                        self.accels[i] = ROLL_ACCEL
+                    self.tracking[i] = (abs(value - pos[i]), now)
+                    self.quiet = 0
+            for i, (best, stamp) in list(self.tracking.items()):
+                gap = abs(self.goals[i] - pos[i])
+                if stamp == now:
                     continue
-                self.stalled.pop(tuple(g), None)
-                for i, value in next_goals.items():
-                    if value != self.goals[i]:
-                        self.send(NAMES[i], value, row, permit, motion=True)
-                        self.goals[i] = value
-                        self.speeds[i] = 0
-                        self.quiet = 0
-                if next_goals == g and g is not drag_step:
-                    self.groups.remove(g)
-            if not self.groups and self.drag is not None:
-                self.state = "Dragging"
+                if (
+                    gap <= LEAD[NAMES[i]]
+                    and not row[NAMES[i]]["moving"]
+                    and not row[NAMES[i]]["speed_raw"]
+                ):
+                    del self.tracking[i]
+                elif gap < best:
+                    self.tracking[i] = (gap, now)
+                elif now - stamp > 400_000_000:
+                    raise ValueError("Tracking stalled")
+            self.groups = [g for g in self.groups if any(i in self.tracking for i in g)]
+            if not self.groups:
+                self.state = "Dragging" if self.drag is not None else "Settling"
             return
         if not powered:
             self.history.append(row)
@@ -286,6 +349,18 @@ class Pilot:
             self.result = "Settled · measured Δ " + str(
                 [v - b for v, b in zip(pos, self.origin)]
             )
+            if self.move_start is not None:
+                if self.first_change is not None:
+                    first, last, total = [
+                        round((stamp - self.move_start) / 1e6)
+                        for stamp in (self.first_change, self.last_change, now)
+                    ]
+                    self.result += (
+                        f" · Pi first {first} ms · last {last} ms · hold {total} ms"
+                    )
+                else:
+                    self.result += " · No measured change"
+                self.move_start = None
             self.started = 0
         if not request:
             return
@@ -352,7 +427,7 @@ class Pilot:
             or not 0 <= age < DRAG_MS
             or not permit()
         ):
-            self.stalled.pop((i,), None)
+            self.freeze(row, [i])
             self.drag = None
             if not self.groups:
                 self.state = "Settling"
@@ -367,7 +442,6 @@ class Pilot:
             )
             return
         if self.target == self.goals[i]:
-            self.stalled.pop((i,), None)
             return
         return {i: self.target}
 
@@ -509,14 +583,19 @@ def serve(port, camera):
             and 0 <= now - shared.get("frame", (0,))[0] < 350
         )
 
-    while not stop.is_set():
+    while not stop.is_set() or pilot.tracking:
         limits = {}
         try:
             start = clock()
             row = measured(port, pilot.arm, clock, limits=limits)
             span = clock() - start
             ms = time.time_ns() // 1_000_000
-            if shared.get("halt"):
+            if (shared.get("halt") or stop.is_set() or pilot.reason) and pilot.tracking:
+                # Check the new sweep independently after a read failure.
+                pilot.previous = None
+                pilot.check(row, limits, clock())
+                pilot.freeze(row, list(pilot.tracking))
+            if shared.get("halt") or stop.is_set():
                 pilot.stop("Pilot stop")
             request = shared.pop("request", None)
             if request and request["action"] == "add":
@@ -571,6 +650,9 @@ def serve(port, camera):
                 )
             )
         except Exception as exc:
+            if pilot.reason and pilot.tracking:
+                # A failed cancellation cannot be blindly replayed.
+                pilot.tracking.clear()
             pilot.stop(exc)
             print("Stopped:", exc, file=sys.stderr, flush=True)
             shared["history"].clear()

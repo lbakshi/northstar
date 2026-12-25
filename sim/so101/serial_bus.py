@@ -105,7 +105,13 @@ class Bus:
             if servo_id not in (5, 6) or not parameters:
                 raise ValueError("Only end-joint volatile writes are supported")
             address, values = parameters[0], parameters[1:]
-            if address == 42 and len(values) == 6 and values[2:] == bytes(4):
+            if address == 41 and len(values)==7 and values[3:]==bytes(4):
+                if servo_id!=5 or image[40]!=1:
+                    raise ValueError("Expected powered roll")
+                joint=self.arm["joints"]["wrist_roll"]
+                if not joint["range_min"]<=int.from_bytes(values[1:3],"little")<=joint["range_max"]:
+                    raise ValueError("Goal outside saved range")
+            elif address == 42 and len(values) == 6 and values[2:] == bytes(4):
                 pass
             elif (address, len(values)) not in {(40, 1), (41, 1), (42, 2), (46, 2), (48, 2)}:
                 raise ValueError("Unsupported register write")
