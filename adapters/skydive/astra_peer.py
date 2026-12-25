@@ -19,6 +19,10 @@ ORIGIN = "https://" + HOST
 ARM = PROFILE["arm_id"]
 
 
+class ControllerNotReady(ValueError):
+    """A device fault or missing hold prevents starting another physical task."""
+
+
 def _fresh(sample, now):
     """Only expired delivery is skippable. Invalid pairs and hazards always fail."""
     if (sample.get("id") != ARM or sample.get("pilot") is not True
@@ -26,12 +30,12 @@ def _fresh(sample, now):
             or sample.get("torque") != [1] * 6 or sample.get("faults") != [False] * 6
             or not sample.get("generation") or sample.get("state") not in ("Holding", "Moving", "Settling")
             or sample.get("dragging") is not None):
-        raise ValueError("Wrong device, missing drive feedback, stop or fault")
+        raise ControllerNotReady("Wrong device, missing drive feedback, stop or fault")
     if (not all(type(sample.get(k)) is int and sample[k] <= now
                 for k in ("capture", "ms")) or abs(sample["capture"] - sample["ms"]) > 25):
         raise ValueError("Stale or unpaired wrist observation")
     if any(t < 5 or t >= 60 for t in sample["row"][3]):
-        raise ValueError("Temperature needs review")
+        raise ControllerNotReady("Temperature needs review")
     return now - min(sample["capture"], sample["ms"]) < 350
 
 
@@ -157,7 +161,7 @@ class Stream:
         with self.condition:
             s = self.frame()
             if s["state"] != "Holding" or s.get("busy") != [] or not isinstance(s.get("events"), list):
-                raise ValueError("Need verified idle hold and event feedback")
+                raise ControllerNotReady("Need verified idle hold and event feedback")
             if self.slow_scan and (not scan_supported(s.get("slow_scan")) or s["slow_scan"]["active"]):
                 raise ValueError("Slow scan unavailable on this controller")
             if not self.armed:

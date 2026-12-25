@@ -50,15 +50,16 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra background status
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra background stop
 ```
 
-- **Pickup** checks GitHub immediately on launch. While idle, the runner checks every 30 seconds for ten minutes, then every five minutes. Each completed task resets the ten-minute window. Only idle reads retry temporary GitHub errors, on the same schedule. Active safety checks keep their own timing.
+- **Pickup** checks GitHub immediately on launch. While idle, the runner checks every 30 seconds for ten minutes, then every five minutes. Each confirmed task outcome resets the ten-minute window. Only idle reads retry temporary GitHub errors, on the same schedule. Active safety checks keep their own timing.
 - **Selection** starts with the oldest eligible issue the runner can claim. To [retry a failed or stopped issue](#requeue-a-stopped-issue-once), reapply **astra-task** once you approve another attempt.
 - **Each goal** gets a fresh claim, Skydive connection, wrist observations, move budget and five-minute limit. The background launcher collects the peer password at startup so it can run without later Terminal prompts. The foreground runner waits until the first task arrives. Both keep it in memory for this session. Omit `--background` for foreground operation. Add `--slow-scan` for one controller-paced pan per issue. Ordinary mode defaults to six moves per issue.
 - **Completion** posts a [public summary](#github-completion-and-stops) before closing the unchanged issue with its labels intact. After GitHub confirms closure, the runner checks the queue again immediately. It keeps waiting when the queue empties.
-- **Stops** apply in both modes. After a reported failure or Astra’s decision to stop, the runner disconnects and waits for a fresh label on that issue. Other tasks stay paused until it succeeds or you end the runner and start a new session. Control-C, Stop Astra Background, cancellation of an active issue, a conflicting claim or an uncertain handoff ends the run. End the session before leaving the bench or switching pilots.
+- **Task failures and stops** leave the issue open. After disconnecting and confirming the [comment and label changes](#github-completion-and-stops), both runners immediately check GitHub for the next eligible issue. If none is ready, normal polling continues. You can approve a retry later.
+- **Ending the run** takes priority over pickup. Control-C, Stop Astra Background, a cancelled or conflicting claim, an uncertain GitHub update, a controller fault, lost feedback or unconfirmed movement ends the run. End the session before leaving the bench or switching pilots.
 
 ## One physical goal
 
-Only start when the bench is attended, the workspace and stopping distance are clear, the independent stop is ready and the operator approves the task. The runner relies on that standing arrangement and cannot detect anyone’s presence. Use one pilot. Check the [bench handoff](../SO101-Mac-Handoff.md) and current calibration. A running, powered, stationary Skydive session with fresh paired feedback is required. The runner never starts the Pi, engages a passive arm or resumes after a stop.
+Only start when the bench is attended, the workspace and stopping distance are clear, the independent stop is ready and the operator approves the task. The runner relies on that standing arrangement and cannot detect anyone’s presence. Use one pilot. Check the [bench handoff](../SO101-Mac-Handoff.md) and current calibration. A running, powered, stationary Skydive session with fresh paired feedback is required. The runner never starts the Pi, engages a passive arm or resumes after a controller stop.
 
 ### One slow scan
 
@@ -111,7 +112,7 @@ Ordinary supervised sessions open two connections to the same paired wrist feed.
 
 1. Review the public report, the current title and the work area. Verify **Holding** and a fresh wrist view. If the controller is stopped, follow the [bench recovery procedure](../../adapters/skydive/README.md#computer-use) first. A label cannot clear a controller stop.
 2. On the open issue, wait for **astra-task** and **astra-running** to disappear. Leave **astra-failed** or **astra-stopped** in place. Joshua or Lakshya can now add **astra-task** again. **Motion can start on the next runner check.**
-3. A supervised foreground or background queue waiting for that issue picks it up on the [usual polling schedule](#continuous-supervised-pickup). Closing the paused issue ends that wait and the runner. If the runner is off, the issue waits for the next supervised launch. You can also use `--issue NUMBER` or `--next` for a single attempt.
+3. The retry joins the [usual queue](#continuous-supervised-pickup). Closing a waiting issue removes it from pickup without interrupting other work. If the runner is off, the issue waits for the next supervised launch. You can also use `--issue NUMBER` or `--next` for a single attempt.
 
 The runner checks the [GitHub issue events](https://docs.github.com/en/rest/issues/events#list-issue-events) for the outcome, withdrawal and fresh label. A label left behind during cleanup, a comment or reopening alone cannot approve a retry. If you change the title after approval, remove and reapply **astra-task** after reviewing the new goal. The runner records the label event when it claims the issue, even if interrupted. A new attempt gets a fresh connection and observations. Reapply the label again for any further attempt.
 

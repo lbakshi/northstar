@@ -8,11 +8,11 @@ Keep the supervised Astra queue moving after a reported task stop or failure whi
 
 ## Action items
 - [x] Trace the queue wait, result reporting, shutdown controls and one-use retry approval.
-- [ ] Remove the wait for a particular issue after a confirmed stop or failure.
-- [ ] Preserve operator shutdown, controller fault handling, cancellation and uncertain GitHub handoffs.
-- [ ] Test consecutive outcomes, fresh queue reads, idle polling and later relabelling in synthetic sessions.
-- [ ] Update runner and monitor instructions and run focused tests, simulation discovery and the headless fixture.
-- [ ] Record the updated behavior and evidence in the [ledger](../ledger.md) and publish to main.
+- [x] Remove the wait for a particular issue after a confirmed stop or failure.
+- [x] Preserve operator shutdown, controller fault handling, cancellation and uncertain GitHub handoffs.
+- [x] Test consecutive outcomes, fresh queue reads, idle polling and later relabelling in synthetic sessions.
+- [x] Update runner and monitor instructions and run focused tests, simulation discovery and the headless fixture.
+- [x] Record the updated behavior and evidence in the [ledger](../ledger.md) and publish to main.
 
 ## Open questions
 - None.

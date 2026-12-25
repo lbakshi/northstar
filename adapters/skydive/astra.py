@@ -99,6 +99,7 @@ def peer_password():
 
 def queue_notice(args):
     print(f"Physical SO-101 · watching {LABEL} issues. Motion can begin automatically.")
+    print("After a reported task failure or stop, pickup continues with the next eligible issue.")
     print("Keep the bench attended, workspace clear and independent stop ready.")
     print("Wrist images go to your signed-in model. Each goal has five minutes.")
     print("Slow scan · one base turn per issue." if args.slow_scan else
@@ -106,7 +107,7 @@ def queue_notice(args):
 
 
 def run_queue(args, root, api, *, control=None, password=None):
-    """Only confirmed completion advances to another goal. A fresh label can retry this one."""
+    """Refresh the whole queue after each confirmed task outcome."""
     if control is None:
         require_terminal()
         queue_notice(args)
@@ -114,7 +115,6 @@ def run_queue(args, root, api, *, control=None, password=None):
     elif not password:
         raise PermissionError("Background startup requires a peer password")
     queue = IssueQueue(root / "queue.json", api)
-    paused = None
     idle_since = time.monotonic()
     idle_status = None
     while True:
@@ -126,13 +126,6 @@ def run_queue(args, root, api, *, control=None, password=None):
         # Idle read errors can retry. Never repeat an action or an uncertain GitHub write.
         try:
             active, tasks = api.snapshots()
-            if paused and not active:
-                tasks = [task for task in tasks
-                         if task["id"] == paused["id"] and "retry_event" in task]
-                if not tasks:
-                    issue = api.get(paused["number"])
-                    if issue.get("id") != paused["id"] or issue.get("state") != "open":
-                        raise InterruptedError("Paused issue closed or changed. Pickup ended.")
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             item = None
             status = "GitHub unavailable. Waiting for a fresh queue."
@@ -141,8 +134,7 @@ def run_queue(args, root, api, *, control=None, password=None):
             if active:
                 raise RuntimeError("A goal is already claimed. Review the running issue first.")
             item = next((task for task in tasks if not queue.seen(task)), None)
-            status = (f"Other tasks paused. Waiting for {LABEL} to be reapplied to #{paused['number']}."
-                      if paused else f"Waiting for eligible {LABEL} issues.")
+            status = f"Waiting for eligible {LABEL} issues."
             stream = sys.stdout
         if item is None:
             elapsed = time.monotonic() - idle_since
@@ -165,9 +157,8 @@ def run_queue(args, root, api, *, control=None, password=None):
         if control is not None:
             control.check()
             control.status = f"working on GitHub #{item['number']}"
-        result = run_selected(args, root, api, item["goal"], item, queue,
-                              password=password, control=control)
-        paused = None if result == "done" else item
+        run_selected(args, root, api, item["goal"], item, queue,
+                     password=password, control=control)
         idle_since = time.monotonic()
 
 
@@ -184,7 +175,7 @@ def perform(args, root, api):
 
 def run_selected(args, root, api, goal, item, queue, *, password=None, control=None):
     from .astra_guard import Guard
-    from .astra_peer import connection
+    from .astra_peer import ControllerNotReady, connection
     from .astra_session import RunProgress, run_goal, spatial
 
     physical = args.command == "supervised"
@@ -218,13 +209,20 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
                         memory=root / ("physical.json" if physical else "rehearsal.json"),
                         mapper=lambda frames: spatial(frames, args.extra), announce=announce)
 
+    controller_fault = False
     try:
         guard = Guard(current) if control is None else Guard(current, stopped=control.stopped.is_set)
         with guard:
             if physical:
                 progress.stage = "connecting to Skydive"
                 with connection(password, permitted=True, slow_scan=slow_scan) as arm:
-                    result = work(arm, guard)
+                    try:
+                        result = work(arm, guard)
+                    finally:
+                        # Closing the feeds can itself wake the reader with an error.
+                        controller_fault = isinstance(getattr(arm, "error", None), BaseException)
+                    if controller_fault:
+                        raise RuntimeError("Interrupted Skydive stream") from arm.error
                     progress.stage = "disconnecting from Skydive"
             else:
                 from sim.so101.planning.filming import Rehearsal
@@ -233,17 +231,20 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
             guard.confirm()
     except (Exception, KeyboardInterrupt) as error:
         if queue:
-            # An unconfirmed stop needs attention before any network waits.
-            print("Session interrupted. Check the arm at the bench now.", file=sys.stderr, flush=True)
             outcome, summary = interruption_report(
                 error, progress, slow_scan=slow_scan,
                 operator_stop=control is not None and control.stopped.is_set())
+            advance = (getattr(args, "queue", False) and outcome == "failed"
+                       and not controller_fault and not isinstance(error, ControllerNotReady)
+                       and progress.attempted == progress.confirmed)
+            if not advance:
+                # An unconfirmed stop needs attention before any network waits.
+                print("Session interrupted. Check the arm at the bench now.", file=sys.stderr, flush=True)
             try:
                 reported = queue.finish(item, outcome, publish=True, summary=summary)
                 if not reported:
                     print("Issue changed. Check GitHub before continuing.", file=sys.stderr)
-                elif outcome == "failed" and getattr(args, "queue", False):
-                    # The peer is disconnected. Wait for new approval, never replay the fault.
+                elif advance:
                     print(summary, file=sys.stderr, flush=True)
                     return outcome
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
@@ -292,7 +293,7 @@ def main(argv=None):
                 "wrist", "wrist-clear", "wrist-hidden", "wrist-occluded"))
         else:
             source.add_argument("--queue", action="store_true",
-                                help="Watch trusted issues and run the next one after confirmed closure")
+                                help="Pick up the next eligible issue after each confirmed task outcome")
             run.add_argument("--background", action="store_true",
                              help="Start --queue interactively and allow Terminal to close after startup")
             run.add_argument("--slow-scan", action="store_true",

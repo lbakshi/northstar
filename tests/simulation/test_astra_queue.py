@@ -270,22 +270,31 @@ class QueueRunner(unittest.TestCase):
         self.work.assert_called_once()
         self.api.close.assert_called_once_with(1)
 
-    def test_stop_waits_for_relabel_without_advancing(self):
-        self.api.rows = {1: issue(1), 2: issue(2)}
-        self.work.return_value = GoalResult("stopped", 0, "No view")
+    def test_stop_reports_and_withdraws_before_picking_next_issue_immediately(self):
+        self.api.rows = {1: issue(1, title="Blocked"), 2: issue(2, title="Withdrawn")}
+
+        def work(arm, goal, *args, **kwargs):
+            if goal == "Blocked":
+                self.api.rows[2].update(state="closed", state_reason="not_planned")
+                self.api.rows[3] = issue(3, title="Ready")
+                return GoalResult("stopped", 0, "No view")
+            return GoalResult("done", 0, "Clear")
+
+        self.work.side_effect = work
         with self.assertRaises(KeyboardInterrupt):
             self.run_queue()
-        self.work.assert_called_once()
+        self.assertEqual([call.args[1] for call in self.work.call_args_list], ["Blocked", "Ready"])
         self.assertEqual(self.labels(1), {"other", "astra-stopped"})
-        self.assertIn("astra-task", self.labels(2))
-        self.api.close.assert_not_called()
+        self.assertEqual(self.api.rows[2]["state_reason"], "not_planned")
+        self.api.close.assert_called_once_with(3)
         self.assertEqual(self.api.rows[1]["state"], "open")
         self.assertEqual(self.api.rows[1]["comments"], 1)
         self.assertIn("No view", self.api.calls[1][2][0])
-        self.assertEqual(self.api.calls[2:], [
+        self.assertEqual(self.api.calls[2:6], [
             ("issues/1/labels", "POST", ("labels[]=astra-stopped",)),
             ("issues/1/labels/astra-task", "DELETE", ()),
             ("issues/1/labels/astra-running", "DELETE", ()),
+            ("issues/3/labels", "POST", ("labels[]=astra-running",)),
         ])
         self.sleep.assert_called_once_with(30)
 
@@ -324,21 +333,25 @@ class QueueRunner(unittest.TestCase):
         self.api.rows[1]["labels"].append({"name": "astra-task"})
         self.assertEqual([item["number"] for item in self.api.snapshots()[1]], [2])
 
-    def test_foreground_waits_through_edits_then_retries_same_task_once_per_relabel(self):
-        self.api.rows = {1: issue(1, title="First"), 2: issue(2, title="Second")}
+    def test_foreground_advances_after_failure_and_stop_then_retries_only_on_relabel(self):
+        self.api.rows = {1: issue(1, title="First"), 2: issue(2, title="Second"),
+                         3: issue(3, title="Third")}
         done = GoalResult("done", 1, "Verified")
-        self.work.side_effect = [GoalResult("stopped", 0, "Blocked"), TimeoutError("model"), done, done]
+        self.work.side_effect = [TimeoutError("model"), GoalResult("stopped", 0, "Blocked"),
+                                 done, GoalResult("stopped", 0, "Still blocked"), done]
 
         def idle(seconds):
             self.assertEqual(seconds, 30)
+            self.assertEqual(self.labels(2), {"other", "astra-stopped"})
+            self.assertEqual(self.api.rows[3]["state"], "closed")
             if self.sleep.call_count == 1:
+                self.assertEqual(self.work.call_count, 3)
+                self.assertEqual(self.labels(1), {"other", "astra-failed"})
                 self.api.rows[1]["updated_at"] = "edit"
-                self.assertEqual(self.labels(1), {"other", "astra-stopped"})
             elif self.sleep.call_count in (2, 3):
-                self.assertEqual(self.work.call_count, self.sleep.call_count - 1)
-                self.assertEqual(self.labels(2), {"other", "astra-task"})
+                self.assertEqual(self.work.call_count, self.sleep.call_count + 1)
                 if self.sleep.call_count == 3:
-                    self.assertEqual(self.labels(1), {"other", "astra-failed"})
+                    self.assertEqual(self.labels(1), {"other", "astra-stopped"})
                 self.api.relabel(1)
             else:
                 raise KeyboardInterrupt
@@ -347,43 +360,52 @@ class QueueRunner(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             self.run_queue()
         self.assertEqual([call.args[1] for call in self.work.call_args_list],
-                         ["First", "First", "First", "Second"])
+                         ["First", "Second", "Third", "First", "First"])
         self.assertEqual(self.api.rows[1]["comments"], 3)
+        self.assertEqual(self.api.rows[2]["comments"], 1)
         self.assertEqual(self.labels(1), {"other", "astra-task", "astra-running"})
-        self.assertEqual([call.args[0] for call in self.api.close.call_args_list], [1, 2])
-        self.assertEqual([state for state, _ in self.sessions], ["connected", "disconnected"] * 4)
+        self.assertEqual([call.args[0] for call in self.api.close.call_args_list], [3, 1])
+        self.assertEqual([state for state, _ in self.sessions], ["connected", "disconnected"] * 5)
 
-    def test_background_failure_waits_until_relabel_and_stops_while_paused(self):
+    def test_background_failure_and_stop_advance_then_return_to_normal_polling(self):
         control = astra_background.Control()
-        self.api.rows = {1: issue(1), 2: issue(2)}
-        self.work.side_effect = [RuntimeError("failure"), GoalResult("stopped", 0, "No view")]
+        self.api.rows = {1: issue(1), 2: issue(2), 3: issue(3)}
+        self.work.side_effect = [RuntimeError("failure"), GoalResult("stopped", 0, "No view"),
+                                 GoalResult("done", 0, "Clear")]
 
         def wait(delay):
-            self.assertIn("reapplied to #1", control.status)
-            self.assertEqual(self.labels(2), {"other", "astra-task"})
-            if self.work.call_count == 1:
-                self.api.relabel(1)
-            else:
-                control.stopped.set()
+            self.assertEqual(delay, 30)
+            self.assertIn("Waiting for eligible", control.status)
+            self.assertEqual(self.labels(1), {"other", "astra-failed"})
+            self.assertEqual(self.labels(2), {"other", "astra-stopped"})
+            self.assertEqual(self.api.rows[3]["state"], "closed")
+            control.stopped.set()
 
         with patch.object(control.stopped, "wait", side_effect=wait), self.assertRaises(InterruptedError):
             self.background(control)
-        self.assertEqual(self.work.call_count, 2)
-        self.assertEqual(self.api.rows[1]["comments"], 2)
-        self.assertEqual(self.labels(1), {"other", "astra-stopped"})
-        self.api.close.assert_not_called()
+        self.assertEqual(self.work.call_count, 3)
+        self.assertEqual([row["comments"] for row in self.api.rows.values()], [1, 1, 1])
+        self.api.close.assert_called_once_with(3)
 
-    def test_closing_paused_issue_ends_wait_without_starting_another_goal(self):
-        self.api.rows = {1: issue(1), 2: issue(2)}
-        self.work.return_value = GoalResult("stopped", 0, "Cannot see")
-        self.sleep.side_effect = lambda _: self.api.rows[1].update(state="closed")
-        with self.assertRaisesRegex(InterruptedError, "Paused issue closed"):
+    def test_empty_queue_after_stop_picks_up_new_work_even_if_stopped_issue_closes(self):
+        self.api.rows = {1: issue(1)}
+        self.work.side_effect = [GoalResult("stopped", 0, "Cannot see"), GoalResult("done", 0, "Clear")]
+
+        def idle(delay):
+            if self.sleep.call_count == 1:
+                self.api.rows[1].update(state="closed", state_reason="not_planned")
+                self.api.rows[2] = issue(2)
+            else:
+                raise KeyboardInterrupt
+
+        self.sleep.side_effect = idle
+        with self.assertRaises(KeyboardInterrupt):
             self.run_queue()
-        self.work.assert_called_once()
-        self.assertEqual(self.labels(2), {"other", "astra-task"})
-        self.api.close.assert_not_called()
+        self.assertEqual(self.api.rows[1]["state_reason"], "not_planned")
+        self.assertEqual(self.work.call_count, 2)
+        self.api.close.assert_called_once_with(2)
 
-    def test_uncertain_withdrawal_cannot_enter_retry_wait(self):
+    def test_uncertain_withdrawal_ends_pickup_before_next_claim(self):
         self.api.rows = {1: issue(1), 2: issue(2)}
         self.work.side_effect = TimeoutError("controller timeout")
         call = self.api._call
@@ -400,6 +422,38 @@ class QueueRunner(unittest.TestCase):
         self.sleep.assert_not_called()
         self.work.assert_called_once()
         self.assertEqual(self.labels(2), {"other", "astra-task"})
+
+    def test_controller_fault_or_unconfirmed_movement_reports_then_ends_pickup(self):
+        from tests.simulation.test_astra_peer import sample
+
+        def work(arm, goal, *args, progress, **kwargs):
+            if goal == "Check hold":
+                arm.latest = sample(state="Moving")
+                arm.observe()
+            elif goal == "Lost feedback":
+                arm.error = EOFError("Disconnected")
+                return GoalResult("done", 0, "Clear")
+            else:
+                progress.attempted += 1
+                raise RuntimeError("No confirmed settling")
+
+        self.work.side_effect = work
+        cases = [("Check hold", astra_peer.ControllerNotReady, "verified idle hold"),
+                 ("Lost feedback", RuntimeError, "Interrupted Skydive stream"),
+                 ("No feedback after send", RuntimeError, "No confirmed settling")]
+        for i, (title, error, reason) in enumerate(cases, 1):
+            self.api.rows = {i: issue(i, title=title), 9: issue(9)}
+            peer = astra_peer.Stream(None, None, permitted=True)
+            with self.subTest(title=title), patch.object(astra_peer, "connection") as connect:
+                connect.return_value.__enter__.return_value = peer
+                with self.assertRaisesRegex(error, reason):
+                    self.run_queue()
+                self.assertEqual(self.work.call_count, i)
+                self.assertEqual(self.api.rows[i]["comments"], 1)
+                self.assertEqual(self.labels(i), {"other", "astra-failed"})
+                self.assertEqual(self.labels(9), {"other", "astra-task"})
+        self.api.close.assert_not_called()
+        self.sleep.assert_not_called()
 
     def test_next_skips_consumed_issue_in_front_of_a_valid_retry(self):
         self.api.rows = {1: issue(1), 2: issue(2, title="Retry this one")}
