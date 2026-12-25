@@ -37,7 +37,7 @@ assert.equal(matches(features(new Uint8ClampedArray(160*120*4)),features(image(0
 if(process.env.SKYDIVE_GEOMETRY_ONLY){console.log('Live map geometry and image checks passed');process.exit(0)}
 const profile=JSON.parse(read('sim/so101/twin/bench-v1.json'))
 profile.center_count=2047
-profile.counts_per_turn=3600
+profile.counts_per_turn=4096
 profile.assumptions={model_deg_at_center:Array(6).fill(0),positive_count_direction:Array(6).fill(1)}
 const names=Object.keys(profile.saved)
 const links=Array.from({length:7},(_,i)=>({
@@ -58,7 +58,7 @@ const browser=await chromium.launch({...(shell?{executablePath:shell}:{channel:'
   args:['--enable-unsafe-swiftshader','--disable-background-networking']})
 try{
   const page=await browser.newPage({viewport:{width:1200,height:850}})
-  const origin='http://127.0.0.1:9934',errors=[],requests=[]
+  const origin='http://127.0.0.1:9934',errors=[],requests=[],commands=[]
   let live=null
   page.on('pageerror',error=>errors.push(error.message))
   await page.route('**/*',route=>{
@@ -68,6 +68,10 @@ try{
     if(url.pathname==='/config') return route.fulfill({json:{profile,links,frames:[],scout:{},
       pi:false,physical:false,peer:false,streaming:false,practice:null,practice_only:false}})
     if(url.pathname==='/live') return route.fulfill({json:live})
+    if(url.pathname==='/pilot'){
+      commands.push(JSON.parse(route.request().postData()))
+      return route.fulfill({body:'Synthetic receipt'})
+    }
     if(url.pathname==='/link') return route.fulfill({body:'Synthetic link'})
     if(url.pathname.endsWith('.stl')) return route.fulfill({body:stl,contentType:'model/stl'})
     if(assets[url.pathname]){
@@ -117,12 +121,12 @@ try{
       const out=canvas.getContext('2d');out.imageSmoothingEnabled=false;out.drawImage(small,0,0,800,600)
       return canvas.toDataURL('image/png')
     }
-    return [image(first),image(second)]
+    return [image(first),image(second),image(camera(64*2*Math.PI/4096))]
   })
-  const counts=angle=>[2047+angle*10,...Array(5).fill(2047)]
+  const counts=angle=>[2047+Math.round(angle*4096/360),...Array(5).fill(2047)]
   const sample=(image,angle,capture=Date.now())=>({id:profile.arm_id,image,ms:capture,capture,
     row:[counts(angle),counts(angle),Array(6).fill(0),Array(6).fill(30),Array(6).fill(0)],
-    faults:Array(6).fill(false),torque:Array(6).fill(true)})
+    faults:Array(6).fill(false),torque:Array(6).fill(1),busy:[]})
   await page.selectOption('#mode','Live')
   await page.click('#live-map-toggle')
   live=sample(frames[0],0)
@@ -143,6 +147,53 @@ try{
   }
   assert(await page.isVisible('#live-map-canvas'))
   assert(Number((await page.textContent('#live-map-count')).match(/\d+/)[0])>=8)
+  await page.click('#live-map-toggle')
+  live=sample(frames[0],0)
+  await page.click('#live-map-toggle')
+  await page.waitForFunction(()=>document.querySelector('#live-map-status').textContent.includes('another angle'))
+  live=sample(frames[2],5.625)
+  await page.waitForFunction(()=>document.querySelector('#live-map-count').textContent.includes('points'),null,{timeout:5000})
+  assert(await page.isVisible('#live-map-canvas'),'one synthetic 64-count baseline produces points')
+  assert.deepEqual(commands,[],'map viewing makes no pilot requests')
+  const pilotSample=(overrides={})=>({...sample(frames[1],15),pilot:true,pilot_socket:false,
+    state:'Holding',generation:'synthetic-1',bounds:Array.from({length:6},()=>[-200,200]),
+    slow_scan:{version:1,limit_counts:64,active:false},...overrides})
+  live=pilotSample({slow_scan:undefined})
+  await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('unavailable'))
+  assert.equal(await page.isEnabled('#scan-right'),false,'older controller cannot scan')
+  live=pilotSample({state:'Moving'})
+  await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('Holding pilot'))
+  assert.equal(await page.isEnabled('#scan-right'),false,'moving pilot cannot scan')
+  live=pilotSample({bounds:[[0,60],...Array.from({length:5},()=>[-200,200])]})
+  await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('bounds'))
+  assert.equal(await page.isEnabled('#scan-right'),false,'travel bound blocks +64')
+  live=pilotSample({row:[counts(15),[counts(15)[0]-180,...counts(15).slice(1)],
+    Array(6).fill(0),Array(6).fill(30),Array(6).fill(0)]})
+  await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('bounds'))
+  assert.equal(await page.isEnabled('#scan-right'),false,'goal-relative bound blocks +64')
+  live=pilotSample({faults:[true,...Array(5).fill(false)]})
+  await page.waitForTimeout(250)
+  assert.equal(await page.isEnabled('#scan-right'),false,'fault blocks scan')
+  live=pilotSample()
+  await page.waitForFunction(()=>!document.querySelector('#scan-right').disabled)
+  assert.equal(commands.filter(x=>x.action==='scan').length,0,'Start map remains passive')
+  await page.click('#scan-right')
+  await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('progress'))
+  assert.equal(await page.isEnabled('#send'),false,'group movement blocked during scan')
+  assert.equal(await page.isEnabled('#scan-left'),false,'second scan blocked during scan')
+  assert.deepEqual(commands.filter(x=>x.action==='scan').map(x=>x.delta),[[64,0,0,0,0,0]])
+  const sent=commands.find(x=>x.action==='scan')
+  assert.equal(sent.generation,'synthetic-1')
+  assert.deepEqual(sent.pose,live.row[0]);assert.deepEqual(sent.goals,live.row[1])
+  live=pilotSample({slow_scan:{version:1,limit_counts:64,active:true}})
+  await page.waitForTimeout(250)
+  await page.click('#scan-stop')
+  assert(commands.some(x=>x.action==='stop'),'Stop remains available during scan')
+  live=pilotSample({generation:'synthetic-2'})
+  await page.waitForFunction(()=>!document.querySelector('#scan-left').disabled)
+  await page.click('#scan-left')
+  assert.deepEqual(commands.filter(x=>x.action==='scan').map(x=>x.delta),
+    [[64,0,0,0,0,0],[-64,0,0,0,0,0]],'reverse turn is separate one-shot scan')
   live=sample(frames[1],15,Date.now()-3000)
   await page.waitForFunction(()=>document.querySelector('#live-map-status').textContent.includes('No fresh paired sample'))
   assert.equal(await page.isVisible('#live-map-canvas'),false,'stale feed clears spatial evidence')
@@ -151,7 +202,7 @@ try{
   await page.selectOption('#mode','Live')
   assert.equal(await page.getAttribute('#live-map-toggle','aria-pressed'),'false','mode switch resets the map')
   assert.equal(await page.isVisible('#live-map-canvas'),false)
-  assert.equal(requests.filter(path=>path==='/pilot').length,0)
+  assert.equal(commands.filter(x=>x.action==='move').length,0,'scan never falls back to move')
   assert.deepEqual(errors,[])
-  console.log('Live map: synthetic 3D support, low parallax, reset and no pilot requests passed')
+  console.log('Live map: synthetic points, passive viewing, scan gating, Stop and reset passed')
 }finally{await browser.close()}

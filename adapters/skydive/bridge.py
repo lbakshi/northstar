@@ -65,6 +65,17 @@ def recent(sample, age=750):
     return sample and all(0 <= now - sample[k] < age for k in ("ms", "capture"))
 
 
+def scan_supported(scan):
+    return (
+        isinstance(scan, dict)
+        and type(scan.get("version")) is int
+        and scan["version"] == 1
+        and type(scan.get("limit_counts")) is int
+        and scan["limit_counts"] == 64
+        and type(scan.get("active")) is bool
+    )
+
+
 class Bridge:
     def __init__(self, enabled, validate, identity):
         self.enabled = enabled
@@ -78,6 +89,7 @@ class Bridge:
         self.released_at = 0
         self.halted = False
         self.observed = {}
+        self.scan_pending = None
 
     def run(self):
         while True:
@@ -116,6 +128,8 @@ class Bridge:
                                 continue
                             s["image"] = "data:image/jpeg;base64," + s.pop("jpeg")
                             with self.lock:
+                                if not scan_supported(s.get("slow_scan")):
+                                    s.pop("slow_scan", None)
                                 s["pilot"] = self.enabled
                                 if self.halted:
                                     s.update(
@@ -133,6 +147,12 @@ class Bridge:
                                     s["generation"],
                                     s["row"][:2],
                                 )
+                                if (
+                                    self.scan_pending
+                                    and s["generation"] != self.scan_pending
+                                    and s.get("slow_scan", {}).get("active") is False
+                                ):
+                                    self.scan_pending = None
                                 self.sample = s
                                 self.updated.notify_all()
                 except (
@@ -182,6 +202,7 @@ class Bridge:
                 if not self.halted and (not s or s["state"] != "Stopped"):
                     raise ValueError("Not stopped")
                 self.drag = None
+                self.scan_pending = None
                 self.send(dict(action="resume"))
                 self.halted = False
                 return "Resume sent · verifying hold"
@@ -194,6 +215,12 @@ class Bridge:
                 or msg["capture"] > s["capture"]
             ):
                 raise ValueError("Stale or stopped")
+            scan_state = s.get("slow_scan")
+            if action not in ("watch", "scan") and (
+                self.scan_pending
+                or isinstance(scan_state, dict) and scan_state.get("active") is True
+            ):
+                raise ValueError("Slow scan owns the arm")
             concurrent = (
                 s["state"] in ("Moving", "Dragging", "Settling") and "busy" in s
             )
@@ -308,6 +335,36 @@ class Bridge:
                 if self.owner is None or self.owner == client:
                     self.send(dict(action="watch", capture=msg["capture"]))
                 return "Watching"
+            if action == "scan":
+                scan = s.get("slow_scan")
+                delta = msg.get("delta")
+                if (
+                    not scan_supported(scan)
+                    or not client or not client[1]
+                    or s.get("busy") != [] or s.get("dragging") is not None
+                    or s.get("faults") != [False] * 6
+                    or type(msg["capture"]) is not int
+                    or not recent(s, 350)
+                    or abs(s["capture"] - s["ms"]) > 25
+                    or scan["active"]
+                    or self.scan_pending
+                    or s.get("torque") != [1] * 6
+                    or any(type(t) is not int for t in s["torque"])
+                    or s["state"] != "Holding"
+                    or not 0 <= time.time() * 1000 - msg["capture"] < 350
+                    or not isinstance(delta, list)
+                    or len(delta) != 6
+                    or type(delta[0]) is not int
+                    or not 0 < abs(delta[0]) <= scan["limit_counts"]
+                    or any(type(d) is not int or d != 0 for d in delta[1:])
+                    or not s.get("bounds")
+                    or len(s["bounds"]) != 6
+                    or not s["bounds"][0][0] <= delta[0] <= s["bounds"][0][1]
+                    or not s["bounds"][0][0]
+                    <= s["row"][0][0] + delta[0] - s["row"][1][0]
+                    <= s["bounds"][0][1]
+                ):
+                    raise ValueError("Slow scan unavailable or invalid")
             if (
                 self.observed[msg["capture"]] != (s["generation"], s["row"][:2])
                 or self.used == s["generation"]
@@ -316,7 +373,7 @@ class Bridge:
                 or msg["goals"] != s["row"][1]
                 or any(s["faults"])
                 or (action, s["state"])
-                not in [("engage", "Passive"), ("move", "Holding")]
+                not in [("engage", "Passive"), ("move", "Holding"), ("scan", "Holding")]
             ):
                 raise ValueError("Reobserve before piloting")
             if action == "move":
@@ -339,4 +396,6 @@ class Bridge:
             self.send(dict(action="watch", capture=msg["capture"]))
             self.used = s["generation"]
             self.send(msg)
+            if action == "scan":
+                self.scan_pending = s["generation"]
             return "Sent · waiting for feedback"

@@ -250,25 +250,29 @@ function createLiveMap(){
   work.width=size;work.height=120
   const pixels=work.getContext('2d',{willReadFrequently:true})
   const button=$('live-map-toggle'), empty=$('live-map-empty')
-  let enabled=false, generation=0, previous=null, points=[], lastAccepted=0, lastWork=0, busy=false
+  let enabled=false, generation=0, previous=null, points=[], lastFresh=0, lastWork=0, busy=false
   let yaw=.55,pitch=.28,zoom=1,drag=null
-  const setStatus=(message,count='')=>{$('live-map-status').textContent=message;$('live-map-count').textContent=count}
+  const setStatus=(message,count=points.length?points.length+' points':'')=>{$('live-map-status').textContent=message;$('live-map-count').textContent=count}
   function clear(message='Awaiting a second view with useful parallax'){
-    generation++;previous=null;points=[];lastAccepted=0;lastWork=0;busy=false
+    generation++;previous=null;points=[];lastFresh=0;lastWork=0;busy=false
     canvas.hidden=true;empty.hidden=false;empty.textContent=message
     setStatus(enabled?'Preliminary · '+message:'Off')
   }
   function activate(show){
     panel.hidden=!show
-    if(!show){enabled=false;button.setAttribute('aria-pressed','false');button.textContent='Start map';clear()}
+    if(!show){stopScan();enabled=false;button.setAttribute('aria-pressed','false');button.textContent='Start map';clear()}
+    updateScan()
   }
   button.onclick=()=>{
+    if(enabled) stopScan()
     enabled=!enabled
     button.setAttribute('aria-pressed',String(enabled))
     button.textContent=enabled?'Stop map':'Start map'
     clear(enabled?'Waiting for fresh paired wrist views':'Start map to compare overlapping wrist views')
+    updateScan()
   }
   function measured(sample){
+    if(!sample) return false
     const counts=sample?.row?.[0]
     return (sample?.id==null || sample.id===p.arm_id) && Number.isFinite(sample.capture) && Number.isFinite(sample.ms) &&
       Math.abs(sample.capture-sample.ms)<=250 && fresh(sample) && Array.isArray(counts) &&
@@ -289,7 +293,9 @@ function createLiveMap(){
     for(let i=0;i<gray.length;i++) gray[i]=Math.round((rgba[4*i]*3+rgba[4*i+1]*6+rgba[4*i+2])/10)
     // A sparse corner score favors texture that can be identified in both
     // frames; flat and one-directional edges provide no reliable match.
-    for(let y=5;y<115;y+=2) for(let x=5;x<155;x+=2){
+    // Slow scans often shift a feature by an odd number of pixels. Sample
+    // both parities on the small image, retaining the same 160-feature cap.
+    for(let y=5;y<115;y++) for(let x=5;x<155;x++){
       const i=y*size+x, dx=Math.abs(gray[i-2]-gray[i+2]),dy=Math.abs(gray[i-2*size]-gray[i+2*size])
       const cross=Math.abs(gray[i-2*size-2]-gray[i+2*size+2])
       const score=Math.min(dx+cross,dy+cross)
@@ -380,10 +386,18 @@ function createLiveMap(){
   canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));paint()}
   new ResizeObserver(paint).observe(panel)
   function offer(sample,image){
-    if(!enabled || panel.hidden || busy || performance.now()-lastWork<300) return
+    if(!enabled || panel.hidden) return
     if(!measured(sample) || !image?.naturalWidth || image.naturalWidth*3!==image.naturalHeight*4){
       clear('Invalid or stale paired image and pose');return
     }
+    // A fresh image alone says nothing about old point locations.
+    if(points.length && sample.capture-points[0].capture>15000){
+      points=points.filter(point=>sample.capture-point.capture<=15000)
+      if(points.length) paint()
+      else clear('Old points expired · waiting for a new baseline')
+    }
+    lastFresh=sample.capture
+    if(busy || performance.now()-lastWork<300) return
     if(previous && sample.capture<=previous.capture) return
     // Postpone the small image comparison so showing camera and pilot feedback
     // always takes priority. A newer frame supersedes this work.
@@ -395,7 +409,12 @@ function createLiveMap(){
         const current={capture:sample.capture,cam,features:features(pixels.getImageData(0,0,size,120).data)}
         if(!previous){previous=current;setStatus('Preliminary · Waiting for another angle');return}
         const baseline=previous.cam.origin.distanceTo(current.cam.origin)
-        if(baseline<.012){setStatus('Preliminary · Move camera sideways for parallax');return}
+        if(baseline<.012){
+          // Preserve useful slow parallax, but refresh an old stationary reference.
+          if((baseline<.001 && current.capture-previous.capture>3000) ||
+             current.capture-previous.capture>12000) previous=current
+          setStatus('Preliminary · '+Math.floor(baseline*1000)+' of 12 mm nominal baseline');return
+        }
         if(baseline>.25 || current.capture-previous.capture>12000){
           clear('View gap; starting a new map');previous=current;return
         }
@@ -403,7 +422,7 @@ function createLiveMap(){
         for(const match of matches(previous.features,current.features)){
           if(Math.hypot(match.one.x-match.two.x,match.one.y-match.two.y)<2) continue
           const xyz=triangulate(previous.cam,current.cam,match.one,match.two)
-          if(xyz) estimates.push({xyz,color:match.two.color})
+          if(xyz) estimates.push({xyz,color:match.two.color,capture:sample.capture})
         }
         if(estimates.length<8){setStatus('Preliminary · Insufficient matched 3D detail');return}
         // Require support across more than one image patch to reject one
@@ -415,7 +434,7 @@ function createLiveMap(){
         if(cells.size<3){setStatus('Preliminary · Detail too concentrated');return}
         points.push(...estimates)
         if(points.length>700) points=points.slice(-700)
-        previous=current;lastAccepted=current.capture
+        previous=current
         canvas.hidden=false;empty.hidden=true
         setStatus('Preliminary · Matched views',points.length+' points · '+Math.round(baseline*1000)+' mm nominal baseline')
         paint()
@@ -423,10 +442,67 @@ function createLiveMap(){
       finally{busy=false}
     },0)
   }
-  return {offer,activate,clear,stale(){if(lastAccepted && Date.now()-lastAccepted>2000) clear('Map expired; waiting for new views')}}
+  return {offer,activate,clear,active:()=>enabled && !panel.hidden,paired:measured,
+    stale(){if(lastFresh && Date.now()-lastFresh>2000) clear('Map expired; waiting for new views')}}
 }
 const liveMap=createLiveMap()
 let sentGeneration='', pilotSession='', watching=false
+let scanGeneration='', scanStopRequested=false
+function scanning(){return !!scanGeneration || !!last?.slow_scan?.active}
+function stopScan(){
+  if(!scanGeneration || scanStopRequested) return
+  scanStopRequested=true
+  post({action:'stop'}).catch(()=>{$('receipt').textContent='Stop unconfirmed · check local controller'})
+  updateScan()
+}
+function updateScan(){
+  const support=last?.slow_scan?.version===1 && last.slow_scan.limit_counts===64 &&
+    typeof last.slow_scan.active==='boolean'
+  const paired=liveMap.paired(last) && last.id===p.arm_id && Math.abs(last.ms-last.capture)<=25 &&
+    Date.now()-Math.min(last.capture,last.ms)<350
+  const powered=last?.torque?.length===6 && last.torque.every(v=>v===1) &&
+    last.faults?.length===6 && last.faults.every(v=>v===false)
+  const ready=liveMap.active() && support && last?.pilot && last?.state==='Holding' &&
+    last.generation && Array.isArray(last.bounds?.[0]) &&
+    powered && last.busy?.length===0 && last.dragging==null && !dragStart && sentGeneration!==last.generation &&
+    paired && !document.hidden && !scanning()
+  for(const [id,sign] of [['scan-left',-1],['scan-right',1]]){
+    const [low,high]=last?.bounds?.[0] || [0,0]
+    const target=last?.row?.[0]?.[0]+sign*64
+    const fromGoal=target-last?.row?.[1]?.[0]
+    $(id).disabled=!ready || sign*64<low || sign*64>high ||
+      !Number.isInteger(target) || target<p.saved[names[0]].range_min ||
+      target>p.saved[names[0]].range_max || fromGoal<low || fromGoal>high
+  }
+  $('scan-stop').hidden=!scanning()
+  const status=!liveMap.active()?'Start map to check slow scan availability':
+    !support?'Slow scan unavailable on this controller':scanStopRequested?'Stop requested · verify hold':scanning()?'Slow scan in progress · '+(last.remaining ?? '…')+' counts left':
+    !paired?'Waiting for fresh paired wrist image and pose':
+    !last?.pilot || last.state!=='Holding' || !powered || last.busy?.length!==0?'Waiting for paired Holding pilot':
+    $('scan-left').disabled && $('scan-right').disabled?'Base turn outside current bounds':
+    'Each click starts one physical turn'
+  if($('scan-status').textContent!==status) $('scan-status').textContent=status
+}
+async function requestScan(sign){
+  updateScan()
+  if($(sign<0?'scan-left':'scan-right').disabled) return
+  const {generation,capture,row}=last
+  scanStopRequested=false
+  scanGeneration=generation
+  endDrag();buttons();updateScan()
+  try{
+    $('receipt').textContent=await post({action:'scan',generation,capture,pose:row[0],goals:row[1],
+      delta:[sign*64,0,0,0,0,0]})
+  }catch(e){
+    if(e.refused && scanGeneration===generation) scanGeneration=''
+    else if(scanGeneration===generation) stopScan()
+    $('receipt').textContent=(e.refused?'Scan refused · ':'Scan unconfirmed · verify Stop · ')+e.message
+    buttons();updateScan()
+  }
+}
+$('scan-stop').onclick=()=>$('stop').click()
+$('scan-left').onclick=()=>requestScan(-1)
+$('scan-right').onclick=()=>requestScan(1)
 const offsets=names.map(name=>{
   const label=document.createElement('label')
   label.textContent=name.replace('_',' ')
@@ -515,7 +591,7 @@ function drawDial(){
   const title=names[selectedJoint].replace('_',' ')
   const d=dragStart
   const count=d?d.target-d.base:0, degrees=count*360/p.counts_per_turn
-  const valid=!!last?.drag_ms && !!last.bounds?.[selectedJoint] && !last.faults.some(Boolean) &&
+  const valid=!scanning() && !!last?.drag_ms && !!last.bounds?.[selectedJoint] && !last.faults.some(Boolean) &&
     (available(selectedJoint) || (d && overlapping()) || (d && last.state==='Dragging'))
   if(!valid) endDrag()
 
@@ -530,7 +606,7 @@ function drawDial(){
     knob.setAttribute('aria-value'+attr,value)
 }
 function canStart(){
-  return last?.pilot && last.drag_ms && last.generation && available(selectedJoint) &&
+  return !scanning() && last?.pilot && last.drag_ms && last.generation && available(selectedJoint) &&
     (overlapping() || last.generation!==sentGeneration) && !document.hidden && !last.faults.some(Boolean) &&
     Date.now()-last.capture<last.drag_ms && last.bounds?.[selectedJoint]
 }
@@ -578,7 +654,7 @@ async function followPointer(){
   }
 }
 window.addEventListener('blur',endDrag)
-window.addEventListener('pagehide',endDrag)
+window.addEventListener('pagehide',()=>{endDrag();stopScan()})
 for(const [button,sign] of [[$('raise'),1],[$('lower'),-1]]){
   button.onclick=e=>{if(!e.detail) nudge(sign)}
   button.onpointerdown=e=>startDrag(e,sign)
@@ -660,14 +736,14 @@ function buttons(){
     const [min,max]=bounds
     input.min=Math.min(min,0)
     input.max=Math.max(max,0)
-    input.disabled=!last?.pilot || !available(i)
+    input.disabled=scanning() || !last?.pilot || !available(i)
     if(input.disabled) input.value=0
     const degrees=Number(input.value)*360/p.counts_per_turn
     input.nextElementSibling.textContent=last?.pilot?
       (input.validity.valid?degrees.toFixed(2)+'°':'Out of range')+' · '+min+'…+'+max:'—'
   })
   drawDial()
-  $('send').disabled=!(last?.pilot && last.generation && (overlapping() || sentGeneration!==last.generation) &&
+  $('send').disabled=scanning() || !(last?.pilot && last.generation && (overlapping() || sentGeneration!==last.generation) &&
     (!dragStart || overlapping()) && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
     (passive || ((last.state==='Holding' || overlapping()) && offsets.every(i=>i.disabled || i.validity.valid) &&
       offsets.some(i=>Number(i.value)))))
@@ -680,11 +756,11 @@ function socketCommand(ws,body){
     if(ws?.readyState!==WebSocket.OPEN) return reject(Error('Live link unavailable'))
     const seq=++sequence
     const timeout=setTimeout(()=>finish(false,'Command unconfirmed · check telemetry'),1000)
-    function finish(ok,message){
+    function finish(ok,message,refused=false){
       clearTimeout(timeout)
       receipts.delete(seq)
       if(ok) resolve(message)
-      else reject(Error(message))
+      else reject(Object.assign(Error(message),{refused}))
     }
     receipts.set(seq,{ws,finish})
     try{ ws.send(JSON.stringify({...body,seq,window:pilotWindow})) }
@@ -701,6 +777,7 @@ async function post(body){
   return message
 }
 $('stop').onclick=async()=>{
+  if(scanGeneration) scanStopRequested=true
   zero()
   try{ $('receipt').textContent=await post({action:'stop'}) }
   catch{ $('receipt').textContent='Stop unconfirmed · check local controller' }
@@ -718,6 +795,7 @@ $('send').onclick=async()=>{
   dispatchMove(offsets.map(i=>Number(i.value)))
 }
 async function dispatchMove(delta){
+  if(scanning()) return
   const {generation,capture,row,state}=last
   sentGeneration=generation
   const add=overlapping()
@@ -750,6 +828,11 @@ function toasts(sample){
   }
 }
 function pilot(sample){
+  if(scanGeneration && sample?.slow_scan?.active===false && sample.generation!==scanGeneration){
+    scanGeneration='';scanStopRequested=false
+  }
+  if(scanGeneration && (!sample?.pilot || !liveMap.active() || !fresh(sample) ||
+      sample.slow_scan?.version!==1 || sample.faults?.some(Boolean))) stopScan()
   toasts(sample)
   const enabled=!!sample?.pilot
   if(enabled) $('hint').textContent=sample.drag_ms?'Drag straight · Shift for fine control · Release to hold':'Group control only'
@@ -771,15 +854,18 @@ function pilot(sample){
   if(enabled && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
     $('receipt').textContent=sample.state+' · '+sample.result
   }
-  if(enabled && sample.generation && !watching && !document.hidden && (!streaming || sample.state==='Moving')){
+  if(enabled && sample.generation && !watching && !document.hidden && !scanStopRequested &&
+      (!streaming || sample.state==='Moving' || sample.slow_scan?.active)){
     watching=true
     post({action:'watch',generation:sample.generation,capture:sample.capture})
       .catch(()=>{}).finally(()=>watching=false)
   }
   buttons()
+  updateScan()
   followPointer()
 }
 function show(sample,message='No fresh paired sample'){
+  if(scanning() && (!sample?.pilot || !fresh(sample))) stopScan()
   last=sample
   pilot(sample)
   $('tool').hidden=!sample || !tool
@@ -907,7 +993,7 @@ function connectStream(token){
     if(typeof event.data==='string'){
       const reply=JSON.parse(event.data)
       const entry=receipts.get(reply.seq)
-      if(entry?.ws===ws) entry.finish(reply.ok,reply.message)
+      if(entry?.ws===ws) entry.finish(reply.ok,reply.message,reply.ok===false)
       return
     }
     const bytes=new Uint8Array(event.data)
@@ -998,6 +1084,7 @@ setInterval(()=>{
     else {
       liveMap.stale()
       if(Date.now()-last.capture>=700) $('send').disabled=true
+      updateScan()
     }
   }
 },100)
@@ -1272,7 +1359,7 @@ $('air-toggle').onclick=()=>{
   airPending=pollAir(++airSession)
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden) endDrag()
+  if(document.hidden){endDrag();stopScan()}
   if(document.hidden && (isScout||swarm)){
     if(checking) $('stick-stop').click()
     leaveAir()

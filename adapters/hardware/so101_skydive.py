@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-from . import so101, so101_limits, so101_pi_read
+from . import so101, so101_limits, so101_pi_read, so101_scan
 from .so101_hold import FRESH, QUIET, SETTLE_NS, measured_origin
 from .so101_pulse import LEAD
 from .so101_return import measured
@@ -73,6 +73,14 @@ def write_goal(port, name, value, motion):
     joint = VIEW_JOINTS[name]
     if not joint["range_min"] + 5 <= value <= joint["range_max"] - 5:
         raise ValueError("Invalid teleop goal")
+    if motion == "scan":
+        if name != NAMES[0]:
+            raise ValueError("Scan is pan only")
+        _write_ack(port, joint["id"], 42,
+                   value.to_bytes(2, "little") + bytes(2) + so101_scan.RATE.to_bytes(2, "little"))
+        return
+    if motion is not True:
+        raise ValueError("Unknown motion type")
     # Atomic STS position, time and running speed. Phase bit 3 checked
     # in every sweep. Only the roll joint changes acceleration.
     if name == "wrist_roll":
@@ -108,6 +116,7 @@ class Pilot:
         self.quiet_since = None
         self.generation = secrets.token_hex(16)
         self.drag = None
+        self.scan = None
         self.move_start = self.first_change = self.last_change = None
         self.stopped_ns = None
         self.recoveries = deque()
@@ -144,6 +153,40 @@ class Pilot:
                 self.braking[i] = (clock(), brake_window(v), 0)
             del self.tracking[i]
 
+    def cancel_scan(self, row, limits):
+        """Cancel only a known pan goal, even if another axis failed its check."""
+        if 0 not in self.tracking:
+            return
+        scan = self.scan
+        name = NAMES[0]
+        v = row[name]
+        scan.hold_unconfirmed = True
+        limits[name].check_electrical(v)
+        if (not so101_scan.supported(v) or v["torque"] != 1
+                or v["torque_limit_raw"] != self.drive[0] or v["goal_time_raw"]
+                or v["current_raw"] >= 100 or not 105 <= v["voltage_decivolts"] <= 130
+                or v["temperature_c"] >= limits[name].shutdown_c
+                or not 0 <= clock() - v["received_ns"] <= FRESH
+                or so101.inspect_joint(self.arm, name, dict(v, torque=0, moving=0, speed_raw=0))
+                or v["goal_counts"] not in (self.goals[0], scan.pending)):
+            raise ValueError("Pan hold unconfirmed · check independent stop")
+        # A missing ACK means either the prior goal or the attempted one
+        # may be installed. Reconcile only from a new, verified sweep.
+        if scan.pending is not None and v["goal_counts"] == scan.pending:
+            self.goals[0] = scan.pending
+            if v["speed_setting_raw"] == so101_scan.RATE:
+                self.speeds[0] = so101_scan.RATE
+        scan.pending = None
+        # A failed cancellation write must never be sent a second time.
+        del self.tracking[0]
+        pos = v["position_counts"]
+        if pos != self.goals[0]:
+            self.write(name, pos, "scan")
+            self.goals[0] = pos
+            self.speeds[0] = so101_scan.RATE
+        self.braking[0] = (clock(), brake_window(v), 0)
+        scan.hold_unconfirmed = False
+
     def stop(self, reason):
         self.groups.clear()
         self.drag = None
@@ -169,6 +212,7 @@ class Pilot:
         """
         if (
             not self.reason
+            or self.scan is not None
             or self.tracking
             or operator_stop
             or self.stopped_ns is None
@@ -205,9 +249,10 @@ class Pilot:
         settings, positions within tolerance and 40 quiet sweeps before any
         command is accepted. Any mismatch latches the stop again.
         """
-        if not self.reason or self.tracking:
+        if not self.reason or self.tracking or self.scan and self.scan.hold_unconfirmed:
             raise ValueError("Nothing to resume")
         self.reason = ""
+        self.scan = None
         self.stopped_ns = None
         self.groups.clear()
         self.drag = None
@@ -259,7 +304,9 @@ class Pilot:
                 or v["goal_time_raw"]
                 or v["acceleration"] != self.accels[i]
                 or not (v["phase_raw"] & 8)
-                or v["speed_setting_raw"] != self.speeds[i]
+                # Scan verifies its own speed readback inside the guarded
+                # control step so a mismatch can cancel the powered goal.
+                or (v["speed_setting_raw"] != self.speeds[i] and not (i == 0 and self.scan))
                 or not 80 <= drive[i] <= (80, 140, 150, 80, 80, 80)[i]
                 or not 105 <= v["voltage_decivolts"] <= 130
                 or v["current_raw"] >= 100
@@ -333,6 +380,8 @@ class Pilot:
         return powered
 
     def busy(self):
+        if self.scan and (not self.reason or self.scan.hold_unconfirmed):
+            return [0]
         return sorted(
             set(self.braking)
             | {i for g in self.groups for i in g}
@@ -340,6 +389,8 @@ class Pilot:
         )
 
     def remaining(self):
+        if self.scan and not self.reason:
+            return self.scan.distance(vector(self.previous, "position_counts"))
         return max(
             (
                 abs(end - self.previous[NAMES[i]]["position_counts"])
@@ -369,11 +420,31 @@ class Pilot:
 
     def tick(self, row, limits, now, request, permit):
         if self.reason:
+            # Stopped scans are read-only. Keep reporting pan busy until
+            # fresh feedback actually confirms the cancellation target.
+            if self.scan and 0 in self.braking and not self.scan.hold_unconfirmed:
+                v = row[NAMES[0]]
+                if (v["torque"] == 1 and v["goal_counts"] == self.goals[0]
+                        and v["speed_setting_raw"] == self.speeds[0]
+                        and abs(v["position_counts"] - self.goals[0]) <= so101_scan.TOLERANCE
+                        and 0 <= now - v["received_ns"] <= FRESH
+                        and v["received_ns"] - self.braking[0][0] >= QUIET
+                        and not so101.inspect_joint(self.arm, NAMES[0], dict(v, torque=0))):
+                    del self.braking[0]
             return
-        powered = self.check(row, limits, now)
+        try:
+            powered = self.check(row, limits, now)
+        except Exception:
+            if self.scan:
+                self.cancel_scan(row, limits)
+            raise
         try:
             self.control(row, now, request, permit, powered)
         except Exception:
+            if self.scan:
+                if self.scan.pending is None:
+                    self.cancel_scan(row, limits)
+                raise
             self.freeze(
                 row,
                 [
@@ -386,6 +457,19 @@ class Pilot:
 
     def control(self, row, now, request, permit, powered):
         pos = vector(row, "position_counts")
+        if self.scan:
+            if request or not powered or self.thermal_pause or not permit():
+                raise ValueError("Scan interrupted by command, heat or lost link")
+            if now - self.started > 8_000_000_000:
+                raise ValueError("Scan timeout")
+            value = self.scan.advance(row[NAMES[0]], pos, self.goals[0], now)
+            if value is not None:
+                if value != self.goals[0]:
+                    self.write_scan(value, row, permit)
+                return
+            # Keep watching speed, permit and the other five joints until
+            # the ordinary all-axis quiet window confirms the final hold.
+            self.state = "Settling"
         if self.thermal_pause and self.hold is None:
             # Cancel rather than resume an old operator target. Keep sampling
             # the shared temperature gate so a sustained alarm still latches.
@@ -520,6 +604,9 @@ class Pilot:
             self.recovering = False
             self.note("Hold re-verified · pilot ready", "ok")
         if self.started:
+            if self.scan:
+                self.tracking.pop(0, None)
+                self.scan = None
             self.result = "Settled · measured Δ " + str(
                 [v - b for v, b in zip(pos, self.origin)]
             )
@@ -568,11 +655,36 @@ class Pilot:
             self.state = "Engaging"
             for n, v in zip(NAMES, pos):
                 self.send(n, v, row, permit)
+        elif powered and request["action"] == "scan":
+            if (self.state != "Holding" or self.busy() or self.tracking
+                    or type(request.get("capture")) is not int
+                    or request["capture"] < self.ready_ms
+                    or not 0 <= time.time_ns() // 1_000_000 - request["capture"] < 350):
+                raise ValueError("Scan requires a fresh paired hold")
+            self.scan = so101_scan.Scan(request, pos, self.goals, travel(self.arm, self.goals),
+                                        row[NAMES[0]], now)
+            self.timeout = 8_000_000_000
+            self.move_start = now
+            self.measured_axes = {0}
+            self.first_change = self.last_change = None
+            self.state = "Moving"
+            # Install the limit at the measured start. Verify the readback
+            # on a new sweep before issuing even one count of travel.
+            self.write_scan(pos[0], row, permit)
         elif powered and request["action"] == "move":
             self.add_group(request["delta"], now)
         else:
             raise ValueError("Wrong drive state")
         self.result = "Accepted"
+
+    def write_scan(self, value, row, permit):
+        self.tracking[0] = (self.scan.distance(self.origin), self.scan.written)
+        self.send(NAMES[0], value, row, permit, motion="scan")
+        self.scan.pending = None
+        self.goals[0] = value
+        self.speeds[0] = so101_scan.RATE
+        self.scan.written = clock()
+        self.quiet = 0
 
     def follow(self, row, now, request, permit):
         # Latest absolute target only. Never enqueue the untravelled portion.
@@ -625,6 +737,8 @@ class Pilot:
             or clock() - min(v["received_ns"] for v in row.values()) > FRESH
         ):
             raise ValueError("Expired group")
+        if motion == "scan":
+            self.scan.pending = value
         self.write(name, value, motion)
 
 
@@ -718,6 +832,8 @@ def output_loop(shared):
         sample = paired_sample(shared["history"].copy(), frame[0])
         if sample is None:
             continue
+        if sample["state"] == "Holding":
+            shared["paired"].append((frame[0], sample["generation"], sample["row"][:2]))
         print(json.dumps(dict(sample, capture=frame[0], jpeg=frame[1])), flush=True)
         last_frame = frame[0]
 
@@ -736,7 +852,8 @@ def main():
 
 
 def serve(port, camera):
-    shared = {"history": deque(maxlen=128), "new_frame": threading.Event()}
+    shared = {"history": deque(maxlen=128), "new_frame": threading.Event(),
+              "paired": deque(maxlen=24)}
     stop = threading.Event()
     pilot = Pilot(lambda name, value, motion: write_goal(port, name, value, motion))
     for fn, args in [
@@ -758,7 +875,7 @@ def serve(port, camera):
         return (
             not stop.is_set()
             and not shared.get("halt")
-            and 0 <= now - shared.get("watch", 0) < 900
+            and 0 <= now - shared.get("watch", 0) < (500 if pilot.scan else 900)
             and 0 <= now - shared.get("frame", (0,))[0] < 350
         )
 
@@ -782,11 +899,18 @@ def serve(port, camera):
             if (shared.get("halt") or stop.is_set() or pilot.reason) and pilot.tracking:
                 # Check the new sweep independently after a read failure.
                 pilot.previous = None
-                pilot.check(row, limits, clock())
-                pilot.freeze(row, list(pilot.tracking))
+                if pilot.scan:
+                    pilot.cancel_scan(row, limits)
+                else:
+                    pilot.check(row, limits, clock())
+                    pilot.freeze(row, list(pilot.tracking))
             if shared.get("halt") or stop.is_set():
                 pilot.stop("Pilot stop")
             request = shared.pop("request", None)
+            if request and request["action"] == "scan" and (
+                request["capture"], request["generation"], [request["pose"], request["goals"]]
+            ) not in shared["paired"].copy():
+                raise ValueError("No paired scan observation")
             if request and request["action"] == "add":
                 if (
                     request["generation"] != pilot.generation
@@ -825,6 +949,9 @@ def serve(port, camera):
                     sweep_us=span // 1000,
                     bounds=travel(pilot.arm, vector(row, "goal_counts")),
                     remaining=pilot.remaining(),
+                    slow_scan=(dict(version=1, limit_counts=so101_scan.LIMIT,
+                                    active=pilot.scan is not None and not pilot.reason)
+                               if so101_scan.supported(row[NAMES[0]]) else None),
                     drag_ms=DRAG_MS,
                     busy=pilot.busy(),
                     dragging=pilot.drag,
@@ -835,13 +962,17 @@ def serve(port, camera):
                     state=pilot.state,
                     generation=pilot.generation,
                     ready_ms=getattr(pilot, "ready_ms", 0),
-                    result=pilot.reason or pilot.result,
+                    result=("Pan hold unconfirmed · check independent stop"
+                            if pilot.scan and pilot.scan.hold_unconfirmed
+                            else pilot.reason or pilot.result),
                     events=list(pilot.events),
                 )
             )
         except Exception as exc:
             if pilot.reason and pilot.tracking:
                 # A failed cancellation cannot be blindly replayed.
+                if pilot.scan:
+                    pilot.scan.hold_unconfirmed = True
                 pilot.tracking.clear()
             pilot.stop(exc)
             print("Stopped:", exc, file=sys.stderr, flush=True)

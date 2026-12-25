@@ -152,7 +152,7 @@ retried on another transport. Reconnection never replays a command.
    sweeps. After 200 ms of continuous stillness the motion receipt reports
    milliseconds from Pi acceptance to first and last encoder changes and hold.
    These timings include all selected axes for overlapping groups.
-   Motion writes position and maximum running speed together (STS register 46
+   Ordinary group and dial motion writes position and maximum running speed together (STS register 46
    = 0 with phase bit 3 set). Wrist roll also sets register 41 to 10, nominally
    87.9°/s². These volatile settings persist on powered restart. Other axes'
    acceleration, torque limits and EEPROM stay unchanged. See the [STS register table](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md).
@@ -225,7 +225,23 @@ unknown. This diagram gives no evidence of current clearance.
 
 ## Live surroundings
 
-On **SO-101 → Live**, select **Start map** to compare already streaming wrist images against measured joint positions. Drag to orbit the resulting sparse points and scroll to zoom. The display never commands motion. A stationary camera, poor texture or insufficient change of viewpoint leaves depth unknown. The estimates expire without new support and clear on leaving Live. The mount transform and lens are nominal. Do not use the displayed scale or empty regions to infer clearance. Run `node check-live-map.mjs` here for the synthetic browser check.
+On **SO-101 → Live**, select **Start map** to compare streaming wrist images against measured joint positions. Viewing alone never starts a scan. Drag to orbit the sparse points and scroll to zoom. The baseline counter shows how far the camera has shifted. Depth requires a nominal 12 mm baseline and enough matched detail across the view. A base turn may yield no points. Individual estimates age out after 15 seconds. Leaving Live, losing the paired feed or stopping the map clears the estimates. The mount transform and lens are nominal. Never infer clearance from the displayed scale or empty regions.
+
+### Slow scan
+
+Use only in an approved, attended physical session with an unloaded arm, clear sweep and cables, and an independent bench stop. Verify current pose, torque, wrist alignment, motion limits and the full travel path locally. The first bench trial must check actual speed, stopping distance and image alignment. A simulated result cannot establish these.
+
+With the map running and a fresh **Holding** pilot, **Turn base −64** or **Turn base +64** starts one physical turn of about 5.6° from the measured position. Signs follow encoder counts. The Pi moves J1 only. No automatic return, jaw adjustment or second turn follows. Other motion controls lock during the scan. Regular pilot commands retain their usual speed outside the scan. **Stop progression** requests a measured hold. Closing the operator's map or hiding that tab also requests Stop during its own scan. Confirm stopped feedback and use the independent stop if uncertain. Resume rechecks the hold without continuing the scan.
+
+The bridge and Pi both validate a distinct `scan` command, the six-element offset, controller generation, pose, goals and travel. The capture must be under 350 ms old and paired on the Pi within 25 ms. The Pi first writes the measured pan with a nonzero speed and verifies readback. Every travel packet includes the same speed. With the calibrated fine-unit phase, [Feetech STS register 46](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md) is set to 16, nominally 1.4°/s. Actual speed resolution is coarser. The Pi advances the target at most one count per 62.5 ms with at most four counts of lead. It checks measured rate with two counts of tolerance, raw speed, position drift, stall, fresh camera and operator watch (500 ms), and an eight-second deadline. A scan fault requires operator review. Power, bus or network failure can prevent a confirmed stop.
+
+### Release and bench handoff
+
+1. The [approved website release](delivery/README.md) delivers only `index.html` and `app.js`. The buttons remain unavailable until the bridge and Pi advertise slow scan v1. Never substitute a normal group move.
+2. On the **bench Mac**, review the release commit and compare the installed files against it first. Preserve local changes. With the arm independently supported and stationary, follow the [powered handoff](../../docs/SO101-Mac-Handoff.md) and arrange a single owner. Back up the pinned runtime directory at `~/Library/Application Support/Skydive/runtime`. From that reviewed revision update only `adapters/skydive/bridge.py`, `adapters/hardware/so101_skydive.py` and `adapters/hardware/so101_scan.py` at the same paths under that runtime. Keep the existing service, website publisher, credentials and trust pins. Do not rerun the installer.
+3. At the authorized handoff, restart the existing portal once following the [portal guide](delivery/README.md). Its bridge bundles the new controller for the Pi. Verify exclusive ownership, fresh quiet telemetry, unchanged targets, torque and drive settings, no faults, the approved website revision and available scan controls before a separate test. If verification fails, hold motion. Restore the saved runtime under the same stationary handoff and use the [website rollback procedure](delivery/README.md#freeze-and-recover) if needed.
+
+Offline checks from this directory include `node check-live-map.mjs` for synthetic parallax and controls and `python3 rehearse.py` for browser-to-register motion, cancellation and recovery on a simulated bus. From the repo root run `python3 -m unittest discover -s tests/hardware -p 'test_skydive*.py'` with Skydive dependencies installed.
 
 ## Active perception
 
