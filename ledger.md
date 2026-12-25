@@ -14,7 +14,8 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Fixed wrist framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
+| [Practice tree framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | In progress | Recheck 77% crop with Astra, measured depth and per-option simulated sweeps. No hardware or queue changes. |
+| [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
 | [Framing coverage](docs/so101/Framing-Coverage-Plan.md) | Codex 07d8, detached → main | [Verified offline](#partial-view-comparison) | Check real outlines and relative gains on fresh paired views when the bench reconnects. No retry pending. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Run 28 served and verified](#dense-live-reconstruction) | Reopen the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Physical alignment and completeness remain unverified. |
@@ -2051,3 +2052,7 @@ With known outlines, 41 synthetic positions of the same textured tree gave 19 im
 Local replay of the five earlier paired views with hand-marked tree regions matched 19–43 details on adjacent pairs. A later image shift at unchanged joint readings earned no gain. This checks matching only. The real inspector, tree extent, strand separation and physical framing still need fresh evidence. The public route returned 503. No hardware, issue, deployment or pipeline changes. Private captures stayed local.
 
 All 497 simulation tests and 91 Skydive adapter tests passed. The 59 focused framing tests are included in the simulation total. The [replay procedure](docs/SO101-Practice-Playbook.md#fixed-wrist-framing-replay) describes the contrary examples.
+
+### Practice framing from a larger crop
+
+2026-12-25 UTC · Codex 07d8, starting from `09b8723`. The signed-in model stopped on the 77% simulated view, citing disabled physical movement and unknown clearance. A separate planner given exact crops framed it in six moves. Practice’s image-only reconstruction found no depth. Rehearse with simulated sweep evidence scoped to the current observation and depth from paired images and poses. Keep scoring independent of decisions. Physical clearance remains unknown.
