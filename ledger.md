@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Astra Mac queue runner | Codex d3c3 (detached → main) | In progress | Add opt-in continuous supervised pickup in astra.py, Mac launcher, queue guidance and tests. Leave 07d8’s peer, history and live issue 2 untouched. Test offline only. |
 | [Issue 2 feedback and requeue](docs/so101/Issue-2-Plan.md) | Codex 07d8 (detached → main) | In progress | Check camera delivery and one intentional requeue. Own astra_peer.py and issue history in issues.py, separate from d3c3’s approval, UI and filming guide work. No automatic dispatch or resume. |
 | Astra issue authorization | Codex d3c3 (detached → main) | [Software and GitHub template verified](#astra-issue-authorization) | Use the [updated Mac runner](docs/so101/Astra-Filming.md#one-physical-goal) for the next supervised issue. |
 | Skydive slow scan | Codex 07d8 (detached → main) | [Software verified](#skydive-slow-scan) · [Website approved](https://github.com/lbakshi/northstar/actions/runs/51745246321) | Bench owner to verify website pickup and [install the runtime](adapters/skydive/README.md#release-and-bench-handoff) before any separately approved test. |
