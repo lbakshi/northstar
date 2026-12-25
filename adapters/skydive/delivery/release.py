@@ -14,7 +14,7 @@ REPO_ID = 1506280998
 WORKFLOW = 467477033
 PATH = ".github/workflows/skydive.yml"
 ENVIRONMENT = 32072749848
-REVIEWER = 42747310
+REVIEWERS = frozenset({42747310, 38051882})  # lbakshi, joshuawyadao
 ASSETS = ("index.html", "app.js")
 HOME = Path(__file__).resolve().parent
 LIMIT = 2 * 1024 * 1024
@@ -55,7 +55,7 @@ def eligible(run, previous):
 def reviewed(reviews):
     return any(
         review["state"].lower() == "approved"
-        and review["user"]["id"] == REVIEWER
+        and review["user"]["id"] in REVIEWERS
         and any(
             env["id"] == ENVIRONMENT and env["name"] == "skydive-production"
             for env in review["environments"]

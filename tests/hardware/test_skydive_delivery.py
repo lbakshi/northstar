@@ -35,7 +35,7 @@ class TestRelease(unittest.TestCase):
         )
         self.approval = dict(
             state="approved",
-            user=dict(id=r.REVIEWER),
+            user=dict(id=42747310),
             environments=[dict(id=r.ENVIRONMENT, name="skydive-production")],
         )
 
@@ -79,6 +79,12 @@ class TestRelease(unittest.TestCase):
             user=dict(id=2), state="rejected", environments=[]
         ).items():
             self.assertFalse(r.reviewed([dict(self.approval, **{key: bad})]))
+
+    def test_second_reviewer(self):
+        self.approval["user"]["id"] = 38051882
+        self.poll()
+        self.assertEqual(website(self.home, "/app.js")[2], b"new")
+        self.assertFalse(r.reviewed([dict(self.approval, environments=[])]))
 
     def test_rollback(self):
         self.poll()

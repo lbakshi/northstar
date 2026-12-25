@@ -31,10 +31,11 @@ Cloudflare responses. The module URL carries the same revision across a switch.
 The public repository has no publisher secret. The updater uses anonymous
 HTTPS reads of GitHub Actions runs, approval history and exact commit files.
 It checks repository, workflow and environment IDs, event, main branch,
-first attempt, increasing run number, success, the pinned user ID of lbakshi,
+first attempt, increasing run number, success, approval by a pinned user ID,
 and an exact match against the locally trusted workflow. GitHub restricts this
-environment to main with administrator bypass disabled. The owner may approve
-their own push. This is one reviewer, not enforced separation of duties.
+environment to main with administrator bypass disabled. Either lbakshi or
+joshuawyadao can approve a deployment, including their own push. One
+approval suffices. Both GitHub and the installed updater check the reviewer.
 Changing approvers requires a corresponding local policy review.
 
 Only the two website files enter a staged directory before an atomic pointer
