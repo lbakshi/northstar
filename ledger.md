@@ -15,6 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Offline integration plan](docs/so101/Skydive-Integration-Plan.md) | Verify the local browser, simulation and camera handoffs together. Keep hardware disconnected. |
+| Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | Publish the simulation worker for f950 and 07d8. Diagnose the empty decision pair without changing camera policy. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice integration](docs/so101/Skydive-Practice-Plan.md) | Verify simulated telemetry, wrist and collision previews without piloting. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | [Live WebSocket and wider groups](#skydive-live-pi-synchronization) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
@@ -1360,3 +1361,9 @@ All 61 vision and 169 simulation tests passed. Isolated headless Chromium checke
 ### Practice integration test claim
 
 2026-12-25 UTC · Codex 07d8 on `9818891`. Own independent tests in `tests/integration/skydive` and the [integration plan](docs/so101/Skydive-Integration-Plan.md). Coordinate with f950 for the Practice UI, db19 for wrist surfaces and 7968 for viewpoint selection. Only local simulation and synthetic observations. No tunnel, physical connection or pilot commands.
+
+### Practice surface handoff
+
+2026-12-25 UTC · Codex db19 on `9e34d65`. Contract for f950 and 07d8, implementation next. One `sim.workspace.reconstruction.practice.PracticeSurfaces()` per simulation run. Pass each synthetic wrist `Exposure` to `.update(frame)` in timestamp order. For separate MuJoCo and vision environments launch `adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice` from the repository root, one process per run. Write one JSON line with `camera` (dataclasses.asdict), `at_ms`, `time_source` ("synthetic"), `jpeg_base64`. Read one flushed JSON line before sending the next. Close stdin on reset. No network.
+
+Each response is a full snapshot. Fields are `simulation=true`, `motion_permitted=false`, `vehicle_id`, `camera_id`, `calibration`, `at_ms`, `epoch`, `origin`, `frame="first_camera_right_down_forward"`, `units="initial_baseline"`, `pose` (3×4 from origin to current camera, or null), `status` (sparse tracking), `reason`, `landmark_count`, `pending_change`, `disputed`, `stale` (booleans), `disputed_count`, `stale_count`, `patch_count`, `patches_b64`. Replace prior geometry on each response. Only supported patches are included, 40 bytes each, little-endian float32 XYZ center and two XYZ tangent half-vectors followed by RGBA8. Empty means unknown. No scale, clearance or motion authority. Reject invalid input and terminate the worker.
