@@ -12,13 +12,12 @@ import numpy as np
 
 from adapters.vision.observer import paired, TEMPLATE
 from coordination.astra.camera_review import CameraReview
-from coordination.astra.exploration import Explorer, STEPS, GOAL, GRID, CORE_GOAL
+from coordination.astra.exploration import Explorer, STEPS, GOAL, GRID, CORE_GOAL, DEFAULT_BUDGET
 from coordination.astra.visual_map import VisualMap
 from interfaces.observations.camera import Exposure
 from .exploration_scene import Scene, LENS, TRAVEL, STEP, PROFILE
 
 
-DEFAULT_BUDGET = 14
 REASONS = {
     "seek_parallax": "Keep the most textured available edge in view and seek depth.",
     "extend_coverage": "Look for more 3D detail in sparsely mapped regions.",
@@ -64,7 +63,7 @@ def _optional_views(world, primary, arrivals):
     return records
 
 
-def explore(capture, budget=DEFAULT_BUDGET, *, lens=LENS, optional=None):
+def explore(capture, budget=None, *, lens=LENS, optional=None):
     """One primary image per decision. Optional cameras only supply past or current JPEGs."""
     world = VisualMap(per_camera_history=optional is not None, review=CameraReview())
     explorer = Explorer(TRAVEL, budget)
@@ -89,7 +88,7 @@ def explore(capture, budget=DEFAULT_BUDGET, *, lens=LENS, optional=None):
         else:
             world = trial
         choice = explorer.choose(frame, state)
-        state["survey"] = dict(asdict(choice), slide_steps=[x, y])
+        state["survey"] = dict(asdict(choice), slide_steps=[x, y], automatic=budget is None)
         if extras:
             state["extra_views"] = extras
         frames.append(state)
@@ -106,8 +105,13 @@ def score(scene, frames):
         raise ValueError("Survey still in progress")
     result = dict(profile=frames[0]["calibration"], reason=final["survey"]["reason"],
                   observations=len(frames), pending_change=final["pending_change"],
+                  image_limit=final["survey"]["image_limit"], automatic=final["survey"]["automatic"],
                   route=[s["survey"]["direction"] for s in frames[:-1]],
                   cells=final["survey"]["cells"], core=final["survey"]["core"],
+                  cells_needed=max(0, GOAL-final["survey"]["cells"]),
+                  core_needed=max(0, CORE_GOAL-final["survey"]["core"]),
+                  recheck_steps=sum(s["survey"]["reason"] in ("recheck_change", "recheck_camera")
+                                    and s["survey"]["direction"] is not None for s in frames),
                   points=len(final["points"]), median_surface_error=None, p90_surface_error=None)
     extra = [dict(tick=i, **{k:v for k,v in item.items() if k != "snapshot"})
              for i, state in enumerate(frames, 1) for item in state.get("extra_views", [])]
@@ -121,7 +125,9 @@ def score(scene, frames):
                 events.append(dict(event, tick=tick, at_ms=view["at_ms"],
                                    observer=[view["vehicle_id"], view["camera_id"]]))
     result.update(review_events=events, cameras=final["review"]["cameras"],
-                  unresolved=final["review"]["unresolved"])
+                  unresolved=final["review"]["unresolved"],
+                  open_groups=[{k: group[k] for k in ("required", "best_prior", "best_shifted")}
+                               for group in final["review"].get("groups", [])])
     if not final["points"] or final["epoch"] != 0:
         return result
     # The first registered pair defines the unit of the reconstructed cloud.
@@ -138,7 +144,7 @@ def _review_note(state):
     messages = {
         "check_requested": "reported a conflict. Hold this view and check those landmarks.",
         "prior_confirmed": "was contradicted. Keep the earlier positions.",
-        "change_confirmed": "was corroborated. Update positions from the two views.",
+        "change_confirmed": "was corroborated. Update the verified positions.",
         "recovering": "agrees again. Check from another position before restoring it.",
         "restored": "passed both checks and can contribute new points again.",
         "held": "still disagrees. Keep its measurements out of the map.",
@@ -151,6 +157,30 @@ def _review_note(state):
     if limited:
         notes.append("Restricted cameras · " + ", ".join(limited) + ".")
     return " ".join(notes)
+
+
+def _next_view_note(survey):
+    """Explain predictions from Astra's current map, without claiming they will succeed."""
+    if survey["direction"] is None:
+        return ""
+    if survey["reason"] == "recheck_change":
+        groups = survey.get("predicted_groups")
+        anchors = survey.get("stable_matches")
+        if groups is None:
+            return ""
+        note = (f"The next angle could check {groups} open landmark "
+                f"{'group' if groups == 1 else 'groups'}." if groups else
+                "No open group is predicted to have enough overlap and parallax at the next position.")
+        if anchors is not None:
+            note += f" About {anchors} stable points may remain in view."
+        return note
+    if survey["reason"] == "recheck_camera" and survey.get("stable_matches") is not None:
+        return (f"About {survey['stable_matches']} stable points may remain in view "
+                "for a camera check.")
+    if survey["reason"] == "extend_coverage" and survey.get("potential_cells") is not None:
+        return (f"The next angle could cover about {survey['potential_cells']:.1f} "
+                "regions that still need evidence.")
+    return ""
 
 
 def replay(seed, frames, summary):
@@ -174,6 +204,25 @@ def replay(seed, frames, summary):
         message = (f"{action} · {REASONS[survey['reason']]} "
                    f"Coverage {survey['cells']}/{GRID*GRID}{delta}, including {survey['core']} central. "
                    f"Goal {GOAL} total and {CORE_GOAL} central.")
+        prediction = _next_view_note(survey)
+        if prediction:
+            message += " " + prediction
+        if survey["automatic"] and survey["image_limit"] > DEFAULT_BUDGET:
+            if survey["continued_for_progress"]:
+                message += " Coverage just reached a new high. Try one more unvisited angle."
+            message += f" Wrist image {i+1} of up to {survey['image_limit']} after extra checks."
+        if survey["direction"] is None and survey["reason"] != "coverage_reached":
+            shortfall = max(0, GOAL-survey["cells"])
+            central = max(0, CORE_GOAL-survey["core"])
+            groups = state["review"]["unresolved"]
+            message += (f" Still need {shortfall} covered and {central} central regions. "
+                        f"{groups} landmark {'group remains' if groups == 1 else 'groups remain'} open.")
+            for group in summary["open_groups"]:
+                if max(group["best_prior"], group["best_shifted"]) < group["required"]:
+                    message += (f" One group needs at least {group['required']} matches in one view. "
+                                f"Best so far for earlier positions is {group['best_prior']}, "
+                                f"and for changed positions {group['best_shifted']}.")
+                    break
         if not survey["direction"] and summary["median_surface_error"] is not None:
             message += (f" After stopping, the simulator measured a median distance to the nearest "
                         f"surface of {summary['median_surface_error']:.3f} scene units. "
@@ -190,11 +239,11 @@ def replay(seed, frames, summary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, help="repeat a synthetic layout; default is a fresh one")
-    parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET, help="maximum observations, 1–40")
+    parser.add_argument("--budget", type=int, help="hard limit of 1–40 images, automatic by default")
     parser.add_argument("--save", type=Path, metavar="HTML", help="optional standalone replay")
     args = parser.parse_args()
     seed = secrets.randbits(32) if args.seed is None else args.seed
-    if not 0 <= seed < 2**32 or not 1 <= args.budget <= 40:
+    if not 0 <= seed < 2**32 or (args.budget is not None and not 1 <= args.budget <= 40):
         parser.error("expected a 32-bit unsigned seed and 1–40 observations")
     scene = Scene(seed)
     frames = explore(scene.jpeg, args.budget)

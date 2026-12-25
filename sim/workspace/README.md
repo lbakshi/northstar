@@ -21,11 +21,31 @@ Open the saved replays locally. Use **Play**, **Previous**, **Next** or the arro
 
 Each run begins empty. The [fixture](camera-survey-v1.json) changes one foreground panel for one image or for every camera from wrist observation three onward. The simulator only gives Astra timestamped images and lens descriptions. It scores the final map against the applicable scene after the stop. The report records each event, the reporting camera, the checking observer, their timing and support. `unresolved` counts open groups. A coverage stop still requires an aligned, unrestricted wrist and no open groups.
 
+### How Astra chooses another angle
+
+Compare the same moving panel with and without a hard limit. In each directory open `scene_change.html`. The wrist count excludes optional camera images.
+
+```sh
+adapters/vision/Saved/venv/bin/python -B -m sim.workspace.camera_survey --challenge --seed 254893745 --budget 14 --save sim/workspace/Saved/angle-limit
+adapters/vision/Saved/venv/bin/python -B -m sim.workspace.camera_survey --challenge --seed 254893745 --save sim/workspace/Saved/angle-recovery
+```
+
+At wrist image 14, three groups of landmarks still disagree. The longer run reaches 25 supported regions with no open groups at wrist image 30. The drone stays restricted despite the real shift. Reaching the coverage target does not establish that every camera judgment was correct. See [the comparison and remaining misses](../../ledger.md#adaptive-camera-angles).
+
+1. Astra projects every open group into neighboring viewpoints. It favors steps that keep at least 12 stable landmarks in view for alignment, then those that can check more groups from a different position. It considers tentative new locations separately from the accepted map. The replay shows predicted overlap before the next image arrives.
+2. A moving patch can dominate the matches. When fewer than two thirds support the estimated camera pose, Astra also tries a fit with at most three features per 0.1-wide bin in normalized image coordinates. The alternative needs at least six more inliers on this sample and must pass the alignment checks.
+3. After a disagreement, Astra looks for missing areas that two overlapping views could cover. It requests one image and decides again from the result. Predictions use relative depths, the current pose estimate and previous visits. The simulator never previews a candidate view.
+
+Automatic mode starts with 14 wrist images. A recheck earns one more image when the next view registers at a distinct recheck position and Astra had predicted enough stable points and overlap to test a group. Failed alignment and repeat checks at the same position earn nothing. At the limit after such a check, Astra can take one more view if the wrist is usable, all questions are settled, coverage sets a new record and an unvisited neighbor could add at least one region. Each continuation must qualify again. The ceiling is 40. An explicit `--budget` from 1 to 40 always takes precedence.
+
+The JSON summary includes `automatic`, `image_limit`, `recheck_steps`, `cells_needed` and `core_needed`. Each entry in `open_groups` gives the minimum support and the best single-view counts for the old and changed positions. Those counts can come from different images. They never sum across views. Try seed `1457023112` for an incomplete example.
+
 ### How a camera earns trust
 
 - **Unassessed** means the source has yet to register. **Usable** means the source may contribute to the map. Identity is the vehicle and camera pair. No camera has a permanent priority for resolving contradictions.
 - **Checking** holds a questioned view. At least six matches must miss their projected positions by over four pixels. They must number at least 10% of accepted matches or include six shifts over eight pixels agreeing within two pixels of a common shift. Astra estimates the next pose from other features. It favors a step that keeps the disputed area visible with enough lateral separation.
-- A later view needs more than 1.5° of parallax. Support must cover at least six landmarks and a quarter of the group, with at least twice the opposing support. Astra preserves earlier positions or replaces only the landmarks it can triangulate again. Unsettled groups block completion. A recently active second camera gets first chance for up to 1.5 seconds. A different angle from the same source can settle geometry when alone or after that wait.
+- A later view needs more than 1.5° of parallax. Support must cover at least six landmarks and a quarter of the group, with at least twice the opposing support. Astra preserves earlier positions or replaces only the landmarks it can triangulate again. Unsettled groups block completion.
+- A recently active second camera gets priority for up to 1.5 seconds. During that interval the reporting camera can establish movement with three separated views. Each new triangulation must also project within two pixels of the intermediate sighting. When alone or after that wait, the source can settle geometry from two views. It cannot restrict or restore its own camera.
 - **Limited** means a different camera supported the earlier map. A view with its own open disagreement cannot disqualify another camera. New measurements from the contradicted camera cannot settle other questions or extend the map. Recovery requires two separated checks against another usable source with at least 18 matches and at most 5% strong rejections. A renewed disagreement restarts recovery. A single fixed camera repeating its image cannot pass both checks.
 
 All thresholds are simulation heuristics. This is temporary map and camera memory for one run. No weights are trained. A disagreement may come from a moving object, a bad match or pose drift. Agreement can also be wrong. The tests assume textured surfaces and an initial overlapping pair. They do not verify physical scale, clearance or synchronization. See [results and limits](../../ledger.md#camera-disagreement-results).
@@ -59,7 +79,7 @@ adapters/vision/Saved/venv/bin/python -B -m sim.workspace.explore --save sim/wor
 
 Open `sim/workspace/Saved/exploration.html` locally. **Next** shows the image that resulted from Astra’s previous decision. Toggle **Matched points** to examine the image or drag the cloud to see which points Astra remembers. The decision includes the change in supported regions since the last view. Regions can lose support as landmarks leave memory. The last frame adds the simulator’s independent accuracy check when a map exists.
 
-The command prints a JSON summary including the seed, camera profile, route, stop reason and errors. Omit `--save` for JSON only. Use `--seed 2868598774` to repeat the [example run](../../ledger.md#autonomous-camera-exploration). Use `--budget 2` to try a short run. The default is 14 images and the accepted range is 1–40.
+The command prints a JSON summary including the seed, camera profile, route, stop reason and errors. Omit `--save` for JSON only. Use `--seed 2868598774` to repeat the [example run](../../ledger.md#autonomous-camera-exploration). Use `--budget 2` to try a short run. The [automatic limit](#how-astra-chooses-another-angle) starts at 14 images.
 
 ### How Astra chooses
 

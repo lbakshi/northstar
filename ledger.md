@@ -77,7 +77,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Wrist-only trials | Codex (main) | Wrist default and optional camera lock | Separate simulated ground truth from control inputs |
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
-| Astra workspace map | Codex (7968, detached → main) | Planning extra angles in simulation | Recheck the ten incomplete scans, compare unseen scenes and report remaining uncertainty. |
+| Astra workspace map | Codex (7968, detached → main) | [Adaptive camera angles verified](#adaptive-camera-angles) | Astra to test small groups and pose uncertainty on the two remaining unseen misses. |
 | Camera-only surface reconstruction | Codex (db19, detached → main) | [Textured replays verified](#camera-only-surface-results) | Astra to reduce pose drift and false surfaces near edges in simulation. Live portal work stays separate. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
@@ -1367,3 +1367,33 @@ All 61 vision and 169 simulation tests passed. Isolated headless Chromium checke
 2026-12-25 UTC · Codex db19 on `9e34d65`. Contract for f950 and 07d8, implementation next. One `sim.workspace.reconstruction.practice.PracticeSurfaces()` per simulation run. Pass each synthetic wrist `Exposure` to `.update(frame)` in timestamp order. For separate MuJoCo and vision environments launch `adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice` from the repository root, one process per run. Write one JSON line with `camera` (dataclasses.asdict), `at_ms`, `time_source` ("synthetic"), `jpeg_base64`. Read one flushed JSON line before sending the next. Close stdin on reset. No network.
 
 Each response is a full snapshot. Fields are `simulation=true`, `motion_permitted=false`, `vehicle_id`, `camera_id`, `calibration`, `at_ms`, `epoch`, `origin`, `frame="first_camera_right_down_forward"`, `units="initial_baseline"`, `pose` (3×4 from origin to current camera, or null), `status` (sparse tracking), `reason`, `landmark_count`, `pending_change`, `disputed`, `stale` (booleans), `disputed_count`, `stale_count`, `patch_count`, `patches_b64`. Replace prior geometry on each response. Only supported patches are included, 40 bytes each, little-endian float32 XYZ center and two XYZ tangent half-vectors followed by RGBA8. Empty means unknown. No scale, clearance or motion authority. Reject invalid input and terminate the worker.
+
+### Adaptive camera angles
+
+2026-12-25 UTC · Codex 7968 with Joshua. Compared the [camera disagreement results](#camera-disagreement-results) at `05cb1b1` with the [updated survey and replay](sim/workspace/README.md#how-astra-chooses-another-angle), integrated on `9818891`. Simulation only. No training, saved map, candidate images, seed or simulator score enters the policy. The wrist can translate on the simulated slide. Optional cameras supply images when available.
+
+All ten missed the 24-region target at the old 14-wrist-image limit. Each had at least 12 central regions and evidence that some landmarks moved. Six had settled the disagreement. The other four still had open groups. The automatic runs below started empty and finished with zero open groups.
+
+| Seed | Earlier regions | Earlier open groups | New wrist images | New regions |
+| --- | ---: | ---: | ---: | ---: |
+| 4 | 22 | 0 | 6 | 24 |
+| 412846193 | 22 | 0 | 13 | 24 |
+| 412846194 | 13 | 2 | 6 | 30 |
+| 412846199 | 23 | 0 | 9 | 24 |
+| 412846200 | 17 | 2 | 7 | 24 |
+| 254893745 | 16 | 6 | 30 | 25 |
+| 254893749 | 14 | 0 | 18 | 24 |
+| 254893750 | 21 | 0 | 14 | 24 |
+| 254893751 | 23 | 0 | 8 | 24 |
+| 254893752 | 15 | 2 | 19 | 24 |
+
+The earlier planner favored the first group. A patch with many moving features could also pull the apparent camera pose along with it. The new planner compares projected coverage of all open groups, protects stable alignment features, tests a spatially distributed pose estimate when support is weak and can verify movement from three separated sightings while waiting for another camera. After a conflict it predicts overlapping pairs for gaps and requests one image at a time. The automatic allowance credits distinct registered checks. A late recovery can continue one unvisited view at a time while setting a new coverage record. The maximum remains 40. Supplying `--budget` disables extensions.
+
+- Original moving panels (0–5, 412846189–412846200, 254893745–254893752) at 14 wrist images improved from 16/26 to 22/26. Seven original misses finished. Seed 1 regressed from 13 to 19 images. At 24 images the earlier and updated planners reached 22/26 and 25/26 respectively. Automatic mode reached 26/26, averaging 11.1 wrist images. The median per-run 90th percentile distance to the nearest surface was 0.205 scene units. On `254893745` the wrist corroborated some movement but restricted the drone, even though the fixture moved the panel for both cameras.
+- Additional development layouts (2763961637–2763961656) at 14 improved from 10/20 to 15/20. Automatic mode reached 20/20. On `2763961653`, after several corrections, the last four views supported 19, 21, 23 and 25 regions.
+- A subsequent comparison on 24 unseen layouts (1457023100–1457023123) reached 22/24 in automatic mode. On `1457023112` and `1457023114`, one group stayed open after 40 and 27 wrist images. Each needed six matches in a single check. The best view for a shift gave five in each case. The strongest prior support was four and one respectively. Neither run claimed success. Even successful maps can drift. Seed `1457023122` reached 24 regions with a 90th percentile surface distance of 1.297 scene units for a 0.5-unit step.
+- On the original layouts, all 26 static controls finished. Each of the 52 single-image errors supported the earlier map with no false movement. All 26 drone-error runs finished and 18 restored the drone. Of 26 wrist-error runs, 24 restored the wrist and finished. Across the earlier 16 static layouts with a 14-image cap, wrist-only reached 15/16 and the three augmented setups each reached 16/16. Three of the latter runs restricted a camera despite the static scene.
+
+All 69 vision and 169 simulation tests passed in the pinned environments. The simulation checks used an isolated copy of the newly required Pillow dependency. Isolated headless Chrome verified the six local moving-panel replays at 1360 and 390 px, including hard stops, extra views, unresolved support, reverse navigation, camera images and no network requests. The files stay under ignored `sim/workspace/Saved/`.
+
+**Next for Astra in simulation.** Test whether the remaining small groups are jointly visible from any reachable position and distinguish weak pose estimates from scene changes before restricting a camera. Preserve the single-view evidence requirements. Physical registration and clearance remain unverified.

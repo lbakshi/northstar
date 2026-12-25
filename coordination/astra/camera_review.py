@@ -1,5 +1,5 @@
 """Per-survey checks for contradictory landmark measurements. No simulator inputs."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import cv2 as cv
 import numpy as np
@@ -51,6 +51,38 @@ class Conflict:
     anchor: Keyframe
     # Keypoint in the conflicting image -> (original landmark ID, original XYZ).
     disputed: dict
+    # A provisional second sighting never enters the map by itself.
+    witnesses: dict = field(default_factory=dict)
+    best_prior: int = 0
+    best_shifted: int = 0
+
+    @property
+    def required(self):
+        return max(MIN_SUPPORT, int(np.ceil(.25*len(self.disputed))))
+
+    def third_view(self, view, shifted):
+        """Verify the new triangulation against a separate, earlier sighting."""
+        checked = []
+        for item in shifted:
+            key, j, xyz, _ = item
+            witness = self.witnesses.get(key)
+            if witness is None:
+                self.witnesses[key] = (view.at_ms, view.pose, view.rays[j].copy(), view.focal, xyz)
+                continue
+            at_ms, pose, ray, focal, _ = witness
+            point = xyz[None, :]
+            if (view.at_ms > at_ms
+                    and separated(-pose[:, :3].T @ pose[:, 3], center(view), point)[0]
+                    and _error(pose, point, ray[None, :], focal)[0] <= MAX_ERROR_PX):
+                checked.append(item)
+        return checked
+
+    def prediction(self):
+        """Keep tentative positions separate from the accepted map."""
+        return dict(center=center(self.anchor).tolist(), target_ids=[k for k, _ in self.disputed.values()],
+                    required=self.required, best_prior=self.best_prior, best_shifted=self.best_shifted,
+                    provisional=[dict(center=(-pose[:, :3].T @ pose[:, 3]).tolist(), point=xyz.tolist())
+                                 for _, pose, _, _, xyz in self.witnesses.values()])
 
     def check(self, view):
         """Measure support for the old position and for a new triangulation separately."""
@@ -144,11 +176,21 @@ class CameraReview:
             # not restart that wait. A new angle from the reporter can resolve
             # geometry, but never penalizes or restores the camera itself.
             age = view.at_ms - conflict.anchor.at_ms
-            if age <= 0 or (source == reporter and alternate and age <= ALTERNATE_MS):
+            if age <= 0:
                 remaining.append(conflict)
                 continue
             old, shifted = conflict.check(view)
-            required = max(MIN_SUPPORT, .25*len(conflict.disputed))
+            # Diagnostic only. Votes from separate images cannot be added together.
+            conflict.best_prior = max(conflict.best_prior, len(old))
+            conflict.best_shifted = max(conflict.best_shifted, len(shifted))
+            required = conflict.required
+            if source == reporter and alternate and age <= ALTERNATE_MS:
+                # While waiting for an independent camera, require a third
+                # separated observation per point. Never rate the source.
+                shifted = conflict.third_view(view, shifted)
+                if len(shifted) < max(required, 2*len(old)):
+                    remaining.append(conflict)
+                    continue
             if len(old) >= max(required, 2*len(shifted)):
                 # A camera under review cannot disqualify another one.
                 if source != reporter and (changed or self.blocked(source)):
@@ -182,6 +224,7 @@ class CameraReview:
                       cameras=[dict(vehicle_id=k[0], camera_id=k[1], status=status(k))
                                for k in self.last_seen])
         if self.pending:
+            report["groups"] = [c.prediction() for c in self.pending]
             issue = self.pending[0]
             ids, xyz = zip(*issue.disputed.values())
             report.update(center=center(issue.anchor).tolist(), target_ids=list(ids),

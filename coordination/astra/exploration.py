@@ -7,7 +7,8 @@ import cv2 as cv
 import numpy as np
 
 from interfaces.observations.camera import Exposure
-from .camera_review import separated
+from .camera_review import MIN_SUPPORT, separated
+from .visual_map import MIN_TRACKS
 
 
 # The central 4x4 cells subtend the initial image. Include a one-cell rim on each side.
@@ -15,6 +16,8 @@ GRID = 6
 SUPPORT = 3
 GOAL = 24
 CORE_GOAL = 12
+DEFAULT_BUDGET = 14
+MAX_IMAGES = 40
 STEPS = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
 
 
@@ -50,12 +53,66 @@ class Choice:
     reason: str
     cells: int
     core: int
+    image_limit: int
+    predicted_groups: int | None = None
+    stable_matches: int | None = None
+    potential_cells: float | None = None
+    continued_for_progress: bool = False
+
+
+def _check_angles(state, review, lens, pose, candidates):
+    """Predict overlap using the current map, without seeing any candidate images."""
+    xyz = np.asarray(state["points"])[:, :3]
+    ids = state["landmark_ids"]
+    lookup = dict(zip(ids, xyz))
+    groups = []
+    disputed = set()
+    for group in review.get("groups", ()):
+        keys = group["target_ids"]
+        disputed.update(keys)
+        known = [lookup[k] for k in keys if k in lookup]
+        if known:
+            groups.append((np.asarray(group["center"]), np.asarray(known), group["required"],
+                           group.get("provisional", [])))
+    if not groups:
+        groups.append((np.asarray(review["center"]), np.asarray(review["targets"]), MIN_SUPPORT, []))
+    stable = [i for u, v, i in state["pixels"] if ids[i] not in disputed]
+
+    for name, predicted in candidates.items():
+        def margins(points):
+            local = (points-predicted) @ pose[:, :3].T
+            rays = local[:, :2]/np.maximum(local[:, 2:], 1e-6)
+            uv = (rays*(lens.fx, lens.fy) + (lens.cx, lens.cy))/(lens.width, lens.height)
+            return np.where(local[:, 2] > 0, np.minimum(uv, 1-uv).min(axis=1), -1)
+
+        anchors = int((margins(xyz[stable]) > .03).sum())
+        reachable = 0
+        support = 0.
+        for origin, targets, required, provisional in groups:
+            margin = margins(targets)
+            useful = (margin > .03) & separated(origin, predicted, targets)
+            count = int(useful.sum())
+            reachable += int(count >= required)
+            # Each group has equal weight. Keep some margin for pose error.
+            support += float(useful.mean()) + .25*float(np.median(margin))
+            if len(provisional) >= required:
+                # A third view should see the candidate new locations from
+                # a baseline distinct from both previous observations.
+                shifted = np.asarray([p["point"] for p in provisional])
+                other = np.asarray([p["center"] for p in provisional])
+                testable = ((margins(shifted) > .03) & separated(origin, predicted, shifted)
+                            & separated(other, predicted, shifted))
+                support += float(testable.mean())
+        yield name, anchors, reachable, support/len(groups)
 
 
 class Explorer:
     """The body accepts single steps on a bounded XY slide. No environment model is supplied."""
     def __init__(self, travel, budget):
-        if type(budget) is not int or not 1 <= budget <= 40:
+        self.automatic = budget is None
+        if self.automatic:
+            budget = DEFAULT_BUDGET
+        if type(budget) is not int or not 1 <= budget <= MAX_IMAGES:
             raise ValueError("Expected an observation budget from 1 to 40")
         if type(travel) is not int or travel < 1:
             raise ValueError("Expected positive simulated travel in steps")
@@ -67,6 +124,10 @@ class Explorer:
         self.last_ms = -1
         self.first_lens = None
         self.baseline_steps = None
+        self.had_conflict = False
+        self.check_positions = set()
+        self.best_cells = 0
+        self.expect_check = False
         self.done = False
 
     def choose(self, frame: Exposure, state):
@@ -84,6 +145,13 @@ class Explorer:
         counts = coverage(state["points"], frame.camera)
         supported = counts >= SUPPORT
         cells, core = int(supported.sum()), int(supported[1:-1, 1:-1].sum())
+        mapped = state["status"] == "mapped"
+        # Preserve survey time spent on a distinct, registered recheck. Failed
+        # registration and revisiting a position cannot keep a scan alive.
+        if (self.automatic and self.expect_check and mapped and not state["epoch"]
+                and position not in self.check_positions):
+            self.check_positions.add(position)
+            self.budget = min(MAX_IMAGES, self.budget+1)
 
         x, y = position
         choices = {}
@@ -92,21 +160,28 @@ class Explorer:
             if max(map(abs, dest)) <= self.travel and (position, dest) not in self.misses:
                 choices[name] = dest
 
-        def decide(direction, reason):
+        def decide(direction, reason, **prediction):
             self.done = direction is None
             self.previous = position
+            self.expect_check = (prediction.get("predicted_groups", 0) > 0 and
+                                 prediction.get("stable_matches", 0) >= MIN_TRACKS)
             if direction is not None:
                 self.position = choices[direction]
-            return Choice(direction, reason, cells, core)
+            return Choice(direction, reason, cells, core, self.budget, **prediction)
 
-        mapped = state["status"] == "mapped"
         if state["epoch"] != 0:
             return decide(None, "map_reset")
         review = state.get("review", {})
         limited = review.get("status") == "limited"
         if mapped and not limited and not state["pending_change"] and cells >= GOAL and core >= CORE_GOAL:
             return decide(None, "coverage_reached")
-        if self.visits.total() >= self.budget:
+        # A late correction can invalidate old points. Continue rebuilding only
+        # while each extra image beats the entire survey's previous coverage.
+        at_limit = self.visits.total() >= self.budget
+        improving = (self.automatic and bool(self.check_positions) and self.budget < MAX_IMAGES
+                     and mapped and not limited and not state["pending_change"] and cells > self.best_cells)
+        self.best_cells = max(self.best_cells, cells)
+        if at_limit and not improving:
             return decide(None, "budget_exhausted")
 
         if state["status"] in ("unregistered", "need_features"):
@@ -143,37 +218,66 @@ class Explorer:
         deficit = np.maximum(0, 1-counts/SUPPORT)
         grid = np.arange(GRID)
 
-        def gain(direction):
-            # Fraction of each under-observed cell expected in the next view.
-            shift = (center[:2] + np.asarray(STEPS[direction])/self.baseline_steps)*scale
+        def footprint(position):
+            shift = position[:2]*scale
             left, top = shift+1
             width = np.clip(np.minimum(grid+1, left+4)-np.maximum(grid, left), 0, 1)
             height = np.clip(np.minimum(grid+1, top+4)-np.maximum(grid, top), 0, 1)
-            return float((deficit*np.outer(height, width)).sum())
+            return np.outer(height, width)
+
+        candidates = {name: center + np.array([*STEPS[name], 0])/self.baseline_steps
+                      for name in choices}
+        gains = {name: float((deficit*footprint(p)).sum()) for name, p in candidates.items()}
 
         focus = (state["sector"] or "").replace("upper", "up").replace("lower", "down").split()
 
         def rank(name):
-            return (gain(name) + detail[name] + (1.5 if name in focus else 0)
+            return (gains[name] + detail[name] + (1.5 if name in focus else 0)
                     - 1.2*self.visits[choices[name]])
 
         if state["pending_change"] and review.get("targets"):
-            targets = np.asarray(review["targets"])
-            origin = np.asarray(review["center"])
+            self.had_conflict = True
 
-            def recheck(name):
-                # Prefer a new baseline that keeps the questioned features in view.
-                next_center = center + np.array([*STEPS[name], 0])/self.baseline_steps
-                local = (targets-next_center) @ pose[:, :3].T
-                uv = local[:, :2]/np.maximum(local[:, 2:], 1e-6)
-                uv = (uv*(lens.fx, lens.fy) + (lens.cx, lens.cy))/(lens.width, lens.height)
-                margin = np.minimum(uv, 1-uv).min(axis=1)
-                useful = (local[:, 2] > 0) & (margin > .03) & separated(origin, next_center, targets)
-                return (float(useful.mean()) - .2*self.visits[choices[name]],
-                        float(np.median(margin)), rank(name))
+            def recheck(option):
+                name, anchors, reachable, support = option
+                # Protect pose tracking. Prefer a baseline useful to several
+                # groups. A new position breaks ties before unexplored area.
+                return (anchors >= MIN_TRACKS, reachable,
+                        support - .2*self.visits[choices[name]], rank(name))
 
-            return decide(max(choices, key=recheck), "recheck_change")
-        best = max(choices, key=rank)
+            options = _check_angles(state, review, lens, pose, candidates)
+            best, anchors, groups, _ = max(options, key=recheck)
+            return decide(best, "recheck_change", predicted_groups=groups,
+                          stable_matches=anchors, potential_cells=round(gains[best], 2))
         if limited:
-            return decide(best, "recheck_camera")
-        return decide(best, "recheck_change" if state["pending_change"] else "extend_coverage")
+            return decide(max(choices, key=rank), "recheck_camera")
+
+        def pair_gain(name):
+            # Once the hold lifts, missing regions need two overlapping views.
+            # Predict a second step without committing to it or sampling an image.
+            p = candidates[name]
+            candidate = footprint(p)
+            shared = np.minimum(footprint(center), candidate)
+            now = float((deficit*shared).sum())
+            later = 0.
+            if self.visits.total()+1 < self.budget:
+                u, v = choices[name]
+                for dx, dy in STEPS.values():
+                    dest = u+dx, v+dy
+                    if max(map(abs, dest)) > self.travel or (choices[name], dest) in self.misses:
+                        continue
+                    following = footprint(p + np.array([dx, dy, 0])/self.baseline_steps)
+                    pair = np.minimum(candidate, following)
+                    later = max(later, float((deficit*np.maximum(pair-shared, 0)).sum()))
+            return now + .8*later + .18*rank(name)
+
+        if at_limit:
+            fresh = [name for name, dest in choices.items() if not self.visits[dest] and gains[name] >= 1]
+            if not fresh:
+                return decide(None, "budget_exhausted")
+            best = max(fresh, key=pair_gain)
+            self.budget += 1
+        else:
+            best = max(choices, key=pair_gain if self.had_conflict else rank)
+        return decide(best, "recheck_change" if state["pending_change"] else "extend_coverage",
+                      potential_cells=round(gains[best], 2), continued_for_progress=at_limit)

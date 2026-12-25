@@ -7,13 +7,13 @@ import secrets
 
 from interfaces.observations.camera import Camera, Exposure
 from .exploration_scene import Scene
-from .explore import DEFAULT_BUDGET, explore, replay, score
+from .explore import explore, replay, score
 
 
 PROFILE_PATH = Path(__file__).with_name("camera-survey-v1.json")
 
 
-def survey(scene, profile, sources, budget=DEFAULT_BUDGET, *, scene_at=None):
+def survey(scene, profile, sources, budget=None, *, scene_at=None):
     """Keep mounts and availability in simulation. Only timed images enter explore()."""
     wrist = Camera(**profile["wrist"])
     identities = {(wrist.vehicle_id, wrist.camera_id)}
@@ -53,7 +53,7 @@ def survey(scene, profile, sources, budget=DEFAULT_BUDGET, *, scene_at=None):
 CHECKS = ("stable", "extra_error", "wrist_error", "scene_change")
 
 
-def challenge(scene, profile, case, budget=DEFAULT_BUDGET):
+def challenge(scene, profile, case, budget=None):
     """Inject an apparent or actual shift, hidden from the mapper and view selector."""
     if case not in CHECKS:
         raise ValueError("Unknown disagreement case")
@@ -82,12 +82,12 @@ def main():
     parser.add_argument("--profile", type=Path, default=PROFILE_PATH)
     parser.add_argument("--seed", type=int, help="first scene seed, random by default")
     parser.add_argument("--count", type=int, default=1, help="number of consecutive seeds")
-    parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET, help="maximum wrist images per setup")
+    parser.add_argument("--budget", type=int, help="hard limit of 1–40 wrist images, automatic by default")
     parser.add_argument("--challenge", action="store_true", help="compare bad views with a real shift")
     parser.add_argument("--save", type=Path, metavar="DIRECTORY", help="save a replay per setup for the first seed")
     args = parser.parse_args()
     seed = secrets.randbits(32) if args.seed is None else args.seed
-    if not 0 <= seed < 2**32 or args.count < 1 or not 1 <= args.budget <= 40:
+    if not 0 <= seed < 2**32 or args.count < 1 or (args.budget is not None and not 1 <= args.budget <= 40):
         parser.error("expected a 32-bit unsigned seed, positive count and 1–40 wrist images")
     profile = json.loads(args.profile.read_text())
     for offset in range(args.count):

@@ -103,22 +103,51 @@ def _triangulate(a, b, pairs):
     return [(pairs[k], xyz[k], errors[k]) for k in np.flatnonzero(valid)]
 
 
-def _track(a, b, matches, landmarks, disputed=()):
+def _fit_pose(xyz, rays, focal, indices):
+    ok, r, t, _ = cv.solvePnPRansac(xyz[indices], rays[indices], np.eye(3), None,
+                                     iterationsCount=150, reprojectionError=MAX_ERROR_PX/focal,
+                                     flags=cv.SOLVEPNP_EPNP)
+    if not ok:
+        return None, None
+    pose = np.column_stack((cv.Rodrigues(r)[0], t))
+    return pose, _error(pose, xyz, rays, focal)
+
+
+def _spread(rays, stable):
+    """Limit the influence of a single highly textured patch on the pose fit."""
+    indices = np.flatnonzero(stable)
+    bins = np.floor(rays[indices]*10)  # 0.1-wide cells in normalized image coordinates
+    _, assignment, counts = np.unique(bins, axis=0, return_inverse=True, return_counts=True)
+    ordered = indices[np.argsort(assignment, kind="stable")]
+    start = np.repeat(np.cumsum(counts)-counts, counts)
+    return ordered[np.arange(len(ordered))-start < 3]
+
+
+def _track(a, b, matches, landmarks, disputed=None):
     pairs = [(i,j) for i,j in matches if a.tracks.get(i) in landmarks]
     if len(pairs) < MIN_TRACKS:
         return None
     xyz = np.array([landmarks[a.tracks[i]][0] for i,_ in pairs])
     rays = np.array([b.rays[j] for _,j in pairs])
     # Never fit the checking camera's pose to the very points it must verify.
-    stable = np.array([a.tracks[i] not in disputed for i, _ in pairs])
+    stable = np.array([disputed is None or a.tracks[i] not in disputed for i, _ in pairs])
     if stable.sum() < MIN_TRACKS:
         return None
-    ok, r, t, _ = cv.solvePnPRansac(xyz[stable], rays[stable], np.eye(3), None, iterationsCount=150,
-                                     reprojectionError=MAX_ERROR_PX/b.focal, flags=cv.SOLVEPNP_EPNP)
-    if not ok:
+    pose, errors = _fit_pose(xyz, rays, b.focal, stable)
+    if pose is None:
         return None
-    pose = np.column_stack((cv.Rodrigues(r)[0], t))
-    errors = _error(pose, xyz, rays, b.focal)
+    if disputed is not None and np.mean(errors[stable] <= MAX_ERROR_PX) < 2/3:
+        # In the synthetic survey, compare competing fits on the same distributed
+        # sample. A moving patch can have more matches than the whole background.
+        sample = _spread(rays, stable)
+        if len(sample) >= MIN_TRACKS:
+            other, residuals = _fit_pose(xyz, rays, b.focal, sample)
+            current = np.count_nonzero(errors[sample] <= MAX_ERROR_PX)
+            if other is not None and np.count_nonzero(residuals[sample] <= MAX_ERROR_PX) >= max(
+                    MIN_TRACKS, .5*len(sample), current + MIN_TRACKS//2):
+                pose, errors = other, residuals
+                stable = np.zeros(len(pairs), bool)
+                stable[sample] = True
     good = np.flatnonzero(errors <= MAX_ERROR_PX)
     anchors = good[stable[good]]
     if len(anchors) < max(MIN_TRACKS, .5*stable.sum()):
@@ -189,7 +218,7 @@ class VisualMap:
                 current.pose, pairs = initial
                 current.tracks, errors, rejected = {}, [], []
             else:
-                disputed = self.review.disputed_ids() if self.review else ()
+                disputed = self.review.disputed_ids() if self.review else None
                 tracked = _track(ref, current, pairs, self.landmarks, disputed)
                 if tracked is None:
                     continue
