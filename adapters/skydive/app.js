@@ -3,7 +3,7 @@ import { OrbitControls } from './orbit.js'
 import { STLLoader } from './loader.js'
 
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout, air65, radioBench, pi, physical, peer, streaming, practice, practice_only} =
+const {profile:p, links, frames, scout, air65, radioBench, pi, physical, peer, streaming, practice, practice_only, scene_v1} =
   await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
@@ -241,6 +241,84 @@ function poseDegrees(angles){
     $('tool').textContent='Tool XYZ ≈ '+xyz.toArray().map(Math.round).join(' / ')+' mm'
   }
 }
+// Only connect neighbours observed together in one accepted stereo pair.
+// A patch needs a fourth local point supporting the same plane. Never span
+// gaps with a convex hull or triangulate unrelated historical observations.
+function localEvidence(batch){
+  const patches=[], objects=[], seen=new Set(), visited=new Set()
+  const near=batch.map(a=>batch.filter(b=>a!==b &&
+    Math.hypot(a.u-b.u,a.v-b.v)<=19 && Math.abs(a.depth-b.depth)<=.025 &&
+    a.xyz.distanceToSquared(b.xyz)<=.055**2))
+  const index=new Map(batch.map((p,i)=>[p,i]))
+  const adjacent=(a,b)=>near[index.get(a)].includes(b)
+  for(const [i,a] of batch.entries()){
+    const close=near[i].sort((b,c)=>a.xyz.distanceToSquared(b.xyz)-a.xyz.distanceToSquared(c.xyz)).slice(0,7)
+    for(const b of close){
+      const c=close.find(p=>p!==b && adjacent(b,p) &&
+        Math.abs((b.u-a.u)*(p.v-a.v)-(b.v-a.v)*(p.u-a.u))>=24)
+      if(!c) continue
+      const n=b.xyz.clone().sub(a.xyz).cross(c.xyz.clone().sub(a.xyz))
+      if(n.length()<.0001) continue
+      n.normalize()
+      if(!close.some(p=>p!==b && p!==c && adjacent(b,p) && adjacent(c,p) &&
+        Math.abs(n.dot(p.xyz.clone().sub(a.xyz)))<.005)) continue
+      const key=[i,index.get(b),index.get(c)].sort((x,y)=>x-y).join(',')
+      if(!seen.has(key)){seen.add(key);patches.push([a,b,c])}
+      break
+    }
+  }
+  // Appearance groups are possible objects, not semantic identities. Require
+  // local support in both image and base coordinates, including similar RGB.
+  for(const a of batch){
+    if(visited.has(a)) continue
+    const group=[a]
+    visited.add(a)
+    for(const member of group) for(const b of near[index.get(member)]){
+      if(visited.has(b) || b.xyz.distanceTo(a.xyz)>.09 ||
+        Math.hypot(...b.color.map((v,k)=>v-a.color[k]))>65) continue
+      visited.add(b);group.push(b)
+    }
+    if(group.length<4) continue
+    const [r,g,b]=a.color.map((_,k)=>group.reduce((s,p)=>s+p.color[k],0)/group.length)
+    const high=Math.max(r,g,b)
+    const kind=high<42?'dark':high-Math.min(r,g,b)<30?'neutral':
+      Math.min(r,g)>b+30 && Math.abs(r-g)<35?'yellow':
+      r>g+20 && r>b+20?'red':g>r+20 && g>b+20?'green':b>r+20 && b>g+20?'blue':'mixed'
+    objects.push({kind,group})
+  }
+  return {patches,objects}
+}
+
+// One representative per nominal base-frame cell. Coarsen at capacity
+// rather than dropping the oldest part of a long sweep.
+function sessionCloud(){
+  let spacing=.005, cells=new Map(), patches=[], objects=[]
+  function insert(point){
+    cells.set(point.xyz.toArray().map(v=>Math.round(v/spacing)).join(','),point)
+  }
+  function merge(batch){
+    batch.forEach(insert)
+    while(cells.size>4096){
+      const old=cells
+      spacing*=2;cells=new Map()
+      old.forEach(insert)
+    }
+    const kept=new Set(cells.values())
+    const added=localEvidence(batch.filter(p=>kept.has(p)))
+    patches=patches.filter(face=>face.every(p=>kept.has(p))).concat(added.patches).slice(-4096)
+    objects=objects.filter(o=>o.group.every(p=>kept.has(p))).concat(added.objects).slice(-12)
+    return {points:[...kept],patches,objects}
+  }
+  return {merge}
+}
+function mapSnapshot(device_id,capture_ms,{points,patches,objects}){
+  const index=new Map(points.map((p,i)=>[p,i]))
+  const indices=group=>group.map(p=>index.get(p))
+  return {schema:'skydive-map-v1',device_id,frame:'nominal_arm_base_mm',capture_ms,
+    points:points.map(p=>[...p.xyz.toArray().map(v=>Math.round(v*1000)),p.capture]),
+    patches:patches.map(indices),objects:objects.map(o=>({kind:o.kind,indices:indices(o.group)})),
+    motion_permitted:false}
+}
 // This optional view only consumes the already paired Live image and measured
 // encoder pose. The B0033 V3 transform and 53.5° lens are nominal, not a
 // physical calibration. Points are advisory and never enter pilot requests.
@@ -249,27 +327,168 @@ function createLiveMap(){
   const work=document.createElement('canvas'), size=160
   work.width=size;work.height=120
   const pixels=work.getContext('2d',{willReadFrequently:true})
-  const button=$('live-map-toggle'), empty=$('live-map-empty')
-  let enabled=false, generation=0, previous=null, points=[], lastFresh=0, lastWork=0, busy=false
-  let yaw=.55,pitch=.28,zoom=1,drag=null
-  const setStatus=(message,count=points.length?points.length+' points':'')=>{$('live-map-status').textContent=message;$('live-map-count').textContent=count}
-  function clear(message='Awaiting a second view with useful parallax'){
-    generation++;previous=null;points=[];lastFresh=0;lastWork=0;busy=false
-    canvas.hidden=true;empty.hidden=false;empty.textContent=message
-    setStatus(enabled?'Preliminary · '+message:'Off')
+  const button=$('live-map-toggle'), empty=$('live-map-empty'), prompt=$('live-map-prompt')
+  const reference=$('live-map-reference'), thumbnail=reference.getContext('2d')
+  const progress=$('live-map-progress'), history=$('live-map-history'), showArm=$('live-map-arm')
+  const status=$('live-map-status'), count=$('live-map-count')
+  const waiting='Waiting for fresh paired wrist views'
+  let enabled=false, previous=null, lastFresh=0, lastWork=-Infinity, pending=null
+  let cloud=sessionCloud(), sceneData=null, pairs=0, matchTime=0, matchedShift=0
+  let remoteStamp=0, clearedThrough=0, remote=[], local=null
+  let skeleton=null, interrupted=true, yaw=1.30, pitch=.41, zoom=1, drag=null
+  function setStatus(message){
+    if(status.textContent!==message) status.textContent=message
+    if(!sceneData) prompt.textContent=enabled?message:'Start map to compare overlapping wrist views'
+    $('live-map-clear').disabled=!sceneData && !previous
+  }
+  function updateAge(){
+    if(!sceneData) return
+    const age=Math.max(0,Date.now()-matchTime)
+    const historical=interrupted || age>15000 || matchTime>Date.now()
+    const label='Last match '+Math.floor(age/1000)+' s ago'+(matchedShift?' · '+matchedShift.toFixed(1)+' mm':'')
+    if($('live-map-age').textContent!==label) $('live-map-age').textContent=label
+    if(history.hidden===historical){
+      history.hidden=!historical
+      $('live-map-latest').hidden=historical
+      $('live-map-earlier').hidden=!historical && sceneData.points.every(p=>p.capture===matchTime)
+      paint()
+    }
+  }
+  function resetPair(message){
+    clearTimeout(pending);pending=null
+    previous=null;lastFresh=0;lastWork=-Infinity;skeleton=null;interrupted=true
+    thumbnail.clearRect(0,0,160,120)
+    reference.hidden=progress.hidden=true
+    $('live-map-origin').textContent=enabled?'No reference image yet':'Mapping stopped'
+    $('live-map-reference-row').hidden=!enabled && !sceneData
+    setStatus(message)
+    updateAge()
+    paint()
+  }
+  function noFeed(message='No fresh paired sample'){
+    if((enabled || sceneData) && (lastFresh || status.textContent!==message)) resetPair(message)
+  }
+  function fitMap(){
+    yaw=1.30;pitch=.41;zoom=1;drag=null;paint()
+  }
+  function clear(){
+    cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
+    remote=[];local=null
+    count.textContent=''
+    canvas.hidden=history.hidden=$('live-map-key').hidden=$('live-map-hint').hidden=true
+    $('live-map-details').hidden=$('live-map-save').disabled=$('live-map-fit').disabled=true
+    context.clearRect(0,0,canvas.width,canvas.height)
+    empty.hidden=false
+    resetPair(enabled?waiting:'Off')
+    fitMap()
   }
   function activate(show){
     panel.hidden=!show
-    if(!show){stopScan();enabled=false;button.setAttribute('aria-pressed','false');button.textContent='Start map';clear()}
+    if(!show){stopScan();enabled=false;button.setAttribute('aria-pressed','false');button.textContent='Start map';clear();remoteStamp=0}
+    else {
+      if(physical && !enabled) start(true)
+      if(scene_v1) readScene(epoch)
+    }
     updateScan()
   }
-  button.onclick=()=>{
-    if(enabled) stopScan()
-    enabled=!enabled
+  function start(active){
+    if(!active) stopScan()
+    enabled=active
     button.setAttribute('aria-pressed',String(enabled))
     button.textContent=enabled?'Stop map':'Start map'
-    clear(enabled?'Waiting for fresh paired wrist views':'Start map to compare overlapping wrist views')
+    resetPair(enabled?waiting:sceneData?'Mapping stopped · Previous estimates retained':'Off')
     updateScan()
+  }
+  button.onclick=()=>start(!enabled)
+  $('live-map-visibility').onclick=e=>{
+    const view=$('live-map-view')
+    view.hidden=!view.hidden
+    e.currentTarget.textContent=view.hidden?'Show':'Hide'
+    e.currentTarget.setAttribute('aria-expanded',String(!view.hidden))
+    if(!view.hidden) paint()
+  }
+  $('live-map-clear').onclick=()=>{
+    clearedThrough=Date.now()
+    clear()
+  }
+  $('live-map-fit').onclick=fitMap
+  showArm.onchange=fitMap
+  $('live-map-save').onclick=()=>{
+    if(!sceneData) return
+    const data=mapSnapshot(p.arm_id,matchTime,sceneData)
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+    const link=document.createElement('a')
+    link.href=url;link.download='skydive-map-'+matchTime+'.json';link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
+  function setReference(current){
+    previous=current
+    thumbnail.drawImage(work,0,0)
+    reference.hidden=progress.hidden=false
+    shift(0)
+  }
+  function shift(mm){
+    progress.value=Math.min(mm,12)
+    const time=new Date(previous.capture).toISOString().slice(11,23)
+    $('live-map-origin').textContent='Reference '+time+' UTC · '+(Math.floor(mm*10)/10).toFixed(1)+' / 12 mm'
+  }
+  function accept(batch,current,mm){
+    local=cloud.merge(batch)
+    pairs++;matchTime=current.capture;matchedShift=mm;interrupted=false
+    setReference(current)
+    present('Matched views · Waiting for another angle')
+  }
+  function present(message){
+    const cells=new Map()
+    for(const point of remote) cells.set(point.xyz.toArray().map(v=>Math.round(v*200)).join(','),point)
+    for(const point of local?.points || []) cells.delete(point.xyz.toArray().map(v=>Math.round(v*200)).join(','))
+    const base=local || {points:[],patches:[],objects:[]}
+    sceneData={...base,points:base.points.concat([...cells.values()].slice(0,4096-base.points.length))}
+    const {points,patches,objects}=sceneData
+    count.textContent=points.length+' points'+(pairs?' · '+pairs+(pairs===1?' pair':' pairs'):' · Astra')
+    $('live-map-reference-row').hidden=false
+    canvas.hidden=$('live-map-key').hidden=$('live-map-latest').hidden=$('live-map-hint').hidden=false
+    $('live-map-details').hidden=$('live-map-save').disabled=$('live-map-fit').disabled=false
+    $('live-map-earlier').hidden=points.every(p=>p.capture===matchTime)
+    empty.hidden=history.hidden=true
+    $('live-map-details').textContent=patches.length+' estimated patches · '+
+      (objects.length?'Possible groups · '+objects.map((o,i)=>(i+1)+' '+o.kind).join(', '):'Object identities unknown')
+    setStatus(message)
+    updateAge();paint()
+  }
+  // Astra owns this snapshot even if no browser is open. Read only on a
+  // capable Live portal. A new snapshot replaces removed or disputed points.
+  async function readScene(token){
+    if(token!==epoch || panel.hidden) return
+    try{
+      const reply=await fetch('/astra/scene',{cache:'no-store',signal:AbortSignal.timeout(1800)})
+      if(!reply.ok) return
+      const data=await reply.json()
+      if(token!==epoch || panel.hidden || !data || data.device_id!==p.arm_id ||
+        data.frame!=='nominal_arm_base_mm' || !Number.isSafeInteger(data.capture_ms) ||
+        data.capture_ms<=remoteStamp || data.capture_ms>Date.now() ||
+        !Array.isArray(data.points) || data.points.length>4096) return
+      const rows=data.points
+      if(!rows.every(r=>Array.isArray(r) && r.length===7 &&
+        r.slice(0,3).every(x=>Number.isFinite(x) && Math.abs(x)<=3000) &&
+        r.slice(3,6).every(x=>Number.isInteger(x) && x>=0 && x<=255) &&
+        Number.isSafeInteger(r[6]) && r[6]>0 && r[6]<=data.capture_ms)) return
+      remoteStamp=data.capture_ms
+      remote=rows.filter(r=>r[6]>clearedThrough).map(r=>({
+        xyz:new T.Vector3(...r.slice(0,3)).multiplyScalar(.001),color:r.slice(3,6),capture:r[6]}))
+      if(!remote.length && !local){if(sceneData) clear();return}
+      const latest=Math.max(0,...remote.map(p=>p.capture))
+      if(!local || latest>matchTime){
+        matchTime=latest;matchedShift=0
+        interrupted=!lastFresh || latest!==remoteStamp
+      }
+      if(!enabled) $('live-map-origin').textContent='Astra task map · Automatic updates'
+      present(enabled?status.textContent:'Astra map · Nominal base frame')
+    }catch{
+      if(token===epoch && remote.length){interrupted=true;updateAge()}
+    }finally{
+      if(token===epoch && !panel.hidden) setTimeout(()=>readScene(token),1500)
+    }
   }
   function measured(sample){
     if(!sample) return false
@@ -355,8 +574,13 @@ function createLiveMap(){
     }
     return xyz
   }
+  function measuredArm(cam){
+    const links=[arm.getWorldPosition(new T.Vector3()),...joints.map(([j])=>j.getWorldPosition(new T.Vector3()))]
+    if(tool) links.push(gripper.localToWorld(new T.Vector3(...tool)))
+    return {links,eye:cam.origin}
+  }
   function paint(){
-    if(!points.length || panel.hidden) return
+    if(!sceneData || panel.hidden) return
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2)
     if(!w||!h) return
     if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
@@ -364,86 +588,133 @@ function createLiveMap(){
     }
     context.setTransform(dpr,0,0,dpr,0,0)
     context.fillStyle='#102b29';context.fillRect(0,0,w,h)
-    const center=new T.Vector3()
-    for(const p of points) center.add(p.xyz)
-    center.multiplyScalar(1/points.length)
-    const factor=Math.min(w,h)*1.15*zoom
-    const projected=points.map(p=>{
-      const v=p.xyz.clone().sub(center).applyAxisAngle(new T.Vector3(0,0,1),yaw)
-      const y=v.y*Math.cos(pitch)-v.z*Math.sin(pitch),z=v.y*Math.sin(pitch)+v.z*Math.cos(pitch)
-      return {...p,x:w/2+v.x*factor,y:h/2-y*factor,z}
-    }).sort((a,b)=>a.z-b.z)
-    for(const p of projected){
-      context.fillStyle=`rgba(${p.color.join(',')},.85)`
-      context.beginPath();context.arc(p.x,p.y,Math.max(1.5,2.8+p.z*2),0,Math.PI*2);context.fill()
+    const {points,patches,objects}=sceneData
+    // The measured joint origins and the triangulated points already share
+    // the twin's base frame. Hide the arm whenever its pose is unavailable.
+    const body=showArm.checked && skeleton
+    const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
+    const projected=new Map(), bounds=new T.Box2()
+    function project(v){
+      const depth=v.x*s+v.y*c
+      const q=new T.Vector3(v.x*c-v.y*s,depth*sp-v.z*cp,depth*cp+v.z*sp)
+      bounds.expandByPoint(new T.Vector2(q.x,q.y))
+      projected.set(v,q)
     }
-    context.fillStyle='#c8dfd2';context.font='11px ui-monospace,monospace'
-    context.fillText('Nominal base view · orbit by dragging',12,21)
+    points.forEach(p=>project(p.xyz))
+    if(body){body.links.forEach(project);project(body.eye)}
+    const center=bounds.getCenter(new T.Vector2()), size=bounds.getSize(new T.Vector2())
+    const scale=zoom*Math.min((w-52)/Math.max(.03,size.x),(h-52)/Math.max(.03,size.y))
+    for(const q of projected.values()){
+      q.x=w/2+(q.x-center.x)*scale;q.y=h/2+(q.y-center.y)*scale
+    }
+    function disc(q,r,color){
+      context.fillStyle=color;context.beginPath();context.arc(q.x,q.y,r,0,Math.PI*2);context.fill()
+    }
+    function line(vertices,color,width,closed=false){
+      context.beginPath()
+      for(const v of vertices){const q=projected.get(v);context.lineTo(q.x,q.y)}
+      context.lineWidth=width;context.strokeStyle=color
+      if(closed){context.closePath();context.fillStyle=color;context.fill()}
+      context.stroke()
+    }
+    const recent=p=>history.hidden && p.capture===matchTime
+    for(const face of patches) line(face.map(p=>p.xyz),recent(face[0])?'#93ffdb40':'#ffcf8733',1,true)
+    if(body){
+      context.lineJoin='round'
+      line(body.links,'#98c7ecaa',4)
+      line([body.links[5],body.eye],'#99ceff',2)
+      for(const v of body.links){disc(projected.get(v),5,'#bbdeff');disc(projected.get(v),2.5,'#193f54')}
+      disc(projected.get(body.eye),5,'#fff')
+    }
+    const r=Math.max(3,Math.min(6,w/70,80/Math.sqrt(points.length)))
+    const at=p=>projected.get(p.xyz)
+    for(const p of points.slice().sort((a,b)=>at(a).z-at(b).z)){
+      const q=at(p),current=recent(p)
+      if(points.length<160) disc(q,1.9*r,current?'#93ffdb22':'#ffcf871c')
+      disc(q,r+1,'#08201f')
+      disc(q,r,current?'#93ffdb':'#ffcf87')
+      disc(q,r*.56,'rgb('+p.color.join(',')+')')
+    }
+    context.font='bold 11px ui-monospace,monospace'
+    context.textAlign='center';context.textBaseline='middle'
+    objects.forEach((o,i)=>{
+      const q=at(o.group[0]),label={x:q.x+12,y:q.y-12}
+      disc(label,9,'#092322');context.fillStyle='#fff';context.fillText(i+1,label.x,label.y)
+    })
+    $('live-map-hint').textContent=(body?'Blue · Measured arm · ':'')+'Drag to orbit · Scroll to zoom'
   }
+  function orbit(x,y){yaw=x;pitch=Math.max(-1.5,Math.min(1.5,y));paint()}
   canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)}
-  canvas.onpointermove=e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*.008;pitch=Math.max(-1.4,Math.min(1.4,drag[3]+(e.clientY-drag[1])*.008));paint()}
-  canvas.onpointerup=()=>drag=null
-  canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));paint()}
-  new ResizeObserver(paint).observe(panel)
+  canvas.onpointermove=e=>{if(drag) orbit(drag[2]+(e.clientX-drag[0])*.008,drag[3]+(e.clientY-drag[1])*.008)}
+  canvas.onpointerup=canvas.onlostpointercapture=()=>drag=null
+  canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));paint()}
+  canvas.onkeydown=e=>{
+    const direction={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key]
+    if(direction){e.preventDefault();orbit(yaw+direction[0],pitch+direction[1])}
+  }
+  new ResizeObserver(paint).observe(canvas)
   function offer(sample,image){
-    if(!enabled || panel.hidden) return
+    if(panel.hidden || (!enabled && !remote.length)) return
     if(!measured(sample) || !image?.naturalWidth || image.naturalWidth*3!==image.naturalHeight*4){
-      clear('Invalid or stale paired image and pose');return
+      noFeed('Invalid or stale paired image and pose');return
     }
-    // A fresh image alone says nothing about old point locations.
-    if(points.length && sample.capture-points[0].capture>15000){
-      points=points.filter(point=>sample.capture-point.capture<=15000)
-      if(points.length) paint()
-      else clear('Old points expired · waiting for a new baseline')
-    }
+    if(lastFresh && sample.capture-lastFresh>=2000) resetPair(waiting)
+    if(sample.capture<lastFresh) return
     lastFresh=sample.capture
-    if(busy || performance.now()-lastWork<300) return
+    updateAge()
+    if(pending!==null || performance.now()-lastWork<300) return
     if(previous && sample.capture<=previous.capture) return
-    // Postpone the small image comparison so showing camera and pilot feedback
-    // always takes priority. A newer frame supersedes this work.
-    busy=true;lastWork=performance.now();const token=generation,cam=cameraPose()
-    setTimeout(()=>{
-      if(token!==generation || !fresh(sample)){busy=false;return}
+    // Keep the measured transform paired to this image across the async turn.
+    lastWork=performance.now()
+    const cam=cameraPose(), pose=measuredArm(cam)
+    pending=setTimeout(()=>{
+      pending=null
+      if(!fresh(sample)){noFeed();return}
       try{
+        if(!skeleton || pose.links.some((v,i)=>!v.equals(skeleton.links[i]))){
+          skeleton=pose;paint()
+        }
+        if(!enabled) return
         pixels.drawImage(image,0,0,size,120)
         const current={capture:sample.capture,cam,features:features(pixels.getImageData(0,0,size,120).data)}
-        if(!previous){previous=current;setStatus('Preliminary · Waiting for another angle');return}
-        const baseline=previous.cam.origin.distanceTo(current.cam.origin)
-        if(baseline<.012){
-          // Preserve useful slow parallax, but refresh an old stationary reference.
-          if((baseline<.001 && current.capture-previous.capture>3000) ||
-             current.capture-previous.capture>12000) previous=current
-          setStatus('Preliminary · '+Math.floor(baseline*1000)+' of 12 mm nominal baseline');return
+        if(!previous){
+          setReference(current)
+          setStatus('Reference captured · Waiting for another angle')
+          return
         }
-        if(baseline>.25 || current.capture-previous.capture>12000){
-          clear('View gap; starting a new map');previous=current;return
+        const baseline=previous.cam.origin.distanceTo(current.cam.origin)
+        const elapsed=current.capture-previous.capture
+        if(baseline>.25 || elapsed>12000){
+          setReference(current)
+          setStatus('Reference replaced · Previous views too far apart')
+          return
+        }
+        shift(baseline*1000)
+        if(baseline<.012){
+          // Avoid losing the start of a small movement to a reference refresh.
+          if(baseline<.00001 && elapsed>3000) setReference(current)
+          setStatus('Waiting for another angle · '+(Math.floor(baseline*10000)/10).toFixed(1)+' of 12 mm')
+          return
         }
         const estimates=[]
         for(const match of matches(previous.features,current.features)){
           if(Math.hypot(match.one.x-match.two.x,match.one.y-match.two.y)<2) continue
           const xyz=triangulate(previous.cam,current.cam,match.one,match.two)
-          if(xyz) estimates.push({xyz,color:match.two.color,capture:sample.capture})
+          if(xyz) estimates.push({xyz,color:match.two.color,capture:sample.capture,
+            u:match.two.x,v:match.two.y,depth:xyz.clone().sub(cam.origin).dot(cam.forward)})
         }
-        if(estimates.length<8){setStatus('Preliminary · Insufficient matched 3D detail');return}
-        // Require support across more than one image patch to reject one
-        // isolated textured object or a repeated pattern.
+        if(estimates.length<8){setStatus('Insufficient matched 3D detail');return}
         const cells=new Set(estimates.map(point=>{
           const v=point.xyz.clone().sub(current.cam.origin)
           return Math.floor(v.dot(current.cam.right)*10)+','+Math.floor(v.dot(current.cam.down)*10)
         }))
-        if(cells.size<3){setStatus('Preliminary · Detail too concentrated');return}
-        points.push(...estimates)
-        if(points.length>700) points=points.slice(-700)
-        previous=current
-        canvas.hidden=false;empty.hidden=true
-        setStatus('Preliminary · Matched views',points.length+' points · '+Math.round(baseline*1000)+' mm nominal baseline')
-        paint()
-      }catch{clear('Image comparison unavailable')}
-      finally{busy=false}
+        if(cells.size<3){setStatus('Detail too concentrated');return}
+        accept(estimates,current,baseline*1000)
+      }catch{noFeed('Image comparison unavailable')}
     },0)
   }
-  return {offer,activate,clear,active:()=>enabled && !panel.hidden,paired:measured,
-    stale(){if(lastFresh && Date.now()-lastFresh>2000) clear('Map expired; waiting for new views')}}
+  return {offer,activate,noFeed,active:()=>enabled && !panel.hidden,paired:measured,
+    stale(){if(lastFresh && Date.now()-lastFresh>=2000) noFeed();else updateAge()}}
 }
 const liveMap=createLiveMap()
 let sentGeneration='', pilotSession='', watching=false
@@ -1060,7 +1331,7 @@ function fresh(s){
   return [s.ms,s.capture].every(t=>Date.now()>=t && Date.now()-t<2000)
 }
 function offline(){
-  liveMap.clear('No fresh paired sample')
+  liveMap.noFeed()
   if(arm.visible && !last && document.body.classList.contains("missing")) return
   const reset=!arm.visible||!!last
   arm.visible=true

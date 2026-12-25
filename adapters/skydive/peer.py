@@ -40,9 +40,17 @@ def gateway_handler(handler, hostname, password):
                 and self.local_host()
                 and (
                     sessions.valid(self)
-                    or hmac.compare_digest(
-                        self.headers.get("Authorization", "").encode(), expected
-                    )
+                    or self.basic_authenticated()
+                )
+            )
+
+        def basic_authenticated(self):
+            """Scene publishing requires the runner credential, not a viewer cookie."""
+            return (
+                self.secure()
+                and self.local_host()
+                and hmac.compare_digest(
+                    self.headers.get("Authorization", "").encode(), expected
                 )
             )
 

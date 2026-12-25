@@ -140,7 +140,9 @@ def rehearse():
                             r"""
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const shell=process.env.SKYDIVE_HEADLESS_SHELL
+const browser=await chromium.launch({...(shell?{executablePath:shell}:{channel:'chrome'}),headless:true,
+  args:['--enable-unsafe-swiftshader','--disable-background-networking']})
 try{
   const page=await browser.newPage({viewport:{width:1120,height:850},deviceScaleFactor:0.65})
   const posts=[]
@@ -215,7 +217,8 @@ try{
     throw Error('Missing scan feedback: '+JSON.stringify([s?.state,s?.result,s?.row?.[0],
       await page.textContent('#receipt'),await page.textContent('#scan-status')]))
   }
-  await page.click('#live-map-toggle')
+  assert.equal(await page.getAttribute('#live-map-toggle','aria-pressed'),'true','physical Live maps automatically')
+  assert(!posts.includes('scan'),'automatic mapping never requests a physical scan')
   await page.locator('#scan-right').waitFor({state:'visible'})
   await page.waitForFunction(()=>!document.querySelector('#scan-right').disabled,null,{timeout:8000})
   const before=await sample()

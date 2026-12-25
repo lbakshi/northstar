@@ -227,7 +227,13 @@ unknown. This diagram gives no evidence of current clearance.
 
 ## Live surroundings
 
-On **SO-101 → Live**, select **Start map** to compare streaming wrist images against measured joint positions. Viewing alone never starts a scan. Drag to orbit the sparse points and scroll to zoom. The baseline counter shows how far the camera has shifted. Depth requires a nominal 12 mm baseline and enough matched detail across the view. A base turn may yield no points. Individual estimates age out after 15 seconds. Leaving Live, losing the paired feed or stopping the map clears the estimates. The mount transform and lens are nominal. Never infer clearance from the displayed scale or empty regions.
+**SO-101 → Live** on the physical portal starts passive mapping automatically. The reference thumbnail shows the wrist image used for the next comparison. Wait for a reference before expecting depth. The counter measures nominal camera shift from that image. At least 12 mm and enough distributed image matches are needed. A missed starting view can leave the counter below threshold. The next pair starts at zero while the point count and last match stay visible.
+
+Drag to orbit, scroll to zoom and use **Fit map** to restore the framing. Blue shows the measured arm. Mint rings mark the most recent matched pair, amber rings show older estimates. Translucent patches require nearby support in both views. Numbered groups describe similar colors and nearby positions. Their identities are uncertain. The lens and mount are nominal. Empty space is unknown. Never infer clearance.
+
+**Hide** only hides the drawing. **Stop map** pauses tab comparisons and retains estimates. It still stops a slow scan initiated from this tab. After 15 seconds, feed loss or a pause, the map labels old estimates as history. Reconnecting requires a new paired reference. **Clear map** clears this tab only. Leaving Live drops tab data. **Save for Astra** downloads an optional local geometry snapshot without images. Keep it private.
+
+With the updated bench runtime the authenticated site also shows the latest Astra task geometry to late viewers. The website release alone supports tab mapping. The read-only viewer needs the [separate runtime handoff](#release-and-bench-handoff) for automatic runner updates. No mapping control starts a physical movement.
 
 ### Slow scan
 

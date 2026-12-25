@@ -138,8 +138,25 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #live-map .view{min-height:235px;height:clamp(260px,25vw,390px);background:#102b29}
 #live-map canvas{touch-action:none;cursor:grab}
 #live-map canvas:active{cursor:grabbing}
-#live-map-empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:#d8e8de;pointer-events:none}
-#live-map footer{line-height:1.45}
+#live-map canvas:focus-visible{outline-color:#93ffdb;outline-offset:-3px}
+#live-map .map-tools{display:flex;gap:7px;flex-wrap:wrap}
+#live-map-count{color:var(--ink);font-weight:600}
+#live-map-empty{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;padding:24px;color:#d8e8de;pointer-events:none}
+#live-map-progress{display:block;width:100%;height:6px;accent-color:#197158;margin-top:6px}
+#live-map-reference{position:static;width:80px;height:60px;border-radius:4px;cursor:default;touch-action:auto}
+#live-map-reference-row>div{flex:1 1 150px;line-height:1.5}
+#live-map-reference-row label{gap:6px}
+#live-map-reference-row input{margin:0;accent-color:var(--ink)}
+#live-map-reference-row small{display:block}
+#live-map-details{line-height:1.6}
+#live-map-save{font-size:12px;padding:6px 9px}
+#live-map-key{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;background:#102b29;color:#dbece4;padding:12px 16px 0;font:var(--mono)}
+#live-map-key .dot:before{content:"";display:inline-block;width:7px;height:7px;border:2px solid #93ffdb;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#live-map-key .earlier:before{border-color:#ffcf87}
+#live-map-history{background:#ffe3b1;color:#543507;border-radius:4px;padding:4px 8px}
+#live-map footer{line-height:1.45;gap:6px 12px}
+#live-map-status{color:var(--ink);font-weight:600}
+#live-map footer span:last-child{flex-basis:100%}
 #scan-controls{gap:8px}
 #scan-controls small{flex:1 1 100%;line-height:1.4}
 #scan-stop{background:#a62237;color:white;border-color:#a62237}
@@ -340,7 +357,8 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
 <div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
-<section id="live-map" hidden><div class="row"><h2 data-id="03">Live surroundings</h2><small>Preliminary image estimate</small><button id="live-map-toggle" class="end" aria-pressed="false">Start map</button></div>
+<section id="live-map" hidden><div class="row"><h2 data-id="03">Live surroundings</h2><small id="live-map-count"></small>
+<div class="map-tools end"><button id="live-map-visibility" aria-expanded="true" aria-controls="live-map-view">Hide</button><button id="live-map-fit" disabled>Fit map</button><button id="live-map-clear" title="Clear this tab only. Saved Astra memory is separate." disabled>Clear map</button><button id="live-map-toggle" aria-pressed="false">Start map</button></div></div>
 <div class="row" id="scan-controls">
 <small><b>Slow scan</b> · Base only · 5.6° per turn · Target rate 1.4°/s</small>
 <button id="scan-left" disabled>Turn base −64</button>
@@ -348,8 +366,22 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <button id="scan-stop" hidden>Stop progression</button>
 <small id="scan-status" role="status">Start map to check slow scan availability</small>
 </div>
-<div class="view"><canvas id="live-map-canvas" hidden aria-label="Sparse colored 3D points estimated from paired live wrist images and measured poses. Drag to orbit."></canvas><div id="live-map-empty">Start map to compare overlapping wrist views</div></div>
-<footer><span id="live-map-status" role="status">Off</span><span id="live-map-count"></span><span>Nominal camera geometry · Scale and alignment unverified · Never use for clearance</span></footer></section>
+<div class="row" id="live-map-reference-row" hidden>
+<canvas id="live-map-reference" width="160" height="120" hidden aria-label="Reference wrist image for the next comparison"></canvas>
+<div><small id="live-map-origin"></small><progress id="live-map-progress" hidden value="0" max="12" aria-label="Camera shift toward 12 mm"></progress></div>
+<label><input id="live-map-arm" type="checkbox" checked>Measured arm</label>
+<button id="live-map-save" disabled title="Download a local JSON snapshot without images or commands">Save for Astra</button>
+</div>
+<div id="live-map-key" hidden>
+<b id="live-map-history" hidden>History only</b><span class="dot" id="live-map-latest">Latest pair</span><span class="dot earlier" id="live-map-earlier">Earlier points</span>
+<span id="live-map-age" class="end"></span>
+</div>
+<div class="view" id="live-map-view">
+<canvas id="live-map-canvas" hidden tabindex="0" aria-label="Estimated 3D wrist observations. Drag or use arrow keys to orbit, scroll to zoom." aria-describedby="live-map-key live-map-status"></canvas>
+<div id="live-map-empty"><span id="live-map-prompt">Start map to compare overlapping wrist views</span></div>
+</div>
+<footer><span id="live-map-status" role="status">Off</span><span id="live-map-hint" class="end" hidden>Drag to orbit · Scroll to zoom</span>
+<span id="live-map-details" hidden></span><span>Unobserved areas are unknown · Scale and alignment unverified · Never use for clearance</span></footer></section>
 <section id="reconstruction" hidden>
 <div class="row"><h2 data-id="03">Relative map</h2><button id="map-fit" hidden>Fit map</button><small id="map-time" class="end"></small></div>
 <div class="view"><canvas id="map" hidden aria-label="Reconstructed wrist surfaces in relative camera coordinates. Drag to orbit."></canvas>

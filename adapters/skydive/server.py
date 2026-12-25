@@ -4,6 +4,7 @@ import sys
 import threading
 import base64
 import json
+import math
 import mimetypes
 import os
 import re
@@ -38,6 +39,42 @@ FILES = {
 }
 PREVIEW_BUSY = threading.BoundedSemaphore(1)
 PREVIEW_PYTHON = ROOT / "sim/so101/Saved/venv/bin/python"
+SCENE = None
+SCENE_LOCK = threading.Lock()
+SCENE_MAX_BYTES = 1024 * 1024
+SCENE_MAX_AGE_MS = 120_000
+
+
+def checked_scene(value, now_ms):
+    """Accept only bounded, passive points in the nominal arm base frame."""
+    if type(value) is not dict or set(value) != {
+        "device_id", "frame", "capture_ms", "points"
+    }:
+        raise ValueError("Invalid scene fields")
+    stamp = value["capture_ms"]
+    if (value["device_id"] != PROFILE["arm_id"]
+            or value["frame"] != "nominal_arm_base_mm"
+            or type(stamp) is not int
+            or not 0 <= now_ms - stamp <= SCENE_MAX_AGE_MS):
+        raise ValueError("Invalid scene identity or capture time")
+    points = value["points"]
+    if type(points) is not list or len(points) > 4096:
+        raise ValueError("Invalid scene points")
+    for point in points:
+        if type(point) is not list or len(point) != 7:
+            raise ValueError("Invalid scene point")
+        if any(type(v) not in (int, float) or abs(v) > 3000 or not math.isfinite(v)
+               for v in point[:3]):
+            raise ValueError("Invalid scene coordinates")
+        if any(type(v) is not int or not 0 <= v <= 255 for v in point[3:6]):
+            raise ValueError("Invalid scene color")
+        if type(point[6]) is not int or not 0 <= point[6] <= stamp:
+            raise ValueError("Invalid scene observation time")
+    return value
+
+
+def reject_nonfinite(_):
+    raise ValueError("Nonfinite number")
 
 
 def tool_m():
@@ -241,6 +278,39 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 # The user left Practice or replaced a pending preview.
                 return
+        if self.path == "/astra/scene":
+            if (not LINK or not self.remote or not self.local_host()
+                    or self.headers.get("Origin") != self.origin()
+                    or self.headers.get("X-Skydive") != "scene"
+                    or self.headers.get("Content-Type") != "application/json"
+                    or not getattr(self, "basic_authenticated", lambda: False)()):
+                return self.send_error(403)
+            try:
+                size = int(self.headers["Content-Length"])
+                if not 0 < size <= SCENE_MAX_BYTES:
+                    raise ValueError("Bad scene size")
+                message = json.loads(
+                    self.rfile.read(size), parse_constant=reject_nonfinite,
+                )
+                scene = checked_scene(message, int(time.time() * 1000))
+            except (KeyError, TypeError, ValueError, UnicodeDecodeError, RecursionError):
+                return self.send_error(400)
+            global SCENE
+            with SCENE_LOCK:
+                older = SCENE is not None and (
+                    scene["capture_ms"] < SCENE["capture_ms"]
+                    or (scene["capture_ms"] == SCENE["capture_ms"]
+                        and not SCENE["points"] and bool(scene["points"]))
+                )
+                if not older:
+                    SCENE = scene
+            if older:
+                return self.send_error(409)
+            self.send_response(204)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if (
             not LINK
             or self.path != "/pilot"
@@ -288,6 +358,10 @@ class Handler(BaseHTTPRequestHandler):
 
             payload = comparison_html().encode("utf-8")
             mime = "text/html; charset=utf-8"
+        elif self.path == "/astra/scene" and LINK:
+            with SCENE_LOCK:
+                payload = json.dumps(SCENE, allow_nan=False).encode()
+            mime = "application/json"
         elif LINK and self.path == "/live":
             sample = LINK.sample
             payload = json.dumps(
@@ -300,7 +374,10 @@ class Handler(BaseHTTPRequestHandler):
             ).encode()
             mime = "application/json"
         elif self.remote and self.path == "/config":
-            payload = json.dumps(dict(CONFIG, frames=[], peer=True)).encode()
+            data = dict(CONFIG, frames=[], peer=True)
+            if LINK:
+                data["scene_v1"] = True
+            payload = json.dumps(data).encode()
             mime = "application/json"
         elif self.path in ("/config", "/live"):
             if self.path == "/config" and self.local_practice():
@@ -309,6 +386,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = None
             else:
                 data = CONFIG if self.path == "/config" else live()
+                if self.path == "/config" and LINK:
+                    data = dict(data, scene_v1=True)
             payload = json.dumps(data).encode()
             mime = "application/json"
         elif self.path in ("/practice.js", "/perception.js") and not self.local_practice():
