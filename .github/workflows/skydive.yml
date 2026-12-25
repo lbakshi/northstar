@@ -1,0 +1,46 @@
+name: Skydive website
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/skydive.yml'
+      - 'adapters/skydive/**'
+      - 'tests/hardware/test_skydive.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/skydive.yml'
+      - 'adapters/skydive/index.html'
+      - 'adapters/skydive/app.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check website and simulate the pilot without hardware
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --only-binary=:all: websockets==16.0 pillow==12.1.1
+          python -m unittest discover -s tests/hardware -p test_skydive.py
+          cd adapters/skydive
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --check app.js
+          python rehearse.py
+  authorize:
+    name: Approve exact website revision for the bench
+    needs: verify
+    if: github.repository_id == '1506280998' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    environment: skydive-production
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - run: echo "Authorized $GITHUB_SHA for pickup. Check the live X-Skydive-Revision header for activation." >> "$GITHUB_STEP_SUMMARY"
