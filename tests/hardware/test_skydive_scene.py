@@ -148,6 +148,59 @@ class SceneRelayTests(unittest.TestCase):
             self.assertEqual(self.request(self.remote, "/astra/scene", method="POST",
                                           scene=self.scene)[0], 400)
 
+    def test_same_pair_support_and_appearance_only(self):
+        rows = [[i, 0, 0, 255, 0, 0, self.stamp] for i in range(4)]
+        scene = dict(self.scene, points=rows, patches=[[0, 1, 2]],
+                     objects=[dict(kind="red", indices=[0, 1, 2, 3])])
+        self.assertEqual(self.request(self.remote, "/astra/scene", method="POST", scene=scene)[0], 204)
+        self.assertEqual(json.loads(self.request(self.local, "/astra/scene")[1]), scene)
+        for invalid in (dict(scene, patches=[[0, 1, 4]]), dict(scene, patches=[[0, 1, 1]]),
+                        dict(scene, objects=[dict(kind="private label", indices=[0, 1, 2, 3])]),
+                        dict(scene, points=[[*rows[0][:6], self.stamp - 10], *rows[1:]])):
+            self.assertEqual(self.request(self.remote, "/astra/scene", method="POST", scene=invalid)[0], 400)
+
+    def test_optional_recognition_round_trips_without_changing_old_messages(self):
+        self.assertEqual(self.request(self.remote, "/astra/scene", method="POST",
+                                      scene=self.scene)[0], 204)
+        self.assertEqual(json.loads(self.request(self.local, "/astra/scene")[1]), self.scene)
+        for status in ("recognized", "distinct", "inconclusive", "learning"):
+            for environment in (None, "0123456789abcdef"):
+                with self.subTest(status=status, environment=environment):
+                    scene = dict(self.scene, recognition={
+                        "status": status, "environment": environment,
+                        "confidence": 0 if environment is None else 1.0,
+                    })
+                    self.assertEqual(self.request(self.remote, "/astra/scene", method="POST",
+                                                  scene=scene)[0], 204)
+                    self.assertEqual(json.loads(self.request(self.local, "/astra/scene")[1]), scene)
+
+    def test_rejects_unbounded_or_malformed_recognition(self):
+        accepted = dict(self.scene, recognition={
+            "status": "recognized", "environment": "0123456789abcdef", "confidence": 0.7,
+        })
+        self.assertEqual(self.request(self.remote, "/astra/scene", method="POST",
+                                      scene=accepted)[0], 204)
+        bad = (
+            None, [], {},
+            {"status": "known", "environment": None, "confidence": 0.5},
+            {"status": "recognized", "environment": "0123456789abcdeF", "confidence": 0.5},
+            {"status": "recognized", "environment": "0123456789abcde", "confidence": 0.5},
+            {"status": "recognized", "environment": "environment name", "confidence": 0.5},
+            {"status": "recognized", "environment": None, "confidence": True},
+            {"status": "recognized", "environment": None, "confidence": -0.01},
+            {"status": "recognized", "environment": None, "confidence": 1.01},
+            {"status": "recognized", "environment": None, "confidence": float("nan")},
+            {"status": "recognized", "environment": None, "confidence": float("inf")},
+            {"status": "recognized", "environment": None, "confidence": 0.5,
+             "label": "private text"},
+        )
+        for recognition in bad:
+            with self.subTest(recognition=str(recognition)):
+                scene = dict(self.scene, recognition=recognition)
+                self.assertEqual(self.request(self.remote, "/astra/scene", method="POST",
+                                              scene=scene)[0], 400)
+                self.assertEqual(json.loads(self.request(self.local, "/astra/scene")[1]), accepted)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -380,6 +380,14 @@ try{
   assert.deepEqual(late.world[0].map(v=>Math.round(v*1000)),[38,12,76])
   assert.deepEqual(late.colors.slice(3,6),[190,20,40])
   assert.equal(late.faces,0,'no patches inferred between isolated points')
+  const old=now-25000
+  snapshot={...snapshot,capture_ms:now+2,points:[
+    [38,12,76,190,20,40,old],[58,12,76,190,20,40,old],
+    [38,32,76,190,20,40,old],[58,32,76,190,20,40,old]],
+    patches:[[0,1,2],[0,1,9]],objects:[{kind:'red',indices:[0,1,2,3]}]}
+  await page.waitForFunction(()=>document.querySelector('#live-map-count').textContent.includes('4 points'))
+  assert.equal((await mapVisual()).faces,1,'only a supported face survives late arrival')
+  assert.match(await page.textContent('#live-map-details'),/1 red/)
   await page.setViewportSize({width:390,height:850})
   await page.waitForFunction(()=>document.querySelector('#scene canvas').clientWidth<390)
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

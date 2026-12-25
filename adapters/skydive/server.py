@@ -47,9 +47,9 @@ SCENE_MAX_AGE_MS = 120_000
 
 def checked_scene(value, now_ms):
     """Accept only bounded, passive points in the nominal arm base frame."""
-    if type(value) is not dict or set(value) != {
-        "device_id", "frame", "capture_ms", "points"
-    }:
+    fields = {"device_id", "frame", "capture_ms", "points"}
+    if (type(value) is not dict or not fields <= value.keys()
+            or value.keys() - fields - {"recognition", "patches", "objects"}):
         raise ValueError("Invalid scene fields")
     stamp = value["capture_ms"]
     if (value["device_id"] != PROFILE["arm_id"]
@@ -70,6 +70,36 @@ def checked_scene(value, now_ms):
             raise ValueError("Invalid scene color")
         if type(point[6]) is not int or not 0 <= point[6] <= stamp:
             raise ValueError("Invalid scene observation time")
+    # Relationships can only connect points from the same matched pair.
+    def supported(indices, low, high):
+        return (type(indices) is list and low <= len(indices) <= high
+                and all(type(i) is int and 0 <= i < len(points) for i in indices)
+                and len(set(indices)) == len(indices)
+                and len({points[i][6] for i in indices}) == 1)
+
+    patches = value.get("patches", [])
+    groups = value.get("objects", [])
+    if (type(patches) is not list or len(patches) > 4096
+            or any(not supported(face, 3, 3) for face in patches)
+            or type(groups) is not list or len(groups) > 12
+            or any(type(g) is not dict or set(g) != {"kind", "indices"}
+                   or g["kind"] not in ("neutral", "dark", "mixed", "red", "green", "blue", "yellow")
+                   or not supported(g["indices"], 4, 160) for g in groups)):
+        raise ValueError("Invalid scene support")
+    if "recognition" in value:
+        recognition = value["recognition"]
+        if (type(recognition) is not dict
+                or set(recognition) != {"status", "environment", "confidence"}
+                or type(recognition["status"]) is not str
+                or recognition["status"] not in (
+                    "recognized", "distinct", "inconclusive", "learning")
+                or (recognition["environment"] is not None
+                    and (type(recognition["environment"]) is not str
+                         or re.fullmatch(r"[0-9a-f]{16}", recognition["environment"]) is None))
+                or type(recognition["confidence"]) not in (int, float)
+                or not 0 <= recognition["confidence"] <= 1
+                or not math.isfinite(recognition["confidence"])):
+            raise ValueError("Invalid scene recognition")
     return value
 
 

@@ -469,6 +469,7 @@ function createLiveMap(){
   let enabled=false, previous=null, lastFresh=0, lastWork=-Infinity, pending=null
   let cloud=sessionCloud(), sceneData=null, pairs=0, matchTime=0, matchedShift=0
   let remoteStamp=0, clearedThrough=0, remote=[], local=null
+  let remotePatches=[], remoteGroups=[]
   let interrupted=true
   function setStatus(message){
     if(status.textContent!==message) status.textContent=message
@@ -503,7 +504,7 @@ function createLiveMap(){
   }
   function clear(){
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
-    remote=[];local=null
+    remote=[];remotePatches=[];remoteGroups=[];local=null
     count.textContent=''
     history.hidden=$('live-map-key').hidden=true
     $('live-map-age').textContent=''
@@ -563,7 +564,11 @@ function createLiveMap(){
     for(const point of remote) cells.set(point.xyz.toArray().map(v=>Math.round(v*200)).join(','),point)
     for(const point of local?.points || []) cells.delete(point.xyz.toArray().map(v=>Math.round(v*200)).join(','))
     const base=local || {points:[],patches:[],objects:[]}
-    sceneData={...base,points:base.points.concat([...cells.values()].slice(0,4096-base.points.length))}
+    const extra=[...cells.values()].slice(0,4096-base.points.length), kept=new Set(extra)
+    // References to hidden, replaced or cleared points invalidate a face.
+    sceneData={points:base.points.concat(extra),
+      patches:base.patches.concat(remotePatches.filter(p=>p.every(v=>kept.has(v)))).slice(0,4096),
+      objects:base.objects.concat(remoteGroups.filter(o=>o.group.every(v=>kept.has(v)))).slice(0,12)}
     const {points,patches,objects}=sceneData
     count.textContent=points.length+(points.length===1?' point':' points')+
       (pairs?' · '+pairs+(pairs===1?' pair':' pairs'):' · Astra')
@@ -605,8 +610,18 @@ function createLiveMap(){
         r.slice(3,6).every(x=>Number.isInteger(x) && x>=0 && x<=255) &&
         Number.isSafeInteger(r[6]) && r[6]>0 && r[6]<=data.capture_ms)) return
       remoteStamp=data.capture_ms
-      remote=rows.filter(r=>r[6]>clearedThrough).map(r=>({
+      const observed=rows.map(r=>({
         xyz:new T.Vector3(...r.slice(0,3)).multiplyScalar(.001),color:r.slice(3,6),capture:r[6]}))
+      remote=observed.filter(p=>p.capture>clearedThrough)
+      const supported=(indices,min,max)=>Array.isArray(indices) && indices.length>=min && indices.length<=max &&
+        indices.every(i=>Number.isInteger(i) && observed[i] && observed[i].capture===observed[indices[0]].capture) &&
+        new Set(indices).size===indices.length
+      const lookup=i=>observed[i]
+      remotePatches=Array.isArray(data.patches)?data.patches.slice(0,4096)
+        .filter(indices=>supported(indices,3,3)).map(indices=>indices.map(lookup)):[]
+      remoteGroups=Array.isArray(data.objects)?data.objects.slice(0,12)
+        .filter(o=>['neutral','dark','mixed','red','green','blue','yellow'].includes(o?.kind) &&
+          supported(o.indices,4,160)).map(o=>({kind:o.kind,group:o.indices.map(lookup)})):[]
       if(!remote.length && !local && sceneData) clear()
       showRecognition(remoteStamp>clearedThrough ? data.recognition : null)
       if(!remote.length && !local) return
