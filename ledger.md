@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Direct teleop deployed](#skydive-direct-teleop) | Measure physical response before citing a speedup |
+| Skydive rotary control | Codex on main | Timing public UI wrist travel | Verify encoder response and return |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
