@@ -113,7 +113,7 @@ def decode(data):
     return dict(firmware=list(data[:2]), model_number=word(3), id=data[5], baud_code=data[6],
                 settings_sha256=settings,
                 range_min=word(9), range_max=word(11), homing_offset=signed(word(31), 11),
-                operating_mode=data[33], torque=data[40], acceleration=data[41],
+                phase_raw=data[18], operating_mode=data[33], torque=data[40], acceleration=data[41],
                 goal_counts=signed(word(42), 15), goal_time_raw=word(44), speed_setting_raw=word(46),
                 torque_limit_raw=word(48), locked=data[55], position_counts=signed(word(56), 15),
                 speed_raw=signed(word(58), 15), voltage_decivolts=data[62], temperature_c=data[63],

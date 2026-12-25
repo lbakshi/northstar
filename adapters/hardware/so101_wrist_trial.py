@@ -31,6 +31,10 @@ def _packet(port, address, value, axis):
             or (address == 40 and value == 0)):
         raise ValueError("Invalid wrist write")
     data = value.to_bytes(1 if address in (40, 41) else 2, "little")
+    _write_ack(port, motor, address, data)
+
+
+def _write_ack(port, motor, address, data):
     body = bytes([motor, 3+len(data), 3, address])+data
     packet = b'\xff\xff'+body+bytes([so101_read._checksum(body)])
     if port.in_waiting or port.write(packet) != len(packet):

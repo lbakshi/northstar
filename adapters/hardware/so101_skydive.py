@@ -1,4 +1,4 @@
-"""Pi-local Skydive session. One serial owner. No release or drive setting writes."""
+"""Pi-local Skydive session. One serial owner. No torque or EEPROM writes."""
 
 from collections import deque
 import base64
@@ -11,18 +11,16 @@ import threading
 import time
 
 from . import so101, so101_limits, so101_pi_read
-from .so101_hold import FRESH
-from .so101_pulse import LEAD, PACE
+from .so101_hold import FRESH, QUIET, SETTLE_NS, measured_origin
+from .so101_pulse import LEAD
 from .so101_return import measured
-from .so101_support import prepare
 from .so101_temperature import TemperatureGate
-from .so101_wrist_trial import _packet
+from .so101_wrist_trial import _packet, _write_ack, VIEW_JOINTS
 
 NAMES = so101.JOINTS
 KEYS = ("position_counts", "goal_counts", "load_raw", "temperature_c", "current_raw")
 LEADS = (8, 16, 18, 9, 8, 8)
 clock = time.monotonic_ns
-TRANSIT_NS = PACE["transit"][1] * 1_000_000
 DRAG_MS = 350
 
 
@@ -46,11 +44,32 @@ def group(arm, goals, values):
         d and not low <= d <= high for d, (low, high) in zip(values, bounds)
     ):
         raise ValueError("Outside available joint travel")
-    length = max(map(abs, values))
-    return [
-        {n: g + round(d * k / length) for n, g, d in zip(NAMES, goals, values) if d}
-        for k in range(1, length + 1)
-    ]
+    return {i: g + d for i, (g, d) in enumerate(zip(goals, values)) if d}
+
+
+def advance(targets, goals, pos):
+    # Use one common fraction per group. A slow axis holds its partners
+    # back without delaying independent groups or a live drag.
+    fraction = 1.0
+    for i, end in targets.items():
+        delta = end - goals[i]
+        if delta:
+            room = LEADS[i] + (pos[i] - goals[i]) * (1 if delta > 0 else -1)
+            fraction = min(fraction, max(0, room) / abs(delta))
+    return {
+        i: goals[i] + round((end - goals[i]) * fraction) for i, end in targets.items()
+    }
+
+
+def write_goal(port, name, value, motion):
+    if not motion:
+        return _packet(port, 42, value, name)
+    joint = VIEW_JOINTS[name]
+    if not joint["range_min"] + 5 <= value <= joint["range_max"] - 5:
+        raise ValueError("Invalid teleop goal")
+    # Atomic STS position, time and running speed. Phase bit 3 checked
+    # in every sweep. Leave acceleration and torque limit untouched.
+    _write_ack(port, joint["id"], 42, value.to_bytes(2, "little") + bytes(4))
 
 
 def vector(row, key):
@@ -64,17 +83,18 @@ class Pilot:
         self.thermal = TemperatureGate()
         self.history = deque(maxlen=100)
         self.goals = self.drive = self.previous = self.hold = None
-        self.frames = deque()
+        self.groups = []
+        self.stalled = {}
         self.timeout = 4_000_000_000
         self.reason = ""
         self.result = "Observing"
         self.state = "Checking"
-        self.quiet = self.last = self.started = 0
+        self.quiet = self.started = 0
         self.generation = secrets.token_hex(16)
         self.drag = None
 
     def stop(self, reason):
-        self.frames.clear()
+        self.groups.clear()
         self.drag = None
         self.state = "Stopped"
         self.reason = self.reason or str(reason)
@@ -93,6 +113,7 @@ class Pilot:
         drive = vector(row, "torque_limit_raw")
         if self.drive is None:
             self.drive = drive
+            self.speeds = vector(row, "speed_setting_raw")
             if powered:
                 self.goals = goals
         if (
@@ -113,11 +134,11 @@ class Pilot:
                 invalid
                 or v["goal_time_raw"]
                 or v["acceleration"] != 1
-                or v["speed_setting_raw"] != 42
+                or not (v["phase_raw"] & 8)
+                or v["speed_setting_raw"] != self.speeds[i]
                 or not 80 <= drive[i] <= (80, 140, 150, 80, 80, 80)[i]
                 or not 105 <= v["voltage_decivolts"] <= 130
                 or v["current_raw"] >= 100
-                or abs(v["speed_raw"]) >= 200
                 or v["moving"] not in (0, 1)
                 or not 0 <= now - v["received_ns"] <= FRESH
                 or powered
@@ -127,7 +148,7 @@ class Pilot:
             if self.previous:
                 old = self.previous[n]
                 change = abs(v["position_counts"] - old["position_counts"])
-                if change > 3 or not 0 < v["received_ns"] - old["received_ns"] <= FRESH:
+                if not 0 < v["received_ns"] - old["received_ns"] <= FRESH:
                     raise ValueError(f"{n} feedback discontinuity")
                 steady &= not (change or v["moving"] or v["speed_raw"])
         # During travel the encoder should be moving. Only admission and
@@ -138,26 +159,26 @@ class Pilot:
         return powered
 
     def busy(self):
-        active = self.frames[0] if self.frames else {}
-        return [i for i, n in enumerate(NAMES) if n in active or i == self.drag]
+        return sorted(
+            {i for g in self.groups for i in g}
+            | ({self.drag} if self.drag is not None else set())
+        )
+
+    def remaining(self):
+        return max(
+            (abs(end - self.goals[i]) for g in self.groups for i, end in g.items()),
+            default=0,
+        )
 
     def add_group(self, values, now):
         if len(values) != 6 or any(type(v) is not int for v in values):
             raise ValueError("Invalid offsets")
         if any(values[i] for i in self.busy()):
             raise ValueError("Joint already active")
-        # Zip the schedules at their current tick. Never append a second
-        # movement behind the first or change a goal on an occupied joint.
-        extra = group(self.arm, self.goals, values)
-        for old, new in zip(self.frames, extra):
-            old.update(new)
-        self.frames.extend(extra[len(self.frames) :])
+        self.groups.append(group(self.arm, self.goals, values))
         self.timeout = max(
             self.timeout,
-            now
-            - self.started
-            + 4_000_000_000
-            + len(extra) * PACE["precision"][1] * 2_000_000,
+            now - self.started + 4_000_000_000 + max(map(abs, values)) * 120_000_000,
         )
         self.state = "Moving"
 
@@ -168,7 +189,7 @@ class Pilot:
         pos = vector(row, "position_counts")
         if (
             self.started
-            and (self.frames or self.drag is None)
+            and (self.groups or self.drag is None)
             and now - self.started > self.timeout
         ):
             raise ValueError("Motion or settling timeout")
@@ -208,43 +229,45 @@ class Pilot:
             drag_step = self.follow(row, now, request, permit)
             request = None
             if self.drag is not None:
-                self.state = "Moving" if self.frames else "Dragging"
-            elif not self.frames:
+                self.state = "Moving" if self.groups else "Dragging"
+            elif not self.groups:
                 return
-        if self.hold:
-            self.hold.update(row, now)
-            if self.hold.state == "holding":
+        if self.hold is not None:
+            if (
+                pos != self.origin
+                or any(vector(row, "moving"))
+                or any(vector(row, "speed_raw"))
+                or now - self.started > SETTLE_NS
+            ):
+                raise ValueError("Unconfirmed hold")
+            if min(vector(row, "received_ns")) - self.hold >= QUIET:
                 self.hold = None
             return
-        if self.frames or self.drag is not None:
+        if self.groups or self.drag is not None:
             if not permit():
                 raise ValueError("Pilot link expired")
-            if not self.thermal_pause and now >= self.next_step:
-                target = self.frames[0].copy() if self.frames else {}
-                if drag_step:
-                    target.update(drag_step)
-                if not target:
-                    return
-                if any(
-                    abs(target[n] - pos[i]) > LEADS[i]
-                    for i, n in enumerate(NAMES)
-                    if n in target and target[n] != self.goals[i]
-                ):
-                    if now - self.last > 400_000_000:
+            if self.thermal_pause:
+                return
+            active = self.groups.copy()
+            if drag_step:
+                active.append(drag_step)
+            for g in active:
+                next_goals = advance(g, self.goals, pos)
+                if next_goals == {i: self.goals[i] for i in g}:
+                    if now - self.stalled.setdefault(tuple(g), now) > 400_000_000:
                         raise ValueError("Tracking stalled")
-                    return
-                for i, n in enumerate(NAMES):
-                    if n in target and target[n] != self.goals[i]:
-                        self.send(n, target[n], row, permit)
-                        self.goals[i] = target[n]
-                if self.frames:
-                    self.frames.popleft()
-                    if not self.frames and self.drag is not None:
-                        self.state = "Dragging"
-                # Carry sub-sweep timing error, never replay missed steps.
-                self.next_step = max(self.next_step + TRANSIT_NS, now + TRANSIT_NS // 2)
-                self.last = now
-                self.quiet = 0
+                    continue
+                self.stalled.pop(tuple(g), None)
+                for i, value in next_goals.items():
+                    if value != self.goals[i]:
+                        self.send(NAMES[i], value, row, permit, motion=True)
+                        self.goals[i] = value
+                        self.speeds[i] = 0
+                        self.quiet = 0
+                if next_goals == g and g is not drag_step:
+                    self.groups.remove(g)
+            if not self.groups and self.drag is not None:
+                self.state = "Dragging"
             return
         if not powered:
             self.history.append(row)
@@ -277,19 +300,20 @@ class Pilot:
             self.drag = request["joint"]
             self.state = "Dragging"
             self.origin = pos
-            self.started = self.last = now
-            self.next_step = now
+            self.started = now
             self.drag_capture = -1
             self.follow(row, now, request, permit)
             return
         self.generation = secrets.token_hex(16)
-        self.started = self.last = now
-        self.next_step = now + TRANSIT_NS
+        self.started = now
         self.origin = pos
         self.quiet = 0
         if not powered and request["action"] == "engage":
-            self.hold = prepare(self.arm, list(self.history), now)
-            self.goals = [self.hold.origin[n] for n in NAMES]
+            if self.drive != [80] * 6:
+                raise ValueError("Unexpected engagement torque limits")
+            origin = measured_origin(self.arm, list(self.history), now)
+            self.hold = now
+            self.goals = [origin[n] for n in NAMES]
             if self.goals != pos:
                 raise ValueError("Pose changed before hold")
             self.state = "Engaging"
@@ -328,8 +352,9 @@ class Pilot:
             or not 0 <= age < DRAG_MS
             or not permit()
         ):
+            self.stalled.pop((i,), None)
             self.drag = None
-            if not self.frames:
+            if not self.groups:
                 self.state = "Settling"
                 self.generation = secrets.token_hex(16)
                 self.started = now
@@ -341,19 +366,18 @@ class Pilot:
                 else "Drag expired"
             )
             return
-        diff = self.target - self.goals[i]
-        if not diff:
+        if self.target == self.goals[i]:
+            self.stalled.pop((i,), None)
             return
-        goal = self.goals[i] + (1 if diff > 0 else -1)
-        return {NAMES[i]: goal}
+        return {i: self.target}
 
-    def send(self, name, value, row, permit):
+    def send(self, name, value, row, permit, motion=False):
         if (
             not permit()
             or clock() - min(v["received_ns"] for v in row.values()) > FRESH
         ):
             raise ValueError("Expired group")
-        self.write(name, value)
+        self.write(name, value, motion)
 
 
 def camera_worker():
@@ -461,7 +485,7 @@ def main():
 def serve(port, camera):
     shared = {"history": deque(maxlen=128)}
     stop = threading.Event()
-    pilot = Pilot(lambda name, value: _packet(port, 42, value, name))
+    pilot = Pilot(lambda name, value, motion: write_goal(port, name, value, motion))
     for fn, args in [
         (camera, (shared,)),
         (input_loop, (shared, stop)),
@@ -532,7 +556,7 @@ def serve(port, camera):
                     ms=ms - round(span / 2_000_000),
                     sweep_us=span // 1000,
                     bounds=travel(pilot.arm, vector(row, "goal_counts")),
-                    remaining=len(pilot.frames),
+                    remaining=pilot.remaining(),
                     drag_ms=DRAG_MS,
                     busy=pilot.busy(),
                     dragging=pilot.drag,

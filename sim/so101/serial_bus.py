@@ -69,7 +69,7 @@ class Bus:
                 self._fraction[servo_id] = 0.0
                 continue
             # The synthetic motor deliberately lags a bounded goal stream.
-            rate = min(max(_word(image, 46), 1), 35)
+            rate = min(_word(image, 46) or 35, 35)
             available = self._fraction[servo_id] + seconds * rate
             travel = min(abs(gap), int(available))
             self._fraction[servo_id] = available - int(available)
@@ -105,7 +105,9 @@ class Bus:
             if servo_id not in (5, 6) or not parameters:
                 raise ValueError("Only end-joint volatile writes are supported")
             address, values = parameters[0], parameters[1:]
-            if (address, len(values)) not in {(40, 1), (41, 1), (42, 2), (46, 2), (48, 2)}:
+            if address == 42 and len(values) == 6 and values[2:] == bytes(4):
+                pass
+            elif (address, len(values)) not in {(40, 1), (41, 1), (42, 2), (46, 2), (48, 2)}:
                 raise ValueError("Unsupported register write")
             if address == 40 and values not in (b"\x00", b"\x01"):
                 raise ValueError("Torque write must be zero or one")
@@ -113,7 +115,7 @@ class Bus:
                 raise ValueError("Goal write requires enabled torque")
             if address == 42:
                 joint = self.arm["joints"][so101.JOINTS[servo_id - 1]]
-                goal = int.from_bytes(values, "little")
+                goal = int.from_bytes(values[:2], "little")
                 if not joint["range_min"] <= goal <= joint["range_max"]:
                     raise ValueError("Goal outside saved range")
             image[address:address + len(values)] = values

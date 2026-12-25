@@ -31,7 +31,14 @@ def worker():
     from adapters.hardware import so101_skydive as sky
     from sim.so101.serial_bus import Bus, _set_word
 
-    bus = Bus(sky.so101.reference(), deadband_counts=0)
+    class RealtimeBus(Bus):
+        # Let the browser observe overlapping commands. The unit-test bus
+        # otherwise runs through seconds of virtual travel in milliseconds.
+        def write(self, packet):
+            time.sleep(self.latency_s)
+            return super().write(packet)
+
+    bus = RealtimeBus(sky.so101.reference(), latency_s=0.001, deadband_counts=0)
     for image in bus.images.values():
         image[40] = image[41] = 1
         _set_word(image, 48, 80)

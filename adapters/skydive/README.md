@@ -134,14 +134,16 @@ retried on another transport. Reconnection never replays a command.
    **Stop progression** stops all axes. Only one ring drag is active at once.
    For coordinated moves, enter signed offsets for the desired joints.
    Each increment is relative to the current goal. Verify clearance and click **Send group** once. The Pi checks the observed start,
-   limits, thermal state and feedback on a shared transit schedule. The Pi reports each joint’s
+   limits, thermal state and feedback on each fresh sweep. The Pi reports each joint’s
    signed travel from its current goal to its calibrated endpoints with
    tracking margins. Skydive applies no fixed group distance. Missing ranges
    disable movement until fresh bounds arrive. The field converts counts to
-   degrees. The longest axis advances one count per 25 ms nominally, subject to tracking and thermal checks. Other axes finish on the same schedule.
-   Progression checks measured lag on every step and does not require a
-   stationary reading between steps. Initial admission and final settling
-   still require 40 quiet sweeps. Neither speed nor torque registers change.
+   degrees. Each sweep advances coordinated goals as far as measured tracking
+   allows. Independent groups and drags progress separately. Admission and
+   settling require 40 quiet sweeps. Motion writes position and maximum running
+   speed together on selected axes (STS register 46 = 0 with phase bit 3 set).
+   This volatile speed persists after motion. Restart preserves it. Acceleration,
+   torque limits and EEPROM stay unchanged. See the [STS register table](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md).
    Use short groups near contact. Available travel says nothing about obstacles. Compare the returned measured changes with the new image.
    Settling alone does not establish placement or contact.
 4. **Stop progression** latches further writes off. It does not brake the arm

@@ -552,7 +552,7 @@ function pilot(sample){
   }
   $('drive').textContent=enabled?sample.state:'Offline'
   $('feedback').textContent=enabled?sample.result:'Command link unavailable'
-  if(enabled && sample.state==='Moving') $('feedback').textContent=sample.remaining+' steps left'
+  if(enabled && sample.state==='Moving') $('feedback').textContent=sample.remaining+' counts left'
   if(enabled && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
     $('receipt').textContent=sample.state+' · '+sample.result
   }

@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | Removing teleop step, speed and delta restrictions | Verify stop and tracking before deployment |
+| Skydive rotary control | Codex on main | [Feedback-driven teleop](#skydive-direct-teleop) | Verify powered takeover and public release |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1667,3 +1667,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive speed retest
 
 2026-12-25 UTC · Codex on main · [Release 9b38bed](https://github.com/lbakshi/northstar/actions/runs/51712259991). Powered restart retained goals and drive settings. Confirmed one serial owner, six powered axes and stationary feedback. All physical test input and observed results came through the public Chrome UI via computer use. Compared with the [baseline](#skydive-speed-baseline), time from initiating the browser click to Holding fell from 6.336 to 3.634 s for J5 −120 with a J6 +10 nudge, 12.414 to 6.651 s for −240/+90 and 16.861 to 9.562 s for +358/−100. First measured wrist change appeared after 0.483, 0.404 and 0.448 s. J6 moved with 88 J5 steps remaining. Three quick off-ring drags measured −6, −12 and +3 counts. A +15 correction restored the exact starting goal for the grouped comparison. Final goals match the initial six. J5 and J6 settled within two counts and all torque remained on. Single trials include computer-use latency. Other joints and loaded moves were not benchmarked.
+
+### Skydive direct teleop
+
+2026-12-25 UTC · Codex on main. Removed the timed one-count ramp, raw 42 speed requirement and raw 200 speed / three-count change rejection from Skydive. Each moving axis receives position and volatile running speed zero together after checking [STS phase bit 3](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md). The next sweep verifies speed and goal readback. Independent groups advance within existing measured following-error margins. Stop inhibits writes and leaves torque on. The last commanded goal may still complete. The 40 Skydive tests, offline browser checks and browser-to-register rehearsal passed. Physical speed under load remains unmeasured.
