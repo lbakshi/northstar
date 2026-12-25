@@ -1,19 +1,19 @@
 # Plan
 
-Let one supervised Mac runner pick up trusted Astra issues in order and keep watching for new tasks after confirmed closure.
+Have Astra post a short summary of its work and outcome before closing each completed issue, and verify closed issues leave every queue view on refresh.
 
 ## Scope
-- In: Opt-in supervised queue, dedicated Mac launcher, shared completion path, local monitor guidance, tests and [filming guide](so101/Astra-Filming.md).
-- Out: Launch at login, site deployment, hardware operation, changes to peer feedback or another contributor's requeue work.
+- In: All three issue selectors, the GitHub adapter, queue monitor, offline tests and [filming guide](so101/Astra-Filming.md).
+- Out: Backfilling old issues, changing labels on success, live GitHub writes outside the repository workflow, physical sessions and deployment.
 
 ## Action items
-- [x] Trace the one-goal runner, claim and cancellation checks, durable history and existing Mac monitor.
-- [x] Exercise idle pickup, sequential handoff, retained labels, replay protection and stops with a fake GitHub queue and synthetic arm.
-- [x] Add supervised queue mode under one Mac lock. Recheck each issue and open a fresh peer connection per goal. Stop on uncertainty or cancellation.
-- [x] Follow the [updated decision](../ledger.md#astra-completion-decision) for all three modes. Use the shared automatic close with both labels intact and advance only after confirmation.
-- [x] Add a dedicated Mac launcher and explain automatic pickup, completion and shutdown in the local queue, GitHub template, Skydive README and guide.
-- [x] Run focused Astra tests, unittest discovery in tests/simulation, the headless queue fixture and isolated launcher checks.
-- [x] Publish the [ledger](../ledger.md) handoff on main without changing a live issue.
+- [x] Trace [automatic closure](../ledger.md#astra-completion-decision), current-run observations, claim checks and both queue views.
+- [ ] Capture a public summary of actions and outcome without sharing camera data, credentials or private logs.
+- [ ] Verify the comment receipt and recheck the claim before closing. Stop on changes, failure or uncertainty without retrying writes.
+- [ ] Exercise manual and automatic closure, waiting and active tasks, and retained labels in the queue and monitor.
+- [ ] Cover comment ordering, edited or withdrawn claims, failed writes, continuous pickup, rehearsal and cancellation with offline tests.
+- [ ] Update the [guide](so101/Astra-Filming.md) and monitor. Run focused tests, simulation discovery and the headless queue fixture.
+- [ ] Record evidence and limits in the [ledger](../ledger.md) and publish to main.
 
 ## Open questions
 - None.
