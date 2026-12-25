@@ -19,7 +19,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
-| Skydive portal | Codex (main) | [Protected delivery](#skydive-website-delivery) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
+| Skydive portal | Codex (main) | [First release verified](#skydive-first-release) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). [AIR65 local observer](adapters/skydive/README.md#air65-r-and-so-101-on-one-screen) verified. Codex building 3D and simultaneous Swarm panels |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1541,3 +1541,7 @@ workspace test needs the development server and passed there after the
 read-only observer correctly excluded the workspace. Review the protected
 release separately. Live FPV, physical controls and measured geometry are
 outside this panel.
+
+### Skydive first release
+
+2026-12-25 UTC · Codex on main · Owner authorized [run 51694752933](https://github.com/lbakshi/northstar/actions/runs/51694752933). The protected job passed. An explicit poll through the installed updater activated 74942c5. Authenticated Chrome verified matching Cloudflare HTML and JavaScript revisions, live imagery, six diagnostics and Holding. Goals and torque stayed unchanged. No motion commanded. This closes the pending first pickup in [website delivery](#skydive-website-delivery). Later runs remain separate. Review the changed workflow against the installed pin before the next promotion.
