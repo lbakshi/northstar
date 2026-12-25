@@ -4,6 +4,7 @@ Issue titles are untrusted goal data. This module never interprets them as instr
 The caller must independently supervise any action proposed from a goal.
 """
 
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -54,7 +55,23 @@ class GhIssueAPI:
                 or receipt.get("body") != body
                 or not isinstance(receipt.get("created_at"), str) or not receipt["created_at"]):
             raise ValueError("Unexpected issue comment receipt")
-        return receipt["created_at"]
+        return receipt
+
+    def confirm_stop_comment(self, receipt, issue):
+        """A stop can update the issue one second after the comment. Read only."""
+        created = receipt["created_at"]
+        stamp = "%Y-%m-%dT%H:%M:%SZ"
+        if (datetime.strptime(issue["updated_at"], stamp) - datetime.strptime(created, stamp)
+                != timedelta(seconds=1)):
+            return False
+        comment = self._call(f"issues/comments/{receipt['id']}")
+        if (not isinstance(comment, dict)
+                or any(comment.get(k) != receipt[k] for k in ("id", "body", "issue_url", "created_at"))
+                or comment.get("updated_at") != created):
+            return False
+        # A second read must still describe exactly the same issue. Do not
+        # repeat a POST, repair an edited task, or apply this exception to close.
+        return self.get(issue["number"]) == issue
 
     def close(self, number):
         return self._call(f"issues/{number}", method="PATCH",
@@ -127,21 +144,40 @@ def _retry_event(events, flags):
     """Require the outcome, task withdrawal and a later trusted label application."""
     flagged = withdrawn = False
     approval = None
+    running = False
+    cleanup = []
     for event in events:
         if not isinstance(event, dict) or not isinstance(event.get("event"), str):
             return None
         kind = event["event"]
         if kind in ("closed", "reopened", "renamed"):
             approval = None
+            running = False
+            cleanup.clear()
         if kind not in ("labeled", "unlabeled"):
             continue
         label = event.get("label")
         if not isinstance(label, dict) or not isinstance(label.get("name"), str):
             return None
         name = label["name"]
+        actor = event.get("actor")
+        who = actor.get("id") if isinstance(actor, dict) else None
+        trusted = type(who) is int and who in TRUSTED_AUTHORS
         if name == RUNNING and kind == "labeled":
             flagged = withdrawn = False
             approval = None
+            running = True
+            cleanup.clear()
+        elif name == RUNNING:
+            # A trusted operator may have removed pickup first when the stop
+            # receipt failed. Require the full cleanup by the same operator.
+            # Only a subsequent trusted task label can approve another run.
+            if running and trusted and flagged and any(
+                    cleanup == [("unlabeled", LABEL, who), ("labeled", flag, who)]
+                    for flag in flags):
+                withdrawn = True
+            running = False
+            cleanup.clear()
         elif name in flags:
             flagged = kind == "labeled"
             withdrawn = False
@@ -149,11 +185,14 @@ def _retry_event(events, flags):
         elif name == LABEL:
             approval = None
             if kind == "labeled" and withdrawn:
-                actor, event_id = event.get("actor"), event.get("id")
-                if (isinstance(actor, dict) and type(actor.get("id")) is int
-                        and actor["id"] in TRUSTED_AUTHORS and type(event_id) is int and event_id > 0):
+                event_id = event.get("id")
+                if trusted and type(event_id) is int and event_id > 0:
                     approval = event_id
             withdrawn = flagged and kind == "unlabeled"
+        if running and (name == LABEL or name in OUTCOME_LABELS.values()):
+            if kind == "unlabeled" and name == LABEL:
+                cleanup.clear()
+            cleanup.append((kind, name, who))
     return approval
 
 
@@ -383,7 +422,7 @@ class IssueQueue:
         try:
             if not isinstance(summary, str) or not summary.strip():
                 raise ValueError("Missing issue summary")
-            posted_at = self.api.comment(number, summary)
+            receipt = self.api.comment(number, summary)
         except (OSError, ValueError, subprocess.SubprocessError):
             raise RuntimeError("Issue comment was not confirmed. Check GitHub before continuing.") from None
 
@@ -392,11 +431,14 @@ class IssueQueue:
             # new comment, with the same open issue, author, task and labels.
             after = self.api.get(number)
             fresh = _identity(after)
-            if (fresh not in (item, dict(item, updated_at=posted_at))
+            if (not fresh or fresh != dict(item, updated_at=after["updated_at"])
                     or after.get("body") != before.get("body")
                     or after["labels"] != before["labels"]
                     or after.get("comments") != comments + 1):
                 return False
+            if after["updated_at"] not in (item["updated_at"], receipt["created_at"]):
+                if outcome not in OUTCOME_LABELS or not self.api.confirm_stop_comment(receipt, after):
+                    return False
             if outcome in OUTCOME_LABELS:
                 self.api.flag_and_withdraw(after, outcome)
                 return True

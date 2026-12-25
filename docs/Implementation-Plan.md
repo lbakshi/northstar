@@ -14,8 +14,8 @@ Give Astra a way to back away from a visibly separate obstacle, check the result
 - [x] Exercise success, failed retreat, occlusion, snag risk, stale inputs and cancellation in synthetic tests. Inspect the saved issue views privately.
 - [x] Run focused and broader offline tests. Update the operator guides, practice evidence and ledger before publishing.
 - [x] Record the attended check on `3a9be6c`. The gap was unresolved and no movement was attempted.
-- [ ] Make the stationary recheck inspect shadow detail alongside the unmodified exposure. Replay privately without any connection to the arm.
-- [ ] Verify a delayed stop receipt and manual label cleanup in offline queue tests. Preserve one-use claims and require a later explicit approval.
+- [x] Add shadow detail alongside the original on stationary reinspection. Process the two saved images locally. Test the model handoff with synthetic data only.
+- [x] Verify a delayed stop receipt and manual label cleanup in offline queue tests. Preserve one-use claims and require a later explicit approval.
 
 ## Open questions
-- None.
+- Can the wrist camera resolve the actual gap with better illumination? Saved-frame model replay and another physical attempt remain untested.

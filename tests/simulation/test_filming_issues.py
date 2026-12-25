@@ -183,6 +183,31 @@ class FilmingIssuesTests(unittest.TestCase):
         self.assertEqual(api.snapshots(), (None, []))
         self.assertEqual(api.calls, [])
 
+    def test_task_first_stop_cleanup_still_needs_complete_trusted_history_and_new_label(self):
+        for missing, actor, extra, expected in (
+                (None, 38051882, None, True), ("start", 38051882, None, False),
+                ("withdraw", 38051882, None, False), ("release", 38051882, None, False),
+                (None, 999, None, False), (None, 42747310, None, False),
+                (None, 38051882, "renamed", False)):
+            with self.subTest(missing=missing, actor=actor, extra=extra):
+                api = Fake(issue(1, labels=["astra-stopped"]))
+                if missing != "start":
+                    api.event(1, "labeled", "astra-running")
+                api.event(1, "unlabeled", "astra-stopped")
+                if missing != "withdraw":
+                    api.event(1, "unlabeled", "astra-task", actor=38051882)
+                api.event(1, "labeled", "astra-stopped", actor=actor)
+                if extra:
+                    api.event(1, extra, "")
+                if missing != "release":
+                    api.event(1, "unlabeled", "astra-running", actor=38051882)
+                self.assertEqual(api.snapshots(), (None, []))
+                api.relabel(1)
+                waiting = api.snapshots()[1]
+                self.assertEqual([row["retry_event"] for row in waiting],
+                                 [api.serial] if expected else [])
+                self.assertEqual(api.calls, [])
+
     def test_withdraw_and_release_remove_only_the_named_label(self):
         api = Fake(issue(1), issue(2, running=True))
         waiting = api.snapshots()[1][0]

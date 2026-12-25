@@ -502,6 +502,47 @@ class QueueRunner(unittest.TestCase):
         self.assertEqual(self.labels(2), {"astra-task", "other"})
         self.api.close.assert_not_called()
 
+    def test_delayed_stop_verifies_exact_comment_and_stable_issue_before_label_cleanup(self):
+        call = self.api._call
+        for number, mode in enumerate(("ok", "wrong-comment", "edited", "changed", "late", "done"), 1):
+            self.api.calls.clear()
+            self.api.rows = {number: issue(number)}
+            self.work.return_value = GoalResult("done" if mode == "done" else "stopped", 0, "Checked")
+            receipt = {}
+            checks = []
+
+            def rest(endpoint, **kwargs):
+                if endpoint == f"issues/comments/{2000 + number}":
+                    checks.append(endpoint)
+                    if mode == "wrong-comment":
+                        return dict(receipt, id=99)
+                    if mode == "edited":
+                        return dict(receipt, updated_at="2026-12-25T00:01:01Z")
+                    if mode == "changed":
+                        self.api.rows[number] = dict(self.api.rows[number], title="Different goal")
+                    return dict(receipt)
+                result = call(endpoint, **kwargs)
+                if endpoint.endswith("/comments"):
+                    posted = "2026-12-25T00:01:00Z"
+                    receipt.update(result, created_at=posted, updated_at=posted)
+                    self.api.rows[number]["updated_at"] = (
+                        "2026-12-25T00:01:02Z" if mode == "late" else "2026-12-25T00:01:01Z")
+                    return dict(receipt)
+                return result
+
+            with self.subTest(mode=mode), patch.object(self.api, "_call", side_effect=rest):
+                args = ["supervised", "--issue", str(number)]
+                if mode == "ok":
+                    astra.main(args)
+                    self.assertEqual(self.labels(number), {"other", "astra-stopped"})
+                else:
+                    with self.assertRaises(InterruptedError):
+                        astra.main(args)
+                    self.assertEqual(self.labels(number), {"other", "astra-task", "astra-running"})
+                self.assertEqual(len(checks), 0 if mode in ("done", "late") else 1)
+                self.assertEqual(self.api.rows[number]["comments"], 1)
+                self.api.close.assert_not_called()
+
     def test_stop_report_stops_writes_after_manual_close_or_changed_flag(self):
         self.work.return_value = GoalResult("stopped", 1, "No safe view")
         call = self.api._call

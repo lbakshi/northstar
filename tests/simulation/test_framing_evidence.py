@@ -1,8 +1,11 @@
 """Synthetic wrist-image evidence and strict validation, without a model call."""
 
 import copy
+from io import BytesIO
 import unittest
 from unittest.mock import patch
+
+from PIL import Image
 
 from adapters.skydive import astra_model
 from adapters.skydive.framing_evidence import (
@@ -23,6 +26,45 @@ SEPARATE = {
 
 
 class FramingEvidence(unittest.TestCase):
+    def test_shadow_reinspection_uses_same_pixels_and_monotone_png(self):
+        source = Image.new("RGB", (32, 16))
+        source.putdata([(x * 8, y * 16, (x + y) * 5)
+                        for y in range(16) for x in range(32)])
+        jpeg = BytesIO()
+        source.save(jpeg, format="JPEG")
+        sample = dict(SAMPLE, jpeg=jpeg.getvalue(), shadow_check=True)
+        with patch.object(astra_model, "decide", return_value=dict(
+                SEPARATE, hazard="uncertain", box=[], gap=0)) as model:
+            report = inspect_framing("Frame the whole tree", sample, lambda: False)
+        self.assertEqual(report["hazard"], "uncertain")
+        args, kwargs = model.call_args
+        self.assertIs(args[1], sample["jpeg"])
+        self.assertIn("exact same exposure and pixel coordinates", args[0])
+        self.assertIn("not another viewpoint", args[0])
+        self.assertIn("occluded", args[0])
+        original = Image.open(BytesIO(sample["jpeg"])).convert("RGB")
+        detail = Image.open(BytesIO(kwargs["detail_png"]))
+        self.assertEqual(detail.format, "PNG")
+        self.assertEqual(detail.size, original.size)
+        self.assertEqual(detail.mode, "RGB")
+        for x, y in ((0, 0), (10, 3), (31, 15)):
+            self.assertTrue(all(a <= b for a, b in zip(
+                original.getpixel((x, y)), detail.getpixel((x, y)))))
+        self.assertNotEqual(original.getpixel((10, 3)), detail.getpixel((10, 3)))
+
+    def test_only_literal_shadow_check_enables_second_image(self):
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            inspect_framing("Frame the tree", dict(SAMPLE, shadow_check="true"),
+                            lambda: False)
+        self.assertNotIn("detail_png", model.call_args.kwargs)
+
+    def test_bad_shadow_jpeg_fails_before_model(self):
+        with patch.object(astra_model, "decide") as model:
+            with self.assertRaises(ValueError):
+                inspect_framing("Frame the tree", dict(SAMPLE, shadow_check=True),
+                                lambda: False)
+            model.assert_not_called()
+
     def test_model_receives_a_single_image_and_strict_schema(self):
         with patch.object(astra_model, "decide", return_value=copy.deepcopy(SEPARATE)) as model:
             result = inspect_framing("Frame the whole tree", SAMPLE, lambda: False)

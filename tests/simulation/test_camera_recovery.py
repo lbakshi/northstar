@@ -17,11 +17,13 @@ class RecoveryTests(unittest.TestCase):
         self.guard = self.enterContext(Guard())
         self.decisions = []
         self.looks = []
+        self.shadow_checks = []
 
     def exercise(self, observations, actions, *, attended=True, watch=True, steps=6):
         def inspect(goal, sample, cancelled):
             gap, full = observations[len(self.looks)]
             self.looks.append(sample["capture"])
+            self.shadow_checks.append(sample["shadow_check"])
             if gap == "cancel":
                 self.guard.closed.set()
                 gap = 50
@@ -51,6 +53,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(final["options"], [])
         self.assertGreater(first["options"][0]["away_mm"], 0)
         self.assertEqual(len(set(self.looks)),3)
+        self.assertEqual(self.shadow_checks, [False, False, False])
         self.assertTrue(all(m[5] == 0 for m in self.arm.moves))
         self.assertNotEqual(self.arm.moves[0],self.arm.moves[1])
         for option in second["options"]:
@@ -71,6 +74,13 @@ class RecoveryTests(unittest.TestCase):
         result = self.exercise([("uncertain",False),("none",False)], [])
         self.assertEqual((result.moves, len(self.looks)),(0,2))
         self.assertGreater(self.looks[1],self.looks[0])
+        self.assertEqual(self.shadow_checks, [False, True])
+        self.assertFalse(self.arm.moves)
+
+    def test_shadow_detail_cannot_override_contact_or_replace_a_post_move_check(self):
+        result = self.exercise([("uncertain", False), ("contact", False)], [])
+        self.assertEqual((result.outcome, result.moves), ("stopped", 0))
+        self.assertEqual(self.shadow_checks, [False, True])
         self.assertFalse(self.arm.moves)
 
     def test_smaller_gap_prevents_second_move(self):

@@ -17,6 +17,8 @@ For a [wrist framing rehearsal](so101/Astra-Filming.md#framing-a-camera-view), c
 
 In the synthetic [obstacle recovery](so101/Astra-Filming.md#backing-away-from-a-loose-strand) check, the simulated observer reported a larger gap after withdrawal and a full view after a different turn. Smaller or unchanged gaps, suspected contact and lost strand evidence prevented further motion. These fixtures exercise decisions with supplied visual reports. They do not validate real strand detection.
 
+In the [attended check](../ledger.md#attended-strand-check), two stationary exposures left separation unresolved. The subsequent shadow recheck uses the same pixels at two brightness levels. In rehearsal, check that an ambiguous result or possible contact still holds. A brighter image alone cannot verify separation.
+
 ## Correct from feedback
 
 | Task | What worked in practice | Where it can mislead |

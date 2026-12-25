@@ -45,7 +45,7 @@ class FakeAPI:
         self.comments.append((number, body))
         row = self.rows[number]
         self.rows[number] = dict(row, comments=row["comments"] + 1, updated_at="2026-12-25T00:01:00Z")
-        return self.rows[number]["updated_at"]
+        return {"created_at": self.rows[number]["updated_at"]}
 
     def close(self, number):
         if self.fail_close:
@@ -163,7 +163,7 @@ class IssueQueueTests(unittest.TestCase):
         receipt = dict(id=5, issue_url=url, body=body, created_at="2026-12-25T00:01:00Z")
         with patch("adapters.skydive.issues.subprocess.run") as run:
             run.return_value.stdout = json.dumps(receipt)
-            self.assertEqual(api.comment(1, body), receipt["created_at"])
+            self.assertEqual(api.comment(1, body), receipt)
             self.assertEqual(run.call_args.args[0][4:], [
                 "repos/lbakshi/northstar/issues/1/comments", "--method", "POST", "-f", "body=" + body])
             for bad in (None, {}, dict(receipt, id=True), dict(receipt, issue_url=url + "2"),

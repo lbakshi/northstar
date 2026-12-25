@@ -230,14 +230,17 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             limit=director.max_counts, attempts=exploratory, needed=bool(needed))
         if framing:
             progress.stage = "inspecting the target edges and possible obstructions"
-            evidence = validate_evidence(inspector(goal, sample, cancelled), sample)
+            # The extra contrast view belongs only to the one stationary
+            # recheck. Never accept a flag from task text or a feed header.
+            inspection = dict(sample, shadow_check=framing.recovery.reviewed)
+            evidence = validate_evidence(inspector(goal, inspection, cancelled), sample)
             check()
             reason = framing.recovery.inspect(evidence, physical=physical, attended=attended_framing)
             if reason:
                 guard.confirm()
                 check()
                 if physical and framing.recovery.may_recheck(evidence):
-                    announce("Holding for another look at the gap. No movement.")
+                    announce("Holding to check the gap in shadow detail. No movement.")
                     current = arm.observe()
                     same_scene(sample, current)
                     if current["capture"] > sample["capture"]:

@@ -99,6 +99,8 @@ Each framing decision now starts with a separate visual inspection. It checks th
 
 For a **known strand**, first have the bench attendant check that it is loose, separate from both jaws and cannot catch the arm or cables. Follow the single attended session procedure above. Add `--watch-strand` alongside `--attended-framing`. This requires the runner to find a visible gap. A missing or ambiguous first view can get one stationary recheck. A possible contact, unresolved view, missing gap after motion or a smaller gap ends the attempt. The flag cannot be supplied by an issue or used to authorize continuous pickup.
 
+During the stationary recheck, the signed-in model receives the fresh wrist image and a copy with brighter shadows. Both show the same exposure at the same scale. They cannot supply a second angle or establish depth. If the gap still cannot be distinguished, improve lighting at the jaws before considering another session.
+
 Astra checks the next image after one retreat. It needs an increased visible gap before turning to a different angle. It may then compare more framing moves that preserve separation, within the original movement and time budgets. A cropped tree remains incomplete even when the arm tracked its targets. A Stop, fault or canceled issue cannot trigger another attempt.
 
 ### GitHub completion and stops
@@ -116,7 +118,7 @@ Manually closing a waiting issue removes it from pickup. Closing an active issue
 | [astra-failed](https://github.com/lbakshi/northstar/labels/astra-failed) | A check failed, the model or controller was unavailable, or the session timed out. |
 | [astra-stopped](https://github.com/lbakshi/northstar/labels/astra-stopped) | Astra decided to stop or the operator interrupted a current task with Control-C or Stop Astra Background. |
 
-After confirming the comment, the runner adds the outcome label and removes **astra-task** and **astra-running**. A new claim clears the prior outcome label. The comment history remains on the issue.
+After confirming the comment, the runner adds the outcome label and removes **astra-task** and **astra-running**. When a stop or failure updates the issue one second after the comment, the runner reads back the exact unedited comment and rechecks the issue before removing labels. It never repeats the comment. A new claim clears the prior outcome label. The comment history remains on the issue.
 
 Closing, editing or withdrawing the task, including **Cancel active**, invalidates the claim. The runner stops writing once it detects that change. A crash, lost confirmation or GitHub error can leave a missing comment or a partial label update. Review the issue and labels before any [new attempt](#requeue-a-stopped-issue-once). On interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop.
 
@@ -133,6 +135,8 @@ Ordinary supervised sessions open two connections to the same paired wrist feed.
 3. The retry joins the [usual queue](#continuous-supervised-pickup). Closing a waiting issue removes it from pickup without interrupting other work. If the runner is off, the issue waits for the next supervised launch. You can also use `--issue NUMBER` or `--next` for a single attempt.
 
 The runner checks the [GitHub issue events](https://docs.github.com/en/rest/issues/events#list-issue-events) for the outcome, withdrawal and fresh label. A label left behind during cleanup, a comment or reopening alone cannot approve a retry. If you change the title after approval, remove and reapply **astra-task** after reviewing the new goal. The runner records the label event when it claims the issue, even if interrupted. A new attempt gets a fresh connection and observations. Reapply the label again for any further attempt.
+
+If a stopped session left both queue labels behind, first verify that the runner has disconnected. One trusted operator can remove **astra-task**, add the outcome label and remove **astra-running**, in that order. This cleanup leaves the issue out of the queue. It still requires a new, separately authorized task label to run again.
 
 **Older issues without an outcome label.** For a previously claimed, reviewed task without **astra-failed** or **astra-stopped**, the local recovery command remains available. Keep the runners off, restore **astra-task** without **astra-running** and use the original Mac with the exact reviewed title.
 

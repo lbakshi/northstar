@@ -11,18 +11,22 @@ import time
 from coordination.astra.director import SCHEMA
 
 
-def decide(prompt, jpeg, cancelled, *, timeout=75, schema=SCHEMA):
+def decide(prompt, jpeg, cancelled, *, timeout=75, schema=SCHEMA, detail_png=None):
     """No shell, connectors, previous thread or navigation tools for issue text."""
     with tempfile.TemporaryDirectory(prefix="astra-view-") as directory:
         root = Path(directory)
         (root / "frame.jpg").write_bytes(jpeg)
         (root / "decision.json").write_text(json.dumps(schema))
+        extra = []
+        if detail_png is not None:
+            (root / "detail.png").write_bytes(detail_png)
+            extra = ["--image", "detail.png"]
         args = [
             "codex", "exec", "--ephemeral", "--ignore-user-config", "--no-read-memories",
             "--no-subagents", "--disable", "shell_tool", "--disable", "unified_exec",
             "--disable", "apps", "--web-search", "disabled", "--sandbox", "read-only",
             "--skip-git-repo-check", "--color", "never", "--json", "--image", "frame.jpg",
-            "--output-schema", "decision.json", "--output-last-message", "answer.json", "-",
+            *extra, "--output-schema", "decision.json", "--output-last-message", "answer.json", "-",
         ]
         # Keep the peer credential and GitHub token out of the model process.
         env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TMPDIR", "CODEX_HOME")

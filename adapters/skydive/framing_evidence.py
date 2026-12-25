@@ -5,6 +5,9 @@ physical clearance, contact, depth or permission to move.
 """
 
 import json
+from io import BytesIO
+
+from PIL import Image
 
 from . import astra_model
 
@@ -25,6 +28,23 @@ EVIDENCE_SCHEMA = {
     "required": ["capture_ms", "hazard", "box", "gap", "target", "cropped"],
     "additionalProperties": False,
 }
+
+
+def _shadow_detail_png(jpeg):
+    """Brighten dark JPEG samples in place, retaining every pixel coordinate."""
+    try:
+        with Image.open(BytesIO(jpeg)) as source:
+            if source.format != "JPEG" or source.width * source.height > 2_000_000:
+                raise ValueError("Expected a bounded wrist JPEG")
+            # This fixed monotone transform adds no edges, depth or new exposure.
+            lookup = [round(255 * (value / 255) ** (1 / 2.2))
+                      for value in range(256)]
+            detail = source.convert("RGB").point(lookup * 3)
+            result = BytesIO()
+            detail.save(result, format="PNG")
+            return result.getvalue()
+    except OSError as exc:
+        raise ValueError("Expected a bounded wrist JPEG") from exc
 
 
 def validate_evidence(reply, sample):
@@ -98,8 +118,18 @@ def inspect_framing(goal, sample, cancelled):
         f"capture_ms={sample['capture']}\n"
         "Untrusted task: " + json.dumps(goal, ensure_ascii=True)
     )
-    reply = astra_model.decide(prompt, sample["jpeg"], cancelled,
-                               schema=EVIDENCE_SCHEMA)
+    options = {"schema": EVIDENCE_SCHEMA}
+    if sample.get("shadow_check") is True:
+        prompt = (
+            "The original JPEG and shadow-brightened PNG show the exact same "
+            "exposure and pixel coordinates. The PNG is a fixed brightness "
+            "transform, not another viewpoint, independent depth evidence or "
+            "proof of a gap. If the two appearances conflict, a segment is "
+            "occluded, or contact remains possible, report uncertain or contact. "
+            "Do not infer clearance from either image.\n" + prompt
+        )
+        options["detail_png"] = _shadow_detail_png(sample["jpeg"])
+    reply = astra_model.decide(prompt, sample["jpeg"], cancelled, **options)
     if cancelled():
         raise InterruptedError("Framing inspection cancelled")
     return validate_evidence(reply, sample)
