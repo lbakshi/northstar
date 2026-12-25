@@ -28,7 +28,7 @@ class RecoveryTests(unittest.TestCase):
                 self.guard.closed.set()
                 gap = 50
             strand = isinstance(gap, int)
-            return dict(capture_ms=sample["capture"], hazard="separate" if strand else gap, tip=[],
+            return dict(capture_ms=sample["capture"], hazard="separate" if strand else gap, tip=[], outline=[],
                         gap=gap if strand else 0, box=[30, 350, 100, 550] if strand else [],
                         target="full" if full else "partial", cropped=[] if full else ["left","top"])
 

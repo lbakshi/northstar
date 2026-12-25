@@ -24,6 +24,7 @@ SEPARATE = {
     "gap": 32,
     "tip": [270, 410],
     "target": "partial",
+    "outline": [0, 0, 420, 0, 390, 800, 0, 760],
     "cropped": ["top", "left"],
 }
 
@@ -270,7 +271,7 @@ class FramingEvidence(unittest.TestCase):
 
     def test_full_partial_and_unknown_require_consistent_edges(self):
         full = dict(SEPARATE, hazard="none", box=[], gap=0, target="full", cropped=[])
-        unknown = dict(full, target="unknown")
+        unknown = dict(full, target="unknown", outline=[])
         self.assertEqual(validate_evidence(full, SAMPLE)["target"], "full")
         self.assertEqual(validate_evidence(unknown, SAMPLE)["target"], "unknown")
         for report in (dict(full, cropped=["top"]),
@@ -278,6 +279,46 @@ class FramingEvidence(unittest.TestCase):
                        dict(unknown, cropped=["left"])):
             with self.assertRaises(ValueError):
                 validate_evidence(report, SAMPLE)
+
+    def test_outline_is_independent_of_near_jaw_hazard_and_tip(self):
+        for hazard in ("none", "separate", "uncertain", "contact"):
+            report = dict(SEPARATE, hazard=hazard, tip=[], box=[], gap=0)
+            if hazard == "separate":
+                report.update(box=SEPARATE["box"], gap=SEPARATE["gap"])
+            with self.subTest(hazard=hazard):
+                self.assertEqual(validate_evidence(report, SAMPLE)["outline"],
+                                 SEPARATE["outline"])
+                self.assertEqual(validate_evidence(dict(report, outline=[]), SAMPLE)["outline"], [])
+
+    def test_outline_accepts_clipped_intersections_and_rejects_bad_polygons(self):
+        for outline in ([0, 0, 1000, 0, 1000, 1000, 0, 1000],
+                        [0, 140, 250, 160, 270, 380, 0, 390]):
+            self.assertEqual(validate_evidence(dict(SEPARATE, outline=outline), SAMPLE)
+                             ["outline"], outline)
+        for outline in ("0,0,1,0,0,1", None, [0, 0, 10, 0, 0],
+                        [0, 0, 10, 0], [0, 0, 1001, 0, 0, 10],
+                        [0, 0, True, 0, 0, 10], [0, 0, 100, 0, 200, 0],
+                        [0, 0, 100, 0, 0, 100, 0, 0],
+                        [0, 0, 100, 100, 0, 100, 100, 0],
+                        [0, 0, 100, 0, 50, 0, 0, 100]):
+            with self.subTest(outline=outline), self.assertRaises(ValueError):
+                validate_evidence(dict(SEPARATE, outline=outline), SAMPLE)
+        with self.assertRaises(ValueError):
+            validate_evidence(dict(SEPARATE, target="unknown", cropped=[],
+                                   outline=SEPARATE["outline"]), SAMPLE)
+        missing = dict(SEPARATE)
+        del missing["outline"]
+        with self.assertRaises(ValueError):
+            validate_evidence(missing, SAMPLE)
+
+    def test_outline_prompt_uses_original_image_and_no_hidden_extent(self):
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            inspect_framing("Frame the tree", SAMPLE, lambda: False)
+        prompt = model.call_args.args[0]
+        self.assertIn("ORIGINAL full image", prompt)
+        self.assertIn("visible intersection at 0 or 1000", prompt)
+        self.assertIn("Do not infer boundaries behind internal occlusion", prompt)
+        self.assertIn("Independently of hazard", prompt)
 
     def test_cancel_after_model_prevents_result(self):
         checks = iter((False, True))

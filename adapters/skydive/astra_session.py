@@ -273,6 +273,11 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
                                                   remaining=director.max_steps-director.steps,
                                                   physical=physical)
             summary["framing"]["tip_depth"] = tip_depth
+            coverage = summary["framing"]["coverage"]
+            if "relative_change_pct" in coverage:
+                announce(f"Framing {coverage['trend']} · visible region "
+                         f"{coverage['relative_change_pct']:+.1f}% vs previous · "
+                         f"{coverage['matches']} matching features")
             options = summary["framing"]["options"]
             announce(f"Comparing {len(options)} camera options against {len(rows)} map points")
             check()
@@ -331,6 +336,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
                 tip_depth = detail_center = None
                 frames.clear()
                 scene.reference = None
+                framing.reset_comparison()
                 continue
         request = director.accept(reply)
         action = request["action"]

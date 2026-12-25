@@ -21,13 +21,19 @@ class CameraPlan:
         self.visited = set()
         self.rejected = set()
         self.jaw = None
-        self.previous = None
-        self.pending_crop = None
         self.discouraged = []
-        self.change = None
         self.tracking_limits = (2,) * 6
         self.recovery = CameraRecovery(watch_strand=watch_strand)
         self.geometry = None
+        self.reset_comparison()
+
+    def reset_comparison(self):
+        from .framing_coverage import FramingHistory
+        self.history = FramingHistory()
+        self.after_move = False
+        self.change = self.pending_crop = None
+        self.previous = None
+        self.discouraged.clear()
 
     def directional_check(self, sample, delta, report):
         evidence = self.recovery.evidence
@@ -66,12 +72,20 @@ class CameraPlan:
             raise ValueError("Jaw target changed during framing")
         self.visited.add(goals)
         evidence = self.recovery.evidence
+        coverage = self.history.observe(sample, evidence, moved=self.after_move,
+                                        cancelled=cancelled) if evidence else None
+        self.after_move = False
         if self.pending_crop is not None and evidence:
             before, self.pending_crop = self.pending_crop, None
             after = set(evidence["cropped"])
             self.change = dict(previously_cropped=sorted(before),
                                now_cropped=sorted(after), target=evidence["target"])
-            if evidence["target"] == "unknown" or (after - before and len(after) >= len(before)):
+            # Several individually small losses can add up. Compare directly
+            # to the best view, but don't penalize an improving recovery.
+            slipping = (coverage["vs_best"] == "worse" and coverage["trend"] == "similar"
+                        and coverage["relative_change_pct"] < 0)
+            if (evidence["target"] == "unknown" or coverage["trend"] == "worse" or slipping
+                    or (after - before and len(after) >= len(before))):
                 self.discouraged.append(self.previous["delta"])
             elif after < before:
                 self.discouraged.clear()
@@ -86,7 +100,7 @@ class CameraPlan:
                                   visited=list(self.visited | self.rejected)) if remaining else []
         return dict(options=options, previous_prediction=self.previous,
                     edge_change=self.change, discouraged_directions=self.discouraged.copy(),
-                    inspection=evidence, phase=self.recovery.phase,
+                    inspection=evidence, coverage=coverage, phase=self.recovery.phase,
                     replan_available=bool(physical and options and not self.rejected),
                     bench_sweep_confirmed=self.attended, clearance="unknown")
 
@@ -103,6 +117,7 @@ class CameraPlan:
         if evidence and evidence["target"] == "partial" and self.recovery.phase != "retreat":
             self.pending_crop = set(evidence["cropped"])
         self.previous = option
+        self.after_move = True
         self.recovery.moved(option)
         self.rejected.clear()
 
@@ -122,6 +137,12 @@ INSTRUCTIONS = (
     "When comparable, favor useful translation for depth over turning in place. "
     "Use edge_change to compare actual crops. Try a different direction after losing "
     "a side. An unchanged edge list alone cannot tell how much more is in view. "
+    "framing.coverage.trend compares matched visible subject regions after a move. "
+    "relative_change_pct is net gain or loss relative to the earlier visible region, "
+    "never the fraction of the whole subject visible. vs_best compares this view to "
+    "the best reference in this task. Unknown means no reliable comparison. "
+    "If worse, prefer a different offered direction. A reference is historical. "
+    "Do not return to an old pose, infer clearance or declare completion from coverage. "
     "If full framing seems out of reach, maximize visible coverage within the budget "
     "and avoid trading a good partial view for a worse one. "
     "Check framing.inspection against this image. In retreat phase, the visible strand "
