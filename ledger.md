@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 8ff7 (isolated detached → main) | In progress | Check paired poses and map support in a separate depth module. Integrate after 07d8 finishes shadow and receipt changes. Preserve control checks. |
+| [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8 taking over 8ff7's detached checkout → main | In progress | Finish multi-view depth, local tip history, framing and reinspection. Replay privately. Verify pickup off before one waiting issue #4, with no physical start. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Stereo and archive checked](#dense-live-reconstruction) | Finish viewer verification, publish through the normal website workflow and verify encrypted restoration on this Mac. No physical steps. |
 | [Camera obstacle recovery](docs/so101/Astra-Filming.md#backing-away-from-a-loose-strand) | Codex 07d8 (detached → main) | [Held without motion](#attended-strand-check) | Shadow recheck and stop cleanup verified offline. Improve lighting at the jaws before another separately approved attended attempt. Pickup off. |
 | [Astra camera path assessment](docs/so101/Astra-Filming.md#framing-a-camera-view) | Codex 07d8 (detached → main) | [Partial physical result](#attended-camera-framing-result) | Check the possible obstruction at the bench before any further attempt. Background pickup off. |
