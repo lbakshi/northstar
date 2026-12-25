@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skydive · Astra</title>
+<link rel="icon" href="data:,">
 <style>
 :root{--ink:#103e34;--slate:#4e655f;--line:#cddbd2;--paper:#f5f6f0;--warning:#9e4b00;--fault:#ba1830;--mono:12px ui-monospace,SFMono-Regular,monospace}
 *{box-sizing:border-box}
@@ -72,6 +73,36 @@ output{width:4em}
 #send:hover,#play:hover{background:#185a47}
 button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:#61746d;background:#eff3ee;border-color:#d2dfd5}
 #drive{font-weight:bold}
+#practice{margin-top:17px}
+#practice .row{gap:10px}
+#practice select{max-width:100%;padding-inline:8px}
+#plan{background:var(--ink);color:white;border-color:var(--ink)}
+#plan:hover:not(:disabled){background:#18604e}
+#plan:disabled{opacity:.6}
+#verdict{font-weight:600}
+#verdict[data-tone=warn]{color:var(--warning)}
+#verdict[data-tone=stop]{color:var(--fault)}
+#route-detail{line-height:1.5}
+#transport{display:flex;gap:10px;align-items:center}
+#transport button,#transport select,#decision{font-size:12px;padding:5px 9px}
+#decision[aria-pressed=true]{background:var(--ink);color:white}
+#motion{min-width:65px}
+#position{min-width:80px}
+#tool{color:var(--ink)}
+#wrist{background:#193a32;object-fit:contain}
+#monitor:has(#wrist:not([hidden])):after{display:none}
+#monitor:has(#wrist:not([hidden])){background:#193a32}
+#axes label{display:grid;grid-template-columns:105px minmax(45px,1fr) 4em;gap:10px;text-transform:capitalize}
+#axes output{text-align:right}
+#axes .reading{grid-column:1/-1;display:flex;justify-content:space-between;font-size:11px;text-transform:none}
+#axes .reading b{font-weight:600;color:var(--ink)}
+#axes:has(.reading:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 26px}
+#axes:has(.reading:not([hidden])) button{justify-self:start}
+#practice #scenario{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px}
+#practice h2:before{content:none}
+#preview-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:1050px){#axes:has(.reading:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){#axes:has(.reading:not([hidden])){grid-template-columns:1fr}#practice h2{width:100%}#verdict{margin-left:0}#transport{flex-wrap:wrap}#transport #position{order:4;flex-basis:100%}#practice .row{gap:8px}#practice select{max-width:100%}#practice label{max-width:100%}#workspace-link{order:4}}
 @media(max-width:1050px){#stats,#offsets{grid-template-columns:repeat(3,1fr)}.grid,#axes{grid-template-columns:1fr}.view{height:390px}}
 @media(max-width:650px){header{gap:8px;padding:8px 3%}nav button{background:transparent;color:#dae8df;padding:12px 9px}#access{width:100%;font-size:10px}#stats,#offsets{grid-template-columns:repeat(2,1fr)}#identity{order:3;width:100%}#mode{min-width:auto}.view{height:310px}#quality{display:none}h1{font-size:21px}#stamp{font-size:10px}#offsets label{gap:4px}article,.absent{padding:9px}.grid section>.row{padding-inline:12px}}
 </style>
@@ -80,11 +111,28 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <main>
 <div class="row"><h1 id="title">Loading model…</h1><small id="identity"></small><a id="workspace-link" href="/workspace" hidden>Active perception · synthetic tabletop</a>
 <select aria-label="Data source" id="mode" class="end"><option>Replay</option><option>Live</option><option>Practice</option></select></div>
+<section id="practice" hidden aria-label="Simulation controls">
+<div class="row"><h2>Motion preview</h2>
+<select id="scenario" aria-label="Practice scenario">
+<optgroup label="Known geometry">
+<option value="crossing">Post in path</option><option value="direct">Empty bench</option><option value="blocked">Blocked goal</option>
+</optgroup><optgroup label="Wrist-guided">
+<option value="wrist">Wrist · Detour</option><option value="wrist-clear">Wrist · Clear path</option>
+<option value="wrist-occluded">Wrist · Partial view</option><option value="wrist-hidden">Wrist · Hidden post</option>
+</optgroup></select>
+<div id="preview-actions"><button id="plan">Check path</button><button id="inspect" hidden>Show obstruction</button><button id="restore-target" hidden>Reset target</button></div>
+<span class="end" role="status" id="verdict"></span></div>
+<footer><span id="route-detail"></span></footer>
+<footer id="transport" hidden><button id="motion">Play</button>
+<input id="position" type="range" aria-label="Simulation time in milliseconds" value="0" min="0" step="1">
+<span id="elapsed"></span><select id="speed" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5" selected>½×</option><option value="1">1×</option></select>
+</footer>
+</section>
 <div class="grid">
 <section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="reset">Fit view</button></div>
-<div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg></div><footer id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</footer></section>
-<section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><small class="end" id="stamp"></small></div>
-<div class="view" id="monitor"><div id="signal">No image</div><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
+<div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg></div><footer><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
+<section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
+<div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
 </div>
 <section hidden id="pilot">
@@ -97,7 +145,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <button id="send" class="end" disabled>Send group</button></div>
 <footer id="receipt">Stop preserves torque. Verify actual motion and the wrist view after each group.</footer>
 </section>
-<section id="servos"><div class="row"><h2 data-id="04" >Servo diagnostics</h2><span id="alerts" role="status"></span><small id="status" class="end"></small></div>
+<section id="servos"><div class="row"><h2 data-id="04" id="servo-title">Servo diagnostics</h2><span id="alerts" role="status"></span><small id="status" class="end"></small></div>
 <div id="stats"></div><div id="axes" hidden></div>
-<footer>Load magnitude ≥120 raw · Temperature ≥60°C or &lt;5°C · Display flags only · Δ = goal − measured counts · I = raw current</footer></section>
+<footer id="diagnostic-key">Load magnitude ≥120 raw · Temperature ≥60°C or &lt;5°C · Display flags only · Δ = goal − measured counts · I = raw current</footer><footer id="practice-key" hidden></footer></section>
 </main><script type="module" src="app.js"></script></html>

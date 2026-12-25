@@ -6,6 +6,28 @@ The server binds to loopback. Use a trusted local machine. Anyone with local
 access to this port can see the camera and private replay. With piloting enabled,
 local processes can command hardware. Keep port 8765 private. Use the separate authenticated gateway below.
 
+## Practice with the digital twin
+
+From the repository root, set up the simulator and start an isolated copy of Skydive.
+
+```sh
+./sim/so101/practice setup
+cd adapters/skydive
+npm ci
+npm run practice
+```
+
+Open [Skydive Practice](http://127.0.0.1:8767). This copy skips recorded history, live snapshots, SSH, peer sharing and actuator access. It can run beside another Skydive session. The ordinary local server without Pi options also includes the new tools under **SO-101 → Practice**. Pi and peer sessions keep the original pose-only Practice controls.
+
+1. Choose **Wrist · Detour** and press **Check path**. The [MuJoCo worker](../../sim/so101/planning/skydive.py) runs a fresh simulation. The twin plays the measured motion at half speed. Pause, scrub or change speed. The teal line traces the gripper site, while the collision check covers the whole modeled arm.
+2. Select **Show obstruction** to inspect the first pose that violates the direct path margin. The highlighted pose is a diagnostic. **Back to preview** returns to the executed simulation. A blocked goal produces no playback.
+3. Compare the moving **Wrist camera** visualization with **Astra image**. The latter holds the actual decision JPEG at its capture time. The moving view uses the same nominal lens pose and simpler surface shading. **Wrist · Partial view** stops at a waypoint. **Wrist · Hidden post** stops before moving.
+4. Choose **Post in path**, **Empty bench** or **Blocked goal** to edit six goal counts. Each starts from the same preset. **Preview combined pose** only shows the endpoint. **Check path** tests the new target against the fixed scene. **Reset target** restores the scenario. Changes invalidate the previous result.
+
+Tool XYZ is the estimated gripper site in millimetres from the upright base (+X forward, +Y left, +Z up). The shared display uses measured joint counts for Live and Replay and measured simulation angles for Practice playback. Live has no planner or clearance overlay. The [model alignment](../../sim/so101/twin/README.md) is provisional. A simulated detour around one fixture provides no evidence of physical clearance, unknown obstacles or grasp success.
+
+The local-only `POST /practice/preview` accepts a named scene and optional `goal_counts` for known layouts. One worker runs at a time with a 30 s timeout. Switching views discards a pending result. If the worker is still busy, let that simulation finish before checking again. No request goes to `/pilot`. With the isolated server running, use `npm run test:practice` for a headless Chrome check of all seven scenarios.
+
 ## Paired Raspberry Pi
 
 Install the Mac WebSocket dependency with `python3 -m pip install -r requirements.txt`.
@@ -112,8 +134,8 @@ For an image-derived estimate, run the separate [camera map observer](../vision/
   `Saved/cutlery/history/cutlery/events.jsonl` with its logged readings.
   Play advances one observation every 650 ms. UTC labels use event time.
   Samples between photos and controller stops are omitted.
-- **Practice** previews all six encoder settings together without motion,
-  collision checks or dynamics. This is the default without local history.
+- **Practice** is the default without local history. Local sessions support
+  [simulated collision previews](#practice-with-the-digital-twin) and pose inspection.
 - **Live** without SSH polls a single local snapshot. From a separate acquisition worker
   call [publish](publish.py) with the path in `SKYDIVE_SAMPLE` (default
   `adapters/skydive/Saved/sample.json`), arm ID from the device, original UTC

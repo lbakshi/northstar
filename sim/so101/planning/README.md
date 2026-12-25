@@ -4,6 +4,8 @@ From the repository root run `./sim/so101/practice setup` to install or refresh 
 
 ## Watch the wrist guide a move
 
+For a browser preview, use [Skydive Practice](../../../adapters/skydive/README.md#practice-with-the-digital-twin). It shows measured poses every 40 ms plus endpoints and rechecks, with the moving wrist view and original decision images. The planner still checks dynamics every 2 ms.
+
 ```sh
 ./sim/so101/run-planner wrist --view
 ./sim/so101/run-planner wrist --save sim/so101/Saved/planning

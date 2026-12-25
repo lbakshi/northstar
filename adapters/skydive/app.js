@@ -3,7 +3,8 @@ import { OrbitControls } from './orbit.js'
 import { STLLoader } from './loader.js'
 
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout, pi, physical, peer, streaming} = await (await fetch('/config')).json()
+const {profile:p, links, frames, scout, pi, physical, peer, streaming, practice, practice_only} =
+  await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
 $('scene').append(renderer.domElement)
@@ -97,6 +98,7 @@ function mount(parent, node, child){
 let parent = arm
 for(const [i,link] of links.entries()){
   parent = mount(parent,link,new T.Group())
+  parent.name=link.name
   if(i) joints.push([parent,parent.quaternion.clone()])
   for(const part of link.parts){
     const motor = part.mesh.startsWith('sts')
@@ -120,7 +122,7 @@ for(const x of [-.09,.09]) for(const y of [-.09,.09]){
   piece(new T.TorusGeometry(.086,.009,12,64),x,y)
   piece(new T.BoxGeometry(.15,.018,.012),x,y)
 }
-let isScout=false, timer, epoch=0, last=null
+let isScout=false, timer, epoch=0, last=null, demo
 const draw = ()=>{
   renderOutlines()
   const overlay=$('leaders')
@@ -153,6 +155,7 @@ const draw = ()=>{
 
 function fit(){
   const box = new T.Box3().setFromObject(isScout?drone:arm)
+  if(demo?.active) demo.includeBench(box)
   box.getCenter(controls.target)
   const radius = box.getSize(new T.Vector3()).length()/2
   camera.position.copy(controls.target).addScaledVector(
@@ -173,14 +176,23 @@ new ResizeObserver(()=>{
   fit()
 }).observe($('scene'))
 
-function pose(counts){
+const gripper=joints[4][0]
+const tool=links[5].tool_m
+function degreesFromCounts(counts){
   const a=p.assumptions
+  return counts.map((v,i)=>a.model_deg_at_center[i]+a.positive_count_direction[i]*
+      (v-p.center_count)*360/p.counts_per_turn)
+}
+function pose(counts){ poseDegrees(degreesFromCounts(counts)) }
+function poseDegrees(angles){
   joints.forEach(([joint,neutral],i)=>{
-    const degrees=a.model_deg_at_center[i]+a.positive_count_direction[i]*
-      (counts[i]-p.center_count)*360/p.counts_per_turn
     joint.quaternion.copy(neutral)
-    joint.rotateZ(T.MathUtils.degToRad(degrees))
+    joint.rotateZ(T.MathUtils.degToRad(angles[i]))
   })
+  if(tool){
+    const xyz=gripper.localToWorld(new T.Vector3(...tool)).multiplyScalar(1000)
+    $('tool').textContent='Tool XYZ ≈ '+xyz.toArray().map(Math.round).join(' / ')+' mm'
+  }
 }
 let sentGeneration='', pilotSession='', watching=false
 const offsets=names.map(name=>{
@@ -269,6 +281,7 @@ function pilot(sample){
 function show(sample,message='No fresh paired sample'){
   last=sample
   pilot(sample)
+  $('tool').hidden=!sample || !tool
   const missing=!sample && !isScout && $('mode').value==='Live'
   document.body.classList.toggle('missing',missing)
   $('signal').hidden=!!sample
@@ -363,8 +376,17 @@ const sliders=names.map((name,i)=>{
 })
 const preview=document.createElement('button')
 preview.textContent='Preview combined pose'
-preview.onclick=()=>{pose(sliders.map(s=>Number(s.value)));fit()}
+preview.onclick=()=>{
+  if(demo?.active) demo.target()
+  else {pose(sliders.map(s=>Number(s.value)));fit()}
+}
 $('axes').append(preview)
+if(practice && !pi && !peer && !physical){
+  const {createPractice}=await import('./practice.js')
+  if(practice_only) $('scenario').value='wrist'
+  demo=createPractice({bench:practice,profile:p,arm,gripper,paper,sliders,
+    poseDegrees,degreesFromCounts,fit,draw,surface})
+}
 
 let socket=null
 function connectStream(token){
@@ -458,6 +480,7 @@ setInterval(()=>{
   }
 },100)
 function select(scoutMode){
+  demo?.leave()
   pilotSession=''
   epoch++
   socket?.close()
@@ -474,7 +497,7 @@ function select(scoutMode){
   $('title').textContent=isScout?scout.craft_name:'SO-101 follower'
   $('identity').textContent=isScout?scout.vehicle_id+' · USB v'+scout.revision:p.arm_id+' · '+mode
   $('quality').textContent=isScout?'Schematic · no scale':'Provisional alignment'
-  $('model').textContent=isScout?'Airframe':'Joint schematic'
+  $('model').textContent=isScout?'Airframe':mode==='Live'?'Digital twin':'Joint schematic'
   $('sensor').textContent=isScout?'Flight controller':'Wrist camera'
   $('hint').textContent='Drag to orbit · Scroll to zoom'+(isScout?'':' · Grid 50 mm')
   drone.visible=isScout
@@ -485,7 +508,8 @@ function select(scoutMode){
   else if(mode==='Live'){offline();if(pi && streaming) connectStream(epoch);else poll(epoch)}
   else {
     show(null,'Practice · Geometry only')
-    preview.click()
+    if(demo) demo.enter()
+    else preview.click()
   }
   if(isScout||arm.visible) fit()
 }
@@ -497,4 +521,5 @@ if(!frames.length){
   $('mode').value='Practice'
 }
 if(pi) $('mode').value='Live'
+if(practice_only) $('mode').options[1].disabled=true
 select(false)

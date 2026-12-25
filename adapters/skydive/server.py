@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import re
+import subprocess
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,11 +29,28 @@ THREE = HERE / "node_modules/three"
 FILES = {
     "/": HERE / "index.html",
     "/app.js": HERE / "app.js",
+    "/practice.js": HERE / "practice.js",
     "/three.module.js": THREE / "build/three.module.js",
     "/three.core.js": THREE / "build/three.core.js",
     "/orbit.js": THREE / "examples/jsm/controls/OrbitControls.js",
     "/loader.js": THREE / "examples/jsm/loaders/STLLoader.js",
 }
+PREVIEW_BUSY = threading.BoundedSemaphore(1)
+PREVIEW_PYTHON = ROOT / "sim/so101/Saved/venv/bin/python"
+
+
+def tool_m():
+    site = ElementTree.parse(MODEL / "arm.xml").find(".//site[@name='gripperframe']")
+    if site is None:
+        raise ValueError("Missing gripper frame")
+    return [float(v) for v in site.get("pos").split()]
+
+
+def practice_config():
+    """Description for local, synthetic Practice only."""
+    profile = json.loads((ROOT / "sim/so101/planning/bench-v1.json").read_text())
+    lens = json.loads((ROOT / "adapters/vision/wrist-v1.json").read_text())
+    return dict(profile, lens=lens, tool_m=tool_m())
 
 
 def geometry():
@@ -48,7 +66,10 @@ def geometry():
         for part in parts:
             name = part["mesh"] + ".stl"
             FILES["/" + name] = MODEL / "assets" / name
-        links.append(dict(body.attrib, parts=parts))
+        link = dict(body.attrib, parts=parts)
+        if body.get("name") == "gripper":
+            link["tool_m"] = tool_m()
+        links.append(link)
     return links
 
 
@@ -130,7 +151,95 @@ class Handler(BaseHTTPRequestHandler):
             f"127.0.0.1:{self.server.server_port}",
         )
 
+    def local_practice(self):
+        return (not self.remote and LINK is None and self.local_host()
+                and not any(CONFIG.get(k) for k in ("pi", "peer", "physical")))
+
+    def practice_preview(self):
+        """Run one bounded, local-only simulation with no Pi command path."""
+        if (
+            not self.local_practice()
+            or self.headers.get("Origin") != self.origin()
+            or self.headers.get("Content-Type") != "application/json"
+            or self.headers.get("X-Skydive") != "practice"
+        ):
+            return self.send_error(403)
+
+        def reply(status, result):
+            payload = json.dumps(result, allow_nan=False).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        try:
+            size = int(self.headers["Content-Length"])
+            if not 0 < size <= 1024:
+                raise ValueError("Preview request too large")
+            message = json.loads(self.rfile.read(size))
+            if not isinstance(message, dict) or set(message) not in (
+                {"scene"}, {"scene", "goal_counts"}
+            ):
+                raise ValueError("Expected a scene and optional goal counts")
+            profile = practice_config()
+            name = message["scene"]
+            scenes = profile["scenes"]
+            if type(name) is not str or name not in (*scenes, *profile["wrist"]["layouts_xy_mm"]):
+                raise ValueError("Unknown practice scene")
+            if "goal_counts" in message and (
+                name not in scenes
+                or type(message["goal_counts"]) is not list
+                or len(message["goal_counts"]) != 6
+                or any(type(v) is not int or not 0 <= v < PROFILE["counts_per_turn"]
+                       for v in message["goal_counts"])
+            ):
+                raise ValueError("Expected six saved joint counts for a known scene")
+        except (KeyError, TypeError, ValueError) as error:
+            return reply(400, {"error": str(error)})
+        if not PREVIEW_PYTHON.is_file():
+            return reply(503, {"error": "Run ./sim/so101/practice setup in this checkout."})
+        if not PREVIEW_BUSY.acquire(blocking=False):
+            return reply(429, {"error": "A practice preview is already running."})
+        try:
+            run = subprocess.run(
+                [str(PREVIEW_PYTHON), "-B", "-m", "sim.so101.planning.skydive"],
+                input=json.dumps(message), text=True, capture_output=True,
+                cwd=ROOT, timeout=30, check=False,
+            )
+            if run.returncode == 2:
+                try:
+                    error = json.loads(run.stdout)["error"]
+                except (KeyError, TypeError, ValueError):
+                    error = "Invalid practice request"
+                if type(error) is not str or len(error) > 200:
+                    error = "Invalid practice request"
+                return reply(400, {"error": error})
+            if run.returncode != 0:
+                raise ValueError("Simulation failed")
+            result = json.loads(run.stdout)
+            if (
+                not isinstance(result, dict)
+                or result.get("simulation") is not True
+                or result.get("motion_permitted") is not False
+                or result.get("scene") != name
+                or result.get("arm_id") != profile["arm_id"]
+            ):
+                raise ValueError("Invalid simulation result")
+            return reply(200, result)
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            return reply(503, {"error": "Practice simulation unavailable."})
+        finally:
+            PREVIEW_BUSY.release()
+
     def do_POST(self):
+        if self.path == "/practice/preview":
+            try:
+                return self.practice_preview()
+            except (BrokenPipeError, ConnectionResetError):
+                # The user left Practice or replaced a pending preview.
+                return
         if (
             not LINK
             or self.path != "/pilot"
@@ -193,8 +302,16 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.dumps(dict(CONFIG, frames=[], peer=True)).encode()
             mime = "application/json"
         elif self.path in ("/config", "/live"):
-            payload = json.dumps(CONFIG if self.path == "/config" else live()).encode()
+            if self.path == "/config" and self.local_practice():
+                data = dict(CONFIG, practice=practice_config())
+            elif self.path == "/live" and CONFIG.get("practice_only"):
+                data = None
+            else:
+                data = CONFIG if self.path == "/config" else live()
+            payload = json.dumps(data).encode()
             mime = "application/json"
+        elif self.path == "/practice.js" and not self.local_practice():
+            return self.send_error(404)
         elif self.path in FILES:
             file = FILES[self.path]
             payload = file.read_bytes()
@@ -212,17 +329,21 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    practice_only = "--practice" in sys.argv
+    if practice_only and sys.argv[1:] != ["--practice"]:
+        raise SystemExit("Use --practice alone for the isolated simulator.")
     if "--pi" not in sys.argv:
-        # Local practice imports the observation-only simulation when requested.
+        # The local workspace comparison imports the simulator on demand.
         sys.path.insert(0, str(ROOT))
     scout = json.loads((HERE.parent / "hardware/whoosh-v2.json").read_text())
     CONFIG = dict(
         profile=PROFILE,
         links=geometry(),
-        frames=list(replay()),
+        frames=[] if practice_only else list(replay()),
+        practice_only=practice_only,
         scout={k: scout[k] for k in ("vehicle_id", "craft_name", "board", "revision")},
     )
-    server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 8767 if practice_only else 8765), Handler)
     if "--pi" in sys.argv:
         LINK = bridge.Bridge("--pilot" in sys.argv, valid, PROFILE["arm_id"])
         CONFIG.update(pi=True, physical=LINK.enabled, streaming=True)
@@ -233,5 +354,5 @@ if __name__ == "__main__":
         import peer
 
         threading.Thread(target=peer.launch, args=(Handler,), daemon=True).start()
-    print("Skydive at http://127.0.0.1:8765", flush=True)
+    print(f"Skydive at http://127.0.0.1:{server.server_port}", flush=True)
     server.serve_forever()

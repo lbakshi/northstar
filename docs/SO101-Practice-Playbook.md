@@ -36,6 +36,8 @@ A reproduced B and C's observation from a new start. The first attempts on V01 a
 
 ## Simulated obstacle routes
 
+Use [Skydive Practice](../adapters/skydive/README.md#practice-with-the-digital-twin) to compare a target pose, the rejected direct path and the measured motion that actually ran. A pose preview alone says nothing about the intervening path. The camera visualization follows the gripper. Use **Astra image** for the actual time-stamped decision frame. In the partial-view example, the first leg completed but the second remained unexecuted. Missing visual evidence leaves clearance unknown.
+
 In the [separate upright bench](../sim/so101/planning/README.md), check every link through the path and verify each measured waypoint. In the crossing example both endpoints were clear but the lower arm crossed the post. The two-leg route settled without contact. The empty scene needed only one leg. A blocked goal produced no motion. Sampling, contact margins and the assumed alignment apply only to this simulation. Ordinary practice still loads the original arm without a table.
 
 In the [simulated wrist comparison](../sim/so101/planning/README.md#watch-the-wrist-guide-a-move), the known red cap stayed visible through one detour. Moving it 8 mm toward the jaw caused partial occlusion at the intermediate pose. The arm stopped before the next leg. Another layout allowed a direct move. A deliberately substituted image from the clear layout led to simulated contact. These cases depend on known dimensions and synthetic calibration. The ordinary joint practice and frozen guidance are unchanged.

@@ -25,10 +25,11 @@ try {
   await page.route('**/config',async route=>{
     const config=await (await route.fetch()).json()
     config.pi=false
+    config.practice_only=false
     config.frames=[{...sample,ms:1000},{...sample,ms:2000}]
     await route.fulfill({json:config})
   })
-  await page.goto('http://127.0.0.1:8765')
+  await page.goto('http://127.0.0.1:'+(process.env.SKYDIVE_TEST_PORT || '8765'))
   await page.waitForSelector('article')
   await page.locator('#seek').fill('1')
   assert.equal(await page.locator('.fault').count(),1)
@@ -45,14 +46,18 @@ try {
   await page.selectOption('#mode','Replay')
   assert.equal(await workspace.isVisible(),false)
   await page.selectOption('#mode','Practice')
-  const before=await page.locator('canvas').screenshot()
+  const before=await page.locator('#scene canvas').screenshot()
   await page.locator('#axes input').first().fill('2200')
   await page.click('#axes button')
-  assert(!before.equals(await page.locator('canvas').screenshot()))
+  assert(!before.equals(await page.locator('#scene canvas').screenshot()))
   stream=true
   await page.selectOption('#mode','Live')
   assert.equal(await workspace.isVisible(),false)
   await page.waitForSelector('#photo')
+  assert.equal(await page.locator('#practice').isVisible(),false)
+  // MuJoCo's gripperframe at the measured counts above, rounded to millimetres.
+  assert.equal(await page.textContent('#tool'),'Tool XYZ ≈ 158 / 60 / -4 mm')
+  assert.equal(await page.locator('#tool').isVisible(),true)
   await page.locator('#offsets input').first().fill('4')
   await page.locator('#offsets input').nth(2).fill('-3')
   await page.check('#clear')
@@ -63,6 +68,7 @@ try {
   await page.click('#stop')
   stream=false
   await page.waitForSelector('#photo',{state:'hidden'})
+  assert.equal(await page.locator('#tool').isVisible(),false)
   assert.equal(await page.locator('article').count(),0)
   assert.equal(await page.locator('.absent').count(),6)
   assert.match(await page.textContent('#legend'),/Pose unknown/)

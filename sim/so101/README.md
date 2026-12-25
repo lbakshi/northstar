@@ -17,6 +17,8 @@ The demo moves one joint at a time, reaches high and low, then moves back to neu
 
 ## Collision-aware motion
 
+Use [Skydive Practice](../../adapters/skydive/README.md#practice-with-the-digital-twin) to check a target in the browser, compare the direct obstruction to the detour and inspect the simulated wrist view.
+
 After setup, run `./sim/so101/run-planner crossing` for the forearm detour or `./sim/so101/run-planner wrist` for the [wrist-guided route](planning/README.md). The separate planner uses the same joint feedback and actuators on a private copy of the arm with a table, camera and obstacles.
 
 ## Practice with feedback
