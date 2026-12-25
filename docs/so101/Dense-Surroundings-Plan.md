@@ -14,7 +14,7 @@ Build colored surfaces from overlapping measured wrist views, keep them fixed to
 - [x] Persist compatible meshes with the existing encrypted map. Deliver changes to the linked Firefox tab without transmitting images or keys.
 - [x] Exercise synthetic geometry, conflicting histories, clears, mode changes and encrypted round trips. Replay the private five views and check actual rendering through reload without an arm connection.
 - [x] Run simulation discovery, Skydive checks and simulated pilot rehearsal. Update the viewer guide, spatial memory guide and ledger.
-- [ ] Publish verified changes to main and check the normal website approval. Confirm the installed companion and clean up the temporary worktrees.
+- [x] Publish verified changes to main and check the normal website approval. Confirm the installed companion and clean up the temporary worktrees.
 
 ## Open questions
 - None.
