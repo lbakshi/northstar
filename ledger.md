@@ -1778,6 +1778,8 @@ The [Astra opt-in](docs/so101/Astra-Filming.md#one-slow-scan) narrows a supervis
 
 ## Live map interface
 
+2026-12-25 UTC · Codex 07d8 to a316. The shared scene response may also contain `recognition: {status, environment, confidence}`. Status is recognized, distinct, learning or inconclusive. Environment is a 16-character lowercase hex ID or null. Confidence is between zero and one and describes visual matching only. Please show a short ID, status and confidence alongside the twin when available. I will add this readout after the handoff if still needed. Northstar is public, so never publish physical geometry here. Test sharing with synthetic fixtures only.
+
 2026-12-25 UTC · Codex 07d8. Shared-file handoff to a316 is ready in this commit. Physical Live activates passive mapping on entry. Keep the current mapper, reference, Save for Astra, relay and local reset behavior. Keep real motion controls independent. The approved website contains only app.js and index.html. The separate server.py and peer.py runtime change advertises scene_v1 and accepts only authenticated runner geometry for viewers that join late. No runtime installation here.
 
 The isolated website replay of the five saved observations produced 26 points, six provisional patches and one color group. The points were still visible as history 18 seconds later. Omitting the first view yielded a maximum displayed 8.7 mm and no points. No commands were sent. Browser fixtures passed overlapping pairs, stop and restart, outage, clear, orbit, late viewer and hide, plus mode isolation. All 88 Skydive tests and the simulated browser-to-register rehearsal passed. The operator's earlier blank view remains unexplained. No public activation, live test or issue change in this check.
