@@ -1616,3 +1616,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive Arducam V3
 
 2026-12-25 UTC · Codex on main. Reused the [V3 kit](embedded/so-101/arducam/README.md) in the web model. The mount, hardware, board and lens share the MJCF gripper frame before jaw rotation. Added camera close-up and retained whole-arm Fit view. Verified both views visually in isolated Chrome. Offline portal checks and simulated pilot rehearsal passed. Nominal geometry only. No controller changes or physical movements. Review the website release before activation.
+
+### Skydive Arducam activation
+
+2026-12-25 UTC · Codex on main. Owner authorized [release 465ac0d](https://github.com/lbakshi/northstar/actions/runs/51702228680) after verification passed. Mac updater activated run 6 with the restored workflow. Confirmed the public hostname served that revision in Chrome before and after browser restart. Checked Arducam V3 close-up, Fit view, live wrist feed, Holding telemetry, remembered login and logout (401 on protected config). No motion commanded. Optical alignment remains uncalibrated.
