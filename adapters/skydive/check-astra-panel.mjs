@@ -43,6 +43,8 @@ try{
   await page.goto(origin)
   assert(await page.isVisible('#astra-queue'))
   assert.equal(await page.textContent('#heading'),'Astra queue monitor')
+  assert.equal(await page.locator('#context a').getAttribute('href'),
+    'https://github.com/lbakshi/northstar/issues/new?labels=astra-task&template=astra-task.md')
   await page.waitForFunction(()=>document.querySelector('#astra-state').textContent==='Offline')
   assert(await page.isDisabled('#astra-clear'))
   assert(await page.isDisabled('#astra-cancel'))
@@ -111,6 +113,7 @@ try{
   demo=true
   await page.reload()
   assert(await page.isVisible('#examples'))
+  assert.equal(await page.locator('#context a').count(),0)
   await page.fill('#examples input','Spot the ornament')
   await page.click('#examples button[type=submit]')
   await page.waitForFunction(()=>document.querySelector('#local-feedback').textContent==='Example updated')

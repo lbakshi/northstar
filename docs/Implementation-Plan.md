@@ -8,10 +8,11 @@ Use the existing trusted `astra-task` label to approve one supervised physical g
 
 ## Action items
 - [x] Trace issue selection, claim, cancellation, replay protection and completion from the [filming guide](so101/Astra-Filming.md) through the Skydive adapter.
-- [ ] Test both issue selectors, ineligible and withdrawn issues, direct approval and verified closure with fake GitHub and peer connections.
-- [ ] Skip the start prompt only for eligible issues. Preserve terminal supervision, authentication and fresh checks before motion.
-- [ ] Add a GitHub task template and explain label approval in the queue, CLI and filming guide.
-- [ ] Run the focused Astra and issue tests, Python unittest discovery in tests/simulation and the headless Skydive queue fixture.
+- [x] Test both issue selectors, ineligible and withdrawn issues, direct approval and verified closure with fake GitHub and peer connections.
+- [x] Skip the start prompt only for eligible issues. Preserve terminal supervision, authentication and fresh checks before motion.
+- [x] Add a GitHub task template and explain label approval in the queue, CLI and filming guide.
+- [x] Run the focused Astra and issue tests, Python unittest discovery in tests/simulation and the headless Skydive queue fixture.
+- [ ] Clarify approval in the existing GitHub label description and verify the published issue template.
 - [ ] Record the verified behavior and limits in the [ledger](../ledger.md) and publish to main.
 
 ## Open questions

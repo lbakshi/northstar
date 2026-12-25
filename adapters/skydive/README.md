@@ -8,7 +8,7 @@ local processes can command hardware. Keep port 8765 private. Use the separate a
 
 ## Astra filming
 
-Open [Astra Queue.command](Astra%20Queue.command) on either Mac for the [example queue](http://127.0.0.1:8778/) and the [GitHub monitor](http://127.0.0.1:8779/). These are standalone loopback pages. They have no route to the pilot. See the [filming guide](../../docs/so101/Astra-Filming.md) for issue permissions, rehearsal, the separate physical start and cancellation limits.
+Open [Astra Queue.command](Astra%20Queue.command) on either Mac for the [example queue](http://127.0.0.1:8778/) and the [GitHub monitor](http://127.0.0.1:8779/). These local pages have no route to the pilot. An open `astra-task` issue from Joshua or Lakshya approves one supervised physical goal without typing `START`. See the [filming guide](../../docs/so101/Astra-Filming.md) for issue creation, rehearsal, starting the runner and cancellation limits.
 
 ## Swarm bench
 

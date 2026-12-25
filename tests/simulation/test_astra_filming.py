@@ -103,6 +103,9 @@ class Filming(unittest.TestCase):
                 self.fail()
         with patch("sys.stdin.isatty", return_value=False), self.assertRaises(PermissionError):
             astra.approve("Observe", 1, None)
+        item = self.api.snapshots()[1][0]
+        with patch("sys.stdin.isatty", return_value=False), self.assertRaises(PermissionError):
+            astra.approve(item["goal"], 1, item)
 
     def test_scan_mode_constrains_advice_and_requires_one_supervised_start(self):
         screen = Mock(wraps=astra_session.screen_path())
@@ -139,7 +142,7 @@ class Filming(unittest.TestCase):
         self.assertEqual(screen.call_args.args[1], [54, 0, 0, 0, 0, 0])
         self.assertEqual([m["action"] for m in socket.commands], ["scan", "watch"])
 
-    def test_no_keychain_until_start_and_lookup_is_host_scoped(self):
+    def test_direct_goal_requires_start_before_host_scoped_keychain_lookup(self):
         with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
              patch("builtins.input", side_effect=["no", "START"]), patch("builtins.print"), \
              patch("sys.platform", "darwin"), patch("subprocess.run") as lookup:
@@ -153,8 +156,36 @@ class Filming(unittest.TestCase):
             self.assertIn("/login", args)
             self.assertIn("peer", args)
 
-    def test_only_verified_completion_closes_an_issue(self):
+    def test_ineligible_issue_cannot_reach_approval_or_connection(self):
         args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
+        with patch.object(astra, "approve") as approve, patch.object(astra_peer, "connection") as connect:
+            for row in (issue(1, labels=["astra-task-extra"], title="astra-task"),
+                        issue(1, author=999), issue(1, pr=True), dict(issue(1), state="closed")):
+                with self.subTest(row=row), self.assertRaisesRegex(ValueError, "No matching open"):
+                    astra.perform(args, self.root, Fake(row, issue(2)))
+            approve.assert_not_called()
+            connect.assert_not_called()
+
+    def test_label_removed_during_login_prevents_claim_and_connection(self):
+        args = Namespace(command="supervised", goal=None, issue=None, next=True, steps=2, extra=None)
+
+        def login(prompt):
+            self.api.rows[1]["labels"] = []
+            return "synthetic"
+
+        with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+             patch("sys.platform", "linux"), patch.object(astra, "getpass", side_effect=login), \
+             patch("builtins.print"), patch("builtins.input") as prompt, \
+             patch.object(astra_peer, "connection") as connect:
+            with self.assertRaisesRegex(RuntimeError, "Issue state changed"):
+                astra.perform(args, self.root, self.api)
+            prompt.assert_not_called()
+            connect.assert_not_called()
+            self.assertEqual(self.api.calls, [])
+
+    def test_issue_and_next_skip_start_but_only_verified_completion_closes(self):
+        args = Namespace(command="supervised", goal=None, issue=2, next=False, steps=2, extra=None)
+        self.api.rows[2] = issue(2, author=38051882, title="Inspect the cap")
         before = sample()
 
         class Synthetic:
@@ -166,16 +197,24 @@ class Filming(unittest.TestCase):
             return self.api.rows[number]
 
         self.api.close = close
-        with patch.object(astra, "approve", return_value="synthetic"), \
-             patch.object(astra_peer, "connection", return_value=nullcontext(Synthetic())), \
-             patch.object(astra_session, "run_goal", return_value="done"), \
-             patch("builtins.input", side_effect=["VERIFIED", "no"]):
+        with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+             patch("sys.platform", "linux"), patch.object(astra, "getpass", return_value="synthetic"), \
+             patch.object(astra_peer, "connection", return_value=nullcontext(Synthetic())) as connect, \
+             patch.object(astra_session, "run_goal", return_value="done") as run, \
+             patch("builtins.print"), patch("builtins.input", side_effect=["VERIFIED", "no"]) as prompt:
             self.assertEqual(astra.perform(args, self.root, self.api), "done")
-            self.assertEqual(self.api.rows[1]["state"], "closed")
-            args.issue = 2
+            connect.assert_called_once_with("synthetic", permitted=True, slow_scan=False)
+            self.assertEqual(run.call_args.args[1], "Inspect the cap")
+            self.assertEqual(self.api.rows[2]["state"], "closed")
+            args.issue, args.next, args.slow_scan = None, True, True
             self.assertEqual(astra.perform(args, self.root, self.api), "stopped")
-            self.assertEqual(self.api.rows[2]["state"], "open")
+            connect.assert_called_with("synthetic", permitted=True, slow_scan=True)
+            self.assertEqual(run.call_args.args[1:3], ("Film wrist", 1))
+            self.assertEqual(self.api.rows[1]["state"], "open")
             self.assertEqual(self.api.snapshots(), (None, []))
+            self.assertEqual(prompt.call_count, 2)
+            for request in prompt.call_args_list:
+                self.assertIn("VERIFIED", request.args[0])
 
     def test_expired_confirmation_latches_even_after_recovery(self):
         with patch("adapters.skydive.astra_guard.time.monotonic", side_effect=[1, 6, 6]):

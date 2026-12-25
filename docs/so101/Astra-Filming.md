@@ -1,6 +1,8 @@
 # Film with Astra and Skydive
 
-Joshua’s Mac runs Astra through the signed-in Codex CLI. Skydive on the bench Mac validates each requested movement and its local controller drives the arm. The gripper camera and joint readings come back through Skydive. The GitHub monitor can withdraw a request. It cannot authorize motion.
+Joshua’s Mac runs Astra through the signed-in Codex CLI. Skydive on the bench Mac validates each requested movement and its local controller drives the arm. The gripper camera and joint readings come back through Skydive.
+
+**The `astra-task` label on an open issue from Joshua or Lakshya approves one supervised physical goal and sharing wrist images with the signed-in model.** The runner skips `START` for that issue. Creating or labelling an issue queues it. Motion still requires launching the [supervised runner](#one-physical-goal) from a terminal.
 
 ## Try the queue on either Mac
 
@@ -11,7 +13,7 @@ Use a current checkout of Northstar, Python 3.11 and GitHub CLI signed in to an 
 
 To launch just one page from the repository root, use `python3 -B -m adapters.skydive.astra demo` or `python3 -B -m adapters.skydive.astra watch`. The pages bind only to this Mac. They need no Skydive access. Stop each process with Control-C.
 
-1. Joshua or Lakshya opens a [filming issue](https://github.com/lbakshi/northstar/issues/new?labels=astra-task) using a short goal as its title, for example “Inspect the red ornament from two views.” Check that **astra-task** is applied. Titles must fit 160 characters. Only the two known author IDs qualify. Bodies, comments and pull requests supply no instructions. The repository is public, so keep private details and credentials out.
+1. Joshua or Lakshya opens a [new Astra arm task](https://github.com/lbakshi/northstar/issues/new?labels=astra-task&template=astra-task.md). Put the goal in the title, for example “Inspect the red ornament from two views.” Check that **astra-task** is applied. You can also label an existing issue. Titles must fit 160 characters. Only the two known author IDs qualify. Bodies, comments and pull requests supply no instructions. The repository is public, so keep private details and credentials out.
 2. The oldest eligible issue is first. Only Joshua’s Mac should run a session. The **astra-running** label shares claim status. GitHub label changes are separate requests and cannot prevent simultaneous pilots on different Macs.
 3. **Clear waiting** asks for confirmation, then removes **astra-task** from the displayed batch of up to eight waiting issues. Review the refreshed list after a network error because a batch can be partly applied. **Cancel active** withdraws the active issue on both Macs. Neither control deletes an issue. They require GitHub label permissions.
 4. Closing, deleting, editing or unlabelling a running issue, or losing confirmation, cancels the runner. It rechecks before movement and polls independently about every 1.5 seconds. Network delays and the four-second confirmation timeout apply. A command already sent can progress before cancellation reaches the controller. **Use Stop progression and the independent bench stop for immediate intervention.** Check measured feedback.
@@ -40,17 +42,19 @@ After the [bench runtime and website update](../../adapters/skydive/README.md#re
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --slow-scan "Inspect the surroundings from one additional clear viewpoint. Stop if uncertain."
 ```
 
-Confirm the terminal says **Slow scan** before typing **START**. Astra can choose a direction and distance or decline to move. The flag limits the whole session to one pan of at most 64 counts (about 5.6°), even with a larger step budget or a GitHub issue. It preserves the path screen, fresh scene check and post-move observation. Unsupported controllers and rejected scans have no normal-speed fallback. The browser is an observer during a terminal session. Closing its map does not cancel the terminal session. Use **Stop progression** or Control-C and verify the measured hold.
+For the direct goal above, confirm the terminal says **Slow scan** before typing **START**. With `--slow-scan --next` or `--slow-scan --issue NUMBER`, the issue supplies approval. Astra can choose a direction and distance or decline to move. The flag limits the whole session to one pan of at most 64 counts (about 5.6°), even with a larger step budget or a GitHub issue. It preserves the path screen, fresh scene check and post-move observation. Unsupported controllers and rejected scans have no normal-speed fallback. The browser is an observer during a terminal session. Closing its map does not cancel the terminal session. Use **Stop progression** or Control-C and verify the measured hold.
 
 ### Ordinary pilot
 
-From Joshua’s Mac, select a single request with `supervised --next` or `supervised --issue NUMBER`. A quoted goal instead of the issue selector runs directly. For example, use the following only for a physical session.
+On Joshua’s Mac, check the queue before launching. Use `supervised --next` for the oldest eligible issue or `supervised --issue NUMBER` for a specific one. Both can proceed immediately without a `START` prompt. For example, use the following only for a physical session.
 
 ```sh
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --next
 ```
 
-Review the displayed title. Typing **START** approves one goal and sending wrist images to the signed-in model. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. No automatic retry or automatic next task occurs.
+For a direct goal, replace `--next` with the quoted goal. Review the displayed title and type **START** to approve that physical goal and sending wrist images to the signed-in model.
+
+Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. No automatic retry or automatic next task occurs.
 
 For a completed GitHub goal, check the visible outcome and type **VERIFIED** to close the unchanged issue. Control-C interrupts the session. On an interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop. A crash may leave an old claim on GitHub. Review it, remove its task label and create a new issue to try again. Previously claimed IDs do not automatically replay.
 

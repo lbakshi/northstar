@@ -13,7 +13,7 @@ import time
 
 from .astra_board import Board, serve
 from .filming_issues import FilmingIssues, _snapshot
-from .issues import IssueQueue
+from .issues import LABEL, IssueQueue
 
 
 STATE = Path.home() / "Library/Application Support/Northstar/Astra"
@@ -43,7 +43,7 @@ def resolve(args, api):
     for item in waiting:
         if args.next or args.issue == item["number"]:
             return item["goal"], item
-    raise ValueError("No matching open astra-task issue")
+    raise ValueError(f"No matching open {LABEL} issue")
 
 
 def approve(goal, steps, issue, *, slow_scan=False):
@@ -57,8 +57,10 @@ def approve(goal, steps, issue, *, slow_scan=False):
     print("One goal, five minutes. Wrist images go to your signed-in model.")
     print("Keep the workspace clear and an independent stop available. Ctrl+C cancels.")
     if issue:
-        print(f"Claim #{issue['number']} on GitHub. A verified result closes it. A stop removes it from the queue.")
-    if input("Type START to authorize this physical session: ") != "START":
+        # resolve() selects only trusted, labelled issues. reserve() rechecks after credential lookup.
+        print(f"GitHub #{issue['number']} · {LABEL} authorizes this goal. "
+              "A verified result closes it. A stop removes it from the queue.")
+    elif input("Type START to authorize this physical session: ") != "START":
         raise PermissionError("Physical session not started")
     # Do not look up a password during monitoring, rehearsal or a declined start.
     password = ""
@@ -152,7 +154,9 @@ def main(argv=None):
     modes.add_parser("inbox", help="Read the GitHub queue once")
     modes.add_parser("watch", help="Local GitHub monitor without pilot access")
     for mode in ("rehearse", "supervised"):
-        run = modes.add_parser(mode)
+        description = (f"Run one physical goal. Trusted {LABEL} issues authorize motion without "
+                       "typing START. Direct goals require START." if mode == "supervised" else None)
+        run = modes.add_parser(mode, description=description)
         run.add_argument("goal", nargs="?")
         source = run.add_mutually_exclusive_group()
         source.add_argument("--issue", type=int)
