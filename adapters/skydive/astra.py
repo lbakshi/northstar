@@ -31,9 +31,11 @@ def exclusive(root):
 
 
 def resolve(args, api):
-    if args.goal:
-        if args.issue or args.next:
+    if args.goal is not None:
+        if args.issue is not None or args.next:
             raise ValueError("Choose a direct goal or a GitHub issue")
+        if not args.goal.strip():
+            raise ValueError("Supply a nonblank goal")
         return args.goal, None
     if not (args.issue or args.next):
         raise ValueError("Supply a goal, --issue NUMBER or --next")
@@ -47,6 +49,7 @@ def resolve(args, api):
 
 
 def approve(goal, steps, issue, *, slow_scan=False):
+    """A direct supervised goal or a trusted task label approves this one session."""
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise PermissionError("Physical start requires a terminal")
     print("Physical SO-101 · " + json.dumps(goal, ensure_ascii=True))
@@ -60,9 +63,7 @@ def approve(goal, steps, issue, *, slow_scan=False):
         # resolve() selects only trusted, labelled issues. reserve() rechecks after credential lookup.
         print(f"GitHub #{issue['number']} · {LABEL} authorizes this goal. "
               "Completion closes it automatically. A stop removes it from the queue.")
-    elif input("Type START to authorize this physical session: ") != "START":
-        raise PermissionError("Physical session not started")
-    # Do not look up a password during monitoring, rehearsal or a declined start.
+    # Monitoring and rehearsal never request peer credentials.
     password = ""
     if sys.platform == "darwin":
         from .astra_peer import HOST
@@ -154,8 +155,9 @@ def main(argv=None):
     retry.add_argument("--title", required=True, help="Exact reviewed title of the waiting task")
     retry.set_defaults(goal=None, next=False)
     for mode in ("rehearse", "supervised"):
-        description = (f"Run one physical goal. Trusted {LABEL} issues authorize motion without "
-                       "typing START. Direct goals require START." if mode == "supervised" else None)
+        description = (f"A direct goal or a trusted {LABEL} issue authorizes one physical task "
+                       "and sharing wrist images with the signed-in model. Motion can begin "
+                       "without further confirmation." if mode == "supervised" else None)
         run = modes.add_parser(mode, description=description)
         run.add_argument("goal", nargs="?")
         source = run.add_mutually_exclusive_group()

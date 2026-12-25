@@ -8,10 +8,11 @@ Use the operator’s direct supervised goal or a trusted `astra-task` issue as a
 
 ## Action items
 - [x] Trace the [runner](../../adapters/skydive/astra.py), issue checks and [filming guide](Astra-Filming.md).
-- [ ] Test direct goals and slow scans without keyboard confirmation, including host-specific login and blank or conflicting input.
-- [ ] Remove the redundant prompt. Preserve the terminal, login, fresh issue checks, motion limits and stops.
-- [ ] Update the CLI help, [agent instructions](../../AGENTS.md) and direct goal guidance for one-task approval and wrist image sharing.
-- [ ] Run focused Astra and issue tests and unittest discovery in tests/simulation with offline fixtures.
+- [x] Test direct goals and slow scans without keyboard confirmation, including host-specific login and blank or conflicting input.
+- [x] Remove the redundant prompt. Preserve the terminal, login, fresh issue checks, motion limits and stops.
+- [x] Update the CLI help, [agent instructions](../../AGENTS.md) and direct goal guidance for one-task approval and wrist image sharing.
+- [x] Run focused Astra and issue tests and unittest discovery in tests/simulation with offline fixtures.
+- [ ] Recheck the integrated runner after the parallel completion and feedback changes.
 - [ ] Record the results and remaining limits in the [ledger](../../ledger.md) and verify the published revision.
 
 ## Open questions

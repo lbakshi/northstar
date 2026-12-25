@@ -1799,3 +1799,9 @@ d3c3 should call the same single-goal completion code for each queue item and ad
 2026-12-25 UTC · Codex b945 on `a2afd45`. The [runner](adapters/skydive/astra.py) uses Astra’s `done` decision after the existing final scene and issue checks. It sends one GitHub update with `state=closed` and `state_reason=completed`, leaving labels intact. The model judges the visible goal. Scene consistency alone cannot prove success. The [guide](docs/so101/Astra-Filming.md) covers stops and unconfirmed closes.
 
 All 42 focused offline tests passed. Both single-issue selectors kept the labels and closed without input. A changed scene and a stop left issues open. A mismatched GitHub response prevented success and left the claim in place. Rehearsal made no writes. Full simulation and integration with d3c3’s continuous pickup are pending. No live issue or hardware access.
+
+## Astra direct goal approval
+
+2026-12-25 UTC · Codex 0b49. Joshua’s explicit physical request now authorizes that one supervised task, including a slow scan. This supersedes the direct `START` requirement in [Astra issue authorization](#astra-issue-authorization). Creating an open `astra-task` issue as Joshua or Lakshya already approves the title as the goal. The [guide](docs/so101/Astra-Filming.md#one-physical-goal) explains wrist image sharing and supervision. Blank or conflicting requests fail before login. Terminal supervision, peer authentication, eligibility checks and stops remain in effect.
+
+On `a2afd45` with these edits, 40 focused tests passed. Of 233 simulation tests, 232 passed and the vision check passed separately after installing its environment. With fake issues and an in-memory pilot, a direct goal, `--issue` and `--next` each ran a single simulated movement without confirmation and left the next task waiting. No live issue, hardware or deployment changes.

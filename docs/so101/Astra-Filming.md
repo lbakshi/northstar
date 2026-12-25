@@ -2,7 +2,7 @@
 
 Joshua’s Mac runs Astra through the signed-in Codex CLI. Skydive on the bench Mac validates each requested movement and its local controller drives the arm. The gripper camera and joint readings come back through Skydive.
 
-**The `astra-task` label on an open issue from Joshua or Lakshya approves one supervised physical goal and sharing wrist images with the signed-in model.** The runner skips `START` for that issue. Creating or labelling an issue queues it. Motion still requires launching the [supervised runner](#one-physical-goal) from a terminal.
+**A direct physical request or an open `astra-task` issue from Joshua or Lakshya authorizes one physical goal and sharing wrist images with the signed-in model.** Creating the labelled issue or applying the label to an existing issue queues the goal in its title. The [supervised runner](#one-physical-goal) can move the arm without another confirmation. Use `rehearse` for simulation.
 
 ## Try the queue on either Mac
 
@@ -42,17 +42,17 @@ After the [bench runtime and website update](../../adapters/skydive/README.md#re
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --slow-scan "Inspect the surroundings from one additional clear viewpoint. Stop if uncertain."
 ```
 
-For the direct goal above, confirm the terminal says **Slow scan** before typing **START**. With `--slow-scan --next` or `--slow-scan --issue NUMBER`, the issue supplies approval. Astra can choose a direction and distance or decline to move. The flag limits the whole session to one pan of at most 64 counts (about 5.6°), even with a larger step budget or a GitHub issue. It preserves the path screen, fresh scene check and post-move observation. Unsupported controllers and rejected scans have no normal-speed fallback. The browser is an observer during a terminal session. Closing its map does not cancel the terminal session. Use **Stop progression** or Control-C and verify the measured hold.
+Check that the command includes `--slow-scan` before running it. The quoted goal authorizes the scan. With `--slow-scan --next` or `--slow-scan --issue NUMBER`, the issue supplies approval. Astra can choose a direction and distance or decline to move. The flag limits the whole session to one pan of at most 64 counts (about 5.6°), even with a larger step budget or a GitHub issue. It preserves the path screen, fresh scene check and post-move observation. Unsupported controllers and rejected scans have no normal-speed fallback. The browser is an observer during a terminal session. Closing its map does not cancel the terminal session. Use **Stop progression** or Control-C and verify the measured hold.
 
 ### Ordinary pilot
 
-On Joshua’s Mac, check the queue before launching. Use `supervised --next` for the oldest eligible issue or `supervised --issue NUMBER` for a specific one. Both can proceed immediately without a `START` prompt. For example, use the following only for a physical session.
+On Joshua’s Mac, check the queue before launching. Use `supervised --next` for the oldest eligible issue or `supervised --issue NUMBER` for a specific one. Both can proceed immediately. Use the following only for a physical session.
 
 ```sh
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --next
 ```
 
-For a direct goal, replace `--next` with the quoted goal. Review the displayed title and type **START** to approve that physical goal and sending wrist images to the signed-in model.
+For a direct goal, replace `--next` with the quoted goal. Check the goal before running the command. Submitting it in `supervised` mode gives approval for that task alone and leaves the GitHub queue untouched.
 
 Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. No automatic retry or automatic next task occurs.
 

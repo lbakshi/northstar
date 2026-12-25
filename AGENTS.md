@@ -55,6 +55,8 @@ Keep Astra's mission logic independent of Unreal classes and device drivers. Put
 
 Default to simulation unless the operator requests physical operation. Require explicit operator approval for physical actuation. Within the authorized task and the controller's operating limits, choose and revise actions without asking the operator to plan each step. Preserve hardware interlocks and stop on faults. Keep secrets, local databases, recorded camera feeds and generated Unreal caches out of Git.
 
+For [Astra’s supervised SO-101 runner](docs/so101/Astra-Filming.md#one-physical-goal), an explicit operator prompt to move the physical arm authorizes that task. Creating an open `astra-task` issue as Joshua or Lakshya, or applying that label to one of their open issues, gives the same approval for the goal in its title. Both authorize sharing wrist images with the signed-in model for that goal. Do not ask for a second start confirmation. Preserve the runner’s eligibility checks, supervision and stop controls.
+
 ## Starting an SO-101 session
 
 - During an authorized task, restart the controller autonomously when needed. Always preserve torque and existing motor targets across a restart whenever the hardware and fault state allow it. Verify exclusive bus ownership, fresh stationary telemetry, unchanged targets, drive settings and all interlocks before resuming motion. If takeover fails, monitor without commanding motion and resolve the cause. Never release a loaded arm just to restart software.

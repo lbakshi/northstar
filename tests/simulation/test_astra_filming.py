@@ -108,7 +108,7 @@ class Filming(unittest.TestCase):
         with patch("sys.stdin.isatty", return_value=False), self.assertRaises(PermissionError):
             astra.approve(item["goal"], 1, item)
 
-    def test_scan_mode_constrains_advice_and_requires_one_supervised_start(self):
+    def test_direct_scan_runs_once_without_confirmation_and_constrains_advice(self):
         screen = Mock(wraps=astra_session.screen_path())
         args = Namespace(command="supervised", goal="Find another view", steps=6, next=False,
                          issue=None, extra=None, slow_scan=True)
@@ -132,30 +132,52 @@ class Filming(unittest.TestCase):
                         delta=[54, 0, 0, 0, 0, 0] if first else [0] * 6)
 
         runner = astra_session.run_goal
-        with patch.object(astra, "approve", return_value="synthetic") as approve, \
+        with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+             patch("sys.platform", "linux"), patch.object(astra, "getpass", return_value="synthetic") as login, \
+             patch("builtins.input", side_effect=AssertionError("Unexpected confirmation")), \
              patch.object(astra_peer, "connection", return_value=session) as connect, \
              patch.object(astra_session, "screen_path", return_value=screen), \
              patch.object(astra_session, "spatial", return_value=dict(status="first", tracked_features=0)), \
              patch.object(astra_session, "run_goal", side_effect=lambda *a, **kw: runner(*a, **kw, model=model)):
             self.assertEqual(astra.perform(args, self.root, self.api), "done")
-        approve.assert_called_once_with(args.goal, 1, None, slow_scan=True)
+        login.assert_called_once()
         connect.assert_called_once_with("synthetic", permitted=True, slow_scan=True)
         self.assertEqual(screen.call_args.args[1], [54, 0, 0, 0, 0, 0])
         self.assertEqual([m["action"] for m in socket.commands], ["scan", "watch"])
 
-    def test_direct_goal_requires_start_before_host_scoped_keychain_lookup(self):
+    def test_supervised_goal_authorizes_one_session_with_host_scoped_login(self):
         with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
-             patch("builtins.input", side_effect=["no", "START"]), patch("builtins.print"), \
-             patch("sys.platform", "darwin"), patch("subprocess.run") as lookup:
-            with self.assertRaises(PermissionError):
-                astra.approve("Observe", 1, None)
-            lookup.assert_not_called()
+             patch("builtins.input", side_effect=AssertionError("Unexpected confirmation")), \
+             patch("builtins.print"), patch("os.umask"), patch("sys.platform", "darwin"), \
+             patch("subprocess.run") as lookup, \
+             patch.object(astra, "STATE", self.root), patch.object(astra, "FilmingIssues", return_value=self.api), \
+             patch.object(astra_peer, "connection", return_value=nullcontext(object())) as connect, \
+             patch.object(astra_session, "run_goal", return_value="done") as run:
             lookup.return_value = Namespace(stdout="synthetic\n", returncode=0)
-            self.assertEqual(astra.approve("Observe", 1, None), "synthetic")
+            astra.main(["supervised", "Inspect the cap", "--steps", "2"])
+            lookup.assert_called_once()
             args = lookup.call_args.args[0]
             self.assertIn(astra_peer.HOST, args)
             self.assertIn("/login", args)
             self.assertIn("peer", args)
+            connect.assert_called_once_with("synthetic", permitted=True, slow_scan=False)
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[1:3], ("Inspect the cap", 2))
+            self.assertTrue(run.call_args.kwargs["physical"])
+            self.assertEqual(self.api.calls, [])
+
+    def test_missing_blank_or_conflicting_goal_cannot_authorize_a_session(self):
+        with patch("os.umask"), patch.object(astra, "STATE", self.root), \
+             patch.object(astra, "FilmingIssues", return_value=self.api), \
+             patch.object(astra, "approve") as approve, patch.object(astra_peer, "connection") as connect, \
+             patch.object(astra_session, "run_goal"):
+            for source in ([], [""], ["  "], ["", "--next"], ["Inspect", "--next"],
+                           ["Inspect", "--issue", "0"], ["Inspect", "--issue", "1"]):
+                with self.subTest(source=source), self.assertRaises(ValueError):
+                    astra.main(["supervised", *source])
+            approve.assert_not_called()
+            connect.assert_not_called()
+            self.assertEqual(self.api.calls, [])
 
     def test_ineligible_issue_cannot_reach_approval_or_connection(self):
         args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
