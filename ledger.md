@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Concurrent controls live](#skydive-parallel-deployment) | Physical overlap unmeasured |
+| Skydive rotary control | Codex on main | [Physical overlap verified](#skydive-speed-baseline) · Improve response | Repeat public UI trials |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1655,3 +1655,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive parallel deployment
 
 2026-12-25 UTC · Codex on main. Owner approved [a9bed89](https://github.com/lbakshi/northstar/actions/runs/51710493219) after CI verification. Run 13 activated. Installed the matching controller and bridge. Verified one serial owner, six unchanged goals and drive limits, torque on, no faults and zero position span across 15 fresh samples. Public Chrome verified the release, live camera, 32 px ring hit area and 40 ms telemetry. No physical movement commanded. Overlap was verified in simulation only.
+
+### Skydive speed baseline
+
+2026-12-25 UTC · Codex on main. Public Chrome input on a9bed89 started J6 while J5 had 88 steps left. J5/J6 grouped −240/+90 settled in 12.41 s, +358/−100 in 16.86 s. Quick drags had no measurable travel. Targets restored. Owner requested faster progression and live drag retest through computer use.
