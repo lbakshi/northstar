@@ -190,3 +190,106 @@ class FramingSession(unittest.TestCase):
                           mapper=lambda _: dict(status="first_view", tracked_features=0))
         self.assertEqual((result.moves, arm.goals[5]), (1, jaw))
         self.assertGreater(captures[1], captures[0])
+
+    def test_view_change_discards_unsent_option_and_reinspects(self):
+        from tests.simulation.test_astra_peer import wrist_jpeg
+        original = self.arm.observe
+        calls = []
+        def observe():
+            s = original()
+            calls.append(s["capture"])
+            if len(calls) > 1:
+                s["jpeg"] = wrist_jpeg((30, 30, 90))
+            return s
+        self.arm.observe = observe
+        result = self.run_camera(["move", "move", "done"], attended=True, steps=1)
+        self.assertEqual((result.outcome, len(self.arm.moves)), ("done", 1))
+        self.assertEqual(self.seen[1]["task_scene"]["reference_ms"], calls[2])
+        self.assertIsNone(self.seen[1]["framing"]["previous_prediction"])
+        self.assertEqual(self.seen[2]["framing"]["edge_change"]["now_cropped"], [])
+
+    def test_changed_obstacle_preempts_old_move_and_contact_is_final(self):
+        from tests.simulation.test_astra_peer import wrist_jpeg
+        original = self.arm.observe
+        def observe():
+            s = original()
+            if self.seen:
+                s["jpeg"] = wrist_jpeg((30, 30, 90))
+            return s
+        self.arm.observe = observe
+        def inspect(goal, s, cancelled):
+            return dict(clear_inspection(s, full=False), hazard="contact" if self.seen else "none")
+        result = self.run_camera(["move"], attended=True, inspector=inspect)
+        self.assertEqual((result.outcome, result.moves, self.arm.moves), ("stopped", 0, []))
+
+    def test_repeated_changes_cannot_create_a_rescan_loop(self):
+        from tests.simulation.test_astra_peer import wrist_jpeg
+        original = self.arm.observe
+        def observe():
+            s = original()
+            s["jpeg"] = wrist_jpeg((len(self.seen)*80, 90, 60))
+            return s
+        self.arm.observe = observe
+        with self.assertRaisesRegex(ValueError, "View changed"):
+            self.run_camera(["move", "move"], attended=True)
+        self.assertFalse(self.arm.moves)
+
+    def test_worse_crop_informs_next_choices_without_spending_extra_moves(self):
+        def inspect(goal, s, cancelled):
+            return dict(clear_inspection(s, full=False),
+                        cropped=["left", "top"] if self.arm.moves else ["left"])
+        result = self.run_camera(["move", "stop"], attended=True, inspector=inspect)
+        self.assertEqual(result.moves, 1)
+        revised = self.seen[1]["framing"]
+        self.assertEqual(revised["discouraged_directions"], self.arm.moves)
+        self.assertEqual(revised["edge_change"]["previously_cropped"], ["left"])
+        self.assertEqual(revised["edge_change"]["now_cropped"], ["left", "top"])
+
+    def test_stationary_crop_uses_reported_tip_even_without_history(self):
+        centers = []
+        def inspect(goal, s, cancelled):
+            centers.append(s["detail_center"])
+            return dict(clear_inspection(s, full=False), hazard="uncertain", tip=[302,500])
+        result = self.run_camera([], attended=True, inspector=inspect, watch=True)
+        self.assertEqual(centers, [None, [302,500]])
+        self.assertEqual((result.outcome, self.arm.moves), ("stopped", []))
+
+    def test_projected_tree_edges_converge_from_top_and_left(self):
+        import numpy as np
+        from adapters.skydive.wrist_geometry import FOCAL, PRINCIPAL, WristGeometry
+
+        # A fixed tree silhouette in the nominal base frame. Reproject after
+        # each measured hold, without scripting an action or success sequence.
+        g = WristGeometry()
+        v = g.view(self.arm.observe())
+        contour = np.array([(42, -6), (-8, 88), (100, 88), (42, 95)])
+        rays = np.column_stack(((contour - PRINCIPAL) / FOCAL, np.ones(len(contour))))
+        tree = v.eye + 240 * rays @ v.axes.T
+        crops = []
+        def inspect(goal, s, cancelled):
+            v = g.view(s)
+            local = (tree - v.eye) @ v.axes
+            uv = PRINCIPAL + local[:, :2] * FOCAL / local[:, 2:]
+            margins = [*uv.min(0), *([159, 119] - uv.max(0))]
+            cropped = [edge for edge, gap in zip(("left", "top", "right", "bottom"),
+                                                 margins, strict=True) if gap < 0]
+            crops.append(cropped)
+            return dict(clear_inspection(s, full=not cropped), cropped=cropped)
+
+        def choose(prompt, image, cancelled):
+            scene = json.loads(prompt.splitlines()[-1])["observation"]["relative_spatial_summary"]
+            options = scene["framing"]["options"]
+            if not crops[-1]:
+                return decision(prompt, "done")
+            if not options:
+                return decision(prompt, "stop")
+            return decision(prompt, "move", options[0]["delta"])
+
+        result = run_goal(self.arm, GOAL, 6, self.guard, physical=True, attended_framing=True,
+                          inspector=inspect, model=choose, announce=lambda _: None,
+                          mapper=lambda _: dict(status="first_view", tracked_features=0))
+        self.assertEqual(crops[0], ["left", "top"])
+        self.assertEqual(crops[-1], [])
+        self.assertEqual(result.outcome, "done")
+        self.assertTrue(0 < result.moves <= 6)
+        self.assertTrue(all(move[5] == 0 for move in self.arm.moves))

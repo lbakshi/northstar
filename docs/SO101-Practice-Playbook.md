@@ -82,6 +82,12 @@ The separate [load-axis rehearsal](../sim/so101/safety/README.md#scripted-compar
 
 Check the held joints when interpreting a miss. In the [joint accuracy experiment](../sim/so101/safety/README.md#joint-accuracy-experiment), seven of 18 missed pairs had an accurate moving joint. The elbow was off target in all 18. Two extra simulated adjustments recovered those pairs only under matching assumptions about mechanical play. The wrong assumption spoiled all 12 previously passing pairs. Identical startup counts can hide different link angles. Keep link accuracy unverified without independent evidence of the mechanism. These adjustments belong only to the offline study.
 
+## Fixed wrist framing replay
+
+Run `sim/so101/Saved/venv/bin/python -B -m unittest tests.simulation.test_framing_session tests.simulation.test_strand_depth tests.simulation.test_camera_recovery` without hardware. The projected silhouette check starts cropped at the top and left and measures the new projection after each simulated response. The nominal test reached all edges in three moves using the first ranked proposal. That fixture supplies the silhouette and assumes exact joint tracking. It does not measure real camera calibration, model decisions or available tree coverage.
+
+The [fixed wrist replay](../ledger.md#fixed-wrist-replay) distinguishes a common projection offset from a strand moving on its own. Try an independently moved feature, split landmark support, a new obstacle during planning and an unchanged gap after a retreat. A recheck must use a fresh exposure. A magnified crop from that exposure cannot triangulate another view.
+
 ## Physical session lessons
 
 These dated observations apply to the original Northstar follower. Use them to decide what to verify next. They cannot change the [restart checks](../ledger.md#so-101-next-checks), authorize movement or establish a safe starting pose. Keep failures alongside completed observations. Follow the [hardware guide](../adapters/hardware/README.md) for setup and the [bench lessons](../ledger.md#so-101-bench-lessons) for the earlier evidence.

@@ -90,6 +90,8 @@ def _correlate(gray, center, patch):
 class _Sight:
     view: object
     xy: np.ndarray
+    # Used only to reproject an old estimate. Never change a measured ray.
+    registration: object = None
 
 
 def _solve(sights):
@@ -169,6 +171,10 @@ def _support(view, xyz, rows, error):
     return support
 
 
+def _key(row):
+    return sha256(json.dumps(row, allow_nan=False).encode()).hexdigest()[:32]
+
+
 def _anchors(view, rows, stamp=None):
     """Bind a local record to visible landmarks from the same map observation."""
     from .task_scene import _appearance
@@ -177,10 +183,62 @@ def _anchors(view, rows, stamp=None):
         if stamp is not None and row[6] != stamp:
             continue
         if 0 <= view.capture - row[6] <= 86_400_000 and _appearance(view, row) == "compatible":
-            key = sha256(json.dumps(row, allow_nan=False).encode()).hexdigest()[:32]
-            batches.setdefault(row[6], set()).add(key)
+            batches.setdefault(row[6], set()).add(_key(row))
     latest = max((s for s, keys in batches.items() if len(keys) >= 8), default=None)
     return latest, batches.get(latest, set())
+
+
+def _features(gray, view, rows, anchors, tip):
+    """Local comparisons at map projections, independent of the endpoint patch."""
+    points = {_key(row): row[:3] for row in rows}
+    features = []
+    for key in anchors:
+        pixel = _native(view, points[key]) if key in points else None
+        value = None
+        if pixel is not None and np.linalg.norm(pixel - tip) > 45:
+            value = _signature(gray, pixel)
+        features.append(None if value is None else f"{value:064x}")
+    return features
+
+
+def _registration(gray, view, rows, ids, prior, predicted):
+    """Estimate shared image drift from independent map patches around the tip.
+
+    Never fit to the tip itself, extrapolate outside support, or move a map
+    point. The adjustment applies to a historical image hint only.
+    """
+    if "features" not in prior:
+        return None
+    points = {_key(row): row[:3] for row in rows if row[6] == prior["map_ms"]}
+    positions, offsets = [], []
+    for key, feature in zip(prior["anchors"], prior["features"], strict=True):
+        if not feature or key not in ids or key not in points:
+            continue
+        uv = _native(view, points[key])
+        if uv is None or np.linalg.norm(uv - predicted) <= 45:
+            continue
+        found = _match(gray, uv, int(feature, 16))
+        if found is None or any(np.linalg.norm(uv - p) < 30 for p in positions):
+            continue
+        positions.append(uv)
+        offsets.append(found - uv)
+    if len(positions) < 6:
+        return None
+    offsets = np.asarray(offsets)
+    median = np.median(offsets, axis=0)
+    agrees = np.linalg.norm(offsets - median, axis=1) <= 2.5
+    count = int(agrees.sum())
+    if count < 6 or 3 * count < 2 * len(offsets):
+        return None
+    bearings = np.asarray(positions)[agrees] - predicted
+    angles = np.sort(np.arctan2(bearings[:, 1], bearings[:, 0]))
+    # A gap of a half circle means the anchors can all lie on one side.
+    if np.diff(np.r_[angles, angles[0] + 2*math.pi]).max() >= math.pi:
+        return None
+    shift = np.median(offsets[agrees], axis=0)
+    if np.linalg.norm(shift) > 10:
+        return None
+    return shift, count
 
 
 def _unknown(status="unknown"):
@@ -196,6 +254,7 @@ class StrandDepth:
         self.sights = []
         self.patch = None
         self.gray = self.match = self.last = self.view = None
+        self.registration = None
         self.prior = store.load_tip() if store else None
 
     def _forget(self, status="unknown"):
@@ -206,6 +265,7 @@ class StrandDepth:
     def prepare(self, sample, view, rows):
         """Recheck historical identity against this measured capture before inspection."""
         self.gray = self.match = self.view = None
+        self.registration = None
         if (sample.get("id") != PROFILE["arm_id"] or type(sample.get("capture")) is not int
                 or view.capture != sample["capture"] or type(sample.get("ms")) is not int
                 or abs(sample["ms"] - view.capture) > 25 or sample.get("state") != "Holding"
@@ -237,9 +297,13 @@ class StrandDepth:
         predicted = _native(view, point)
         if predicted is not None:
             self.match = _match(self.gray, predicted, int(prior["signature"], 16))
-        if (self.match is None or np.linalg.norm(predicted - self.match) > 2.5
+        if self.match is not None:
+            self.registration = _registration(self.gray, view, rows, ids, prior, predicted)
+        offset = self.registration[0] if self.registration else 0
+        if (self.match is None or np.linalg.norm(predicted + offset - self.match) > 2.5
                 or _support(view, point, rows, prior["sensitivity_mm"]) == "conflict"):
             self.prior = self.match = None
+            self.registration = None
             return None
         return np.rint((self.match + .5) * 1000 / SIZE).astype(int).tolist()
 
@@ -251,6 +315,7 @@ class StrandDepth:
         if stamp is not None and signature is not None:
             record = dict(fresh, signature=f"{signature:064x}",
                           map_ms=stamp, anchors=sorted(anchors)[:32])
+            record["features"] = _features(self.gray, view, rows, record["anchors"], xy)
             self.store.save_tip(record)
             self.prior = record
 
@@ -288,7 +353,7 @@ class StrandDepth:
                 return self._forget()
         # Repeated stationary frames and a shadow copy cannot vote twice.
         self.sights = [s for s in self.sights if np.linalg.norm(s.view.eye - view.eye) >= .5]
-        self.sights = self.sights[-7:] + [_Sight(view, xy)]
+        self.sights = self.sights[-7:] + [_Sight(view, xy, self.registration)]
         fresh = _solve(self.sights)
         p = fresh or self.prior
         if p is None:
@@ -299,7 +364,8 @@ class StrandDepth:
             # parallax in more recent sightings, even with similar texture.
             for sight in self.sights:
                 projected = _native(sight.view, xyz)
-                if projected is None or np.linalg.norm(projected-sight.xy) > 2.5:
+                shift = sight.registration[0] if sight.registration else 0
+                if projected is None or np.linalg.norm(projected+shift-sight.xy) > 2.5:
                     return self._forget("conflict")
         support = _support(view, xyz, rows, p["sensitivity_mm"])
         if (support == "conflict" or
@@ -308,9 +374,16 @@ class StrandDepth:
             return self._forget("conflict")
         if fresh:
             self._remember(fresh, view, xy, rows)
-        return dict(_unknown(), status="multi_view" if fresh else "historical_projection",
+        report = dict(_unknown(), status="multi_view" if fresh else "historical_projection",
                     views=p["views"], source_ms=p["capture_ms"], capture_ms=view.capture,
                     camera_range_mm=round(float(np.linalg.norm(xyz - view.eye))),
                     gripper_box_distance_mm=round(_gripper_distance(geometry, xyz)),
                     pixel_sensitivity_mm=p["sensitivity_mm"], residual_px=p["max_error_px"],
                     map_support=support)
+        if not fresh and self.registration:
+            shift, count = self.registration
+            error = _native(view, xyz) - xy
+            report.update(registration_anchors=count,
+                          unadjusted_error_px=round(float(np.linalg.norm(error)), 2),
+                          registered_error_px=round(float(np.linalg.norm(error + shift)), 2))
+        return report

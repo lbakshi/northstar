@@ -2,6 +2,8 @@
 
 import copy
 from io import BytesIO
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -58,6 +60,90 @@ class FramingEvidence(unittest.TestCase):
             inspect_framing("Frame the tree", dict(SAMPLE, shadow_check="true"),
                             lambda: False)
         self.assertNotIn("detail_png", model.call_args.kwargs)
+
+    def test_focus_uses_current_pixels_and_full_frame_coordinates(self):
+        source = Image.new("RGB", (120, 80))
+        source.putdata([(x * 2, y * 3, (x + y) % 256)
+                        for y in range(80) for x in range(120)])
+        jpeg = BytesIO()
+        source.save(jpeg, format="JPEG")
+        sample = dict(SAMPLE, jpeg=jpeg.getvalue(), shadow_check=True,
+                      detail_center=[250, 500])
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            inspect_framing("Frame the whole tree", sample, lambda: False)
+        prompt = model.call_args.args[0]
+        self.assertIn("source pixel bounds [11, 24, 50, 57]", prompt)
+        self.assertIn("original full-frame normalized coordinates", prompt)
+        self.assertIn("Inspect BOTH jaws", prompt)
+        self.assertIn("report uncertain", prompt)
+        focus = Image.open(BytesIO(model.call_args.kwargs["focus_png"]))
+        detail = Image.open(BytesIO(model.call_args.kwargs["detail_png"]))
+        self.assertEqual(focus.size, (39 * 3, 33 * 3))
+        self.assertEqual(detail.size, (120, 80))
+        for x, y in ((0, 0), (15, 21), (116, 98)):
+            self.assertEqual(focus.getpixel((x, y)),
+                             detail.getpixel((11 + x // 3, 24 + y // 3)))
+
+    def test_focus_at_image_edge_is_clipped_without_padding(self):
+        source = Image.new("RGB", (120, 80), (19, 45, 80))
+        jpeg = BytesIO()
+        source.save(jpeg, format="JPEG")
+        sample = dict(SAMPLE, jpeg=jpeg.getvalue(), shadow_check=True,
+                      detail_center=[0, 1000])
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            inspect_framing("Frame the whole tree", sample, lambda: False)
+        self.assertIn("source pixel bounds [0, 63, 20, 80]",
+                      model.call_args.args[0])
+        focus = Image.open(BytesIO(model.call_args.kwargs["focus_png"]))
+        self.assertEqual(focus.size, (60, 51))
+
+    def test_focus_requires_literal_recheck_and_valid_previous_point(self):
+        source = Image.new("RGB", (120, 80), (19, 45, 80))
+        jpeg = BytesIO()
+        source.save(jpeg, format="JPEG")
+        for center, check in (([250, 500], False), ([True, 500], True),
+                              ([1001, 500], True), ("250,500", True)):
+            sample = dict(SAMPLE, jpeg=jpeg.getvalue(), shadow_check=check,
+                          detail_center=center)
+            with self.subTest(center=center, check=check), patch.object(
+                    astra_model, "decide", return_value=SEPARATE) as model:
+                inspect_framing("Frame the whole tree", sample, lambda: False)
+                self.assertNotIn("focus_png", model.call_args.kwargs)
+
+    def test_model_cli_adds_focus_only_when_supplied(self):
+        source = Image.new("RGB", (120, 80), (19, 45, 80))
+        jpeg = BytesIO()
+        source.save(jpeg, format="JPEG")
+        class FakeProcess:
+            returncode = 0
+            def __init__(self, args, **kw):
+                self.args = args
+                root = Path(kw["cwd"])
+                self.assertions = (root / "frame.jpg").read_bytes() == jpeg.getvalue()
+                self.assertions &= (root / "detail.png").exists()
+                self.assertions &= (root / "focus.png").exists()
+                (root / "answer.json").write_text(json.dumps(SEPARATE))
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def communicate(self, input, timeout):
+                return b'{}\n', b''
+            def poll(self):
+                return 0
+        processes = []
+        def fake_open(args, **kw):
+            process = FakeProcess(args, **kw)
+            processes.append(process)
+            return process
+        sample = dict(SAMPLE, jpeg=jpeg.getvalue(), shadow_check=True,
+                      detail_center=[250, 500])
+        with patch.object(astra_model.subprocess, "Popen", fake_open):
+            inspect_framing("Frame the whole tree", sample, lambda: False)
+        self.assertEqual(len(processes), 1)
+        self.assertTrue(processes[0].assertions)
+        self.assertEqual(processes[0].args.count("--image"), 3)
+        self.assertIn("focus.png", processes[0].args)
 
     def test_bad_shadow_jpeg_fails_before_model(self):
         with patch.object(astra_model, "decide") as model:

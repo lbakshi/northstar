@@ -23,6 +23,10 @@ class ControllerNotReady(ValueError):
     """A device fault or missing hold prevents starting another physical task."""
 
 
+class ViewChanged(ValueError):
+    """The image changed while the arm and its targets remained stable."""
+
+
 def _fresh(sample, now):
     """Only expired delivery is skippable. Invalid pairs and hazards always fail."""
     if (sample.get("id") != ARM or sample.get("pilot") is not True
@@ -59,7 +63,7 @@ def same_scene(before, current):
         raise ValueError("Arm changed during planning")
     difference = ImageChops.difference(thumbnail(before["jpeg"]), thumbnail(current["jpeg"]))
     if max(ImageStat.Stat(difference).mean) > 5 or difference.convert("L").getextrema()[1] > 60:
-        raise ValueError("View changed during planning")
+        raise ViewChanged("View changed during planning")
 
 
 class Stream:

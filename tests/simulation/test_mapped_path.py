@@ -43,12 +43,27 @@ class MappedPathTests(unittest.TestCase):
         self.assertGreater(empty["camera_shift_mm"], 0)
         self.assertEqual(len(empty["image_shift_px"]), 2)
         self.assertTrue(all(math.isfinite(v) for v in empty["image_shift_px"]))
+        self.assertEqual(set(empty["edge_gain_px"]), {"left", "right", "top", "bottom"})
+        self.assertTrue(all(math.isfinite(v) for v in empty["edge_gain_px"].values()))
         far = self.screen.assess(self.sample, self.delta,
                                  [[2000, 2000, 2000, 60, 90, 120, CAPTURE-120_000]])
         self.assertFalse(far["blocked"])
         self.assertGreater(far["nearest_mm"], MAP_MARGIN_MM)
         self.assertEqual(far["clearance"], "unknown")
         json.dumps(far, allow_nan=False)
+
+    def test_edge_predictions_reflect_scale_and_unknown_depth(self):
+        up = self.screen.assess(self.sample, [24, 0, 0, 0, 0, 0], [])
+        down = self.screen.assess(self.sample, [-24, 0, 0, 0, 0, 0], [])
+        self.assertFalse(up["blocked"] or down["blocked"])
+        self.assertLess(up["edge_gain_px"]["top"], 0)
+        self.assertGreater(up["edge_gain_px"]["bottom"], 0)
+        self.assertGreater(down["edge_gain_px"]["top"], 0)
+        self.assertLess(down["edge_gain_px"]["bottom"], 0)
+        # The edge prediction also captures scale changes and depth sensitivity.
+        self.assertNotAlmostEqual(up["edge_gain_px"]["left"],
+                                  -up["edge_gain_px"]["right"], delta=.5)
+        self.assertEqual(up["clearance"], "unknown")
 
     def test_moving_link_camera_and_jaw_points_veto(self):
         for body in ("upper_arm", "moving_jaw_so101_v1"):

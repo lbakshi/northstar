@@ -20,7 +20,7 @@ _ANCHOR = re.compile(r"[0-9a-f]{32}\Z")
 
 
 def _tip_valid(tip):
-    if type(tip) is not dict or set(tip) != _TIP_FIELDS:
+    if type(tip) is not dict or set(tip) not in (_TIP_FIELDS, _TIP_FIELDS | {"features"}):
         return False
     xyz = tip["xyz_mm"]
     anchors = tip["anchors"]
@@ -37,7 +37,11 @@ def _tip_valid(tip):
             and type(tip["signature"]) is str and bool(_SIGNATURE.fullmatch(tip["signature"]))
             and type(anchors) is list and 8 <= len(anchors) <= 32
             and all(type(v) is str and bool(_ANCHOR.fullmatch(v)) for v in anchors)
-            and len(set(anchors)) == len(anchors))
+            and len(set(anchors)) == len(anchors)
+            and ("features" not in tip or
+                 (type(tip["features"]) is list and len(tip["features"]) == len(anchors)
+                  and all(v is None or (type(v) is str and _SIGNATURE.fullmatch(v))
+                          for v in tip["features"]))))
 
 
 def _rows_valid(rows):

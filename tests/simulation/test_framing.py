@@ -68,6 +68,48 @@ class FramingOptions(unittest.TestCase):
         self.assertTrue(options)
         self.assertTrue(all(option["delta"][0] <= 0 for option in options))
 
+    def test_opposing_cropped_edges_favor_joint_improvement(self):
+        def edge_assessment(delta):
+            report = assess(delta)
+            if delta == [8, 0, 0, 0, 0, 0]:
+                report["edge_gain_px"] = dict(left=3., right=3., top=0., bottom=0.)
+            else:
+                report["edge_gain_px"] = dict(left=8., right=-8., top=0., bottom=0.)
+            return report
+
+        options = framing_options(sample(), assess=edge_assessment, visited=[],
+                                  cropped=("left", "right"), cancelled=lambda: False)
+        self.assertEqual(options[0]["delta"], [8, 0, 0, 0, 0, 0])
+        self.assertEqual(options[0]["edge_gain_px"]["right"], 3.)
+        self.assertIs(options[0]["motion_permitted"], False)
+
+        def changed(delta):
+            report = edge_assessment(delta)
+            report["blocked"] = delta == [8, 0, 0, 0, 0, 0]
+            return report
+        blocked = framing_options(sample(), assess=changed, visited=[],
+                                  cropped=("left", "right"), cancelled=lambda: False)
+        self.assertTrue(blocked)
+        self.assertNotIn([8, 0, 0, 0, 0, 0], [o["delta"] for o in blocked])
+
+    def test_worsened_direction_can_be_deprioritized_without_being_vetoed(self):
+        first = framing_options(sample(), assess=assess, visited=[],
+                                cancelled=lambda: False)
+        previous = first[0]["delta"]
+        revised = framing_options(sample(), assess=assess, visited=[],
+                                  cancelled=lambda: False,
+                                  discouraged=(previous,))
+        self.assertNotEqual(revised[0]["delta"], previous)
+        def only_previous(delta):
+            return dict(assess(delta), blocked=delta != previous)
+        still_available = framing_options(sample(), assess=only_previous,
+                                          visited=[], cancelled=lambda: False,
+                                          discouraged=(previous,))
+        self.assertEqual(still_available[0]["delta"], previous)
+        with self.assertRaises(ValueError):
+            framing_options(sample(), assess=assess, visited=[],
+                            cancelled=lambda: False, discouraged=([1, 0, 0],))
+
     def test_cancellation_and_invalid_assessment_propagate(self):
         with self.assertRaises(InterruptedError):
             framing_options(sample(), assess=assess, visited=[],
@@ -89,6 +131,10 @@ class FramingOptions(unittest.TestCase):
             framing_options(sample(), assess=lambda _: {**assess([8, 0, 0, 0, 0, 0]),
                                                          "clearance": "clear"},
                             visited=[], cancelled=lambda: False)
+        with self.assertRaises(ValueError):
+            framing_options(sample(), assess=lambda delta: {
+                **assess(delta), "edge_gain_px": {"left": float("nan")}},
+                visited=[], cancelled=lambda: False)
 
     def test_far_or_ineffective_changes_are_withheld(self):
         def far(delta):

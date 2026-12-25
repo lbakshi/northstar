@@ -233,3 +233,73 @@ class StrandDepthTests(unittest.TestCase):
                 else:
                     self.assertEqual(check().outcome, "stopped")
         self.assertFalse(arm.moves)
+
+
+class RegisteredHistory(unittest.TestCase):
+    """Reproject with independent image support, never change fresh rays."""
+
+    def setUp(self):
+        self.store = bench_store(Path(self.enterContext(TemporaryDirectory())))
+        self.g = WristGeometry()
+        v = self.g.view(sample(STAMP))
+        self.point = v.eye + v.axes[:, 2] * 300
+        self.rows = [[*(v.eye + v.axes @ [x, y, 300]).tolist(), 110, 110, 110, STAMP]
+                     for x in (-80, -32, 32, 80) for y in (-65, 65)]
+        self.store.save(self.rows)
+        s, view, report = self.make(0)
+        d = sd.StrandDepth(self.store)
+        d.prepare(s, view, self.rows)
+        d._remember(dict(xyz_mm=self.point.tolist(), capture_ms=STAMP, views=5,
+                         sensitivity_mm=30, max_error_px=.5), view, np.array([400, 300]), self.rows)
+
+    def make(self, tick, *, tip=(0, 0), shifts=None):
+        s = sample(STAMP+tick)
+        view = self.g.view(s)
+        pixels = np.full((600, 800), 110, np.uint8)
+        rng = np.random.default_rng(3)
+        for r, delta in zip([*self.rows, self.point], [*(shifts or [(0, 0)]*8), tip], strict=True):
+            x, y = np.rint(sd._native(view, r[:3])).astype(int) + delta
+            pixels[y-10:y+11, x-10:x+11] = rng.integers(0, 220, (21, 21), dtype=np.uint8)
+        buf = BytesIO()
+        Image.fromarray(pixels).save(buf, format="JPEG", quality=98)
+        s["jpeg"] = buf.getvalue()
+        xy = np.rint((np.array([x, y])+.5)*1000/sd.SIZE).astype(int).tolist()
+        return s, self.g.view(s), dict(capture_ms=s["capture"], tip=xy, hazard="uncertain")
+
+    def observe(self, d, tick, **kw):
+        s, view, report = self.make(tick, **kw)
+        hint = d.prepare(s, view, self.rows)
+        return hint, d.measure(report, self.g, view, self.rows)
+
+    def test_shift_supported_by_surrounding_landmarks_remains_historical(self):
+        prior = self.store.load_tip()
+        d = sd.StrandDepth(self.store)
+        for i in (10, 20):
+            hint, report = self.observe(d, i, tip=(-8,-3), shifts=[(-7,-3)]*8)
+            self.assertTrue(hint)
+            self.assertEqual(report["status"], "historical_projection")
+            self.assertGreaterEqual(report["registration_anchors"], 6)
+            self.assertGreater(report["unadjusted_error_px"], 7)
+            self.assertLess(report["registered_error_px"], 2.5)
+            self.assertEqual(report["clearance"], "unknown")
+            self.assertFalse(report["motion_permitted"])
+            self.assertNotIn("features", report)
+        self.assertEqual(len(d.sights), 1)
+        self.assertEqual(self.store.load_tip(), prior)
+
+    def test_tip_motion_split_support_and_old_record_do_not_earn_correction(self):
+        for shifts in ([(0,0)]*8, [(-6,-3)]*4+[(5,2)]*4, [(4,5)]*8):
+            hint, report = self.observe(sd.StrandDepth(self.store), 10, tip=(-7,-3), shifts=shifts)
+            self.assertIsNone(hint)
+            self.assertNotIn("camera_range_mm", report)
+        prior = self.store.load_tip()
+        prior.pop("features")
+        self.store.save_tip(prior)
+        self.assertIsNone(self.observe(sd.StrandDepth(self.store), 10,
+                                      tip=(-7,-3), shifts=[(-6,-3)]*8)[0])
+
+    def test_all_landmarks_on_one_side_cannot_register(self):
+        prior = self.store.load_tip()
+        with patch.object(sd, "_match", side_effect=lambda gray, p, signature: p+[-6,-3]):
+            self.assertIsNone(sd._registration(None, self.g.view(sample(STAMP+1)), self.rows,
+                                               set(prior["anchors"]), prior, np.array([100,300])))

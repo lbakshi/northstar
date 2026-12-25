@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Fixed wrist framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | In progress | Offline issue #4 image registration, jaw detail, candidate ranking and runner replay. Pickup off. |
+| [Fixed wrist framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | In progress | Issue #4 image registration, jaw detail, candidate ranking and replay. Then check the attended physical goal. Background pickup off. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Run 28 served and verified](#dense-live-reconstruction) | Reopen the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Physical alignment and completeness remain unverified. |
 | [Camera obstacle recovery](docs/so101/Astra-Filming.md#backing-away-from-a-loose-strand) | Codex 07d8 (detached → main) | [Held without motion](#attended-strand-check) | Shadow recheck and stop cleanup verified offline. Improve lighting at the jaws before another separately approved attended attempt. Pickup off. |
@@ -2022,3 +2022,11 @@ At `67e4235`, 28 tests passed from the updated launcher checkout and a fresh pro
 2026-12-25 10:12 UTC · Codex 07d8. One attended [issue #4](https://github.com/lbakshi/northstar/issues/4) attempt at `9826f01` followed 13 stable paired readings. Both decision frames matched 24 of 25 map anchors but the likely tip differed from the saved projection by 8.01 pixels, exceeding the 2.5-pixel limit. Astra rejected the historical estimate. The fresh stationary recheck with brighter shadows still showed no conclusive gap at the jaws. The camera baseline remained zero, so a new range could not be triangulated. The tree was cropped at the top and left.
 
 No movement commands. All six measured positions and targets were unchanged. Final state Holding with no faults. Captures stayed local and the Live scene relay was unavailable. Issue open with only `astra-stopped`, no waiting or running tasks and local pickup off. No automatic retry.
+
+## Fixed wrist replay
+
+2026-12-25 UTC · Codex 07d8 on `1c53954`. The operator extended the goal to an attended physical attempt after the offline checks. Background pickup remains off. Use the fixed mount, current evidence and the existing supervised limits.
+
+Replaying the five local wrist pairs reproduced the historical endpoint fit and the same 25 landmark identities. In the two later decision images, eight and nine independent matches supported a shared projection offset. Applying it only to the old prediction reduced an 8.01-pixel discrepancy to 1.67 and 1.46 pixels. The endpoint was supplied for replay. No new range, visible gap, snag status or physical clearance follows from this test.
+
+Astra now gets a magnified current crop on stationary recheck, compares gains across the cropped sides and can discard an unsent proposal when the scene changes. An independent synthetic silhouette came into view in three simulated moves. Hardware motion and full-tree coverage remain untested with this revision.

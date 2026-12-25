@@ -11,7 +11,7 @@ import time
 from coordination.astra.director import Director
 from coordination.astra.view_choice import choose_view
 from .astra_model import decide
-from .astra_peer import same_scene
+from .astra_peer import ViewChanged, same_scene
 from .framing_evidence import inspect_framing, validate_evidence
 from .framing_session import CameraPlan, INSTRUCTIONS, framing_goal
 
@@ -135,6 +135,8 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         # Only a conflict-free physical scene can access the private tip cache.
         depth = StrandDepth(scene.store if not scene.conflicts else None)
         tip_depth = None
+        detail_center = None
+        refreshed = False
     mapped = MappedPath() if framing else None
     # Retain mapped hazards for this task even if a later appearance mismatch
     # removes them from the displayed scene. Occlusion does not clear a path.
@@ -239,6 +241,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             hint = depth.prepare(sample, scene.last, scene.rows)
             check()
             inspection = dict(sample, shadow_check=framing.recovery.reviewed, tip_hint=hint,
+                              detail_center=detail_center if framing.recovery.reviewed else None,
                               tip_depth=tip_depth if framing.recovery.reviewed and hint else None)
             evidence = validate_evidence(inspector(goal, inspection, cancelled), sample)
             check()
@@ -255,6 +258,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
                 guard.confirm()
                 check()
                 if physical and framing.recovery.may_recheck(evidence):
+                    detail_center = evidence["tip"] or hint
                     announce("Holding to check the gap in shadow detail. No movement.")
                     current = arm.observe()
                     same_scene(sample, current)
@@ -306,6 +310,28 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
                       "Missing a supported view within the remaining task limits. Holding position.")
             announce(reason)
             return GoalResult("stopped", director.steps, reason)
+        if (framing and physical and isinstance(reply, dict)
+                and reply.get("action") in ("move", "replan")):
+            # A changed scene may invalidate the proposed angle before it is
+            # accepted. Never catch a dispatch error, pose change or stop.
+            check()
+            now = arm.observe()
+            try:
+                same_scene(sample, now)
+            except ViewChanged:
+                if refreshed or now["capture"] <= sample["capture"]:
+                    raise
+                guard.confirm()
+                check()
+                refreshed = True
+                announce("View changed. Discarding the proposal and inspecting again at rest.")
+                # Do not mix patches, stereo references or model images across
+                # the change. Retain obstacle vetoes and existing gap checks.
+                depth = StrandDepth()
+                tip_depth = detail_center = None
+                frames.clear()
+                scene.reference = None
+                continue
         request = director.accept(reply)
         action = request["action"]
         announce(action.title() + " · " + request["reason"])
@@ -355,6 +381,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         observe_scene(feedback)
         if framing:
             framing.moved(next(o for o in options if o["delta"] == request["delta"]))
+            refreshed = False
         if memory:
             temp = memory.with_suffix(".new")
             temp.write_text(json.dumps(director.lessons))

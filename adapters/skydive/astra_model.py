@@ -11,7 +11,8 @@ import time
 from coordination.astra.director import SCHEMA
 
 
-def decide(prompt, jpeg, cancelled, *, timeout=75, schema=SCHEMA, detail_png=None):
+def decide(prompt, jpeg, cancelled, *, timeout=75, schema=SCHEMA, detail_png=None,
+           focus_png=None):
     """No shell, connectors, previous thread or navigation tools for issue text."""
     with tempfile.TemporaryDirectory(prefix="astra-view-") as directory:
         root = Path(directory)
@@ -21,6 +22,9 @@ def decide(prompt, jpeg, cancelled, *, timeout=75, schema=SCHEMA, detail_png=Non
         if detail_png is not None:
             (root / "detail.png").write_bytes(detail_png)
             extra = ["--image", "detail.png"]
+        if focus_png is not None:
+            (root / "focus.png").write_bytes(focus_png)
+            extra += ["--image", "focus.png"]
         args = [
             "codex", "exec", "--ephemeral", "--ignore-user-config", "--no-read-memories",
             "--no-subagents", "--disable", "shell_tool", "--disable", "unified_exec",

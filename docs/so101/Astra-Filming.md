@@ -85,13 +85,14 @@ Both paths require Skydive login. The runner tries the peer login in macOS Keych
 
 ### Framing a camera view
 
-For a goal such as “Frame the whole tree in the wrist camera,” Astra compares small camera movements before choosing one. It predicts which way a feature near image center might shift and checks the measured arm path against the nominal bench, the arm itself and the available [map points](Spatial-Memory.md#reading-the-evidence). A complete room model is unnecessary. A clear-looking image, a gap between points or an accepted candidate cannot prove clearance.
+For a goal such as “Frame the whole tree in the wrist camera,” Astra compares small camera movements before choosing one. It estimates how each cropped edge would move at assumed depths of 120, 200 and 400 mm. It ranks the least favorable gain across the missing sides and depths, so a turn that reveals the top but loses the left can rank below a coordinated move. If the next image loses a side without gaining coverage, Astra can favor a different direction. It checks the measured arm path against the nominal bench, the arm itself and the available [map points](Spatial-Memory.md#reading-the-evidence). A complete room model is unnecessary. A clear-looking image, a gap between points or an accepted candidate cannot prove clearance.
 
 **For one attended camera test**, keep both continuous runners off. Confirm the arm is empty, its full sweep and cables are clear, and someone is at the independent stop. Check fresh Holding feedback. Only then use `supervised --issue NUMBER --attended-framing` for the reviewed, labelled issue. A specific direct goal also works. The flag records that confirmation for this task alone. An issue title cannot supply it. An already running process must be stopped and relaunched to pick up new code.
 
 - The jaws stay fixed. Framing proposals change at most two targets, by 8 or 16 counts each at ordinary speed. Travel from the measured pose to the target is capped at 24 counts on each axis and 32 summed across all six. These are planning limits, not speed settings.
 - If a joint is holding more than two counts from its goal, attended framing needs two stable paired readings within the controller's per-joint tracking allowances. It rechecks the actual starting pose and path before sending. Drift, a stale view or a veto prevents dispatch.
 - Astra can request a second set of angles at the same hold using fresh feedback. It cannot replay a failed command or undo a stop. It checks the next image after each settled move, within the five-minute session and at most six moves in this mode. A partial view should be described as partial.
+- If the image changes while Astra is considering a movement, it can discard the unsent proposal once at that hold and inspect afresh. It keeps the previous obstacle checks, resets stereo pairing and does not spend a movement on the discarded proposal. A second change, changed arm state, dispatch veto, fault, cancellation or unresolved snag ends the attempt. No command is replayed.
 
 ### Backing away from a loose strand
 
@@ -99,7 +100,7 @@ Each framing decision now starts with a separate visual inspection. It checks th
 
 For a **known strand**, first have the bench attendant check that it is loose, separate from both jaws and cannot catch the arm or cables. Follow the single attended session procedure above. Add `--watch-strand` alongside `--attended-framing`. This requires the runner to find a visible gap. A missing or ambiguous first view can get one stationary recheck. A possible contact, unresolved view, missing gap after motion or a smaller gap ends the attempt. The flag cannot be supplied by an issue or used to authorize continuous pickup.
 
-During the stationary recheck, the signed-in model receives the fresh wrist image and a copy with brighter shadows. Both show the same exposure at the same scale. They cannot supply a second angle or establish depth. If the gap still cannot be distinguished, improve lighting at the jaws before considering another session.
+During the stationary recheck, the signed-in model receives the fresh wrist image and a copy with brighter shadows. If the first inspection located an endpoint, the model also sees a 3× pixel enlargement of that area from the new exposure. It must still check both jaws against the full frame. These images cannot supply a second angle or establish depth. If the gap still cannot be distinguished, improve lighting at the jaws before considering another session.
 
 Astra checks the next image after one retreat. It needs an increased visible gap before turning to a different angle. It may then compare more framing moves that preserve separation, within the original movement and time budgets. A cropped tree remains incomplete even when the arm tracked its targets. A Stop, fault or canceled issue cannot trigger another attempt.
 
@@ -108,7 +109,7 @@ Astra checks the next image after one retreat. It needs an increased visible gap
 For a framing goal, Astra can mark a loose end independently of whether it can see a gap at the jaws. It tracks the image patch across measured poses, checks the sparse map for conflicting layers and reports the estimated distances from that tip to the lens and to the closest modeled jaw or gripper box. The second number excludes the camera housing. Both are in millimeters. Pixel sensitivity describes how the result might shift with image localization error. It excludes lens, mount and joint calibration errors.
 
 - **Multi-view** means at least three distinct measured viewpoints supported the fit. A stationary recheck cannot supply another angle.
-- **Historical projection** means a previous estimate matched the current map and appearance. The current image alone cannot verify the old depth.
+- **Historical projection** means a previous estimate matched the current map and appearance. A spatially distributed set of independent landmark matches can correct a shared pixel offset in the old prediction. The estimate still refers to the earlier capture. The current image alone cannot verify the old depth.
 - **Unknown or conflict** means the endpoint, correspondence or geometry is unresolved. A nearby background point cannot supply the missing distance.
 
 The estimate covers only one visible tip. The rest of the strand could be closer or caught. The runner still checks current visual separation, the entire proposed path, cancellation and feedback. [Local history and clearing](Spatial-Memory.md#private-strand-history) apply independently of the shared map.

@@ -11,7 +11,7 @@ import numpy as np
 
 from sim.so101.planning.bench import PROFILE as BENCH, model_for
 from sim.so101.twin.profile import PROFILE, model_angles_deg
-from .wrist_geometry import FOCAL
+from .wrist_geometry import FOCAL, PRINCIPAL, WIDTH, HEIGHT
 
 
 # The nominal bench uses five millimetres. Allow additional model and mount
@@ -19,12 +19,45 @@ from .wrist_geometry import FOCAL
 MAP_MARGIN_MM = BENCH["clearance_mm"] + 8
 
 
-def _result(blocked, reason, nearest=None, shift=0., image_shift=(0., 0.)):
+def _result(blocked, reason, nearest=None, shift=0., image_shift=(0., 0.),
+            edge_gain=None):
     return {"blocked": bool(blocked), "reason": reason,
             "nearest_mm": None if nearest is None else round(float(nearest), 2),
             "camera_shift_mm": round(float(shift), 2),
             "image_shift_px": [round(float(v), 2) for v in image_shift],
+            "edge_gain_px": ({} if edge_gain is None else
+                             {edge: round(float(value), 2)
+                              for edge, value in edge_gain.items()}),
             "clearance": "unknown"}
+
+
+def _edge_gains(start_eye, start_axes, end_eye, end_axes):
+    """Predicted inward image motion at the four edge midpoints.
+
+    An edge is projected at several assumed depths. The least favorable shift
+    is useful for ranking while the tree's actual distance remains unknown.
+    These predictions do not establish clearance or that a cropped edge
+    actually contains any part of the target.
+    """
+    centers = {"left": (0., PRINCIPAL[1]),
+               "right": (WIDTH - 1., PRINCIPAL[1]),
+               "top": (PRINCIPAL[0], 0.),
+               "bottom": (PRINCIPAL[0], HEIGHT - 1.)}
+    gains = {}
+    for edge, uv in centers.items():
+        changes = []
+        for depth in (120., 200., 400.):
+            local = np.r_[((np.asarray(uv) - PRINCIPAL) * depth / FOCAL), depth]
+            world = start_eye + start_axes @ local
+            projected = (world - end_eye) @ end_axes
+            if projected[2] <= 0:
+                return {}
+            next_uv = PRINCIPAL + FOCAL * projected[:2] / projected[2]
+            index = 0 if edge in ("left", "right") else 1
+            sign = 1 if edge in ("left", "top") else -1
+            changes.append(sign * (next_uv[index] - uv[index]))
+        gains[edge] = min(changes)
+    return gains
 
 
 class MappedPath:
@@ -132,10 +165,12 @@ class MappedPath:
                 raise ValueError("Camera projection became invalid")
             image_shift = FOCAL * local_center[:2] / local_center[2]
             shift = float(np.linalg.norm(end_eye-start_eye))
+            edge_gain = _edge_gains(start_eye, start_axes, end_eye, end_axes)
             if nearest <= MAP_MARGIN_MM:
                 return _result(True, "Mapped point near the nominal swept arm", nearest,
-                               shift, image_shift)
+                               shift, image_shift, edge_gain)
             return _result(False, "No mapped point near the nominal sweep",
-                           None if not len(points) else nearest, shift, image_shift)
+                           None if not len(points) else nearest, shift, image_shift,
+                           edge_gain)
         except (KeyError, ValueError, TypeError, IndexError, OverflowError, FloatingPointError):
             return _result(True, "Map or measured pose cannot support this candidate")

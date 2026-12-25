@@ -101,6 +101,16 @@ class TipStoreTests(unittest.TestCase):
         path.chmod(0o644)
         self.assertIsNone(self.store.load_tip())
 
+    def test_private_anchor_signatures_are_bounded_and_aligned(self):
+        for features in ([], ["bad"]*8, [None]*9, "a"*8, [True]*8):
+            with self.assertRaises(ValueError):
+                self.store.save_tip(dict(TIP, features=features))
+        tip = dict(TIP, anchors=[f"{i:032x}" for i in range(32)], features=["b"*64]*32)
+        self.store.save_tip(tip)
+        self.assertEqual(self.store.load_tip(), tip)
+        self.store.clear()
+        self.assertIsNone(self.store.load_tip())
+
 
 if __name__ == "__main__":
     unittest.main()

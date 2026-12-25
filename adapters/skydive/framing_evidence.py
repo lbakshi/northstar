@@ -49,6 +49,33 @@ def _shadow_detail_png(jpeg):
         raise ValueError("Expected a bounded wrist JPEG") from exc
 
 
+def _focus_detail_png(jpeg, center):
+    """Enlarge a bounded region of the current exposure using existing pixels."""
+    try:
+        with Image.open(BytesIO(jpeg)) as source:
+            if (source.format != "JPEG" or source.width * source.height > 2_000_000
+                    or source.width < 64 or source.height < 64):
+                raise ValueError("Expected a bounded wrist JPEG")
+            width, height = source.size
+            x = min(width - 1, center[0] * width // 1000)
+            y = min(height - 1, center[1] * height // 1000)
+            radius_x = max(16, round(width * .16))
+            radius_y = max(16, round(height * .18))
+            left, top = max(0, x - radius_x), max(0, y - radius_y)
+            right, bottom = min(width, x + radius_x + 1), min(height, y + radius_y + 1)
+            lookup = [round(255 * (value / 255) ** (1 / 2.2))
+                      for value in range(256)]
+            focus = source.convert("RGB").crop((left, top, right, bottom))
+            focus = focus.point(lookup * 3)
+            focus = focus.resize((focus.width * 3, focus.height * 3),
+                                 Image.Resampling.NEAREST)
+            result = BytesIO()
+            focus.save(result, format="PNG")
+            return result.getvalue(), (left, top, right, bottom), source.size
+    except OSError as exc:
+        raise ValueError("Expected a bounded wrist JPEG") from exc
+
+
 def validate_evidence(reply, sample):
     """Reject a malformed or mismatched report before it reaches planning."""
     if (not isinstance(sample, dict) or type(sample.get("capture")) is not int
@@ -105,12 +132,13 @@ def _location_hints(sample):
     if status not in ("historical_projection", "multi_view", "conflict", "unknown"):
         return hints
     safe = {"status": status}
-    for key in ("source_ms", "capture_ms", "views"):
+    for key in ("source_ms", "capture_ms", "views", "registration_anchors"):
         value = depth.get(key)
         if type(value) is int and 0 <= value <= 10**16:
             safe[key] = value
     for key in ("camera_range_mm", "gripper_box_distance_mm",
-                "pixel_sensitivity_mm", "max_error_px", "residual_px"):
+                "pixel_sensitivity_mm", "max_error_px", "residual_px",
+                "unadjusted_error_px", "registered_error_px"):
         value = depth.get(key)
         if (type(value) in (int, float) and 0 <= value <= 10**6
                 and math.isfinite(value)):
@@ -172,6 +200,23 @@ def inspect_framing(goal, sample, cancelled):
             "Do not infer clearance from either image.\n" + prompt
         )
         options["detail_png"] = _shadow_detail_png(sample["jpeg"])
+        center = sample.get("detail_center")
+        if (isinstance(center, (tuple, list)) and len(center) == 2
+                and all(type(value) is int and 0 <= value <= 1000 for value in center)):
+            focus, bounds, size = _focus_detail_png(sample["jpeg"], center)
+            options["focus_png"] = focus
+            prompt = (
+                "The enlarged detail is nearest-neighbor pixels from this SAME exposure, "
+                "with the same shadow-brightening. It shows a crop around the prior tip "
+                f"at source pixel bounds {list(bounds)} in the {size[0]}x{size[1]} "
+                "original image. Report box, gap, and tip in original full-frame "
+                "normalized coordinates. Inspect BOTH jaws in the full image and use "
+                "the crop only to resolve a genuinely visible air gap. Use the full "
+                "image for a jaw outside the crop. If either jaw is occluded in the "
+                "full image near the possible snag, blocked by foliage, or indistinguishable "
+                "from the strand, report uncertain. The crop does not add a new angle "
+                "or prove distance or clearance.\n" + prompt
+            )
     reply = astra_model.decide(prompt, sample["jpeg"], cancelled, **options)
     if cancelled():
         raise InterruptedError("Framing inspection cancelled")

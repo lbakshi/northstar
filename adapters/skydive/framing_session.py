@@ -22,6 +22,9 @@ class CameraPlan:
         self.rejected = set()
         self.jaw = None
         self.previous = None
+        self.pending_crop = None
+        self.discouraged = []
+        self.change = None
         self.tracking_limits = (2,) * 6
         self.recovery = CameraRecovery(watch_strand=watch_strand)
         self.geometry = None
@@ -63,6 +66,15 @@ class CameraPlan:
             raise ValueError("Jaw target changed during framing")
         self.visited.add(goals)
         evidence = self.recovery.evidence
+        if self.pending_crop is not None and evidence:
+            before, self.pending_crop = self.pending_crop, None
+            after = set(evidence["cropped"])
+            self.change = dict(previously_cropped=sorted(before),
+                               now_cropped=sorted(after), target=evidence["target"])
+            if evidence["target"] == "unknown" or (after - before and len(after) >= len(before)):
+                self.discouraged.append(self.previous["delta"])
+            elif after < before:
+                self.discouraged.clear()
         if evidence and evidence["target"] == "full":
             remaining = 0
         options = framing_options(sample, assess=assess, cancelled=cancelled,
@@ -70,8 +82,10 @@ class CameraPlan:
                                   cropped=evidence["cropped"] if evidence else (),
                                   retreat=self.recovery.phase == "retreat",
                                   alternate=self.recovery.phase == "alternate",
+                                  discouraged=self.discouraged,
                                   visited=list(self.visited | self.rejected)) if remaining else []
         return dict(options=options, previous_prediction=self.previous,
+                    edge_change=self.change, discouraged_directions=self.discouraged.copy(),
                     inspection=evidence, phase=self.recovery.phase,
                     replan_available=bool(physical and options and not self.rejected),
                     bench_sweep_confirmed=self.attended, clearance="unknown")
@@ -85,6 +99,9 @@ class CameraPlan:
                          for opt in options}
 
     def moved(self, option):
+        evidence = self.recovery.evidence
+        if evidence and evidence["target"] == "partial" and self.recovery.phase != "retreat":
+            self.pending_crop = set(evidence["cropped"])
         self.previous = option
         self.recovery.moved(option)
         self.rejected.clear()
@@ -100,6 +117,13 @@ INSTRUCTIONS = (
     "Candidates passed a nominal self/table and mapped-obstacle screen only. image_shift_px "
     "predicts how a stationary feature near image center at 200 mm would shift on a "
     "160x120 image, positive right/down. Depth, calibration and direction are approximate. "
+    "edge_gain_px is predicted inward motion at each image edge, using the least "
+    "favorable of three assumed depths. Prefer positive gains on all cropped edges. "
+    "When comparable, favor useful translation for depth over turning in place. "
+    "Use edge_change to compare actual crops. Try a different direction after losing "
+    "a side. An unchanged edge list alone cannot tell how much more is in view. "
+    "If full framing seems out of reach, maximize visible coverage within the budget "
+    "and avoid trading a good partial view for a worse one. "
     "Check framing.inspection against this image. In retreat phase, the visible strand "
     "has an apparent gap. First consider backing away, even if framing briefly worsens. "
     "framing.tip_depth estimates one endpoint only, never the whole strand. "
