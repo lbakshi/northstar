@@ -1,0 +1,19 @@
+# Plan
+
+Let Astra choose a next action from a filming goal and measured feedback, show relative spatial evidence on Live and track the session from one trusted issue.
+
+## Scope
+- In: A Mac runner with the existing authenticated Skydive protocol, model-selected steps, a Live map, trusted GitHub intake, cancellation, local evidence, synthetic rehearsals and an operator handoff.
+- Out: Unsupervised physical work, hardcoded choreography, automatic recovery of an interrupted task, hardware changes, credentials in Git and CI changes.
+
+## Action items
+- [x] Review Skydive pairing, latched Stop, the [observer](../../adapters/vision/README.md), the [playbook](../SO101-Practice-Playbook.md) and the two-file approval path.
+- [ ] Build the issue queue with restricted intake, durable deduplication, closure on verified success and cancellation on edits, deletion or loss of confirmation.
+- [ ] Build Astra's observation and decision loop, check model replies against measured limits and retain useful feedback between decisions.
+- [ ] Show an advisory, time-aligned workspace map on Live. Drop unreliable or stale evidence.
+- [ ] Integrate the account-backed model with the authenticated peer and synthetic rehearsal, independent cancellation and explicit supervised admission.
+- [ ] Test a changing scene, stale observations, Stop, interrupted work and recovery. Run portal and simulator regressions and update guides and the ledger.
+- [ ] Publish for normal website review. Record operator requirements and any untested physical outcomes separately.
+
+## Open questions
+- None.

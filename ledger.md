@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Astra filming session | Codex 07d8 (detached → main) | [Parallel integration plan](docs/so101/Astra-Filming-Plan.md) | 07d8 coordinates Live map, goal reasoning, issue queue and supervised Skydive runner. Simulation verification only. Preserve live controls and delivery. |
 | Skydive rotary control | Codex on main | [Lower feedback latency verified](#skydive-feedback-latency) | Compare other networks and payloads before generalizing |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Website verification passed](https://github.com/lbakshi/northstar/actions/runs/51721676557) | [Either reviewer](#skydive-reviewers) can approve the Practice link. Verify the served revision after pickup. |
