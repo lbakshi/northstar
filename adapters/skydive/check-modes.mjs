@@ -30,7 +30,8 @@ const assets={
   '/loader.js': ['adapters/skydive/node_modules/three/examples/jsm/loaders/STLLoader.js','text/javascript'],
 }
 const origin='http://127.0.0.1:9933'
-const browser=await chromium.launch({channel:'chrome',headless:true,
+const shell=process.env.SKYDIVE_HEADLESS_SHELL
+const browser=await chromium.launch({...(shell?{executablePath:shell}:{channel:'chrome'}),headless:true,
   args:['--enable-unsafe-swiftshader','--disable-background-networking']})
 try{
   for(const stream of [false,true]){
@@ -64,19 +65,31 @@ try{
       errors.push('unexpected '+path)
       return route.abort()
     })
-    await page.goto(origin)
+    // Arm the listener before the transition. The first request can arrive
+    // during selectOption and the repeat is scheduled only after processing it.
+    async function enterPollingLive(){
+      const before=requests.length
+      let replies=0
+      await Promise.all([
+        page.waitForResponse(response=>response.url()===origin+'/live' &&
+          response.ok() && ++replies===2,{timeout:5000}),
+        page.selectOption('#mode','Live')
+      ])
+      assert.equal(await page.inputValue('#mode'),'Live')
+      assert(requests.slice(before).filter(p=>p==='/live').length>=2,'Live should poll repeatedly')
+    }
+    await Promise.all([
+      stream && page.waitForResponse(origin+'/link',{timeout:5000}),
+      page.goto(origin)
+    ])
     await page.waitForFunction(()=>document.querySelector('#identity').textContent.includes('so101-bench-01'))
     if(stream){
       await page.waitForFunction(()=>window.__sockets.length===1)
       await page.waitForFunction(()=>document.querySelector('#mode').value==='Live')
-      await page.waitForTimeout(50)
       assert.equal(requests.filter(p=>p==='/live').length,0)
       assert(requests.includes('/link'))
     }else{
-      await page.selectOption('#mode','Live')
-      await page.waitForFunction(()=>document.querySelector('#mode').value==='Live')
-      await page.waitForTimeout(450)
-      assert(requests.filter(p=>p==='/live').length>=2,'Live should poll before transition')
+      await enterPollingLive()
     }
     await page.selectOption('#mode','Practice')
     const stopped=requests.length
@@ -102,10 +115,7 @@ try{
     assert.deepEqual(errors,[])
     if(!stream){
       await page.click('#arm')
-      await page.selectOption('#mode','Live')
-      const before=requests.filter(p=>p==='/live').length
-      await page.waitForTimeout(240)
-      assert(requests.filter(p=>p==='/live').length>before,'return to Live should resume polling')
+      await enterPollingLive()
     }
     await page.close()
   }
