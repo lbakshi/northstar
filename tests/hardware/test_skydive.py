@@ -167,6 +167,21 @@ class PilotTests(unittest.TestCase):
             for _ in range(220):
                 self.tick()
 
+    def test_loaded_joint_holding_near_goal_counts_as_stopped(self):
+        motor = self.roll_brake(0)
+        _set_word(motor, 56, 2075)  # 4 counts off, moving flag stays set
+        for _ in range(60):
+            self.tick()
+        self.assertNotIn(4, self.pilot.braking)
+        self.assertFalse(self.pilot.reason)
+
+    def test_brake_far_from_goal_still_stops_with_detail(self):
+        motor = self.roll_brake(0)
+        _set_word(motor, 56, 2081)  # 10 counts off
+        with self.assertRaisesRegex(ValueError, "wrist_roll 10 counts off"):
+            for _ in range(60):
+                self.tick()
+
     def test_slow_brake_window_is_capped(self):
         v = dict(acceleration=1, speed_raw=-3000)
         self.assertEqual(sky.brake_window(v), sky.BRAKE_CAP_NS)

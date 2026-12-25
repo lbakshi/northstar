@@ -24,6 +24,7 @@ clock = time.monotonic_ns
 DRAG_MS = 350
 BRAKE_NS = 400_000_000  # Shortest powered-stop window
 BRAKE_CAP_NS = 2_000_000_000  # Longest, for slow deceleration settings
+CREEP = 20  # steps/s, about 1.8°/s: no longer travelling
 
 
 def brake_window(v):
@@ -214,7 +215,18 @@ class Pilot:
                 ):
                     del self.braking[i]
                 elif now - self.braking[i][0] > self.braking[i][1]:
-                    raise ValueError("Powered stop did not settle")
+                    gap = abs(v["position_counts"] - goals[i])
+                    if gap <= LEAD[n] + 2 and abs(v["speed_raw"]) <= CREEP:
+                        # Stopped inside the hold tolerance. A loaded joint can
+                        # keep its moving flag while holding a few counts off.
+                        # From here the ordinary hold check applies each sweep.
+                        del self.braking[i]
+                        steady = False
+                    else:
+                        raise ValueError(
+                            f"Powered stop did not settle · {n} {gap} counts off,"
+                            f" speed {v['speed_raw']}, moving {v['moving']}"
+                        )
                 else:
                     steady = False
             if self.previous:
