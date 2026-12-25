@@ -21,7 +21,7 @@ STAMP = 1_700_000_000_000
 
 
 def clear_inspection(sample, *, full):
-    return dict(capture_ms=sample["capture"], hazard="none", box=[], gap=0,
+    return dict(capture_ms=sample["capture"], hazard="none", box=[], gap=0, tip=[],
                 target="full" if full else "partial", cropped=[] if full else ["left"])
 
 
@@ -83,6 +83,8 @@ class FramingSession(unittest.TestCase):
         self.assertEqual((result.outcome, result.moves), ("done", 1))
         self.assertEqual(len(self.arm.moves), 1)
         first, second, end = [s["framing"] for s in self.seen]
+        self.assertEqual(first["tip_depth"]["status"], "unknown")
+        self.assertFalse(first["tip_depth"]["motion_permitted"])
         self.assertTrue(first["bench_sweep_confirmed"])
         self.assertTrue(first["replan_available"])
         self.assertFalse(second["replan_available"])

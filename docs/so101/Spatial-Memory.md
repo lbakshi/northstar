@@ -32,6 +32,12 @@ For [strand recovery](Astra-Filming.md#backing-away-from-a-loose-strand), the mo
 
 These rays describe directions. They do not locate the strand in depth. A pullback needs at least 0.25 mm of nominal withdrawal along those directions. A later angle must differ from the pullback and retain at least 0.05 mm of nominal withdrawal. The next image must show a gap increase of at least five thousandths of the image width after the pullback. These are screening heuristics. The apparent gap can change with perspective, and none of these numbers establishes physical separation.
 
+### Private strand history
+
+The [framing inspector](Astra-Filming.md#reading-a-strand-distance) marks a visible tip on each paired exposure. The tracker compares 21 × 21 grayscale patches at the native 800 × 600 resolution. It rejects ambiguous matches, fits crossing rays from measured poses, requires 12–250 mm of baseline and at least 0.027 radians of parallax, and checks that the point projects back within 2.5 pixels of each sighting. Projected sparse landmarks within six pixels can support or contradict the estimate. A surface displayed in Live never supplies tip depth.
+
+The Mac can retain one historical estimate per arm, workspace, frame and calibration. The private record contains distance-fit data, timestamps, a compact appearance signature and hashes of matching landmarks. No pixels, motor targets or task state go into this record. It stays out of Git and the map exchange. A later task needs the same visible feature and at least eight compatible matching landmarks. A record older than 24 hours cannot supply a hint. Clearing the saved map also removes this record. Practice cannot read it.
+
 ## What survives
 
 Each Mac uses `~/Library/Application Support/Northstar/Astra`. The working cache and immutable version files are scoped to arm ID, workspace, base frame and calibration fingerprint. By default the stable bench host identifies the workspace. Set the same `NORTHSTAR_WORKSPACE` on both Macs before setup and task launch if using another workspace. Change it after moving the bench or changing a physical mount that the profile cannot detect. Never copy poses into commands. Restoring a map cannot resume a task.

@@ -5,12 +5,39 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import secrets
 import stat
 
 
 _MAX_BYTES = 1_000_000
 _FRAME = "nominal_arm_base_mm"
+_TIP_MAX_BYTES = 4096
+_TIP_FIELDS = {"xyz_mm", "capture_ms", "views", "sensitivity_mm",
+               "max_error_px", "signature", "map_ms", "anchors"}
+_SIGNATURE = re.compile(r"[0-9a-f]{64}\Z")
+_ANCHOR = re.compile(r"[0-9a-f]{32}\Z")
+
+
+def _tip_valid(tip):
+    if type(tip) is not dict or set(tip) != _TIP_FIELDS:
+        return False
+    xyz = tip["xyz_mm"]
+    anchors = tip["anchors"]
+    return (type(xyz) is list and len(xyz) == 3
+            and all(type(v) in (int, float) and math.isfinite(v) and abs(v) <= 3000 for v in xyz)
+            and type(tip["capture_ms"]) is int
+            and 1_000_000_000_000 <= tip["capture_ms"] <= 10_000_000_000_000
+            and type(tip["map_ms"]) is int
+            and 1_000_000_000_000 <= tip["map_ms"] <= tip["capture_ms"]
+            and type(tip["views"]) is int and 3 <= tip["views"] <= 8
+            and type(tip["sensitivity_mm"]) is int and 1 <= tip["sensitivity_mm"] <= 2000
+            and type(tip["max_error_px"]) in (int, float)
+            and math.isfinite(tip["max_error_px"]) and 0 <= tip["max_error_px"] <= 2.5
+            and type(tip["signature"]) is str and bool(_SIGNATURE.fullmatch(tip["signature"]))
+            and type(anchors) is list and 8 <= len(anchors) <= 32
+            and all(type(v) is str and bool(_ANCHOR.fullmatch(v)) for v in anchors)
+            and len(set(anchors)) == len(anchors))
 
 
 def _rows_valid(rows):
@@ -32,7 +59,7 @@ def _rows_valid(rows):
 
 
 class SceneStore:
-    """One identity-scoped file under an existing private directory.
+    """Identity-scoped points and optional tip under an existing private directory.
 
     Caller owns exclusive session locking, calibration fingerprinting, and
     revalidation. Loaded points are always unverified historical observations.
@@ -47,45 +74,45 @@ class SceneStore:
                          "calibration": calibration, "frame": _FRAME}
         digest = hashlib.sha256(json.dumps(self.identity, sort_keys=True).encode()).hexdigest()[:32]
         self.name = f"scene-{digest}.json"
+        self.tip_name = f"tip-{digest}.json"
 
     def _directory(self):
         if self.root.is_symlink():
             raise ValueError("Scene root must not be a symlink")
         return os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 
-    def load(self):
+    def _read(self, name, key, limit, validate):
         try:
             directory = self._directory()
             try:
-                fd = os.open(self.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
                 try:
                     info = os.fstat(fd)
-                    if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_BYTES:
-                        return []
-                    raw = os.read(fd, _MAX_BYTES + 1)
+                    if (not stat.S_ISREG(info.st_mode) or info.st_size > limit
+                            or (key == "tip" and stat.S_IMODE(info.st_mode) & 0o077)):
+                        return None
+                    raw = os.read(fd, limit + 1)
                 finally:
                     os.close(fd)
             finally:
                 os.close(directory)
-            if len(raw) > _MAX_BYTES:
-                return []
+            if len(raw) > limit:
+                return None
             value = json.loads(raw)
-            if (type(value) is not dict or set(value) != {"identity", "status", "rows"}
+            if (type(value) is not dict or set(value) != {"identity", "status", key}
                     or value["identity"] != self.identity
                     or value["status"] != "historical_unverified"
-                    or not _rows_valid(value["rows"])):
-                return []
-            return value["rows"]
+                    or not validate(value[key])):
+                return None
+            return value[key]
         except (OSError, ValueError, TypeError, RecursionError, OverflowError):
-            return []
+            return None
 
-    def save(self, rows):
-        if not _rows_valid(rows):
-            raise ValueError("Expected bounded scene rows")
+    def _write(self, name, key, value, limit):
         payload = json.dumps({"identity": self.identity, "status": "historical_unverified",
-                              "rows": rows}, allow_nan=False, separators=(",", ":")).encode()
-        if len(payload) > _MAX_BYTES:
-            raise ValueError("Scene too large")
+                              key: value}, allow_nan=False, separators=(",", ":")).encode()
+        if len(payload) > limit:
+            raise ValueError("Scene record too large")
         directory = self._directory()
         temporary = f".scene-{secrets.token_hex(12)}.tmp"
         created = False
@@ -97,7 +124,7 @@ class SceneStore:
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(temporary, self.name, src_dir_fd=directory, dst_dir_fd=directory)
+            os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
             created = False
             os.fsync(directory)
         finally:
@@ -105,6 +132,34 @@ class SceneStore:
                 os.unlink(temporary, dir_fd=directory)
             os.close(directory)
 
+    def load(self):
+        return self._read(self.name, "rows", _MAX_BYTES, _rows_valid) or []
+
+    def save(self, rows):
+        if not _rows_valid(rows):
+            raise ValueError("Expected bounded scene rows")
+        self._write(self.name, "rows", rows, _MAX_BYTES)
+
     def clear(self):
         """Durably replace this identity's scene with an empty tombstone."""
+        self.clear_tip()
         self.save([])
+
+    def load_tip(self):
+        return self._read(self.tip_name, "tip", _TIP_MAX_BYTES, _tip_valid)
+
+    def save_tip(self, tip):
+        if not _tip_valid(tip):
+            raise ValueError("Expected bounded, validated tip evidence")
+        self._write(self.tip_name, "tip", tip, _TIP_MAX_BYTES)
+
+    def clear_tip(self):
+        directory = self._directory()
+        try:
+            try:
+                os.unlink(self.tip_name, dir_fd=directory)
+            except FileNotFoundError:
+                pass
+            os.fsync(directory)
+        finally:
+            os.close(directory)

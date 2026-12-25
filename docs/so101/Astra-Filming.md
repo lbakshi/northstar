@@ -103,6 +103,16 @@ During the stationary recheck, the signed-in model receives the fresh wrist imag
 
 Astra checks the next image after one retreat. It needs an increased visible gap before turning to a different angle. It may then compare more framing moves that preserve separation, within the original movement and time budgets. A cropped tree remains incomplete even when the arm tracked its targets. A Stop, fault or canceled issue cannot trigger another attempt.
 
+### Reading a strand distance
+
+For a framing goal, Astra can mark a loose end independently of whether it can see a gap at the jaws. It tracks the image patch across measured poses, checks the sparse map for conflicting layers and reports the estimated distances from that tip to the lens and to the closest modeled jaw or gripper box. The second number excludes the camera housing. Both are in millimeters. Pixel sensitivity describes how the result might shift with image localization error. It excludes lens, mount and joint calibration errors.
+
+- **Multi-view** means at least three distinct measured viewpoints supported the fit. A stationary recheck cannot supply another angle.
+- **Historical projection** means a previous estimate matched the current map and appearance. The current image alone cannot verify the old depth.
+- **Unknown or conflict** means the endpoint, correspondence or geometry is unresolved. A nearby background point cannot supply the missing distance.
+
+The estimate covers only one visible tip. The rest of the strand could be closer or caught. The runner still checks current visual separation, the entire proposed path, cancellation and feedback. [Local history and clearing](Spatial-Memory.md#private-strand-history) apply independently of the shared map.
+
 ### GitHub completion and stops
 
 For `--issue`, `--next` and `--queue`, Astra judges completion from the wrist view. After the final scene, arm and claim checks, the runner posts one **public comment** using the Mac’s signed-in GitHub account. It summarizes the current run’s actions and Astra’s assessment of the visible outcome. For example, an observation may need no movement. A scan or a series of movement commands includes a check of the new view and joint feedback. The runner sends no images, raw joint readings or session logs to GitHub. Keep sensitive material out of view. If the assessment contains a link, mention or other unsupported text, the comment uses a general completion statement.

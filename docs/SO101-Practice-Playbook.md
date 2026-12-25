@@ -19,6 +19,8 @@ In the synthetic [obstacle recovery](so101/Astra-Filming.md#backing-away-from-a-
 
 In the [attended check](../ledger.md#attended-strand-check), two stationary exposures left separation unresolved. The subsequent shadow recheck uses the same pixels at two brightness levels. In rehearsal, check that an ambiguous result or possible contact still holds. A brighter image alone cannot verify separation.
 
+For [strand depth](so101/Astra-Filming.md#reading-a-strand-distance), rehearse with a known fixed endpoint and multiple measured camera poses. The synthetic checks recovered its range, rejected weak angles and conflicting layers, and kept a visually matched return visit historical. In the stationary test, unresolved separation still prevented any movement despite a distance estimate. A plausible endpoint distance says nothing about the closest part of a loop.
+
 ## Correct from feedback
 
 | Task | What worked in practice | Where it can mislead |

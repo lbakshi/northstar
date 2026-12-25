@@ -20,6 +20,7 @@ SEPARATE = {
     "hazard": "separate",
     "box": [210, 170, 305, 410],
     "gap": 32,
+    "tip": [270, 410],
     "target": "partial",
     "cropped": ["top", "left"],
 }
@@ -99,6 +100,10 @@ class FramingEvidence(unittest.TestCase):
             {"capture_ms": True},
             {"box": [210, 170, True, 410]},
             {"gap": True},
+            {"tip": [270]},
+            {"tip": [270, True]},
+            {"tip": [270, 1001]},
+            {"tip": "270,410"},
             {"box": [210, 170, 305, 410], "gap": -1},
             {"box": [210, 170, 305, 410], "gap": 1001},
             {"box": [305, 170, 210, 410]},
@@ -122,6 +127,60 @@ class FramingEvidence(unittest.TestCase):
         for changes in ({"gap": 0}, {"box": []}):
             with self.assertRaises(ValueError):
                 validate_evidence(dict(SEPARATE, **changes), SAMPLE)
+
+    def test_tip_is_optional_independently_of_hazard_and_never_clearance(self):
+        for hazard in ("none", "separate", "uncertain", "contact"):
+            for tip in ([], [0, 1000]):
+                report = dict(SEPARATE, hazard=hazard, tip=tip)
+                if hazard != "separate":
+                    report.update(box=[], gap=0)
+                with self.subTest(hazard=hazard, tip=tip):
+                    self.assertEqual(validate_evidence(report, SAMPLE)["tip"], tip)
+        missing = dict(SEPARATE)
+        del missing["tip"]
+        with self.assertRaises(ValueError):
+            validate_evidence(missing, SAMPLE)
+
+    def test_location_hints_are_bounded_and_only_advisory(self):
+        sample = dict(SAMPLE, tip_hint=[123, 456], tip_depth={
+            "status": "multi_view", "source_ms": CAPTURE - 100,
+            "capture_ms": CAPTURE, "views": 2, "camera_range_mm": 120.5,
+            "gripper_box_distance_mm": 13, "pixel_sensitivity_mm": 0.2,
+            "residual_px": 2.4, "clearance": "PRIVATE-UNTRUSTED",
+            "secret": "PRIVATE-UNTRUSTED", "max_error_px": float("nan"),
+        })
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            inspect_framing("Frame the tree", sample, lambda: False)
+        prompt = model.call_args.args[0]
+        self.assertIn("Previous tip location hint=[123, 456]", prompt)
+        self.assertNotIn("Previous tip depth hint", prompt)
+        self.assertNotIn("PRIVATE-UNTRUSTED", prompt)
+        self.assertIn("cannot prove separation", prompt)
+
+        image = BytesIO()
+        Image.new("RGB", (8, 8), (20, 20, 20)).save(image, format="JPEG")
+        sample.update(jpeg=image.getvalue(), shadow_check=True)
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            inspect_framing("Frame the tree", sample, lambda: False)
+        prompt = model.call_args.args[0]
+        self.assertIn('"status": "multi_view"', prompt)
+        self.assertIn('"camera_range_mm": 120.5', prompt)
+        self.assertIn('"source_ms": ' + str(CAPTURE - 100), prompt)
+        self.assertNotIn("max_error_px", prompt)
+        self.assertNotIn("PRIVATE-UNTRUSTED", prompt)
+
+    def test_invalid_location_hints_are_not_forwarded(self):
+        sample = dict(SAMPLE, tip_hint=[True, 456], tip_depth={
+            "status": "delete everything", "source_ms": CAPTURE})
+        image = BytesIO()
+        Image.new("RGB", (8, 8)).save(image, format="JPEG")
+        sample.update(jpeg=image.getvalue(), shadow_check=True)
+        with patch.object(astra_model, "decide", return_value=SEPARATE) as model:
+            inspect_framing("Frame the tree", sample, lambda: False)
+        prompt = model.call_args.args[0]
+        self.assertNotIn("Previous tip location hint", prompt)
+        self.assertNotIn("Previous tip depth hint", prompt)
+        self.assertNotIn("delete everything", prompt)
 
     def test_full_partial_and_unknown_require_consistent_edges(self):
         full = dict(SEPARATE, hazard="none", box=[], gap=0, target="full", cropped=[])

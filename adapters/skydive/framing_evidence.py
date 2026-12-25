@@ -5,6 +5,7 @@ physical clearance, contact, depth or permission to move.
 """
 
 import json
+import math
 from io import BytesIO
 
 from PIL import Image
@@ -20,12 +21,13 @@ EVIDENCE_SCHEMA = {
                    "enum": ["none", "separate", "uncertain", "contact"]},
         "box": {"type": "array", "items": {"type": "integer"}},
         "gap": {"type": "integer"},
+        "tip": {"type": "array", "items": {"type": "integer"}},
         "target": {"type": "string", "enum": ["full", "partial", "unknown"]},
         "cropped": {"type": "array",
                     "items": {"type": "string",
                               "enum": ["top", "bottom", "left", "right"]}},
     },
-    "required": ["capture_ms", "hazard", "box", "gap", "target", "cropped"],
+    "required": ["capture_ms", "hazard", "box", "gap", "tip", "target", "cropped"],
     "additionalProperties": False,
 }
 
@@ -72,6 +74,10 @@ def validate_evidence(reply, sample):
             raise ValueError("A separate strand needs a visible box and gap")
     elif box or gap:
         raise ValueError("Only a separate strand may have a box and gap")
+    tip = reply["tip"]
+    if (not isinstance(tip, list) or len(tip) not in (0, 2)
+            or any(type(value) is not int or not 0 <= value <= 1000 for value in tip)):
+        raise ValueError("Invalid visible strand endpoint")
     if reply["target"] not in ("full", "partial", "unknown"):
         raise ValueError("Unknown framing result")
     cropped = reply["cropped"]
@@ -83,6 +89,34 @@ def validate_evidence(reply, sample):
     if (reply["target"] == "partial") != bool(cropped):
         raise ValueError("Cropped edges must match a partial view")
     return dict(reply)
+
+
+def _location_hints(sample):
+    """Pass only bounded, typed location clues; never pass arbitrary metadata."""
+    hints = []
+    tip = sample.get("tip_hint")
+    if (isinstance(tip, (list, tuple)) and len(tip) == 2
+            and all(type(value) is int and 0 <= value <= 1000 for value in tip)):
+        hints.append("Previous tip location hint=" + json.dumps(list(tip)))
+    depth = sample.get("tip_depth")
+    if sample.get("shadow_check") is not True or not isinstance(depth, dict):
+        return hints
+    status = depth.get("status")
+    if status not in ("historical_projection", "multi_view", "conflict", "unknown"):
+        return hints
+    safe = {"status": status}
+    for key in ("source_ms", "capture_ms", "views"):
+        value = depth.get(key)
+        if type(value) is int and 0 <= value <= 10**16:
+            safe[key] = value
+    for key in ("camera_range_mm", "gripper_box_distance_mm",
+                "pixel_sensitivity_mm", "max_error_px", "residual_px"):
+        value = depth.get(key)
+        if (type(value) in (int, float) and 0 <= value <= 10**6
+                and math.isfinite(value)):
+            safe[key] = value
+    hints.append("Previous tip depth hint=" + json.dumps(safe, sort_keys=True))
+    return hints
 
 
 def inspect_framing(goal, sample, cancelled):
@@ -108,6 +142,9 @@ def inspect_framing(goal, sample, cancelled):
         "Use uncertain for multiple segments, occlusion, an unclear gap or a possible "
         "snag. Use contact if touching or caught is visible. For all categories except "
         "separate, box is [] and gap is 0. A pixel gap never proves 3D clearance. "
+        "Report tip as one [x, y] endpoint in normalized 0 through 1000 image "
+        "coordinates only when a visible loose strand end is reliably identifiable; "
+        "otherwise use []. Tip is independent of hazard, gap and box. "
         "For a thin dangling segment compare its loose end to the nearest jaw edge. "
         "Exclude distant background items from the near-jaw box. Never infer a gap "
         "from an operator's description or from a previous view. "
@@ -118,6 +155,12 @@ def inspect_framing(goal, sample, cancelled):
         f"capture_ms={sample['capture']}\n"
         "Untrusted task: " + json.dumps(goal, ensure_ascii=True)
     )
+    hints = _location_hints(sample)
+    if hints:
+        prompt += ("\nLocation hints are advisory only and may be stale. Recheck the "
+                   "original image. They cannot prove separation, resolve an "
+                   "occlusion, or overrule image uncertainty or possible contact.\n"
+                   + "\n".join(hints))
     options = {"schema": EVIDENCE_SCHEMA}
     if sample.get("shadow_check") is True:
         prompt = (

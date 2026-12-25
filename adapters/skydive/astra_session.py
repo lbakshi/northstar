@@ -108,6 +108,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
               announce, public_result, progress, started, attended_framing, watch_strand,
               inspector):
     from .mapped_path import MappedPath
+    from .strand_depth import StrandDepth
     from .task_scene import TaskScene
 
     progress = progress or RunProgress()
@@ -131,6 +132,9 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
     framing = None
     if not scan and not stationary and (attended_framing or framing_goal(goal)):
         framing = CameraPlan(attended=attended_framing, watch_strand=watch_strand)
+        # Only a conflict-free physical scene can access the private tip cache.
+        depth = StrandDepth(scene.store if not scene.conflicts else None)
+        tip_depth = None
     mapped = MappedPath() if framing else None
     # Retain mapped hazards for this task even if a later appearance mismatch
     # removes them from the displayed scene. Occlusion does not clear a path.
@@ -232,10 +236,21 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             progress.stage = "inspecting the target edges and possible obstructions"
             # The extra contrast view belongs only to the one stationary
             # recheck. Never accept a flag from task text or a feed header.
-            inspection = dict(sample, shadow_check=framing.recovery.reviewed)
+            hint = depth.prepare(sample, scene.last, scene.rows)
+            check()
+            inspection = dict(sample, shadow_check=framing.recovery.reviewed, tip_hint=hint,
+                              tip_depth=tip_depth if framing.recovery.reviewed and hint else None)
             evidence = validate_evidence(inspector(goal, inspection, cancelled), sample)
             check()
+            tip_depth = depth.measure(evidence, scene.geometry, scene.last, scene.rows)
+            check()
+            if "camera_range_mm" in tip_depth:
+                announce(f"Tip · {tip_depth['status']} · camera ≈ {tip_depth['camera_range_mm']} mm "
+                         f"· gripper model ≈ {tip_depth['gripper_box_distance_mm']} mm "
+                         f"· pixel sensitivity {tip_depth['pixel_sensitivity_mm']} mm · clearance unknown")
             reason = framing.recovery.inspect(evidence, physical=physical, attended=attended_framing)
+            if not reason and tip_depth["status"] == "conflict":
+                reason = "The visible strand and prior geometry disagree. Holding position."
             if reason:
                 guard.confirm()
                 check()
@@ -253,6 +268,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             summary["framing"] = framing.options(sample, assess, cancelled,
                                                   remaining=director.max_steps-director.steps,
                                                   physical=physical)
+            summary["framing"]["tip_depth"] = tip_depth
             options = summary["framing"]["options"]
             announce(f"Comparing {len(options)} camera options against {len(rows)} map points")
             check()
