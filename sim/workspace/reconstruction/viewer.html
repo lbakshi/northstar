@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; font-src 'none'"
+    />
+    <title>Astra · Surface reconstruction</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1019;
+        --panel: #111a27;
+        --panel2: #162231;
+        --edge: #2b3a4d;
+        --text: #ebf1ef;
+        --muted: #a6b6bd;
+        --cyan: #75e0db;
+        --gold: #e7bf74;
+        --red: #e9897e;
+        --blue: #8fa9ed;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(ellipse at 70% -25%, #26384c 0, transparent 55%), var(--bg);
+        color: var(--text);
+        font:
+          15px/1.45 ui-sans-serif,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid var(--edge);
+        color: var(--text);
+        background: #1d2c3b;
+        border-radius: 8px;
+        padding: 0.48rem 0.72rem;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: var(--cyan);
+        outline: none;
+      }
+      button[aria-pressed="true"] {
+        background: #244149;
+        border-color: var(--cyan);
+        color: #b6ffef;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .wrap {
+        max-width: 1880px;
+        margin: auto;
+        padding: 20px clamp(14px, 2.5vw, 40px) 32px;
+      }
+      .top {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 18px;
+      }
+      .eyebrow,
+      .label,
+      .kicker {
+        color: var(--cyan);
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        font-weight: 700;
+      }
+      .top h1 {
+        font-size: clamp(25px, 3vw, 39px);
+        font-weight: 650;
+        letter-spacing: -0.035em;
+        line-height: 1.05;
+        margin: 7px 0 3px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .badge {
+        border: 1px solid #4b5d65;
+        border-radius: 50px;
+        padding: 0.36rem 0.7rem;
+        color: #d7e4db;
+        font-size: 12px;
+        white-space: nowrap;
+        background: #1e2a32;
+      }
+      .stage {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .panel {
+        background: linear-gradient(145deg, #162332, #0e1724);
+        border: 1px solid var(--edge);
+        border-radius: 14px;
+        min-width: 0;
+        overflow: hidden;
+        box-shadow: 0 16px 40px #0003;
+      }
+      .panel-head {
+        height: 53px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 9px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--edge);
+      }
+      .panel-head h2 {
+        font-size: 13px;
+        letter-spacing: 0.025em;
+        font-weight: 650;
+        margin: 0;
+      }
+      .panel-head .meta {
+        color: var(--muted);
+        font-size: 12px;
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .image-wrap,
+      .model-wrap {
+        position: relative;
+        aspect-ratio: 4/3;
+        min-height: 260px;
+        overflow: hidden;
+        background: #0b111a;
+      }
+      .image-wrap {
+        display: grid;
+        place-items: center;
+      }
+      .image-wrap img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .image-wrap svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .image-wrap svg circle {
+        fill: #75e0db;
+        stroke: #071521;
+        stroke-width: 1;
+        opacity: 0.85;
+      }
+      .image-wrap svg path {
+        stroke: var(--red);
+        stroke-width: 2;
+        fill: none;
+      }
+      .model-wrap canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      .model-wrap canvas:active {
+        cursor: grabbing;
+      }
+      .model-wrap:after {
+        content: "DRAG TO ORBIT  ·  SCROLL TO ZOOM";
+        pointer-events: none;
+        position: absolute;
+        bottom: 12px;
+        right: 13px;
+        color: #bdd1cf;
+        font-size: 10px;
+        letter-spacing: 0.09em;
+        text-shadow: 0 1px 5px #000;
+      }
+      .empty {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        pointer-events: none;
+        padding: 24px;
+        background: radial-gradient(circle at center, #1b2c3a80, transparent 70%);
+      }
+      .empty strong {
+        font-size: 17px;
+      }
+      .empty span {
+        color: var(--muted);
+        margin-top: 6px;
+        max-width: 340px;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px;
+        padding: 10px 13px;
+        border-top: 1px solid var(--edge);
+      }
+      .toolbar .spacer {
+        flex: 1;
+      }
+      .tiny {
+        font-size: 12px;
+        padding: 0.32rem 0.52rem;
+      }
+      .timeline {
+        margin-top: 15px;
+        border: 1px solid var(--edge);
+        border-radius: 14px;
+        background: #111a27;
+        padding: 15px 18px;
+      }
+      .timeline-top {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .timeline-top .counter {
+        margin-left: auto;
+        color: var(--cyan);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--cyan);
+        cursor: pointer;
+        margin: 14px 0 6px;
+      }
+      .tickrow {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .story {
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(210px, 0.7fr);
+        gap: 18px;
+        margin-top: 13px;
+      }
+      .card {
+        border: 1px solid var(--edge);
+        border-radius: 14px;
+        background: #121d2a;
+        padding: 17px 20px;
+      }
+      .card h3 {
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        color: var(--cyan);
+        text-transform: uppercase;
+        margin: 0 0 8px;
+      }
+      .decision {
+        font-size: 19px;
+        letter-spacing: -0.015em;
+        margin: 0 0 5px;
+      }
+      .explain {
+        color: var(--muted);
+        margin: 0;
+        font-size: 13px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        margin-top: 9px;
+        color: #becdcf;
+        font-size: 12px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        display: inline-block;
+        border-radius: 50%;
+        margin-right: 5px;
+        background: var(--cyan);
+      }
+      .dot.remember {
+        background: var(--blue);
+      }
+      .dot.disputed {
+        background: var(--red);
+      }
+      .dot.unknown {
+        background: #334658;
+        border: 1px solid #7e9096;
+      }
+      .stats {
+        font-variant-numeric: tabular-nums;
+        color: #d7e4e3;
+        font-size: 13px;
+      }
+      .stats b {
+        color: var(--gold);
+        font-weight: 600;
+      }
+      .footer {
+        color: #8ea1a9;
+        font-size: 12px;
+        margin: 17px 2px 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: space-between;
+      }
+      kbd {
+        font-size: 11px;
+        border: 1px solid var(--edge);
+        border-radius: 4px;
+        padding: 1px 4px;
+        color: var(--muted);
+      }
+      .dot.stale {
+        background: var(--gold);
+      }
+      @media (max-width: 820px) {
+        .stage,
+        .story {
+          grid-template-columns: 1fr;
+        }
+        .top {
+          align-items: flex-start;
+        }
+        .badge {
+          margin-top: 6px;
+        }
+        .image-wrap,
+        .model-wrap {
+          min-height: 190px;
+          aspect-ratio: 4/3;
+        }
+        .wrap {
+          padding-top: 15px;
+        }
+        .panel-head {
+          height: 48px;
+        }
+        .timeline {
+          padding: 13px;
+        }
+        .card {
+          padding: 14px 16px;
+        }
+      }
+      @media (max-width: 480px) {
+        .top {
+          flex-wrap: wrap;
+        }
+        .panel-head {
+          flex-wrap: wrap;
+          height: auto;
+          min-height: 55px;
+          gap: 2px;
+          padding-block: 7px;
+        }
+        .panel-head .meta#source,
+        .panel-head .meta#model-count {
+          max-width: 100%;
+          white-space: normal;
+          text-align: left;
+          overflow-wrap: anywhere;
+        }
+        .panel-head h2 {
+          width: 100%;
+        }
+        .toolbar .sub {
+          font-size: 11px;
+        }
+        .top h1 {
+          font-size: 27px;
+        }
+        .top {
+          gap: 5px;
+        }
+        .badge {
+          font-size: 10px;
+          padding: 0.3rem 0.5rem;
+        }
+        .panel-head {
+          padding: 0 11px;
+        }
+        .panel-head .meta {
+          max-width: 57%;
+        }
+        .toolbar {
+          padding: 8px;
+          gap: 5px;
+        }
+        .tiny {
+          font-size: 11px;
+        }
+        .model-wrap:after {
+          font-size: 9px;
+        }
+        .timeline-top {
+          flex-wrap: wrap;
+        }
+        .timeline-top .counter {
+          width: 100%;
+          text-align: left;
+          margin: 3px 0 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="top">
+        <div>
+          <div class="eyebrow">ASTRA / PERCEPTION LAB</div>
+          <h1>Scene reconstruction</h1>
+          <div class="sub" id="run-meta">Offline camera replay</div>
+        </div>
+        <span class="badge">SIMULATION · RELATIVE SCALE</span>
+      </header>
+      <div class="stage">
+        <section class="panel" aria-label="Camera evidence">
+          <div class="panel-head">
+            <h2>01 / CAMERA EVIDENCE</h2>
+            <div class="meta" id="source">Waiting for first view</div>
+          </div>
+          <div class="image-wrap">
+            <div id="before" class="empty">
+              <strong>Ready for the first image</strong>
+              <span>Press Play or step forward to begin.</span>
+            </div>
+            <img id="camera" alt="Exact simulated camera image at the selected replay step" />
+            <svg id="overlay" class="hidden" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+          <div class="toolbar">
+            <button class="tiny" id="evidence" aria-pressed="false">Evidence overlay</button>
+            <span class="spacer"></span>
+            <span class="sub" id="image-status">No view yet</span>
+          </div>
+        </section>
+        <section class="panel" aria-label="Astra surface estimate">
+          <div class="panel-head">
+            <h2>02 / ASTRA’S 3D ESTIMATE</h2>
+            <div class="meta" id="model-count">Empty map</div>
+          </div>
+          <div class="model-wrap" id="model-wrap">
+            <canvas id="model" aria-label="Orbitable 3D surface estimate"></canvas>
+            <div class="empty" id="empty">
+              <strong>Nothing reconstructed yet</strong>
+              <span>
+                One image can show appearance. An overlapping view with translation is needed for depth.
+              </span>
+            </div>
+          </div>
+          <div class="toolbar">
+            <button class="tiny" id="orbit" aria-pressed="true">Free orbit</button>
+            <button class="tiny" id="aligned" aria-pressed="false">Aligned camera</button>
+            <button class="tiny" id="sparse" aria-pressed="false">Sparse points</button>
+            <button class="tiny" id="evidence-color" aria-pressed="false">Evidence colors</button>
+            <span class="spacer"></span>
+            <button class="tiny" id="zoom-out" aria-label="Zoom out">−</button>
+            <button class="tiny" id="zoom-in" aria-label="Zoom in">+</button>
+            <button class="tiny" id="reset-view">Reset view</button>
+            <span class="sub" id="view-label">First-camera coordinates</span>
+          </div>
+        </section>
+      </div>
+      <section class="timeline" aria-label="Replay controls">
+        <div class="timeline-top">
+          <button id="previous" aria-label="Previous step">◀</button>
+          <button id="play" aria-label="Play replay">Play</button>
+          <button id="next" aria-label="Next step">▶</button>
+          <label class="sub">
+            <input type="checkbox" id="guided" />
+            Pause at milestones
+          </label>
+          <span class="counter" id="counter">START · 0 / 0</span>
+        </div>
+        <input id="scrub" aria-label="Replay position" type="range" min="0" max="0" value="0" />
+        <div class="tickrow">
+          <span>Empty start</span>
+          <span>Latest evidence</span>
+        </div>
+      </section>
+      <div class="story">
+        <section class="card">
+          <h3>Astra’s decision</h3>
+          <p class="decision" id="decision">Begin with an empty map</p>
+          <p class="explain" id="reason">
+            Advance to see Astra choose a view. Only evidence available at this step appears in the model.
+          </p>
+          <div class="legend">
+            <span>
+              <i class="dot"></i>
+              Newly supported
+            </span>
+            <span>
+              <i class="dot remember"></i>
+              Remembered
+            </span>
+            <span>
+              <i class="dot disputed"></i>
+              Disputed
+            </span>
+            <span>
+              <i class="dot stale"></i>
+              Stale
+            </span>
+            <span>
+              <i class="dot unknown"></i>
+              Unknown stays open
+            </span>
+          </div>
+        </section>
+        <section class="card">
+          <h3>Evidence at this step</h3>
+          <div class="stats" id="stats">No observations yet.</div>
+        </section>
+      </div>
+      <footer class="footer">
+        <span>Image-derived estimate · no simulator geometry in the map</span>
+        <span>
+          <kbd>←</kbd>
+          <kbd>→</kbd>
+          step · drag orbit · wheel zoom
+        </span>
+      </footer>
+    </main>
+    <script>
+      "use strict";
+      const run = __REPLAY_DATA__;
+      const frames = run?.frames || [];
+      const $ = (id) => document.getElementById(id);
+      const canvas = $("model"),
+        gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
+      let index = 0,
+        mode = "orbit",
+        showSparse = false,
+        showEvidence = false,
+        evidenceColors = false,
+        timer = null,
+        drag = null;
+      let yaw = 0.25,
+        pitch = 0,
+        distance = 8,
+        focus = [0, 0, 4],
+        fitEpoch = null;
+      let decoded = frames.map((f) => {
+        const str = atob(f.add || "");
+        const a = new Uint8Array(str.length);
+        for (let i = 0; i < str.length; i++) a[i] = str.charCodeAt(i);
+        return a;
+      });
+      const groups = new Map();
+      for (let i = 0; i < frames.length; i++) {
+        const key = frames[i].epoch;
+        let g = groups.get(key);
+        if (!g) {
+          g = { indices: [], data: null, first: i };
+          groups.set(key, g);
+        }
+        g.indices.push(i);
+      }
+      for (const group of groups.values()) {
+        let size = 0;
+        for (const i of group.indices) size += decoded[i].length;
+        group.data = new Uint8Array(size);
+        group.endCount = new Map();
+        let at = 0;
+        for (const i of group.indices) {
+          group.data.set(decoded[i], at);
+          at += decoded[i].length;
+          group.endCount.set(i, at / 40);
+        }
+      }
+      decoded = null;
+      const vertex = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 p;
+layout(location=1) in vec4 rgba;
+layout(location=2) in float state;
+uniform mat3 R;uniform vec3 T;uniform vec4 lens;uniform vec2 principal;uniform float farPlane;uniform float evidenceColor;
+out vec4 colour;
+void main(){
+  vec3 x=R*p+T;
+  float z=max(x.z,0.00001);float w=lens.x,h=lens.y,fx=lens.z,fy=lens.w;
+  gl_Position=vec4(2.0*fx/w*x.x+(2.0*principal.x/w-1.0)*z, -2.0*fy/h*x.y+(1.0-2.0*principal.y/h)*z, ((farPlane+0.03)/(farPlane-0.03))*z-2.0*farPlane*0.03/(farPlane-0.03),z);
+  if(x.z<=0.03||state<0.5){gl_Position=vec4(3.0,3.0,3.0,1.0);}
+  vec3 support=state>3.5?vec3(0.83,0.64,0.37):(state>2.5?vec3(0.35,0.89,0.80):(state>1.5?vec3(0.96,0.39,0.30):vec3(0.48,0.62,0.93)));
+  float tint=evidenceColor>0.5?1.0:(state>3.5||state>1.5&&state<2.5?0.65:0.0);
+  colour=vec4(mix(rgba.rgb,support,tint),rgba.a);
+}`;
+      const fragment = `#version 300 es
+precision highp float;in vec4 colour;out vec4 outColor;void main(){outColor=colour;}`;
+      let program,
+        vao,
+        dataBuffer,
+        indexBuffer,
+        stateBuffer,
+        locations = {};
+      function shader(type, source) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, source);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+        return s;
+      }
+      if (gl) {
+        try {
+          program = gl.createProgram();
+          gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
+          gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
+          gl.linkProgram(program);
+          if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+          gl.useProgram(program);
+          vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+          dataBuffer = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, dataBuffer);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+          gl.enableVertexAttribArray(1);
+          gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+          indexBuffer = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+          stateBuffer = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, stateBuffer);
+          gl.enableVertexAttribArray(2);
+          gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 1, 0);
+          for (const key of ["R", "T", "lens", "principal", "farPlane", "evidenceColor"])
+            locations[key] = gl.getUniformLocation(program, key);
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+          gl.clearColor(0.038, 0.065, 0.1, 1);
+        } catch (error) {
+          console.error(error);
+          program = null;
+        }
+      }
+      const vec = (a, b) => a.map((x, i) => x - b[i]);
+      const norm = (a) => Math.hypot(...a);
+      const cross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+      ];
+      const unit = (a) => a.map((x) => x / (norm(a) || 1));
+      const dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0);
+      function matrixFor(f) {
+        if (mode === "aligned" && f.pose) {
+          const p = f.pose;
+          return { rows: [p[0].slice(0, 3), p[1].slice(0, 3), p[2].slice(0, 3)], t: p.map((row) => row[3]) };
+        }
+        const eye = [
+          focus[0] + distance * Math.sin(yaw) * Math.cos(pitch),
+          focus[1] + distance * Math.sin(pitch),
+          focus[2] - distance * Math.cos(yaw) * Math.cos(pitch),
+        ];
+        const forward = unit(vec(focus, eye));
+        const right = unit(cross(forward, [0, -1, 0]));
+        const down = unit(cross(forward, right));
+        return { rows: [right, down, forward], t: [-dot(right, eye), -dot(down, eye), -dot(forward, eye)] };
+      }
+      function allCurrent() {
+        if (index === 0) return { group: null, count: 0, states: null };
+        const f = frames[index - 1],
+          g = groups.get(f.epoch),
+          count = g.endCount.get(index - 1),
+          states = new Uint8Array(count);
+        states.fill(1);
+        for (const i of g.indices) {
+          if (i >= index) break;
+          for (const id of frames[i].remove || []) if (id >= 0 && id < count) states[id] = 0;
+        }
+        const previous =
+          g.indices.indexOf(index - 1) > 0 ? g.endCount.get(g.indices[g.indices.indexOf(index - 1) - 1]) : 0;
+        for (let i = previous; i < count; i++) if (states[i]) states[i] = 3;
+        for (const id of f.stale || []) if (id >= 0 && id < count && states[id]) states[id] = 4;
+        for (const id of f.disputed || []) if (id >= 0 && id < count && states[id]) states[id] = 2;
+        return { group: g, count, states };
+      }
+      function fit(f, group) {
+        if (fitEpoch === f.epoch) return;
+        fitEpoch = f.epoch;
+        const first = group.indices.find((i) => group.endCount.get(i) > 0);
+        if (first === undefined) return;
+        const count = group.endCount.get(first),
+          view = new DataView(group.data.buffer, group.data.byteOffset, group.data.byteLength);
+        const axes = [[], [], []],
+          stride = Math.max(1, Math.floor(count / 2000));
+        for (let i = 0; i < count; i += stride)
+          for (let j = 0; j < 3; j++) axes[j].push(view.getFloat32(i * 40 + j * 4, true));
+        const ranges = axes.map((a) => {
+          a.sort((x, y) => x - y);
+          return [a[Math.floor(a.length * 0.05)], a[Math.floor((a.length - 1) * 0.95)]];
+        });
+        focus = ranges.map((r) => (r[0] + r[1]) / 2);
+        distance = Math.max(2, Math.max(...ranges.map((r) => r[1] - r[0])) * 1.26);
+        focus[1] += (ranges[1][1] - ranges[1][0]) * 0.11;
+      }
+      function resize() {
+        const box = canvas.getBoundingClientRect(),
+          scale = Math.min(window.devicePixelRatio || 1, 2),
+          w = Math.max(1, Math.round(box.width * scale)),
+          h = Math.max(1, Math.round(box.height * scale));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        if (gl) gl.viewport(0, 0, w, h);
+      }
+      function sparseData(f) {
+        const data = new Uint8Array(f.points.length * 40),
+          view = new DataView(data.buffer);
+        f.points.forEach((p, i) => {
+          const b = i * 40;
+          for (let j = 0; j < 3; j++) view.setFloat32(b + j * 4, p[j], true);
+          view.setFloat32(b + 12, 0.018, true);
+          view.setFloat32(b + 28, 0.018, true);
+          for (let j = 0; j < 3; j++) data[b + 36 + j] = p[j + 3] || 0;
+          data[b + 39] = 255;
+        });
+        return data;
+      }
+      // Batch the visible prefix into one draw. Reuse it while orbiting, even
+      // on software WebGL where one instance per tiny quad can stall interaction.
+      let uploaded = null;
+      function upload(bytes, states) {
+        const key = index + "/" + showSparse;
+        if (uploaded === key) return;
+        const src = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+        const colors = new Uint32Array(bytes.buffer, bytes.byteOffset, src.length);
+        const vertices = new Float32Array(states.length * 16);
+        const packed = new Uint32Array(vertices.buffer);
+        const flags = new Uint8Array(states.length * 4);
+        const indices = new Uint32Array(states.length * 6);
+        for (let i = 0; i < states.length; ++i) {
+          const base = 10 * i;
+          for (let j = 0; j < 4; ++j) {
+            const a = j === 1 || j === 2 ? 1 : -1,
+              b = j >= 2 ? 1 : -1,
+              offset = 16 * i + 4 * j;
+            for (let k = 0; k < 3; ++k)
+              vertices[offset + k] = src[base + k] + a * src[base + 3 + k] + b * src[base + 6 + k];
+            packed[offset + 3] = colors[base + 9];
+            flags[4 * i + j] = states[i];
+          }
+          const j = 6 * i,
+            v = 4 * i;
+          indices[j] = v;
+          indices[j + 1] = v + 1;
+          indices[j + 2] = v + 2;
+          indices[j + 3] = v;
+          indices[j + 4] = v + 2;
+          indices[j + 5] = v + 3;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, dataBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, stateBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, flags, gl.STATIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+        uploaded = key;
+      }
+      function draw() {
+        resize();
+        const f = frames[index - 1],
+          current = allCurrent(),
+          count = showSparse ? f?.points?.length || 0 : current.count;
+        if (!f || !count) {
+          if (gl) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          else canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+          return;
+        }
+        if (current.count) fit(f, current.group);
+        const { rows, t } = matrixFor(f);
+        const bytes = showSparse ? sparseData(f) : current.group.data.subarray(0, count * 40);
+        const states = showSparse ? new Uint8Array(count).fill(1) : current.states;
+        if (!gl || !program) {
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.fillStyle = "#0b111a";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          const w = canvas.width,
+            h = canvas.height;
+          const [iw, ih, fx, fy, cx, cy] = f.lens;
+          const scale = Math.min(w / iw, h / ih),
+            aligned = mode === "aligned" && f.pose;
+          const halfW = w / 2 + (aligned ? (cx - iw / 2) * scale : 0),
+            halfH = h / 2 + (aligned ? (cy - ih / 2) * scale : 0);
+          const sx = aligned ? fx * scale : h * 0.97,
+            sy = aligned ? fy * scale : h * 0.97;
+          const colors = ["", "#819fef", "#f5634d", "#59e3cc", "#d4a35e"];
+          for (let i = 0; i < count; i += Math.max(1, Math.floor(count / 70000))) {
+            if (!states[i]) continue;
+            const b = i * 40,
+              p = [0, 4, 8].map((o) => data.getFloat32(b + o, true));
+            const x = dot(rows[0], p) + t[0],
+              y = dot(rows[1], p) + t[1],
+              z = dot(rows[2], p) + t[2];
+            if (z <= 0.03) continue;
+            ctx.fillStyle =
+              evidenceColors || states[i] === 2 || states[i] === 4
+                ? colors[states[i]]
+                : `rgb(${data.getUint8(b + 36)},${data.getUint8(b + 37)},${data.getUint8(b + 38)})`;
+            ctx.fillRect(halfW + (sx * x) / z, halfH + (sy * y) / z, 2, 2);
+          }
+          return;
+        }
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(program);
+        gl.bindVertexArray(vao);
+        upload(bytes, states);
+        gl.uniformMatrix3fv(
+          locations.R,
+          false,
+          new Float32Array([
+            rows[0][0],
+            rows[1][0],
+            rows[2][0],
+            rows[0][1],
+            rows[1][1],
+            rows[2][1],
+            rows[0][2],
+            rows[1][2],
+            rows[2][2],
+          ]),
+        );
+        gl.uniform3fv(locations.T, t);
+        const original = f.lens || [800, 600, 650, 650, 400, 300],
+          w = canvas.width,
+          h = canvas.height;
+        if (mode === "aligned" && f.pose) {
+          const scale = Math.min(w / original[0], h / original[1]);
+          gl.uniform4f(locations.lens, w, h, original[2] * scale, original[3] * scale);
+          gl.uniform2f(
+            locations.principal,
+            w / 2 + (original[4] - original[0] / 2) * scale,
+            h / 2 + (original[5] - original[1] / 2) * scale,
+          );
+        } else {
+          gl.uniform4f(locations.lens, w, h, h * 0.97, h * 0.97);
+          gl.uniform2f(locations.principal, w / 2, h / 2);
+        }
+        gl.uniform1f(locations.farPlane, 1000);
+        gl.uniform1f(locations.evidenceColor, evidenceColors ? 1 : 0);
+        gl.drawElements(gl.TRIANGLES, 6 * count, gl.UNSIGNED_INT, 0);
+      }
+      function imageOverlay(f) {
+        const svg = $("overlay");
+        svg.replaceChildren();
+        if (!showEvidence || !f) return;
+        const lens = f.lens || [800, 600];
+        svg.setAttribute("viewBox", `0 0 ${lens[0]} ${lens[1]}`);
+        const ns = "http://www.w3.org/2000/svg";
+        for (const p of (f.pixels || []).slice(0, 700)) {
+          const circle = document.createElementNS(ns, "circle");
+          circle.setAttribute("cx", p[0]);
+          circle.setAttribute("cy", p[1]);
+          circle.setAttribute("r", 2.3);
+          svg.appendChild(circle);
+        }
+        for (const p of (f.changes_px || []).slice(0, 100)) {
+          const path = document.createElementNS(ns, "path");
+          path.setAttribute("d", `M${p[0] - 5} ${p[1] - 5}l10 10m0-10l-10 10`);
+          svg.appendChild(path);
+        }
+      }
+      function setStep(value) {
+        index = Math.max(0, Math.min(frames.length, Number(value) || 0));
+        const f = frames[index - 1],
+          current = allCurrent();
+        $("scrub").value = index;
+        $("counter").textContent =
+          `${index === 0 ? "START" : (f.cue || "View").toUpperCase()} · ${index} / ${frames.length}`;
+        $("previous").disabled = index === 0;
+        $("next").disabled = index === frames.length;
+        $("before").classList.toggle("hidden", !!f);
+        if (f?.image) $("camera").src = f.image;
+        else $("camera").removeAttribute("src");
+        $("camera").style.visibility = f ? "visible" : "hidden";
+        $("source").textContent = f
+          ? `${f.vehicle_id} / ${f.camera_id} · ${f.at_ms} ms`
+          : "Waiting for first view";
+        $("image-status").textContent = f
+          ? `Epoch ${f.epoch} · ${f.lens?.[0] || 800} × ${f.lens?.[1] || 600} pixels`
+          : "No view yet";
+        $("decision").textContent = f?.decision || "Begin with an empty map";
+        $("reason").textContent =
+          f?.reason ||
+          "Advance to see Astra choose a view. Only evidence available at this step appears in the model.";
+        let supported = 0,
+          newCount = 0,
+          disputed = 0,
+          stale = 0;
+        for (const s of current.states || []) {
+          if (s === 1 || s === 3) supported++;
+          if (s === 3) newCount++;
+          if (s === 2) disputed++;
+          if (s === 4) stale++;
+        }
+        $("model-count").textContent = `${supported.toLocaleString()} supported patches`;
+        $("empty").classList.toggle(
+          "hidden",
+          showSparse ? (f?.points?.length || 0) > 0 : supported + disputed + stale > 0,
+        );
+        $("empty").querySelector("span").textContent =
+          f?.reason ||
+          "One image can show appearance. An overlapping view with translation is needed for depth.";
+        $("stats").innerHTML = f
+          ? `<b>${newCount.toLocaleString()}</b> new · <b>${(supported - newCount).toLocaleString()}</b> remembered · <b>${disputed.toLocaleString()}</b> disputed · <b>${stale.toLocaleString()}</b> stale<br>${f.area || "No affected area"}<br>${(f.points || []).length.toLocaleString()} sparse landmarks · epoch ${f.epoch}`
+          : "No observations yet.";
+        $("view-label").textContent =
+          mode === "aligned" && f?.pose ? "Aligned to selected camera" : "First-camera coordinates · orbit";
+        imageOverlay(f);
+        draw();
+      }
+      function chooseMode(next) {
+        mode = next;
+        $("orbit").setAttribute("aria-pressed", mode === "orbit");
+        $("aligned").setAttribute("aria-pressed", mode === "aligned");
+        draw();
+        $("view-label").textContent =
+          mode === "aligned" && frames[index - 1]?.pose
+            ? "Aligned to selected camera"
+            : "First-camera coordinates · orbit";
+      }
+      function stop() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+          $("play").textContent = "Play";
+          $("play").setAttribute("aria-label", "Play replay");
+        }
+      }
+      $("previous").onclick = () => {
+        stop();
+        setStep(index - 1);
+      };
+      $("next").onclick = () => {
+        stop();
+        setStep(index + 1);
+      };
+      $("scrub").oninput = (e) => {
+        stop();
+        setStep(e.target.value);
+      };
+      $("play").onclick = () => {
+        if (timer) {
+          stop();
+          return;
+        }
+        if (index >= frames.length) setStep(0);
+        $("play").textContent = "Pause";
+        $("play").setAttribute("aria-label", "Pause replay");
+        timer = setInterval(() => {
+          if (index >= frames.length) {
+            stop();
+            return;
+          }
+          setStep(index + 1);
+          if (index === frames.length || ($("guided").checked && frames[index - 1].cue)) stop();
+        }, 1300);
+      };
+      $("evidence").onclick = () => {
+        showEvidence = !showEvidence;
+        $("evidence").setAttribute("aria-pressed", showEvidence);
+        $("overlay").classList.toggle("hidden", !showEvidence);
+        imageOverlay(frames[index - 1]);
+      };
+      $("orbit").onclick = () => chooseMode("orbit");
+      $("aligned").onclick = () => chooseMode("aligned");
+      $("sparse").onclick = () => {
+        showSparse = !showSparse;
+        $("sparse").setAttribute("aria-pressed", showSparse);
+        setStep(index);
+      };
+      $("evidence-color").onclick = () => {
+        evidenceColors = !evidenceColors;
+        $("evidence-color").setAttribute("aria-pressed", evidenceColors);
+        $("evidence-color").textContent = evidenceColors ? "Original color" : "Evidence colors";
+        draw();
+      };
+      $("zoom-in").onclick = () => {
+        distance = Math.max(0.25, distance * 0.76);
+        chooseMode("orbit");
+      };
+      $("zoom-out").onclick = () => {
+        distance = Math.min(100, distance / 0.76);
+        chooseMode("orbit");
+      };
+      $("reset-view").onclick = () => {
+        yaw = 0.25;
+        pitch = 0;
+        fitEpoch = null;
+        chooseMode("orbit");
+      };
+      canvas.onpointerdown = (e) => {
+        drag = [e.clientX, e.clientY];
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onpointermove = (e) => {
+        if (!drag) return;
+        if (mode !== "orbit") chooseMode("orbit");
+        yaw += (e.clientX - drag[0]) * 0.007;
+        pitch = Math.max(-1.35, Math.min(1.35, pitch + (e.clientY - drag[1]) * 0.007));
+        drag = [e.clientX, e.clientY];
+        draw();
+      };
+      canvas.onpointerup = () => (drag = null);
+      canvas.onpointercancel = () => (drag = null);
+      canvas.onwheel = (e) => {
+        e.preventDefault();
+        distance = Math.max(0.25, Math.min(100, distance * Math.exp(e.deltaY * 0.001)));
+        if (mode !== "orbit") chooseMode("orbit");
+        draw();
+      };
+      document.onkeydown = (e) => {
+        if (e.target instanceof HTMLInputElement) return;
+        if (e.key === "ArrowRight") {
+          stop();
+          setStep(index + 1);
+        }
+        if (e.key === "ArrowLeft") {
+          stop();
+          setStep(index - 1);
+        }
+      };
+      window.addEventListener("resize", draw);
+      $("scrub").max = frames.length;
+      $("run-meta").textContent =
+        `Seed ${run?.seed ?? "—"} · ${run?.setup || "camera survey"} · ${frames.length} observations`;
+      setStep(0);
+    </script>
+  </body>
+</html>

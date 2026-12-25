@@ -1322,3 +1322,9 @@ Five new surface tests passed, including a turn in place, late input, stale obse
 ### Skydive Practice integration claim
 
 2026-12-25 UTC · Codex f950 on `ff6b6db`. Own local SO-101 Practice, shared pose display, isolated simulation preview and associated checks. Leave physical control and the active mapping worktrees unchanged. Keep the [arm plan](docs/so101/Skydive-Practice-Plan.md) separate from the survey plan.
+
+### Tabletop replay checks
+
+2026-12-25 UTC · Codex db19 on `4ea95a5` plus the [offline replay, evaluator and checks](sim/workspace/reconstruction/README.md). The first two overlapping wrist images of seed 1 produced 73,420 patches. The first three images supplied no supported samples in the tested part of the rear object hidden by the striped side. At image 4 the evaluator found 1,006 new samples there within 0.14 scene units of the final camera depth. The explorer chose the viewpoints. This fixture has finite textured surfaces and gaps, with no inferred back faces.
+
+The review comparison on the existing panels, seed 0, flagged 15,792 patches on image 3 in both runs. The one-image drone error retired none. With the actual shift, additional groups stayed open through image 7. Image 8 retired 17,580 disputed patches and added 18,020 from overlapping images. Other surface IDs remained in place. Next for db19 is the final revision and score handoff.
