@@ -25,6 +25,7 @@ try {
   await page.route('**/config',async route=>{
     const config=await (await route.fetch()).json()
     config.pi=false
+    config.air65=true
     config.practice_only=false
     config.frames=[{...sample,ms:1000},{...sample,ms:2000}]
     await route.fulfill({json:config})
@@ -38,6 +39,25 @@ try {
   await page.click('#scout')
   await page.waitForSelector('#servos',{state:'hidden'})
   assert.equal(await page.locator('#workspace-link').isVisible(),false)
+  assert.equal(await page.textContent('#scout'),'AIR65 R')
+  assert.equal(await page.isVisible('#arm-grid'),false)
+  let stale=false
+  await page.route('**/air65',route=>route.fulfill({json:{
+    vehicle_id:'whoosh-01',source:'usb',received_unix_ns:(Date.now()-(stale?5000:0))*1e6,
+    telemetry:{craft_name:'AIR65 R',board:'BETAFPVG473_V2',firmware:'test',
+      roll_deg:2,pitch_deg:-1,yaw_deg:42,detected_cells:0,transmitter:{configured_mhz:5658},
+      receiver:{armed:false,rx_loss:false,telemetry_feature_enabled:true,
+        switch_ranges:{arm:[{aux:1}]},input_channels:{roll:1,pitch:2,throttle:3,yaw:4},
+        channels_us:[1580,1500,1420,988,1000]}}
+  }}))
+  await page.click('#air-toggle')
+  await page.waitForSelector('#air-usb.good')
+  assert.deepEqual(await page.locator('.air-channel b').allTextContents(),['1580','1500','988','1420','1000'])
+  stale=true
+  await page.waitForFunction(()=>document.getElementById('air-roll').textContent==='—')
+  assert.equal(await page.textContent('#air-arm'),'Arm state unknown')
+  assert.equal(await page.locator('.air-track i:visible').count(),0)
+  assert.equal(commands.length,0)
   await page.click('#arm')
   await page.selectOption('#mode','Practice')
   const workspace=page.locator('#workspace-link')

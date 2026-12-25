@@ -20,7 +20,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | [Protected delivery](#skydive-website-delivery) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). Codex implementing Skydive AIR65 instrument panel |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). [AIR65 local observer](adapters/skydive/README.md#air65-r-and-so-101-on-one-screen) verified. Protected release pending review |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1524,3 +1524,20 @@ The new commands passed in a disposable checkout with Chromium headless shell 12
 2026-12-25 UTC · After integrating the tracking changes at `7aa4279`, all seven local scenes passed again. On `0d7e32d`, [GitHub Actions](https://github.com/lbakshi/northstar/actions/runs/51696190727) passed the 18 pilot tests, six delivery tests, simulated stop, mock mode transitions and seven Practice scenes before pausing for production review. The [separate delivery policy check](https://github.com/lbakshi/northstar/actions/runs/51696190503) passed too. Hosted Linux reconstructed 4,196 detour and 13,088 occluded patches. Local Mac counts were 4,874 and 13,020. Each host independently reproduced its own displayed evidence and recovered the marker at 1,152 ms with 0.02 mm simulated error. Cross-host patch counts are not a fixed target.
 
 New installations pin the workflow at `0d7e32d`. Verified exact bytes and the [Mac migration](adapters/skydive/delivery/README.md#adopt-the-practice-workflow-on-an-existing-mac) with a temporary home. Missing pause and changed staging were rejected. The bench owner must reject the [old request](https://github.com/lbakshi/northstar/actions/runs/51694752933), review and replace the existing local pin once, and review any release separately. No changes to an installed agent, production approval, deployment or physical operation by 07d8.
+
+### Skydive AIR65 R
+
+2026-12-25 UTC · Codex on main after 59e5958. Replaced Whoosh 01 reference
+tab with AIR65 R instruments, channel map and bench evidence. Port 8768
+mirrors the existing SO-101 feed and optionally reads the drone over USB.
+Chrome verified actual disarmed status, signal loss and attitude, then a
+fresh arm image and measured pose on return. Tested 1360 and 390 px widths.
+No commands or Ranger session. The 8765 protected pilot was left running.
+The website-only release shows profile data without local USB access.
+
+13 Whoosh, 18 Skydive and 6 delivery tests passed. Browser tab, expiry,
+channel order, mode isolation and simulated pilot rehearsal passed. The
+workspace test needs the development server and passed there after the
+read-only observer correctly excluded the workspace. Review the protected
+release separately. Live FPV, physical controls and measured geometry are
+outside this panel.

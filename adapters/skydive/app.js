@@ -3,7 +3,7 @@ import { OrbitControls } from './orbit.js'
 import { STLLoader } from './loader.js'
 
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout, pi, physical, peer, streaming, practice, practice_only} =
+const {profile:p, links, frames, scout, air65, pi, physical, peer, streaming, practice, practice_only} =
   await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
@@ -84,8 +84,8 @@ function renderOutlines(){
   renderer.render(sheet,flat)
   renderer.autoClear=true
 }
-const arm = new T.Group(), drone = new T.Group()
-scene.add(arm,drone)
+const arm = new T.Group()
+scene.add(arm)
 const loader = new STLLoader(), assets = new Map(), joints = [], motors = []
 function mount(parent, node, child){
   const [w,x,y,z] = node.quat.split(' ').map(Number)
@@ -111,17 +111,6 @@ for(const [i,link] of links.entries()){
 }
 await Promise.all(assets.values())
 
-// Topology only. No measured scout dimensions in the USB profile.
-function piece(shape,x,y){
-  const mesh = new T.Mesh(shape,surface())
-  mesh.position.set(x,y,.04)
-  drone.add(mesh)
-}
-piece(new T.BoxGeometry(.09,.18,.064),0,0)
-for(const x of [-.09,.09]) for(const y of [-.09,.09]){
-  piece(new T.TorusGeometry(.086,.009,12,64),x,y)
-  piece(new T.BoxGeometry(.15,.018,.012),x,y)
-}
 let isScout=false, timer, epoch=0, last=null, demo
 const draw = ()=>{
   renderOutlines()
@@ -154,7 +143,7 @@ const draw = ()=>{
 }
 
 function fit(){
-  const box = new T.Box3().setFromObject(isScout?drone:arm)
+  const box = new T.Box3().setFromObject(arm)
   if(demo?.active) demo.includeBench(box)
   box.getCenter(controls.target)
   const radius = box.getSize(new T.Vector3()).length()/2
@@ -167,6 +156,7 @@ $('reset').onclick=fit
 controls.addEventListener('change',draw)
 new ResizeObserver(()=>{
   const {clientWidth:w,clientHeight:h}=$('scene')
+  if(!w || !h) return
   renderer.setSize(w,h,false)
   const buffer=renderer.getDrawingBufferSize(new T.Vector2())
   faces.setSize(buffer.x,buffer.y)
@@ -291,11 +281,11 @@ function show(sample,message='No fresh paired sample'){
   const missing=!sample && !isScout && $('mode').value==='Live'
   document.body.classList.toggle('missing',missing)
   $('signal').hidden=!!sample
-  $('signal').textContent=missing?'Wrist feed unavailable':isScout?'No flight data':'Practice mode'
+  $('signal').textContent=missing?'Wrist feed unavailable':'Practice mode'
   $('source').hidden=!$('timeline').hidden
-  $('source').textContent=isScout?'USB profile · No live link':missing?'No recent camera or joint sample':
+  $('source').textContent=missing?'No recent camera or joint sample':
     sample?'Wrist camera · Paired observation':'Camera off · Geometry preview'
-  $('legend').textContent=isScout?'Airframe reference':missing?'REFERENCE ONLY · Pose unknown':
+  $('legend').textContent=missing?'REFERENCE ONLY · Pose unknown':
     sample?($('mode').value==='Replay'?'RECORDED POSE':'MEASURED POSE'):'PRACTICE POSE'
   $('feedback').classList.toggle('danger',sample?.state==='Stopped'||sample?.state==='Stop requested')
   $('alerts').classList.toggle('fatal',!!sample?.faults?.some(Boolean))
@@ -487,6 +477,98 @@ setInterval(()=>{
     else if(Date.now()-last.capture>=700) $('send').disabled=true
   }
 },100)
+// The installed website and isolated practice server only have the profile.
+// Only the loopback dual observer advertises an AIR65 observation endpoint.
+let airSession=0, airExpiry, airRequest
+const channelNames=['Roll','Pitch','Throttle','Yaw','Arm']
+const airRows=channelNames.map((label,index)=>{
+  const row=document.createElement('div')
+  row.className='air-channel'
+  row.innerHTML='<small></small><span></span><div class="air-track"><i hidden></i></div><b>—</b>'
+  row.children[0].textContent='CH'+(index+1)
+  row.children[1].textContent=label
+  $('air-channels').append(row)
+  return row
+})
+function instrument(id,text,style=''){
+  const el=$('air-'+id)
+  el.textContent=text
+  el.className=style
+}
+function displayAir(t,reason='Profile only',timestamp){
+  const rx=t?.receiver
+  instrument('usb',t?'USB · MSP live':reason,t?'good':'')
+  instrument('arm',rx?.armed==null?'Arm state unknown':rx.armed?'ARMED':'Disarmed',
+    rx?.armed==null?'':rx.armed?'bad':'good')
+  instrument('rx',!rx?'Receiver unknown':rx.rx_loss?'Receiver · Signal lost':'Receiver · Signal present',
+    !rx?'':rx.rx_loss?'bad':'good')
+  $('air-clock').textContent=t?'USB sample · '+new Date(timestamp).toISOString().slice(11,23)+' UTC':''
+  $('air-board').textContent=scout.board
+  for(const key of ['roll','pitch','yaw']){
+    $('air-'+key).textContent=t?t[key+'_deg'].toFixed(1)+'°':'—'
+  }
+  $('air-fw').textContent=t?'Betaflight '+t.firmware:'Betaflight · Bench profile'
+  $('air-cells').textContent=!t?'—':t.detected_cells?t.detected_cells+'S · '+t.reported_v.toFixed(2)+' V':'No cells detected'
+  $('air-tlm').textContent=!rx?'—':rx.telemetry_feature_enabled?'Enabled on FC':'Disabled on FC'
+  $('air-vtx').textContent=t?t.transmitter.configured_mhz+' MHz · Configured':'5658 MHz · Bench setting'
+  const map=rx?.input_channels
+  const armRanges=rx?.switch_ranges.arm
+  const arm=armRanges?.length===1?armRanges[0].aux:null
+  const order=[map?.roll,map?.pitch,map?.throttle,map?.yaw,arm==null?null:4+arm]
+  airRows.forEach((row,i)=>{
+    row.children[0].textContent=rx?(order[i]?'CH'+order[i]:'—'):'CH'+(i+1)
+    const idx=i===4?(arm==null?null:3+arm):[0,1,3,2][i]
+    const us=idx==null||rx?.rx_loss?null:rx?.channels_us?.[idx]
+    row.lastElementChild.textContent=us??'—'
+    const mark=row.querySelector('i')
+    mark.hidden=us==null
+    if(us!=null) mark.style.left='calc('+Math.max(0,Math.min(100,(us-1000)/10))+'% - 3px)'
+  })
+  $('air-note').textContent=!rx?'Bench mapping · No live input values':
+    rx.rx_loss?'No radio signal · Fallback values hidden':'Live channels · Receiver order'
+}
+function leaveAir(){
+  airSession++
+  airRequest?.abort()
+  clearTimeout(airExpiry)
+  $('air-toggle').textContent='Read USB'
+  displayAir(null,air65?'USB idle':'Profile only')
+}
+async function pollAir(token){
+  if(token!==airSession || !isScout) return
+  airRequest=new AbortController()
+  const timeout=setTimeout(()=>airRequest.abort(),1500)
+  try{
+    const res=await fetch('/air65',{cache:'no-store',signal:airRequest.signal})
+    const sample=await res.json()
+    if(token!==airSession) return
+    const ms=sample.received_unix_ns/1e6
+    const age=Date.now()-ms
+    if(!res.ok || sample.vehicle_id!==scout.vehicle_id || sample.source!=='usb'
+       || sample.telemetry?.board!==scout.board || sample.telemetry.craft_name!==scout.craft_name
+       || !(age>=-1 && age<2000)){
+      displayAir(null,sample.error||'No fresh reading')
+    }else{
+      clearTimeout(airExpiry)
+      displayAir(sample.telemetry,null,ms)
+      airExpiry=setTimeout(()=>displayAir(null,'Reading expired'),2000-age)
+    }
+  }catch{
+    if(token===airSession) displayAir(null,'USB unavailable')
+  }finally{
+    clearTimeout(timeout)
+  }
+  if(token===airSession) setTimeout(()=>pollAir(token),450)
+}
+$('air-toggle').hidden=!air65
+$('air-toggle').onclick=()=>{
+  if(!isScout||!air65) return
+  if($('air-toggle').textContent==='Pause USB') return leaveAir()
+  $('air-toggle').textContent='Pause USB'
+  pollAir(++airSession)
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden && isScout) leaveAir()})
+
 function select(scoutMode){
   demo?.leave()
   pilotSession=''
@@ -495,6 +577,9 @@ function select(scoutMode){
   socket=null
   pause()
   isScout=scoutMode
+  leaveAir()
+  $('air').hidden=!isScout
+  $('arm-grid').hidden=isScout
   const mode=$('mode').value
   $('arm').setAttribute('aria-pressed',!isScout)
   $('scout').setAttribute('aria-pressed',isScout)
@@ -503,15 +588,18 @@ function select(scoutMode){
   $('axes').hidden=mode!=='Practice'
   $('timeline').hidden=isScout||mode!=='Replay'
   $('title').textContent=isScout?scout.craft_name:'SO-101 follower'
-  $('identity').textContent=isScout?scout.vehicle_id+' · USB v'+scout.revision:p.arm_id+' · '+mode
-  $('quality').textContent=isScout?'Schematic · no scale':'Provisional alignment'
-  $('model').textContent=isScout?'Airframe':mode==='Live'?'Digital twin':'Joint schematic'
-  $('sensor').textContent=isScout?'Flight controller':'Wrist camera'
-  $('hint').textContent='Drag to orbit · Scroll to zoom'+(isScout?'':' · Grid 50 mm')
-  drone.visible=isScout
+  $('identity').textContent=isScout?'Guarded quadcopter · '+scout.vehicle_id:p.arm_id+' · '+mode
+  $('quality').textContent='Provisional alignment'
+  $('model').textContent=mode==='Live'?'Digital twin':'Joint schematic'
+  $('sensor').textContent='Wrist camera'
+  $('hint').textContent='Drag to orbit · Scroll to zoom'+' · Grid 50 mm'
   grid.visible=!isScout
   arm.visible=!isScout && mode!=='Live'
-  if(isScout) show(null,scout.board+' · No feed connected')
+  if(isScout){
+    last=null
+    pilot(null)
+    document.body.classList.remove('missing')
+  }
   else if(mode==='Replay') replay()
   else if(mode==='Live'){offline();if(pi && streaming) connectStream(epoch);else poll(epoch)}
   else {
@@ -519,7 +607,7 @@ function select(scoutMode){
     if(demo) demo.enter()
     else preview.click()
   }
-  if(isScout||arm.visible) fit()
+  if(arm.visible) fit()
 }
 $('arm').onclick=()=>select(false)
 $('scout').onclick=()=>select(true)
@@ -530,4 +618,4 @@ if(!frames.length){
 }
 if(pi) $('mode').value='Live'
 if(practice_only) $('mode').options[1].disabled=true
-select(false)
+select(location.hash==="#air65")

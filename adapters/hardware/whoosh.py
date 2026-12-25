@@ -65,7 +65,8 @@ def input_routes(boxes, modes, mapping):
         if mode in (0, 50) and start < end:
             switches["arm" if mode == 0 else "msp_override"].append(
                 dict(aux=aux + 1, start_us=900 + 25 * start, end_us=900 + 25 * end))
-    return dict(msp_override_listed=50 in boxes, switch_ranges=switches,
+    return dict(arm_bit=boxes.index(0) if 0 in boxes and boxes.index(0) < 32 else None,
+                msp_override_listed=50 in boxes, switch_ranges=switches,
                 input_channels=dict(zip(("roll", "pitch", "yaw", "throttle"),
                                         [n + 1 for n in mapping[:4]])))
 
@@ -115,7 +116,10 @@ def connect(port, profile):
             radio.update(input_routes(query(fd, 119), query(fd, 34), query(fd, 64)))
 
             def sample():
-                state = receiver_state(query(fd, 101), query(fd, 105))
+                status = query(fd, 101)
+                state = receiver_state(status, query(fd, 105))
+                bit = radio["arm_bit"]
+                state["armed"] = None if bit is None else bool(struct.unpack_from("<I", status, 6)[0] & (1 << bit))
                 cells, voltage = struct.unpack_from("<B8xH", query(fd, 130))
                 roll, pitch, yaw = struct.unpack("<hhh", query(fd, 108))
                 return dict(receiver={**radio, **state}, board=name, craft_name=label,

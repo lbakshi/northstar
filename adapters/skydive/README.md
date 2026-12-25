@@ -6,6 +6,24 @@ The server binds to loopback. Use a trusted local machine. Anyone with local
 access to this port can see the camera and private replay. With piloting enabled,
 local processes can command hardware. Keep port 8765 private. Use the separate authenticated gateway below.
 
+## AIR65 R and SO-101 on one screen
+
+From the repository root run `python3 -B -m adapters.skydive.bench` and open
+[the AIR65 tab](http://127.0.0.1:8768/#air65). This local observer mirrors
+the existing arm portal’s live readings on port 8765 without opening a
+second Pi session. POST is disabled. The arm pilot stays in the original portal.
+The AIR65 tab shows the bench control path and a fixed, unscaled layout.
+Choose **Read USB** to sample Betaflight through the assigned AIR65 serial
+port. **Pause USB**, switching bodies or hiding the tab ends polling. Pause
+before another program takes the port. A reading expires after two seconds.
+Receiver loss hides channel values. A USB reading does not indicate that
+the Ranger is transmitting. This view never initiates a radio session.
+See [Whoosh](../../docs/Whoosh.md) for the separate link test.
+
+The protected website and Practice show reference details only. Their
+servers have no AIR65 observation endpoint. Do not expose port 8768 outside
+loopback. No video capture, commands or recorded data are added by this view.
+
 ## Practice with the digital twin
 
 From the repository root, set up the simulator, its separate [vision environment](../vision/README.md) and an isolated copy of Skydive. The two Python environments use different NumPy versions.

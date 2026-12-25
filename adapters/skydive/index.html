@@ -139,9 +139,37 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 @media(max-width:760px){#axes:has(.reading:not([hidden])){grid-template-columns:1fr}#practice h2{width:100%}#verdict{margin-left:0}#transport{flex-wrap:wrap}#transport #position{order:4;flex-basis:100%}#practice .row{gap:8px}#practice select{max-width:100%}#practice label{max-width:100%}#workspace-link{order:4}}
 @media(max-width:1050px){#stats,#offsets{grid-template-columns:repeat(3,1fr)}.grid,#axes{grid-template-columns:1fr}.view{height:390px}}
 @media(max-width:650px){header{gap:8px;padding:8px 3%}nav button{background:transparent;color:#dae8df;padding:12px 9px}#access{width:100%;font-size:10px}#stats,#offsets{grid-template-columns:repeat(2,1fr)}#identity{order:3;width:100%}#mode{min-width:auto}.view{height:310px}#quality{display:none}h1{font-size:21px}#stamp{font-size:10px}#offsets label{gap:4px}article,.absent{padding:9px}.grid section>.row{padding-inline:12px}}
+.airbar{margin:17px 0 12px;min-height:36px}
+.airbar b{font:var(--mono);padding:7px 11px;background:#e4ebe4;border-radius:4px}
+.airbar .bad{color:#9c233d;background:#f8e6e6}
+.airbar .good{color:#155640;background:#d4ebde}
+.aircols{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:14px}
+.aircols section{display:flex;flex-direction:column}
+#air .row:not(.airbar){border-bottom:1px solid var(--line);min-height:51px}
+#air footer{margin-top:auto;border-top:1px solid var(--line);line-height:1.5}
+#airframe{flex:1;width:100%;min-height:245px;max-height:360px;background:radial-gradient(#dee9df .8px,transparent 1px) 0 0/16px 16px}
+.attitude,.airchain{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:21px 18px}
+.attitude{color:var(--slate);font:var(--mono);background:#f4f7f2}
+.attitude b{display:block;color:var(--ink);margin-top:6px;font:600 clamp(18px,1.8vw,29px) system-ui}
+.airlist{margin:10px 17px;display:grid;grid-template-columns:auto 1fr;font-size:13px}
+.airlist>*{padding:10px 0;margin:0}
+.airlist dt{color:var(--slate)}
+.airlist dd{text-align:right;font-weight:550}
+#air-channels{padding:6px 17px}
+.air-channel{display:grid;grid-template-columns:39px 78px 1fr 47px;align-items:center;gap:6px;min-height:53px}
+.air-channel b{text-align:right;font:var(--mono)}
+.air-track{height:6px;background:#e3eae4;border-radius:4px;position:relative}
+.air-track:before{position:absolute;content:'';left:50%;top:-3px;height:12px;border-left:1px solid #98aea2}
+.air-track i{position:absolute;top:-3px;width:6px;height:12px;border-radius:2px;background:#106147}
+.airpath{margin-top:14px}
+.airchain{padding:18px 4%;font-weight:600}
+.airchain small{display:block;margin-top:5px}
+.airchain span{color:#a24a39;font-size:21px}
+@media(max-width:1120px){.aircols{grid-template-columns:1fr 1fr}.aircols section:last-child{grid-column:1/-1}.air-channel{min-height:36px}}
+@media(max-width:740px){.aircols,.airchain{display:grid;grid-template-columns:1fr}.airchain span{display:none}.airchain{gap:15px}.airbar .end{margin-left:0}}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
-<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">Whoosh 01</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
+<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
 <main>
 <div class="row"><h1 id="title">Loading model…</h1><small id="identity"></small><a id="workspace-link" href="/workspace" hidden>Active perception · synthetic tabletop</a>
 <select aria-label="Data source" id="mode" class="end"><option>Replay</option><option>Live</option><option>Practice</option></select></div>
@@ -162,7 +190,51 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <span id="elapsed"></span><select id="speed" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5" selected>½×</option><option value="1">1×</option></select>
 </footer>
 </section>
-<div class="grid">
+<div id="air" hidden>
+<div class="row airbar"><b id="air-usb">Reference only</b><b id="air-arm">Arm state unknown</b><b id="air-rx">Receiver unknown</b><small class="end" id="air-clock"></small><button id="air-toggle" hidden>Read USB</button></div>
+<div class="aircols">
+<section><div class="row"><h2 data-id="01">Airframe</h2><small class="end">Top view · schematic</small></div>
+<svg id="airframe" viewBox="0 0 470 316" role="img" aria-label="Four guarded rotors around the flight controller, with the FPV camera facing forward. Diagram is not a measured pose.">
+<defs>
+<g id="rotor" stroke="currentColor" fill="none">
+<circle r="61" stroke-width="3"/><circle r="56" stroke-width=".7"/><circle r="47" stroke-dasharray="2 4" opacity=".45"/>
+<path d="M-6 6 Q-54 21 -51 6 Q-50 -4 -7 -3 M6 -6 Q54 -21 51 -6 Q50 4 7 3" fill="#dde9de" stroke-width="1.3"/>
+<circle r="9" fill="#fff"/><circle r="4" fill="currentColor"/>
+</g></defs>
+<g font-size="11" fill="currentColor" font-family="monospace">
+<text x="235" y="18" text-anchor="middle" letter-spacing="2">FORWARD</text>
+<path d="M235 67V27m-6 6 6-6 6 6" stroke="#9c233d" stroke-width="2" fill="none"/>
+<use href="#rotor" x="169" y="99" transform="rotate(-38 169 99)"/><use href="#rotor" x="301" y="99" transform="rotate(38 301 99)"/>
+<use href="#rotor" x="169" y="231" transform="rotate(38 169 231)"/><use href="#rotor" x="301" y="231" transform="rotate(-38 301 231)"/>
+<path d="M235 104L296 165 235 226 174 165Z" stroke="currentColor" stroke-width="2" fill="#eef4eb"/>
+<rect x="212" y="117" width="46" height="92" rx="12" stroke="currentColor" fill="#fff"/>
+<rect x="220" y="110" width="30" height="21" rx="6" fill="#143e34"/><rect x="225" y="106" width="20" height="6" fill="#9c233d"/>
+<rect x="220" y="150" width="30" height="30" rx="4"/><text x="235" y="169" text-anchor="middle" fill="white">FC</text>
+<path d="M76 48H112L129 59M250 119H265L352 33H395M250 165H374M219 195H188L139 146H80" fill="none" stroke="#668575"/>
+<text x="18" y="51">Guard</text><text x="365" y="26">FPV camera</text><text x="378" y="169">G473</text><text x="18" y="149">Body</text>
+</g></svg>
+<footer>Fixed diagram · Position and clearance unknown</footer>
+</section>
+<section><div class="row"><h2 data-id="02">Flight controller</h2><small id="air-board" class="end"></small></div>
+<div class="attitude"><div>Roll<b id="air-roll">—</b></div><div>Pitch<b id="air-pitch">—</b></div><div>Yaw<b id="air-yaw">—</b></div></div>
+<dl class="airlist">
+<dt>Firmware</dt><dd id="air-fw"></dd>
+<dt>Flight battery</dt><dd id="air-cells"></dd>
+<dt>Return telemetry</dt><dd id="air-tlm"></dd>
+<dt>FPV transmitter</dt><dd id="air-vtx"></dd>
+<dt>Camera feed</dt><dd>Unavailable</dd>
+</dl>
+<footer>Yaw is relative · No verified compass heading</footer></section>
+<section><div class="row"><h2 data-id="03">Receiver inputs</h2><small class="end">µs</small></div>
+<div id="air-channels"></div>
+<footer id="air-note"></footer>
+</section>
+</div>
+<section class="airpath"><div class="row"><h2 data-id="04">Control path</h2><small class="end">Verified on the bench · Read only here</small></div>
+<div class="airchain"><div>Astra<small>Mac · USB serial</small></div><span>↔</span><div>Ranger Nano<small>CRSF · 115200 baud</small></div><span>↔</span><div>ExpressLRS<small>2.4 GHz · TX 3.3.1</small></div><span>↔</span><div>AIR65 R<small>Serial CRSF · Betaflight</small></div></div>
+<footer>Disarmed test · Roll, pitch and yaw each reached 1420 and 1580 µs and returned to 1500 µs. Throttle stayed low.</footer></section>
+</div>
+<div class="grid" id="arm-grid">
 <section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="reset">Fit view</button></div>
 <div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg></div><footer><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
