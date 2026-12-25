@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Offline framing CI](docs/Implementation-Plan.md) | Codex on `codex/offline-framing-ci` | In progress | Verify the website rehearsal and independent framing tests on a PR. No physical work. |
+| [Offline framing CI](docs/Implementation-Plan.md) | Codex on `codex/offline-framing-ci` | [Local checks complete](#offline-framing-ci) | Check both workflows on the PR. Website pickup requires separate operator review. |
 | [Fixed wrist framing](docs/so101/Fixed-Wrist-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Run 28 served and verified](#dense-live-reconstruction) | Reopen the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Physical alignment and completeness remain unverified. |
@@ -2041,3 +2041,14 @@ The attended direct goal matched [issue #4](https://github.com/lbakshi/northstar
 A later read-only comparison found a 26.5-pixel median downward image shift over about seven minutes despite identical measured counts and targets. Both apparent jaw edges and the background shifted. A transform estimated on alternating feature tracks had 0.24-pixel median residual on the 191 withheld tracks. This is image alignment evidence only. The cause is unknown. Replay rejected the changed scene and did not recover the old tip match. The next bench check is mounting stability and a side-lit view of the jaw gap. Recheck calibration against independent evidence before relying on it. Never use the inferred offset as a motion correction.
 
 The Live scene relay was unavailable. A headless local Skydive replay loaded 4,422 historical triangles and 25 points twice, hid and restored the mesh and excluded it from Practice. This stationary attempt provided no new baseline. The map does not establish full tree coverage or clearance. Images and the inspection replay remain private.
+
+### Offline framing CI
+
+2026-12-25 · Codex on `codex/offline-framing-ci`. The website push filter
+did not cover framing and scene storage. A separate read-only workflow now
+exercises those paths. With Pillow 13.0.0, 35 synthetic framing, image and
+storage tests and five delivery policy tests passed locally. Website CI
+uses the same Pillow release. Its approval job is unchanged. Confirm the
+hosted rehearsal on the PR. Before the next website pickup, the operator
+must [review the changed workflow pin](adapters/skydive/delivery/README.md#contribute-a-change).
+No controller, deployment or physical checks were performed.

@@ -28,7 +28,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
-          pip install --only-binary=:all: websockets==16.0 pillow==12.1.1
+          pip install --only-binary=:all: websockets==16.0 pillow==13.0.0
           python -m unittest discover -s tests/hardware -p test_skydive.py
           cd adapters/skydive
           npm ci --ignore-scripts --no-audit --no-fund

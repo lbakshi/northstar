@@ -10,6 +10,14 @@ with Chrome, Pillow and the requirements installed. Open a pull request.
 and Chrome rehearsal on GitHub-hosted runners. No bench credentials or
 self-hosted runner are involved. A pull request cannot publish.
 
+**Workflow changes require separate operator review.** The Pillow 13.0.0
+rehearsal changes the bytes of the trusted workflow. Existing installations and
+fresh installs using the earlier installer pin will reject pickup until the
+operator [freezes pickup](#freeze-and-recover), compares the proposed workflow
+at the reviewed main SHA against the installed `trusted.yml` and updates that
+local file after approval. Keep the previous pin for rollback. The independent framing checks have no
+authority to approve a website revision.
+
 After the website change reaches main, open the [workflow run](https://github.com/lbakshi/northstar/actions/workflows/skydive.yml).
 The production reviewer should compare **both files** at the run SHA against
 the live revision, including any earlier unpublished changes. Check for automatic

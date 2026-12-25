@@ -190,6 +190,19 @@ A drag expires when its last paired observation reaches 350 ms. Release and expi
 Run `python3 rehearse.py` with Chrome and Pillow installed for an isolated
 browser test using synthetic frames and the six-motor register simulator.
 
+### Offline framing and scene checks
+
+From the repository root, use a clean Python environment with Pillow 13.0.0.
+Run the same four modules as [framing CI](../../.github/workflows/framing.yml).
+
+```sh
+python -B -m unittest -v tests.simulation.test_framing tests.simulation.test_framing_evidence \
+    tests.simulation.test_strand_store tests.simulation.test_scene_store
+```
+
+The tests use generated images, mocked model responses and temporary scene
+directories. They need no hardware or account. This workflow has no release job.
+
 ## Publishing the live website
 
 Use the [protected release and rollback guide](delivery/README.md) for the

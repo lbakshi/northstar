@@ -1,0 +1,37 @@
+name: Offline framing and scene storage
+on:
+  push:
+    branches: [main]
+    paths: &framing
+      - '.github/workflows/framing.yml'
+      - 'coordination/astra/framing.py'
+      - 'coordination/astra/director.py'
+      - 'coordination/astra/observation_memory.py'
+      - 'adapters/skydive/astra_model.py'
+      - 'adapters/skydive/framing_evidence.py'
+      - 'adapters/skydive/scene_store.py'
+      - 'tests/simulation/test_framing.py'
+      - 'tests/simulation/test_framing_evidence.py'
+      - 'tests/simulation/test_strand_store.py'
+      - 'tests/simulation/test_scene_store.py'
+  pull_request:
+    paths: *framing
+
+permissions:
+  contents: read
+
+jobs:
+  framing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check framing, image evidence and private scene storage offline
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install --only-binary=:all: pillow==13.0.0
+          python -B -m unittest -v tests.simulation.test_framing tests.simulation.test_framing_evidence \
+            tests.simulation.test_strand_store tests.simulation.test_scene_store
