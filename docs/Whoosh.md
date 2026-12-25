@@ -50,7 +50,7 @@ Each USB sample includes receiver status and channel count. When Betaflight
 reports RX loss, Astra returns null for channels_us because fallback values
 can look like stick inputs. A clear flag alone cannot verify a working link.
 Check channel changes against known transmitter inputs during a separate
-unpowered-motor bench test. No control output is implemented.
+unpowered-motor bench test. The [local Swarm bench](../adapters/skydive/README.md#swarm-bench) provides separate, disarmed receiver checks.
 
 Protocol references include Betaflight's [provider IDs](https://github.com/betaflight/betaflight/blob/master/src/main/rx/rx.h)
 and [arming flags](https://github.com/betaflight/betaflight/blob/master/src/main/fc/runtime_config.h).

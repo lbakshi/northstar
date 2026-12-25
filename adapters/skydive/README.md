@@ -6,13 +6,40 @@ The server binds to loopback. Use a trusted local machine. Anyone with local
 access to this port can see the camera and private replay. With piloting enabled,
 local processes can command hardware. Keep port 8765 private. Use the separate authenticated gateway below.
 
+## Swarm bench
+
+Run `python3 -B -m adapters.skydive.bench --swarm` from the repository root
+for [the local Swarm pilot](http://127.0.0.1:8769/#swarm). Use a trusted
+machine. Keep port 8769 private. This mode can send physical commands.
+It depends on the existing local arm portal at 8765. It does not start a
+controller, SSH connection, peer tunnel or radio transmission on launch.
+
+- The left panel reuses the SO-101 pilot. Each arm command and watch
+  retains its originating window ID, generation and capture checks. The
+  existing controller owns movement and stopping. Stop progression applies
+  to the arm, not the radio. Do not change views during a move.
+- The right panel reads USB on request. For a disarmed check verify the
+  Ranger antenna is attached and flight battery disconnected. Select one
+  signed axis. The server reserves USB, inhibits arming, verifies the named
+  Ranger and awaits receiver lock before sending neutral, one offset and
+  center. Throttle and AUX1 stay low. Cancel check requests an early return
+  to neutral. On disconnect verify the physical state. An input check runs
+  independently of the arm feed. USB polling resumes afterward and receiver
+  loss is expected when the transmitter session ends.
+- Each model has independent orbit, zoom and Fit view. The AIR65 render
+  follows measured attitude only. Its shape is an approximation based on
+  [BETAFPV Air65 II Racing](https://betafpv.com/products/air65-ii-brushless-whoop-quadcopter).
+  The red arrow indicates forward. Neither model estimates shared clearance.
+- Swarm rehearsal opens four local pose previews. Select any subset to
+  recenter together. The preview sliders never address physical hardware.
+
 ## AIR65 R and SO-101 on one screen
 
 From the repository root run `python3 -B -m adapters.skydive.bench` and open
 [the AIR65 tab](http://127.0.0.1:8768/#air65). This local observer mirrors
 the existing arm portal’s live readings on port 8765 without opening a
 second Pi session. POST is disabled. The arm pilot stays in the original portal.
-The AIR65 tab shows the bench control path and a fixed, unscaled layout.
+The AIR65 tab shows the bench control path and an orbitable, unscaled layout.
 Choose **Read USB** to sample Betaflight through the assigned AIR65 serial
 port. **Pause USB**, switching bodies or hiding the tab ends polling. Pause
 before another program takes the port. A reading expires after two seconds.
@@ -143,7 +170,7 @@ tests. Network delay can cause the Pi to reject a command or stop progression.
 
 ## Reading the schematic
 
-The arm and scout use evergreen outlines with unfilled interiors. Only visible
+The arm uses evergreen outlines with unfilled interiors. Only visible
 contours and sharp creases are drawn. J1–J6 link the arm to the
 diagnostic cells. Amber indicates a load or temperature warning. Red marks
 faults, missing live readings and the stop control. With no fresh pair the

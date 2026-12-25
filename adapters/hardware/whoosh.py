@@ -1,4 +1,4 @@
-"""Bench-only Betaflight MSP v1 reader. No payload or actuator requests."""
+"""Betaflight MSP v1 reader with an optional disarmed bench interlock."""
 import fcntl
 import os
 import select
@@ -83,7 +83,7 @@ def receiver_state(status, channels):
 
 
 @contextmanager
-def connect(port, profile):
+def connect(port, profile, *, inhibit=False):
     if port != profile["port"]:
         raise ValueError("port does not match assigned scout")
     fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
@@ -127,6 +127,17 @@ def connect(port, profile):
                             detected_cells=cells, reported_v=voltage / 100,
                             roll_deg=roll / 10, pitch_deg=pitch / 10, yaw_deg=yaw)
 
+            if inhibit:
+                reading = sample()
+                if (reading["receiver"]["armed"] is not False or reading["detected_cells"]
+                        or reading["reported_v"] >= 1):
+                    raise ValueError("Expected disarmed USB-only aircraft")
+                # MSP_SET_ARMING_DISABLED(1). Never send its inverse.
+                if os.write(fd, b"$M<\x01\x63\x01\x63") != 7:
+                    raise OSError("Short inhibit request")
+                time.sleep(.08)
+                if not select.select([fd], [], [], .5)[0] or os.read(fd, 64) != b"$M>\x00\x63\x63":
+                    raise OSError("Arming inhibit not acknowledged")
             yield sample
         finally:
             termios.tcsetattr(fd, termios.TCSANOW, previous)

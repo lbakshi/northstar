@@ -167,9 +167,57 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 .airchain span{color:#a24a39;font-size:21px}
 @media(max-width:1120px){.aircols{grid-template-columns:1fr 1fr}.aircols section:last-child{grid-column:1/-1}.air-channel{min-height:36px}}
 @media(max-width:740px){.aircols,.airchain{display:grid;grid-template-columns:1fr}.airchain span{display:none}.airchain{gap:15px}.airbar .end{margin-left:0}}
+#airframe,.body-view{height:clamp(255px,24vw,385px);position:relative}
+#airframe canvas,.body-view canvas{display:block;width:100%;height:100%;touch-action:none}
+.body-tag{display:none}
+.swarm #bodies{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px;margin-top:14px}
+.swarm #arm-body{grid-area:1/1}
+.swarm #air{grid-area:1/2}
+.swarm .body-tag{display:flex;align-items:center;justify-content:space-between;border-top:3px solid var(--ink);padding:12px 0;font-weight:650;font-size:18px}
+.swarm #arm-grid,.swarm .aircols{grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
+.swarm #arm-grid .view{height:clamp(205px,18vw,300px);min-height:0}
+.swarm #quality,.swarm #air-board,.swarm #air-clock,.swarm #hint,.swarm #arm-grid #source,.swarm #stamp{display:none}
+.swarm #arm-grid footer:has(#tool[hidden]){display:none}
+.swarm #airframe{min-height:190px;height:220px}
+.swarm .aircols section:last-child{grid-column:1/-1}
+.swarm .airbar{margin:0 0 8px;gap:6px}
+.swarm .airbar b{padding:5px;font-size:11px}
+.swarm #air-toggle{margin-left:auto}
+.swarm #air .row:not(.airbar),.swarm #arm-grid .row{min-height:42px;padding:8px 11px}
+.swarm #air footer,.swarm .attitude{padding:9px 12px}
+.swarm .attitude b{font-size:16px}
+.swarm .airlist{font-size:12px;margin:8px 12px}
+.swarm .airlist>*{padding:5px 0}
+.swarm .air-channel{min-height:30px}
+.swarm #offsets,.swarm #stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.swarm #offsets{gap:7px}
+.swarm .airchain{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+.swarm .airchain span{display:none}
+#stick-panel{margin:10px 0}
+#stick-panel label{padding:8px 14px}
+#stick-buttons{display:flex;flex-wrap:wrap;padding:8px 12px;gap:6px}
+#stick-buttons button{font-size:13px;padding:8px}
+#stick-stop{color:var(--fault)}
+#air-fit{font-size:12px;padding:5px 9px}
+@media(max-width:1080px){.swarm #bodies{display:block}.swarm #air{margin-top:15px}}
+@media(max-width:610px){.swarm #arm-grid,.swarm .aircols{grid-template-columns:1fr}.swarm #stats,.swarm #offsets{grid-template-columns:1fr 1fr}}
+#stick-clear{flex:none}
+.air-spec{margin-top:10px;background:white;border:1px solid var(--line);border-radius:7px}
+.air-spec summary{cursor:pointer;font-weight:600;padding:12px 16px}
+#airframe canvas{cursor:grab}
+#airframe canvas:active{cursor:grabbing}
+#fleet{margin-top:18px;border-top:1px solid var(--line);padding:14px 0}
+#fleet summary{cursor:pointer;font-weight:600}
+#fleet>.row{padding:12px 0}
+#fleet-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+#fleet-cards .body-view{height:185px}
+#fleet-cards section>label{padding:6px 14px;text-transform:capitalize}
+#fleet-cards section{padding-bottom:12px}
+.swarm .airbar #air-toggle{font-size:12px}
+.swarm #feedback{font-size:11px}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
-<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
+<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
 <main>
 <div class="row"><h1 id="title">Loading model…</h1><small id="identity"></small><a id="workspace-link" href="/workspace" hidden>Active perception · synthetic tabletop</a>
 <select aria-label="Data source" id="mode" class="end"><option>Replay</option><option>Live</option><option>Practice</option></select></div>
@@ -190,30 +238,13 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <span id="elapsed"></span><select id="speed" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5" selected>½×</option><option value="1">1×</option></select>
 </footer>
 </section>
-<div id="air" hidden>
+<div id="bodies">
+<div id="air" hidden><div class="body-tag">AIR65 R<small>AIR65 II · 1S RACING</small></div>
 <div class="row airbar"><b id="air-usb">Reference only</b><b id="air-arm">Arm state unknown</b><b id="air-rx">Receiver unknown</b><small class="end" id="air-clock"></small><button id="air-toggle" hidden>Read USB</button></div>
 <div class="aircols">
-<section><div class="row"><h2 data-id="01">Airframe</h2><small class="end">Top view · schematic</small></div>
-<svg id="airframe" viewBox="0 0 470 316" role="img" aria-label="Four guarded rotors around the flight controller, with the FPV camera facing forward. Diagram is not a measured pose.">
-<defs>
-<g id="rotor" stroke="currentColor" fill="none">
-<circle r="61" stroke-width="3"/><circle r="56" stroke-width=".7"/><circle r="47" stroke-dasharray="2 4" opacity=".45"/>
-<path d="M-6 6 Q-54 21 -51 6 Q-50 -4 -7 -3 M6 -6 Q54 -21 51 -6 Q50 4 7 3" fill="#dde9de" stroke-width="1.3"/>
-<circle r="9" fill="#fff"/><circle r="4" fill="currentColor"/>
-</g></defs>
-<g font-size="11" fill="currentColor" font-family="monospace">
-<text x="235" y="18" text-anchor="middle" letter-spacing="2">FORWARD</text>
-<path d="M235 67V27m-6 6 6-6 6 6" stroke="#9c233d" stroke-width="2" fill="none"/>
-<use href="#rotor" x="169" y="99" transform="rotate(-38 169 99)"/><use href="#rotor" x="301" y="99" transform="rotate(38 301 99)"/>
-<use href="#rotor" x="169" y="231" transform="rotate(38 169 231)"/><use href="#rotor" x="301" y="231" transform="rotate(-38 301 231)"/>
-<path d="M235 104L296 165 235 226 174 165Z" stroke="currentColor" stroke-width="2" fill="#eef4eb"/>
-<rect x="212" y="117" width="46" height="92" rx="12" stroke="currentColor" fill="#fff"/>
-<rect x="220" y="110" width="30" height="21" rx="6" fill="#143e34"/><rect x="225" y="106" width="20" height="6" fill="#9c233d"/>
-<rect x="220" y="150" width="30" height="30" rx="4"/><text x="235" y="169" text-anchor="middle" fill="white">FC</text>
-<path d="M76 48H112L129 59M250 119H265L352 33H395M250 165H374M219 195H188L139 146H80" fill="none" stroke="#668575"/>
-<text x="18" y="51">Guard</text><text x="365" y="26">FPV camera</text><text x="378" y="169">G473</text><text x="18" y="149">Body</text>
-</g></svg>
-<footer>Fixed diagram · Position and clearance unknown</footer>
+<section><div class="row"><h2 data-id="01">Air65 II · 3D</h2><button class="end" id="air-fit">Fit view</button></div>
+<div id="airframe" role="img" aria-label="Orbitable schematic of AIR65 R with four guarded propellers and a forward camera"></div>
+<footer id="air-pose">Reference pose · Drag to orbit</footer>
 </section>
 <section><div class="row"><h2 data-id="02">Flight controller</h2><small id="air-board" class="end"></small></div>
 <div class="attitude"><div>Roll<b id="air-roll">—</b></div><div>Pitch<b id="air-pitch">—</b></div><div>Yaw<b id="air-yaw">—</b></div></div>
@@ -230,10 +261,27 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <footer id="air-note"></footer>
 </section>
 </div>
-<section class="airpath"><div class="row"><h2 data-id="04">Control path</h2><small class="end">Verified on the bench · Read only here</small></div>
+<section id="stick-panel" hidden>
+<div class="row"><h2 data-id="04">Disarmed input check</h2><button id="stick-stop" class="end" disabled>Cancel check</button></div>
+<label><input id="stick-clear" type="checkbox">Ranger antenna attached · Flight battery disconnected</label>
+<div id="stick-buttons"></div><footer role="status" id="stick-result">One short input, then center. Throttle and arm stay low.</footer>
+</section>
+<details class="air-spec">
+<summary>Air65 II Racing · Hardware reference</summary>
+<dl class="airlist">
+<dt>Airframe</dt><dd>65 mm · 17.7 g nominal</dd>
+<dt>Power</dt><dd>1S · Matrix 5IN1 II · 12 A ESC</dd>
+<dt>Motors</dt><dd>4 × 0702 · 30000 KV</dd>
+<dt>Propellers</dt><dd>GF 1207 · 3 blades</dd>
+<dt>Camera</dt><dd>C03 · Mount 15–45°</dd>
+</dl>
+<footer>Manufacturer specifications · Camera tilt and geometry not measured</footer>
+</details>
+<section class="airpath"><div class="row"><h2 data-id="05">Control path</h2><small class="end">Verified on the bench · No flight control</small></div>
 <div class="airchain"><div>Astra<small>Mac · USB serial</small></div><span>↔</span><div>Ranger Nano<small>CRSF · 115200 baud</small></div><span>↔</span><div>ExpressLRS<small>2.4 GHz · TX 3.3.1</small></div><span>↔</span><div>AIR65 R<small>Serial CRSF · Betaflight</small></div></div>
 <footer>Disarmed test · Roll, pitch and yaw each reached 1420 and 1580 µs and returned to 1500 µs. Throttle stayed low.</footer></section>
 </div>
+<div id="arm-body"><div class="body-tag">SO-101<small>FOLLOWER · 6 AXES</small></div>
 <div class="grid" id="arm-grid">
 <section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="reset">Fit view</button></div>
 <div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg></div><footer><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
@@ -267,4 +315,8 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <section id="servos"><div class="row"><h2 data-id="04" id="servo-title">Servo diagnostics</h2><span id="alerts" role="status"></span><small id="status" class="end"></small></div>
 <div id="stats"></div><div id="axes" hidden></div>
 <footer id="diagnostic-key">Load magnitude ≥120 raw · Temperature ≥60°C or &lt;5°C · Display flags only · Δ = goal − measured counts · I = raw current</footer><footer id="practice-key" hidden></footer></section>
+</div></div><details id="fleet" hidden>
+<summary>Swarm rehearsal · Four simulated airframes</summary>
+<div class="row"><small>Local pose previews only · Roll / pitch / yaw · No hardware output</small><button class="end" id="fleet-center" disabled>Center selected</button></div>
+<div id="fleet-cards"></div></details>
 </main><script type="module" src="app.js"></script></html>

@@ -20,7 +20,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | [First release verified](#skydive-first-release) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
-| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). [AIR65 local observer](adapters/skydive/README.md#air65-r-and-so-101-on-one-screen) verified. Codex building 3D and simultaneous Swarm panels |
+| Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). [AIR65 local observer](adapters/skydive/README.md#air65-r-and-so-101-on-one-screen) verified. [Swarm bench verified](#skydive-swarm-bench). Check clearance separately before any physical arm task |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
 | Coordinated pulses | Codex (main) | [Physical timing](#coordinated-pulse-timing) | Use measured poses and private pulse history |
@@ -1545,3 +1545,23 @@ outside this panel.
 ### Skydive first release
 
 2026-12-25 UTC · Codex on main · Owner authorized [run 51694752933](https://github.com/lbakshi/northstar/actions/runs/51694752933). The protected job passed. An explicit poll through the installed updater activated 74942c5. Authenticated Chrome verified matching Cloudflare HTML and JavaScript revisions, live imagery, six diagnostics and Holding. Goals and torque stayed unchanged. No motion commanded. This closes the pending first pickup in [website delivery](#skydive-website-delivery). Later runs remain separate. Review the changed workflow against the installed pin before the next promotion.
+
+### Skydive Swarm bench
+
+2026-12-25 UTC · Codex main after c736da1. [Local Swarm](adapters/skydive/README.md#swarm-bench)
+shows the existing SO-101 and Air65 II Racing together. The operator supplied
+the model. Manufacturer specs inform the schematic, not collision geometry.
+Port 8769 has separate arm and radio requests. The observer on 8768 and
+protected pilot on 8765 retain their distinct roles. Protected website
+publication still requires review and does not install local hardware routes.
+
+Initial radio checks timed out. Operator confirmed antenna, disconnected
+battery and reconnected USB. Separate two-way discovery passed. Waiting for
+the receiver to clear loss before sending channels fixed the browser test.
+Roll + measured 1580 µs then center, disarmed. 48 arm responses during the
+check, Holding. No arm movement requested. The page resumes reading after
+the check. No sustained radio session or flight. A synthetic simultaneous
+arm request and pending radio check passed, along with independent targeting
+and group recentering of a simulated carrier and three scouts. No simultaneous
+physical actuation test. Chrome mode isolation, pilot rehearsal and 46 focused
+Python tests passed. Later UI-only pending-read handling reran browser checks.

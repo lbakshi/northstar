@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "vehicle_id": "whoosh-01",
+  "transmitter": "RM Ranger Nano",
+  "port": "/dev/cu.usbserial-0001",
+  "baud": 115200,
+  "inputs": {"roll": 1, "pitch": 2, "throttle": 3, "yaw": 4},
+  "arm": [{"aux": 1, "start_us": 1700, "end_us": 2100}],
+  "offset_us": 80
+}

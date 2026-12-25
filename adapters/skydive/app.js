@@ -3,7 +3,7 @@ import { OrbitControls } from './orbit.js'
 import { STLLoader } from './loader.js'
 
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout, air65, pi, physical, peer, streaming, practice, practice_only} =
+const {profile:p, links, frames, scout, air65, radioBench, pi, physical, peer, streaming, practice, practice_only} =
   await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
@@ -111,7 +111,7 @@ for(const [i,link] of links.entries()){
 }
 await Promise.all(assets.values())
 
-let isScout=false, timer, epoch=0, last=null, demo
+let swarm=false, isScout=false, timer, epoch=0, last=null, demo
 const draw = ()=>{
   renderOutlines()
   const overlay=$('leaders')
@@ -256,7 +256,7 @@ function pilot(sample){
   const enabled=!!sample?.pilot
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
-  $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':'ASTRA　 /　 READ ONLY'
+  $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':radioBench && (isScout||swarm)?'ASTRA　 /　 DISARMED CHECKS':'ASTRA　 /　 READ ONLY'
   if(!enabled || sample.generation!==pilotSession){
     zero()
     pilotSession=enabled?sample.generation:''
@@ -477,9 +477,140 @@ setInterval(()=>{
     else if(Date.now()-last.capture>=700) $('send').disabled=true
   }
 },100)
+// Unscaled local body frame: X forward, Y left, Z up. No translation estimate.
+function airModel(host,rotors=4){
+  const view=new T.WebGLRenderer({antialias:true,alpha:true})
+  view.setPixelRatio(Math.min(devicePixelRatio,2))
+  host.append(view.domElement)
+  const world=new T.Scene(), body=new T.Group(), eye=new T.PerspectiveCamera(33,1,.05,80)
+  const orbit=new OrbitControls(eye,view.domElement)
+  orbit.minDistance=3.5; orbit.maxDistance=15; orbit.enablePan=false
+  const ink=0x15483d, shell=0xe9efe5, gold=0xe3b45b
+  const add=(geometry,color,x,y,z,edges=true)=>{
+    const m=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:.69}))
+    m.position.set(x,y,z)
+    if(edges) m.add(new T.LineSegments(new T.EdgesGeometry(geometry,32),new T.LineBasicMaterial({color:ink})))
+    body.add(m)
+    return m
+  }
+  const box=(dx,dy,dz,...args)=>add(new T.BoxGeometry(dx,dy,dz),...args)
+  const hub=(radius,height,...args)=>{
+    const m=add(new T.CylinderGeometry(radius,radius,height,32),...args)
+    m.rotation.x=Math.PI/2
+    return m
+  }
+  for(let i=0;i<rotors;i++){
+    const a=(i+.5)*2*Math.PI/rotors, radius=rotors===4 ? .69 : .46
+    const x=Math.cos(a),y=Math.sin(a)
+    box(1,.12,.09,ink,x/2,y/2,-.13).rotation.z=a
+    const rim=new T.Shape()
+    rim.absarc(0,0,radius,0,Math.PI*2,false)
+    const hole=new T.Path()
+    hole.absarc(0,0,radius-.042,0,Math.PI*2,true)
+    rim.holes.push(hole)
+    add(new T.ExtrudeGeometry(rim,{depth:.2,bevelEnabled:false,curveSegments:48}),shell,x,y,-.09)
+    for(let j=0;j<3;j++){
+      const t=a+j*2*Math.PI/3
+      box(radius,.036,.03,ink,x+radius/2*Math.cos(t),y+radius/2*Math.sin(t),-.085).rotation.z=t
+    }
+    const bladeColor=i===0||i===rotors-1?gold:0x568d7d
+    for(let j=0;j<3;j++){
+      const t=a+.42+j*2*Math.PI/3
+      const blade=add(new T.SphereGeometry(1,24,10),bladeColor,
+        x+radius*.48*Math.cos(t),y+radius*.48*Math.sin(t),.06,false)
+      blade.scale.set(radius*.437,radius*.133,.024)
+      blade.rotation.set(i%2 ? .21 : -.21,0,t,'ZYX')
+    }
+    hub(.136,.26,ink,x,y,-.06)
+    hub(.092,.05,0xad683c,x,y,-.165)
+    hub(.072,.07,shell,x,y,.095)
+  }
+  // Air65 II Racing layout. Mounts and camera tilt are illustrative.
+  box(.62,.62,.09,ink,0,0,-.045).rotation.z=Math.PI/4
+  for(const side of [-1,1]){
+    box(.84,.04,.18,ink,0,side*.19,-.16)
+    box(.84,.11,.034,ink,0,side*.15,-.25)
+    box(.18,.05,.08,shell,side*.707,0,-.03).rotation.z=Math.PI/2
+    box(.18,.05,.08,shell,0,side*.707,-.03)
+    const rail=new T.CatmullRomCurve3([
+      new T.Vector3(-.44,0,0),new T.Vector3(-.24,side*.132,.29),
+      new T.Vector3(.08,side*.175,.385),new T.Vector3(.29,side*.16,.27),
+      new T.Vector3(.32,side*.16,0)])
+    add(new T.TubeGeometry(rail,28,.043,10,false),ink,0,0,0,false)
+    hub(.045,.07,gold,.32,side*.16,.032)
+  }
+  box(.32,.315,.27,ink,.167,0,.22).rotation.y=-.37
+  for(const [r,h,color,d] of [[.145,.158,shell,.195],[.128,.042,0x102923,.287],[.086,.022,0x48829a,.311]]){
+    const lens=add(new T.CylinderGeometry(r,r,h,32),color,.167+d*Math.cos(.37),0,.22+d*Math.sin(.37))
+    lens.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(Math.cos(.37),0,Math.sin(.37)))
+  }
+  box(.85,.028,.028,ink,-.62,0,.21).rotation.y=.39
+  box(.34,.047,.047,0xb77546,-.94,0,.345).rotation.y=.39
+  body.add(new T.ArrowHelper(new T.Vector3(1,0,0),new T.Vector3(.62,0,.22),.79,0xa22540,.2,.15))
+  world.add(body,new T.HemisphereLight(0xffffff,0xc2d6d0,2))
+  const sun=new T.DirectionalLight(0xffffff,2.1)
+  sun.position.set(4,-3,7);world.add(sun)
+  eye.up.set(0,0,1)
+  const draw=()=>view.render(world,eye)
+  function fit(){eye.position.set(3.3,-4.5,4.45);orbit.update();draw()}
+  orbit.addEventListener('change',draw)
+  const resize=new ResizeObserver(()=>{
+    const w=host.clientWidth,h=host.clientHeight
+    if(!w||!h)return
+    eye.aspect=w/h;eye.updateProjectionMatrix()
+    view.setSize(w,h,false);draw()
+  })
+  resize.observe(host);fit()
+  return {fit,pose(t){
+    const rad=Math.PI/180
+    body.rotation.set((t?.roll_deg||0)*rad,-(t?.pitch_deg||0)*rad,-(t?.yaw_deg||0)*rad,'ZYX')
+    draw()
+  }}
+}
+// Independent local pose previews. IDs never enter a hardware request.
+const previews=new Map()
+$('fleet').ontoggle=()=>{
+  if(!$('fleet').open||previews.size) return
+  for(const [id,label,n] of [['sim-carrier','Mothership',6],['sim-01','Scout 01',4],
+                              ['sim-02','Scout 02',4],['sim-03','Scout 03',4]]){
+    const card=document.createElement('section')
+    card.dataset.vehicle=id
+    card.innerHTML='<div class="row"><label><input type="checkbox"> <b></b></label><small class="end"></small></div><div class="body-view"></div>'
+    card.querySelector('b').textContent=label
+    $('fleet-cards').append(card)
+    const model=airModel(card.querySelector('.body-view'),n)
+    const angles={roll_deg:0,pitch_deg:0,yaw_deg:0}
+    function refresh(){
+      model.pose(angles)
+      card.querySelector('small').textContent=Object.values(angles).map(x=>x+'°').join(' / ')
+    }
+    for(const axis of ['roll','pitch','yaw']){
+      const line=document.createElement('label'), slider=document.createElement('input')
+      slider.type='range';slider.min=-90;slider.max=90;slider.value=0
+      slider.setAttribute('aria-label',label+' '+axis)
+      slider.oninput=()=>{angles[axis+'_deg']=Number(slider.value);refresh()}
+      line.append(axis,slider);card.append(line)
+    }
+    const choose=card.querySelector('input')
+    choose.onchange=()=>{$('fleet-center').disabled=![...previews.values()].some(item=>item.choose.checked)}
+    previews.set(id,{choose,center(){
+      for(const slider of card.querySelectorAll('input[type=range]')){
+        slider.value=0;slider.oninput()
+      }
+    }})
+    refresh()
+  }
+}
+$('fleet-center').onclick=()=>{
+  for(const item of previews.values()) if(item.choose.checked) item.center()
+}
+
+let airView
+$('air-fit').onclick=()=>airView?.fit()
+
 // The installed website and isolated practice server only have the profile.
 // Only the loopback dual observer advertises an AIR65 observation endpoint.
-let airSession=0, airExpiry, airRequest
+let airSession=0, airExpiry, airRequest, airPending
 const channelNames=['Roll','Pitch','Throttle','Yaw','Arm']
 const airRows=channelNames.map((label,index)=>{
   const row=document.createElement('div')
@@ -495,8 +626,55 @@ function instrument(id,text,style=''){
   el.textContent=text
   el.className=style
 }
+let airObservation, checking=false, freshAir=false, stamp=0
+const checkButtons=[]
+function updateSticks(){
+  for(const button of checkButtons)
+    button.disabled=checking || !freshAir || !$('stick-clear').checked
+  $('stick-stop').disabled=!checking
+}
+async function radioRequest(action,observation_id){
+  const response=await fetch('/radio',{method:'POST',keepalive:action==='cancel',headers:{'Content-Type':'application/json',
+    'X-Skydive':'radio'},body:JSON.stringify({vehicle_id:scout.vehicle_id,action,observation_id,confirmed:!!observation_id}),signal:AbortSignal.timeout(28000)})
+  return response.text()
+}
+$('stick-clear').onchange=updateSticks
+$('stick-stop').onclick=async()=>{
+  try{await radioRequest('cancel')}catch{$('stick-result').textContent='Cancel not verified · Check the receiver'}
+}
+for(const axis of ['Roll','Pitch','Yaw']) for(const sign of [-1,1]){
+  const button=document.createElement('button')
+  button.textContent=axis+(sign<0?' −':' +')
+  button.onclick=async()=>{
+    // Finish a pending read before asking the radio check to own the USB port.
+    const token=airSession
+    await airPending
+    if(token!==airSession||checking||!freshAir||!$('stick-clear').checked||Date.now()-stamp>2000)return
+    const id=airObservation
+    checking=true
+    $('stick-clear').checked=false
+    leaveAir()
+    updateSticks()
+    $('stick-result').textContent='Checking '+button.textContent+' · USB reserved for verification'
+    try{$('stick-result').textContent=await radioRequest(axis.toLowerCase()+(sign<0?'-':'+'),id)}
+    catch{$('stick-result').textContent='Result unavailable · Check the receiver'}
+    finally{
+      checking=false;$('air-toggle').disabled=false;updateSticks()
+      if((isScout||swarm)&&!document.hidden) $('air-toggle').click()
+    }
+  }
+  checkButtons.push(button);$('stick-buttons').append(button)
+}
+$('stick-panel').hidden=!radioBench
+
 function displayAir(t,reason='Profile only',timestamp){
   const rx=t?.receiver
+  airView?.pose(t)
+  $('air-pose').textContent=t?'Measured attitude · Approximate geometry':'Approximate geometry · Drag to orbit'
+  freshAir=rx?.armed===false && t.detected_cells===0 && t.reported_v<1
+  stamp=timestamp
+  if(!freshAir) $('stick-clear').checked=false
+  updateSticks()
   instrument('usb',t?'USB · MSP live':reason,t?'good':'')
   instrument('arm',rx?.armed==null?'Arm state unknown':rx.armed?'ARMED':'Disarmed',
     rx?.armed==null?'':rx.armed?'bad':'good')
@@ -531,11 +709,12 @@ function leaveAir(){
   airSession++
   airRequest?.abort()
   clearTimeout(airExpiry)
+  $('air-toggle').disabled=checking
   $('air-toggle').textContent='Read USB'
   displayAir(null,air65?'USB idle':'Profile only')
 }
 async function pollAir(token){
-  if(token!==airSession || !isScout) return
+  if(token!==airSession || (!isScout&&!swarm)) return
   airRequest=new AbortController()
   const timeout=setTimeout(()=>airRequest.abort(),1500)
   try{
@@ -550,6 +729,7 @@ async function pollAir(token){
       displayAir(null,sample.error||'No fresh reading')
     }else{
       clearTimeout(airExpiry)
+      airObservation=sample.observation_id
       displayAir(sample.telemetry,null,ms)
       airExpiry=setTimeout(()=>displayAir(null,'Reading expired'),2000-age)
     }
@@ -558,18 +738,29 @@ async function pollAir(token){
   }finally{
     clearTimeout(timeout)
   }
-  if(token===airSession) setTimeout(()=>pollAir(token),450)
+  if(token===airSession) setTimeout(()=>{if(token===airSession) airPending=pollAir(token)},450)
 }
 $('air-toggle').hidden=!air65
 $('air-toggle').onclick=()=>{
-  if(!isScout||!air65) return
+  if((!isScout&&!swarm)||!air65||checking) return
   if($('air-toggle').textContent==='Pause USB') return leaveAir()
   $('air-toggle').textContent='Pause USB'
-  pollAir(++airSession)
+  airPending=pollAir(++airSession)
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden && isScout) leaveAir()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && (isScout||swarm)){
+    if(checking) $('stick-stop').click()
+    leaveAir()
+  }
+})
 
-function select(scoutMode){
+function select(scoutMode,combined=false){
+  if(checking && !combined && !scoutMode) $('stick-stop').click()
+  swarm=combined
+  $('fleet').hidden=!swarm
+  document.body.classList.toggle('swarm',swarm)
+  $('swarm').setAttribute('aria-pressed',swarm)
+  if(scoutMode||swarm) airView??=airModel($('airframe'))
   demo?.leave()
   pilotSession=''
   epoch++
@@ -578,17 +769,17 @@ function select(scoutMode){
   pause()
   isScout=scoutMode
   leaveAir()
-  $('air').hidden=!isScout
+  $('air').hidden=!isScout&&!swarm
   $('arm-grid').hidden=isScout
   const mode=$('mode').value
-  $('arm').setAttribute('aria-pressed',!isScout)
+  $('arm').setAttribute('aria-pressed',!isScout&&!swarm)
   $('scout').setAttribute('aria-pressed',isScout)
   $('mode').hidden=$('servos').hidden=isScout
   $('workspace-link').hidden=isScout || mode!=='Practice' || !!pi || !!peer
   $('axes').hidden=mode!=='Practice'
   $('timeline').hidden=isScout||mode!=='Replay'
-  $('title').textContent=isScout?scout.craft_name:'SO-101 follower'
-  $('identity').textContent=isScout?'Guarded quadcopter · '+scout.vehicle_id:p.arm_id+' · '+mode
+  $('title').textContent=swarm?'Swarm':isScout?scout.craft_name:'SO-101 follower'
+  $('identity').textContent=swarm?'2 embodiments · Independent controls':isScout?'BETAFPV Air65 II Racing · '+scout.vehicle_id:p.arm_id+' · '+mode
   $('quality').textContent='Provisional alignment'
   $('model').textContent=mode==='Live'?'Digital twin':'Joint schematic'
   $('sensor').textContent='Wrist camera'
@@ -611,11 +802,12 @@ function select(scoutMode){
 }
 $('arm').onclick=()=>select(false)
 $('scout').onclick=()=>select(true)
-$('mode').onchange=()=>select(false)
+$('swarm').onclick=()=>select(false,true)
+$('mode').onchange=()=>select(false,swarm)
 if(!frames.length){
   $('mode').options[0].disabled=true
   $('mode').value='Practice'
 }
 if(pi) $('mode').value='Live'
 if(practice_only) $('mode').options[1].disabled=true
-select(location.hash==="#air65")
+select(location.hash==="#air65",location.hash==="#swarm")

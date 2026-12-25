@@ -26,6 +26,7 @@ try {
     const config=await (await route.fetch()).json()
     config.pi=false
     config.air65=true
+    config.radioBench=true
     config.practice_only=false
     config.frames=[{...sample,ms:1000},{...sample,ms:2000}]
     await route.fulfill({json:config})
@@ -43,9 +44,9 @@ try {
   assert.equal(await page.isVisible('#arm-grid'),false)
   let stale=false
   await page.route('**/air65',route=>route.fulfill({json:{
-    vehicle_id:'whoosh-01',source:'usb',received_unix_ns:(Date.now()-(stale?5000:0))*1e6,
+    vehicle_id:'whoosh-01',observation_id:'bench-id',source:'usb',received_unix_ns:(Date.now()-(stale?5000:0))*1e6,
     telemetry:{craft_name:'AIR65 R',board:'BETAFPVG473_V2',firmware:'test',
-      roll_deg:2,pitch_deg:-1,yaw_deg:42,detected_cells:0,transmitter:{configured_mhz:5658},
+      roll_deg:2,pitch_deg:-1,yaw_deg:42,detected_cells:0,reported_v:.7,transmitter:{configured_mhz:5658},
       receiver:{armed:false,rx_loss:false,telemetry_feature_enabled:true,
         switch_ranges:{arm:[{aux:1}]},input_channels:{roll:1,pitch:2,throttle:3,yaw:4},
         channels_us:[1580,1500,1420,988,1000]}}
@@ -78,6 +79,37 @@ try {
   // MuJoCo's gripperframe at the measured counts above, rounded to millimetres.
   assert.equal(await page.textContent('#tool'),'Tool XYZ ≈ 158 / 60 / -4 mm')
   assert.equal(await page.locator('#tool').isVisible(),true)
+  await page.click('#swarm')
+  await page.waitForSelector('#photo')
+  assert(await page.isVisible('#airframe canvas'))
+  assert(await page.isVisible('#scene canvas'))
+  await page.click('#fleet summary')
+  const cards=page.locator('#fleet-cards section')
+  await cards.nth(3).waitFor()
+  assert.equal(await cards.count(),4)
+  for(let i=0;i<4;i++){
+    await cards.nth(i).locator('input[type=range]').first().fill(String(i+11))
+    if(i%2===0) await cards.nth(i).locator('input[type=checkbox]').check()
+  }
+  await page.click('#fleet-center')
+  assert.deepEqual(await cards.locator('input[type=range]:first-of-type').evaluateAll(
+    nodes=>nodes.filter((_,i)=>i%3===0).map(n=>Number(n.value))),[0,12,0,14])
+  await page.click('#fleet summary')
+  let release
+  const pending=new Promise(resolve=>{release=resolve})
+  await page.route('**/radio',async route=>{
+    const command=route.request().postDataJSON()
+    assert.equal(command.vehicle_id,'whoosh-01')
+    assert.equal(command.action,'roll+')
+    await pending
+    await route.fulfill({body:'Center verified'})
+  })
+  stale=false
+  await page.click('#air-toggle')
+  await page.waitForSelector('#air-usb.good')
+  await page.check('#stick-clear')
+  await page.getByRole('button',{name:'Roll +',exact:true}).click()
+  assert(await page.isEnabled('#stick-stop'))
   await page.locator('#offsets input').first().fill('440')
   await page.locator('#offsets input').nth(2).fill('-3')
   await page.check('#clear')
@@ -85,6 +117,8 @@ try {
   await page.waitForFunction(()=>document.querySelector('#receipt').textContent==='Test receipt')
   assert.deepEqual(commands.find(c=>c.action==='move').delta,[440,0,-3,0,0,0])
   assert.equal(await page.isDisabled('#send'),true)
+  release()
+  await page.waitForFunction(()=>document.getElementById('stick-result').textContent==='Center verified')
   await page.click('#stop')
   stream=false
   await page.waitForSelector('#photo',{state:'hidden'})

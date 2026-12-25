@@ -1,4 +1,5 @@
 """macOS CRSF transmitter discovery only. Never send channels or binding commands."""
+from contextlib import contextmanager
 import argparse
 import fcntl
 import json
@@ -56,7 +57,8 @@ def discovery_frame(baud, local=False):
     return bytes([0xC8 if baud == 460800 else 0xEE, len(body) + 1]) + body + bytes([crc8(body)])
 
 
-def discover(port, baud, restart=False, link=None):
+@contextmanager
+def connection(port, baud, restart=False):
     fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -74,49 +76,54 @@ def discover(port, baud, restart=False, link=None):
                 fcntl.ioctl(fd, termios.TIOCMBIC, struct.pack("I", termios.TIOCM_RTS))
                 time.sleep(1.7)
                 termios.tcflush(fd, termios.TCIFLUSH)
-            ping = discovery_frame(baud)
-            local_ping = discovery_frame(baud, local=True)
-            next_probe = 0
-            data = bytearray()
-            name = None
-            deadline = time.monotonic() + (25 if link is not None else 9)
-            while time.monotonic() < deadline:
-                time.sleep(.02 if name else .006)
-                packet = local_ping
-                if not name or time.monotonic() >= next_probe:
-                    packet = ping
-                    next_probe = time.monotonic() + 2
-                if os.write(fd, packet) != len(packet):
-                    raise OSError("short device ping")
-                if select.select([fd], [], [], .012 if name else .001)[0]:
-                    chunk = os.read(fd, 4096)
-                    if not chunk:
-                        raise OSError("radio disconnected")
-                    data.extend(chunk)
-                    for frame in frames(data):
-                        label = identity(frame)
-                        if label and frame[4] == 0xEE:
-                            name = label
-                            if link is None:
-                                return name
-                        if link is not None:
-                            if label:
-                                link.setdefault("devices", {})[hex(frame[4])] = label
-                                if frame[4] == 0xC8:
-                                    # Keep handset traffic local once the FC has answered.
-                                    ping = local_ping
-                            if frame[2] == 0x1E and len(frame) == 10:
-                                link["attitude_count"] = link.get("attitude_count", 0) + 1
-                                link["attitude_received_ns"] = time.time_ns()
-                                link["pitch_roll_yaw_rad"] = [
-                                    x / 10000 for x in struct.unpack(">hhh", frame[3:-1])]
-                            if frame[2] == 0x14 and len(frame) == 14:
-                                link["link_stats_count"] = link.get("link_stats_count", 0) + 1
-            return name
+            yield fd
         finally:
             termios.tcsetattr(fd, termios.TCSANOW, previous)
     finally:
         os.close(fd)
+
+
+def discover(port, baud, restart=False, link=None):
+    with connection(port, baud, restart) as fd:
+        ping = discovery_frame(baud)
+        local_ping = discovery_frame(baud, local=True)
+        next_probe = 0
+        data = bytearray()
+        name = None
+        deadline = time.monotonic() + (25 if link is not None else 9)
+        while time.monotonic() < deadline:
+            time.sleep(.02 if name else .006)
+            packet = local_ping
+            if not name or time.monotonic() >= next_probe:
+                packet = ping
+                next_probe = time.monotonic() + 2
+            if os.write(fd, packet) != len(packet):
+                raise OSError("short device ping")
+            if select.select([fd], [], [], .012 if name else .001)[0]:
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    raise OSError("radio disconnected")
+                data.extend(chunk)
+                for frame in frames(data):
+                    label = identity(frame)
+                    if label and frame[4] == 0xEE:
+                        name = label
+                        if link is None:
+                            return name
+                    if link is not None:
+                        if label:
+                            link.setdefault("devices", {})[hex(frame[4])] = label
+                            if frame[4] == 0xC8:
+                                # Keep handset traffic local once the FC has answered.
+                                ping = local_ping
+                        if frame[2] == 0x1E and len(frame) == 10:
+                            link["attitude_count"] = link.get("attitude_count", 0) + 1
+                            link["attitude_received_ns"] = time.time_ns()
+                            link["pitch_roll_yaw_rad"] = [
+                                x / 10000 for x in struct.unpack(">hhh", frame[3:-1])]
+                        if frame[2] == 0x14 and len(frame) == 14:
+                            link["link_stats_count"] = link.get("link_stats_count", 0) + 1
+        return name
 
 
 if __name__ == "__main__":
