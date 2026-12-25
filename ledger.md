@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Skydive permanent connection | Codex on main | Testing | Verify private WebSockets before switching the public Worker. |
 | [Practice tree framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Verified in Practice](#autonomous-practice-tree-result) | Repeat the [opt-in check](tests/integration/skydive/README.md#test-autonomous-tree-framing) after scene changes. Physical depth, strand and clearance remain unverified. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
