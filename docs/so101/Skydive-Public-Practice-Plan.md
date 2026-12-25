@@ -13,7 +13,7 @@ Open the full SO-101 simulator from public Skydive Practice in an independent br
 - [x] Update the local launcher for the documented stable portal and on-demand simulation. Check sign-in without starting the pilot.
 - [x] Test mode visibility, simulated navigation, disabled hardware paths and offline failure. Run all seven scenes and the existing pilot rehearsal against synthetic fixtures. See the [combined results](../../ledger.md#skydive-practice-on-the-viewers-computer).
 - [x] Update the [portal guide](../../adapters/skydive/README.md), [playbook](../SO101-Practice-Playbook.md), integration guide and [ledger](../../ledger.md).
-- [ ] Publish via main and check the existing review gate. Distinguish simulator verification, website approval and actual activation.
+- [x] Publish via main and check the existing review gate. [Website verification](https://github.com/lbakshi/northstar/actions/runs/51721676557) passed for `82efdb9`. Approval and activation are separate from simulator verification.
 
 ## Open questions
 - None.

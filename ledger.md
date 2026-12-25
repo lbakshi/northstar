@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Skydive rotary control | Codex on main | [Lower feedback latency verified](#skydive-feedback-latency) | Compare other networks and payloads before generalizing |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
-| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Public handoff tested offline](#skydive-practice-on-the-viewers-computer) | Check hosted verification, then [either reviewer](#skydive-reviewers) can review the two website files for activation. |
+| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Website verification passed](https://github.com/lbakshi/northstar/actions/runs/51721676557) | [Either reviewer](#skydive-reviewers) can approve the Practice link. Verify the served revision after pickup. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
@@ -1703,6 +1703,8 @@ The [browser check](adapters/skydive/check-practice.mjs) opened an installed iso
 193 simulation tests and 46 offline Skydive tests passed. The separate local browser-to-register rehearsal stopped twice on synthetic shoulder pan feedback or setup outside the bench profile. A script-blocked login confirmed the existing public website at `eda4970`. No production approval or physical test.
 
 Synced the [feedback latency change](#skydive-feedback-latency) at `537b477`. The combined build passed all 47 Skydive tests and the updated browser-to-register rehearsal including drag, parallel moves and Stop. Mode transitions and all seven scenes passed again from the mock peer. The Mac app cold-started the standalone simulator. An offscreen WebKit fixture recognized the link and left the original page in place. Neither test used the production pilot.
+
+2026-12-25 UTC · Codex 07d8. [Website run 18](https://github.com/lbakshi/northstar/actions/runs/51721676557) passed verification for `82efdb9` and reached the existing production review. The public revision at review time was `537b477`. The [website diff](https://github.com/lbakshi/northstar/compare/537b477...82efdb9) leaves delivery and Live unchanged. Independently repeated all seven scenes on the combined build. After pickup verify the revision header and SO-101 Practice link. Each viewer runs their own simulator.
 
 ### Skydive feedback measurements
 
