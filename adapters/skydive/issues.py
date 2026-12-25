@@ -52,27 +52,42 @@ def _identity(issue):
     labels = issue.get("labels")
     number, issue_id = issue.get("number"), issue.get("id")
     title, updated = issue.get("title"), issue.get("updated_at")
-    if (not isinstance(author, dict) or type(author.get("id")) is not int
-            or author["id"] not in TRUSTED_AUTHORS
-            or type(number) is not int or number < 1
-            or type(issue_id) is not int or issue_id < 1
-            or issue.get("state") != "open"
+    if (not isinstance(author, dict) or issue.get("state") != "open"
             or not isinstance(labels, list)
             or not any(isinstance(label, dict) and label.get("name") == LABEL
-                       for label in labels)
-            or not isinstance(title, str) or not title.strip() or len(title) > 160
-            or any(ord(char) < 32 or ord(char) == 127 for char in title)
-            or not isinstance(updated, str) or not updated):
+                       for label in labels)):
         return None
-    item = {"number": number, "id": issue_id, "author_id": author["id"],
+    item = {"number": number, "id": issue_id, "author_id": author.get("id"),
             "goal": title, "updated_at": updated}
     if any(isinstance(label, dict) and label.get("name") == "astra-running" for label in labels):
         item["running"] = True
-    return item
+    return item if _valid_snapshot(item, running=None) else None
+
+
+_SNAPSHOT_KEYS = {"number", "id", "author_id", "goal", "updated_at"}
+
+
+def _valid_snapshot(item, *, running):
+    """Validate local snapshots before trusting or persisting retry state."""
+    if not isinstance(item, dict) or set(item) not in (
+            _SNAPSHOT_KEYS, _SNAPSHOT_KEYS | {"running"}):
+        return False
+    active = item.get("running", False)
+    if type(active) is not bool or (running is not None and active is not running):
+        return False
+    goal = item.get("goal")
+    return (type(item.get("number")) is int and item["number"] > 0
+            and type(item.get("id")) is int and item["id"] > 0
+            and type(item.get("author_id")) is int
+            and item["author_id"] in TRUSTED_AUTHORS
+            and isinstance(goal, str) and bool(goal.strip()) and len(goal) <= 160
+            and not any(ord(char) < 32 or ord(char) == 127 for char in goal)
+            and isinstance(item.get("updated_at"), str)
+            and bool(item["updated_at"]))
 
 
 class IssueQueue:
-    """One active claim and durable no-retry history, for one local process."""
+    """One active claim, durable history, and one explicit retry permission."""
 
     def __init__(self, path: Path, api=None):
         self.path = Path(path)
@@ -83,16 +98,28 @@ class IssueQueue:
                 raise ValueError("Issue queue path must not be a symlink")
             self._state = json.loads(self.path.read_text())
             if (not isinstance(self._state, dict)
-                    or self._state.get("version") != 1
+                    or type(self._state.get("version")) is not int
+                    or self._state["version"] != 1
                     or not isinstance(self._state.get("seen"), list)
                     or any(type(value) is not int or value < 1
                            for value in self._state["seen"])
+                    or len(set(self._state["seen"])) != len(self._state["seen"])
                     or (self._state.get("active") is not None
-                        and (not isinstance(self._state["active"], dict)
+                        and (not _valid_snapshot(self._state["active"], running=None)
                              or self._state["active"].get("id") not in self._state["seen"]))):
                 raise ValueError("Invalid issue queue state")
+            allowed = self._state.get("requeue")
+            if (set(self._state) not in ({"version", "seen", "active"},
+                                         {"version", "seen", "active", "requeue"})
+                    or (allowed is not None and (
+                        not _valid_snapshot(allowed, running=False)
+                        or allowed["id"] not in self._state["seen"]
+                        or (self._state["active"] or {}).get("id") == allowed["id"]))):
+                raise ValueError("Invalid issue queue state")
+            self._state.setdefault("requeue", None)
         else:
-            self._state = {"version": 1, "seen": [], "active": None}
+            self._state = {"version": 1, "seen": [], "active": None,
+                           "requeue": None}
         # An interrupted process must never resume a previous claim.
         if self._state["active"] is not None:
             self._state["active"] = None
@@ -136,27 +163,66 @@ class IssueQueue:
             if self._state["active"] is not None:
                 return []
             seen = set(self._state["seen"])
+            listed = set()
             pending = []
             for issue in issues:
                 item = _identity(issue)
-                if item is not None and not item.get("running") and item["id"] not in seen:
+                if (item is not None and not item.get("running")
+                        and item["id"] not in listed
+                        and (item["id"] not in seen or self._permitted(item))):
                     created = issue.get("created_at")
                     if not isinstance(created, str) or not created:
                         raise RuntimeError("Issue intake unavailable: missing creation time")
                     pending.append((created, item["number"], item))
-                    seen.add(item["id"])
+                    listed.add(item["id"])
             return [item for _, _, item in sorted(pending)]
 
     def seen(self, item):
-        return item["id"] in self._state["seen"]
+        with self._lock:
+            if not _valid_snapshot(item, running=False):
+                raise ValueError("Invalid issue snapshot")
+            return item["id"] in self._state["seen"] and not self._permitted(item)
 
-    def claim(self, item: dict) -> None:
+    def _permitted(self, item):
+        allowed = self._state["requeue"]
+        return allowed is not None and self._same_snapshot(item, allowed)
+
+    def allow_requeue(self, item: dict) -> None:
+        """Save one already claimed, freshly confirmed waiting issue for retry."""
         with self._lock:
             if self._state["active"] is not None:
                 raise RuntimeError("An issue is already active")
-            if not isinstance(item, dict) or type(item.get("id")) is not int:
+            if (not _valid_snapshot(item, running=False)
+                    or item["id"] not in self._state["seen"]):
+                raise ValueError("Issue is not an eligible previous claim")
+            try:
+                fresh = _identity(self.api.get(item["number"]))
+            except (OSError, ValueError, subprocess.SubprocessError, KeyError, TypeError) as error:
+                raise RuntimeError("Cannot confirm waiting issue") from error
+            if fresh is None or fresh.get("running") or not self._same_snapshot(fresh, item):
+                raise RuntimeError("Issue changed before requeue")
+            self._state["requeue"] = dict(item)
+            self._save()
+
+    @staticmethod
+    def _same_snapshot(left, right):
+        return dict(left, running=left.get("running", False)) == dict(
+            right, running=right.get("running", False))
+
+    def claim(self, item: dict, *, waiting=None) -> None:
+        with self._lock:
+            if self._state["active"] is not None:
+                raise RuntimeError("An issue is already active")
+            if not _valid_snapshot(item, running=True if waiting is not None else None):
                 raise ValueError("Invalid issue snapshot")
-            if item["id"] in self._state["seen"]:
+            retry = item["id"] in self._state["seen"]
+            if waiting is not None and (
+                    not _valid_snapshot(waiting, running=False)
+                    or any(item[key] != waiting[key]
+                           for key in ("id", "number", "author_id", "goal"))):
+                raise ValueError("Invalid waiting issue snapshot")
+            if retry and (not _valid_snapshot(waiting, running=False)
+                          or not self._permitted(waiting)):
                 raise ValueError("Issue was already claimed")
             try:
                 fresh = _identity(self.api.get(item["number"]))
@@ -164,7 +230,10 @@ class IssueQueue:
                 raise RuntimeError("Cannot confirm issue") from error
             if fresh != item:
                 raise RuntimeError("Issue changed before claim")
-            self._state["seen"].append(item["id"])
+            if not retry:
+                self._state["seen"].append(item["id"])
+            else:
+                self._state["requeue"] = None
             self._state["active"] = dict(item)
             self._save()
 

@@ -60,6 +60,22 @@ When Astra reports the goal complete, the runner checks the final wrist view and
 
 Stopped or cancelled goals stay open. The runner removes the queue labels if the claim is still current. Control-C interrupts the session. On an interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop. A crash may leave an old claim on GitHub. Review it, remove its task label and create a new issue to try again. Previously claimed IDs do not automatically replay.
 
+### Delayed wrist feedback
+
+Ordinary supervised sessions open two connections to the same paired wrist feed. This costs up to twice the camera bandwidth. The first fresh copy of an exposure can supply feedback. Only the pilot connection sends commands and receives their receipts. A delayed copy cannot roll back the arm position or authorize a movement. A fault, intervention, broken connection or inconsistent pairing ends the session. During movement, a 350 ms gap without fresh feedback still triggers Stop. Both views share one camera, the bench and parts of the network. A shared stall can still interrupt a scan.
+
+### Requeue a stopped issue once
+
+Check the outcome at the bench and review the exact title. Keep supervised runners off while preparing a new attempt. For an open task previously claimed on this Mac, restore **astra-task** on GitHub only when that goal is approved again. The issue must be waiting without **astra-running**. From the same Mac, run the following with the actual number and title.
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra requeue --issue NUMBER --title "Exact reviewed issue title"
+```
+
+This records one local permission for that exact waiting issue. It does not contact Skydive, start a runner or clear Stop. A changed snapshot requires another review. The next claim consumes the permission even if interrupted. Only one retry can be pending on this Mac. A new permission replaces the previous one.
+
+Before a new supervised attempt, verify **Holding** and a fresh wrist view. If the controller is still stopped, follow the [bench recovery procedure](../../adapters/skydive/README.md#computer-use) first. Starting the runner while stopped can consume the claim. A new map comparison needs fresh views from this attempt.
+
 ## Evidence and limits
 
 The camera on the gripper is sufficient for the loop. **Live → Start map** in the approved web release builds a separate advisory point cloud in the browser. The runner’s relative map uses the same wrist source and can also accept `--extra PATH`, a locally updated JSON file with `camera` ([lens profile](../../adapters/vision/wrist-v1.json) with a distinct ID and a `measured:` calibration label), `capture` in Unix milliseconds, `source` set to `capture`, and `jpeg` as base64. Its exposure must fall between consecutive wrist exposures and within 250 ms of the latest one. Only visually registered evidence that preserves wrist support can contribute. Missing images or uncertain registration leave the wrist view in use. No real second camera has been calibrated here.

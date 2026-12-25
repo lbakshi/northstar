@@ -1,11 +1,14 @@
 """Offline Skydive peer contract with in-memory frames and controller outputs."""
 
+from contextlib import nullcontext
 from io import BytesIO
 import json
 from queue import Empty, Queue
+import threading
 import time
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -67,7 +70,10 @@ class MemorySocket:
 
     def recv(self, timeout=2):
         try:
-            return self.incoming.get(timeout=timeout)
+            message = self.incoming.get(timeout=timeout)
+            if message is None:
+                raise EOFError("Synthetic feed closed")
+            return message
         except Empty:
             raise TimeoutError("No synthetic frame")
 
@@ -94,10 +100,130 @@ class MemorySocket:
                              measured=target, goals=target))
 
     def close(self):
-        pass
+        self.incoming.put(None)
 
 
 class PeerTests(unittest.TestCase):
+    def test_only_ordinary_supervised_session_opens_a_second_viewer(self):
+        for permitted, scan, count in ((False, False, 1), (True, True, 1), (True, False, 2)):
+            with self.subTest(permitted=permitted, scan=scan):
+                initial = sample()
+                feeds = [MemorySocket(initial) for _ in range(count)]
+                with patch("websockets.sync.client.connect",
+                           side_effect=[nullcontext(s) for s in feeds]) as connect:
+                    with astra_peer.connection("test", permitted=permitted, slow_scan=scan) as peer:
+                        self.assertIs(peer.socket, feeds[0])
+                        self.assertEqual(peer.feeds, tuple(feeds))
+                        self.assertEqual(peer.frame()["capture"], initial["capture"])
+                    self.assertEqual(connect.call_count, count)
+                    self.assertFalse(any(s.commands for s in feeds))
+
+    def test_observer_cannot_supply_receipts_or_cover_a_lost_receipt(self):
+        for forged in (False, True):
+            with self.subTest(forged=forged):
+                initial = sample()
+                pilot, observer = MemorySocket(initial), MemorySocket(initial)
+                stops = []
+                def send(payload):
+                    if payload.isdigit():
+                        return
+                    command = json.loads(payload)
+                    pilot.commands.append(command)
+                    target = [1983] + [2000]*5
+                    observer.emit(sample(initial["capture"]+180, generation="second", measured=target))
+                    if forged:
+                        observer.incoming.put(json.dumps(dict(ok=True,seq=command["seq"])))
+                pilot.send = send
+                with astra_peer.Stream(pilot, stops.append, permitted=True, observer=observer) as peer:
+                    with self.assertRaises(RuntimeError if forged else TimeoutError):
+                        peer.move(peer.observe(), [-17, 0, 0, 0, 0, 0], lambda: False)
+                    self.assertEqual(stops, [peer.window])
+                    self.assertEqual(len(pilot.commands), 1)
+
+    def test_receipt_after_observed_hold_confirms_while_fresh(self):
+        initial = sample()
+        pilot, observer = MemorySocket(initial), MemorySocket(initial)
+        def send(payload):
+            if not payload.isdigit():
+                command = json.loads(payload)
+                pilot.commands.append(command)
+                observer.emit(sample(initial["capture"]+180, generation="second",
+                                     measured=[1983] + [2000]*5))
+                threading.Timer(.06, pilot.incoming.put,
+                                args=(json.dumps(dict(ok=True, seq=command["seq"])),)).start()
+        pilot.send = send
+        with astra_peer.Stream(pilot, self.fail, permitted=True, observer=observer) as peer:
+            settled = peer.move(peer.observe(), [-17, 0, 0, 0, 0, 0], lambda: False)
+            self.assertEqual(settled["generation"], "second")
+            self.assertEqual(len(pilot.commands), 1)
+
+    def test_delayed_pilot_images_use_newer_pairs_without_a_second_command_path(self):
+        initial = sample()
+        pilot = MemorySocket(initial)
+        observer = MemorySocket(initial)
+        # Only the observer receives the moving/settled images. The pilot
+        # still receives every command receipt, and both see the same bridge.
+        observer.link = pilot.link
+        pilot.emit = observer.emit
+        stops = []
+        with astra_peer.Stream(pilot, stops.append, permitted=True, observer=observer) as peer:
+            before = peer.observe()
+            settled = peer.move(before, [-17, 0, 0, 0, 0, 0], lambda: False)
+            self.assertEqual(settled["row"][0][0], 1983)
+            self.assertEqual([m["action"] for m in pilot.commands], ["move", "watch"])
+            self.assertEqual(len(observer.acks), 3)
+            self.assertEqual(observer.commands, [])
+            self.assertEqual(stops, [])
+
+    def test_both_feeds_silent_stop_once_without_replay(self):
+        initial = sample()
+        pilot, observer = MemorySocket(initial), MemorySocket(initial)
+        pilot.emit = lambda observation: None
+        stops = []
+        with astra_peer.Stream(pilot, stops.append, permitted=True, observer=observer) as peer:
+            with self.assertRaisesRegex(TimeoutError, "No fresh wrist frame"):
+                peer.move(peer.observe(), [-17, 0, 0, 0, 0, 0], lambda: False)
+            self.assertEqual(stops, [peer.window])
+            self.assertEqual([m["action"] for m in pilot.commands], ["move"])
+            self.assertEqual(observer.commands, [])
+
+    def test_stalled_view_cannot_replace_newer_pose_or_hide_faults(self):
+        for change in ({}, {"faults": [True] + [False]*5},
+                       {"events": ["brake"]}, {"ms": 1}, {"state": "Stopped"}):
+            with self.subTest(change=change):
+                initial = sample()
+                pilot, observer = MemorySocket(initial), MemorySocket(initial)
+                with astra_peer.Stream(pilot, self.fail, permitted=True, observer=observer) as peer:
+                    peer.observe()
+                    capture = initial["capture"]
+                    observer.emit(sample(capture + 100))
+                    peer.frame(after=capture)
+                    # A delayed packet is in order on its own socket, but
+                    # superseded by the faster socket. Still check hazards.
+                    pilot.emit(dict(sample(capture + 39), **change))
+                    pilot.emit(sample(capture + 120))
+                    if change:
+                        with self.assertRaisesRegex(RuntimeError, "Interrupted"):
+                            peer.frame(after=capture + 100)
+                    else:
+                        self.assertEqual(peer.frame(after=capture + 100)["capture"], capture + 120)
+
+    def test_expired_delivery_cannot_end_idle_session_or_supply_a_command(self):
+        # Model a long delivery stall followed by a fresh, later capture.
+        initial = sample(10_000)
+        pilot = MemorySocket(initial)
+        with patch.object(astra_peer, "time") as clock:
+            clock.time.return_value = 10.107
+            with astra_peer.Stream(pilot, self.fail, permitted=True) as peer:
+                peer.observe()
+                clock.time.return_value = 10.560
+                pilot.emit(sample(10_039))
+                with self.assertRaises(TimeoutError):
+                    peer.frame(after=10_000, timeout=.05)
+                pilot.emit(sample(10_450))
+                self.assertEqual(peer.observe()["capture"], 10_450)
+                self.assertEqual(pilot.commands, [])
+
     def test_one_scan_preserves_the_screened_target_without_a_move_fallback(self):
         initial = sample(goals=[2001] + [2000] * 5)
         initial.update(slow_scan=dict(version=1, limit_counts=64, active=False),

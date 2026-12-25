@@ -98,8 +98,9 @@ def perform(args, root, api):
     current = None
     outcome = "stopped"
     if queue:
-        item = api.reserve(item)
-        queue.claim(item)
+        waiting = item
+        item = api.reserve(waiting)
+        queue.claim(item, waiting=waiting)
         current = lambda: queue.current(item)
     elif item:
         current = lambda: _snapshot(api.get(item["number"])) == item
@@ -148,6 +149,10 @@ def main(argv=None):
     modes.add_parser("demo", help="Interactive local examples only")
     modes.add_parser("inbox", help="Read the GitHub queue once")
     modes.add_parser("watch", help="Local GitHub monitor without pilot access")
+    retry = modes.add_parser("requeue", help="Allow one new claim of a reviewed, relabelled issue on this Mac")
+    retry.add_argument("--issue", type=int, required=True)
+    retry.add_argument("--title", required=True, help="Exact reviewed title of the waiting task")
+    retry.set_defaults(goal=None, next=False)
     for mode in ("rehearse", "supervised"):
         description = (f"Run one physical goal. Trusted {LABEL} issues authorize motion without "
                        "typing START. Direct goals require START." if mode == "supervised" else None)
@@ -177,6 +182,13 @@ def main(argv=None):
     else:
         STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
         with exclusive(STATE):
+            if args.command == "requeue":
+                goal, item = resolve(args, api)
+                if goal != args.title:
+                    raise ValueError("The queued title differs from the reviewed goal")
+                IssueQueue(STATE / "queue.json", api).allow_requeue(item)
+                print(f"#{item['number']} ready for one supervised claim on this Mac. No session started.")
+                return
             print(perform(args, STATE, api))
 
 

@@ -1,5 +1,6 @@
 """Offline issue intake tests; no GitHub or hardware access."""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -160,6 +161,120 @@ class IssueQueueTests(unittest.TestCase):
         queue.finish(second, "stopped")
         self.assertEqual(queue.pending(), [])
         self.assertEqual(api.closed, [])
+
+    def test_explicit_requeue_is_exact_one_use_and_keeps_claim_history(self):
+        api = FakeAPI(issue(1))
+        queue = IssueQueue(self.path, api=api)
+        first = queue.pending()[0]
+        queue.claim(first)
+        queue.finish(first, "stopped")
+        self.assertEqual(queue.pending(), [])
+        waiting = dict(first, running=False)
+        queue.allow_requeue(waiting)
+        self.assertFalse(queue.seen(waiting))
+        self.assertEqual(queue.pending(), [first])
+        restarted = IssueQueue(self.path, api=api)
+        self.assertFalse(restarted.seen(waiting))
+        api.list = lambda: [api.rows[1], api.rows[1]]
+        self.assertEqual(restarted.pending(), [first])
+        with self.assertRaisesRegex(ValueError, "already claimed"):
+            restarted.claim(first)
+        api.rows[1] = issue(1, labels=["astra-task", "astra-running"],
+                            updated="2026-12-25T00:00:01Z")
+        reserved = dict(waiting, running=True,
+                        updated_at="2026-12-25T00:00:01Z")
+        restarted.claim(reserved, waiting=waiting)
+        state = json.loads(self.path.read_text())
+        self.assertEqual(state["seen"], [first["id"]])
+        self.assertIsNone(state["requeue"])
+        restarted.finish(reserved, "stopped")
+        self.assertEqual(restarted.pending(), [])
+        with self.assertRaisesRegex(ValueError, "already claimed"):
+            restarted.claim(reserved, waiting=waiting)
+
+    def test_requeue_rejects_changed_waiting_and_changed_reservation(self):
+        api = FakeAPI(issue(1))
+        queue = IssueQueue(self.path, api=api)
+        first = queue.pending()[0]
+        queue.claim(first)
+        queue.finish(first, "stopped")
+        waiting = dict(first, running=False)
+        for changed in (issue(1, title="Changed"), issue(1, labels=[]),
+                        issue(1, author=38051882), issue(1, state="closed"),
+                        issue(1, labels=["astra-task", "astra-running"]),
+                        issue(1, updated="2026-12-25T00:00:01Z")):
+            with self.subTest(changed=changed):
+                api.rows[1] = changed
+                with self.assertRaises(RuntimeError):
+                    queue.allow_requeue(waiting)
+                self.assertTrue(queue.seen(waiting))
+        api.rows[1] = issue(1)
+        queue.allow_requeue(waiting)
+        self.assertTrue(queue.seen(dict(waiting, updated_at="later")))
+        # A reviewed edit can supersede an obsolete, unspent permission.
+        edited_waiting = dict(waiting, updated_at="2026-12-25T00:00:02Z")
+        api.rows[1] = issue(1, updated=edited_waiting["updated_at"])
+        queue.allow_requeue(edited_waiting)
+        self.assertTrue(queue.seen(waiting))
+        self.assertFalse(queue.seen(edited_waiting))
+        bad_waiting = dict(waiting, updated_at="later")
+        api.rows[1] = issue(1, labels=["astra-task", "astra-running"],
+                            updated="2026-12-25T00:00:01Z")
+        reserved = dict(waiting, running=True,
+                        updated_at="2026-12-25T00:00:01Z")
+        with self.assertRaisesRegex(ValueError, "already claimed"):
+            queue.claim(reserved, waiting=bad_waiting)
+        self.assertEqual(queue._state["requeue"], edited_waiting)
+        api.rows[1] = issue(1, labels=["astra-task", "astra-running"],
+                            title="Changed", updated="2026-12-25T00:00:01Z")
+        with self.assertRaisesRegex(RuntimeError, "changed before claim"):
+            queue.claim(dict(reserved, updated_at="2026-12-25T00:00:02Z"),
+                        waiting=edited_waiting)
+        self.assertEqual(queue._state["requeue"], edited_waiting)
+
+    def test_requeue_fails_closed_on_active_or_corrupt_saved_permission(self):
+        api = FakeAPI(issue(1))
+        queue = IssueQueue(self.path, api=api)
+        first = queue.pending()[0]
+        queue.claim(first)
+        with self.assertRaises(RuntimeError):
+            queue.allow_requeue(dict(first, running=False))
+        queue.finish(first, "stopped")
+        queue.allow_requeue(dict(first, running=False))
+        queue.allow_requeue(dict(first, running=False))
+        state = json.loads(self.path.read_text())
+        self.assertEqual(state["version"], 1)
+        for corrupt in (dict(first, running="false"),
+                        dict(first, running=False, updated_at=42),
+                        dict(first, running=False, id=9999)):
+            with self.subTest(corrupt=corrupt):
+                self.path.write_text(json.dumps(dict(state, requeue=corrupt)))
+                with self.assertRaisesRegex(ValueError, "Invalid issue queue state"):
+                    IssueQueue(self.path, api=api)
+        self.path.write_text(json.dumps({"version": 1, "seen": [first["id"]],
+                                         "active": None}))
+        self.assertTrue(IssueQueue(self.path, api=api).seen(first))
+
+    def test_requeue_claim_crash_consumes_permission(self):
+        api = FakeAPI(issue(1))
+        queue = IssueQueue(self.path, api=api)
+        first = queue.pending()[0]
+        waiting = dict(first, running=False)
+        queue.claim(first)
+        queue.finish(first, "stopped")
+        queue.allow_requeue(waiting)
+        api.rows[1] = issue(1, labels=["astra-task", "astra-running"],
+                            updated="2026-12-25T00:00:01Z")
+        reserved = dict(waiting, running=True,
+                        updated_at="2026-12-25T00:00:01Z")
+        queue.claim(reserved, waiting=waiting)
+        after_crash = IssueQueue(self.path, api=api)
+        self.assertFalse(after_crash.current(reserved))
+        self.assertEqual(after_crash.pending(), [])
+        self.assertEqual(json.loads(self.path.read_text())["seen"], [waiting["id"]])
+        self.assertIsNone(json.loads(self.path.read_text())["requeue"])
+        with self.assertRaisesRegex(ValueError, "already claimed"):
+            after_crash.claim(reserved, waiting=waiting)
 
 
 if __name__ == "__main__":

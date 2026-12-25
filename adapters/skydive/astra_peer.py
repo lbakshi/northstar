@@ -1,7 +1,7 @@
 """Skydive's existing paired stream. Only supervised sessions may submit a move."""
 
 import base64
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from http.client import HTTPSConnection
 from io import BytesIO
 import json
@@ -19,18 +19,25 @@ ORIGIN = "https://" + HOST
 ARM = PROFILE["arm_id"]
 
 
-def validate(sample, now):
+def _fresh(sample, now):
+    """Only expired delivery is skippable. Invalid pairs and hazards always fail."""
     if (sample.get("id") != ARM or sample.get("pilot") is not True
             or sample.get("pilot_socket") is not True or not valid(sample.get("row"))
             or sample.get("torque") != [1] * 6 or sample.get("faults") != [False] * 6
             or not sample.get("generation") or sample.get("state") not in ("Holding", "Moving", "Settling")
             or sample.get("dragging") is not None):
         raise ValueError("Wrong device, missing drive feedback, stop or fault")
-    if (not all(type(sample.get(k)) is int and 0 <= now - sample[k] < 350
+    if (not all(type(sample.get(k)) is int and sample[k] <= now
                 for k in ("capture", "ms")) or abs(sample["capture"] - sample["ms"]) > 25):
         raise ValueError("Stale or unpaired wrist observation")
     if any(t < 5 or t >= 60 for t in sample["row"][3]):
         raise ValueError("Temperature needs review")
+    return now - min(sample["capture"], sample["ms"]) < 350
+
+
+def validate(sample, now):
+    if not _fresh(sample, now):
+        raise ValueError("Stale or unpaired wrist observation")
 
 
 def thumbnail(jpeg):
@@ -54,8 +61,9 @@ def same_scene(before, current):
 class Stream:
     """Consume images separately from the model. No reconnection or motion replay."""
 
-    def __init__(self, socket, stop, *, permitted=False, slow_scan=False):
+    def __init__(self, socket, stop, *, permitted=False, slow_scan=False, observer=None):
         self.socket, self.stop, self.permitted = socket, stop, permitted
+        self.feeds = (socket,) if observer is None else (socket, observer)
         self.slow_scan = slow_scan
         self.window = secrets.token_hex(16)
         self.condition = threading.Condition()
@@ -68,20 +76,27 @@ class Stream:
         self.departure = None
 
     def __enter__(self):
-        self.reader = threading.Thread(target=self._receive, daemon=True)
-        self.reader.start()
+        self.readers = [threading.Thread(target=self._receive, args=(feed,), daemon=True)
+                        for feed in self.feeds]
+        for reader in self.readers:
+            reader.start()
         return self
 
     def __exit__(self, *exc):
         self.closed.set()
-        self.socket.close()
-        self.reader.join(timeout=2)
+        for feed in self.feeds:
+            feed.close()
+        for reader in self.readers:
+            reader.join(timeout=2)
 
-    def _receive(self):
+    def _receive(self, feed):
+        last_capture = -1
         try:
             while not self.closed.is_set():
-                message = self.socket.recv(timeout=2)
+                message = feed.recv(timeout=2)
                 if isinstance(message, str):
+                    if feed is not self.socket:
+                        raise ValueError("Unexpected command receipt on camera observer")
                     receipt = json.loads(message)
                     with self.condition:
                         if receipt.get("ok") is not True or receipt["seq"] not in self.receipts:
@@ -91,17 +106,27 @@ class Stream:
                     continue
                 header, jpeg = message.split(b"\n", 1)
                 s = json.loads(header)
-                self.socket.send(str(s["capture"]))
+                if type(s["capture"]) is not int or s["capture"] <= last_capture:
+                    raise ValueError("Out-of-order wrist frame")
+                last_capture = s["capture"]
+                feed.send(str(last_capture))
                 if not jpeg.startswith(b"\xff\xd8") or not jpeg.endswith(b"\xff\xd9"):
                     raise ValueError("Incomplete camera frame")
                 s["jpeg"] = jpeg
                 with self.condition:
-                    if self.latest and s["capture"] <= self.latest["capture"]:
-                        raise ValueError("Out-of-order wrist frame")
-                    if self.armed:
-                        validate(s, time.time() * 1000)
-                        if self.events != s.get("events"):
-                            raise ValueError("Controller intervention during task")
+                    # Two viewers of the same Pi can receive the same exposure
+                    # at different times. Never roll back a pose or let a late
+                    # packet hide a stop, fault, event or pairing error.
+                    if self.armed and self.events != s.get("events"):
+                        raise ValueError("Controller intervention during task")
+                    if (self.armed or self.permitted) and not _fresh(s, time.time() * 1000):
+                        if self.slow_scan:
+                            raise ValueError("Stale or unpaired wrist observation")
+                        continue
+                    if self.latest and last_capture <= self.latest["capture"]:
+                        if last_capture == self.latest["capture"] and s != self.latest:
+                            raise ValueError("Conflicting paired wrist observations")
+                        continue
                     self.latest = s
                     self.condition.notify_all()
         except Exception as exc:
@@ -110,13 +135,21 @@ class Stream:
                 self.condition.notify_all()
 
     def frame(self, *, after=-1, timeout=2):
+        def available():
+            if self.error:
+                return True
+            s = self.latest
+            if s is None or s["capture"] <= after:
+                return False
+            # A stationary, armed reader may be between deliveries. Wait
+            # within the caller's original deadline for a usable pair.
+            return not self.armed or _fresh(s, time.time() * 1000)
+
         with self.condition:
-            self.condition.wait_for(lambda: self.error or
-                                    (self.latest and self.latest["capture"] > after), timeout)
+            if not self.condition.wait_for(available, timeout):
+                raise TimeoutError(f"No fresh wrist frame within {timeout*1000:.0f} ms")
             if self.error:
                 raise RuntimeError("Interrupted Skydive stream") from self.error
-            if self.latest is None or self.latest["capture"] <= after:
-                raise TimeoutError("No fresh wrist frame")
             validate(self.latest, time.time() * 1000)
             return self.latest
 
@@ -140,6 +173,26 @@ class Stream:
             self.receipts[self.sequence] = False
         self.socket.send(json.dumps(message))
         return self.sequence
+
+    def _confirmed(self, held, cancelled, deadline):
+        # The observer can beat the pilot's receipt. Recheck a newer exposure
+        # in the main loop, or pair this one with the receipt while still fresh.
+        end = min(deadline, time.monotonic() + .35)
+        with self.condition:
+            while self.latest is held:
+                if self.error:
+                    raise RuntimeError("Interrupted Skydive stream") from self.error
+                if cancelled():
+                    raise InterruptedError("Cancelled before confirming hold")
+                remaining = end - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Missing Skydive command receipt")
+                if all(self.receipts.values()):
+                    validate(held, time.time() * 1000)
+                    self.receipts.clear()
+                    return True
+                self.condition.wait(min(.025, remaining))
+        return False
 
     def move(self, before, delta, cancelled):
         if not self.permitted or not self.armed:
@@ -183,16 +236,13 @@ class Stream:
                     or any(abs(a-b) > 2 for a,b in zip(s["row"][0][1:], current["row"][0][1:]))
                 ):
                     raise ValueError("Unexpected scan feedback")
-                with self.condition:
-                    self.receipts = {k:v for k,v in self.receipts.items() if not v}
-                    acknowledged = not self.receipts
                 if s["state"] == "Holding" and s["generation"] != current["generation"]:
                     if (s["row"][1] != expected or s["busy"] or
                             not s["result"].startswith("Settled") or
                             self.slow_scan and abs(s["row"][0][0]-expected[0]) > 2 or
                             any(abs(v-t) > 8 for v,t in zip(s["row"][0], expected))):
                         raise ValueError("Unexpected settled target")
-                    if acknowledged and not cancelled():
+                    if self._confirmed(s, cancelled, deadline):
                         return s
                 elif (s["state"] == "Moving" or self.slow_scan and s["state"] == "Settling") and stamp - last_watch >= 120:
                     if cancelled():
@@ -253,7 +303,15 @@ def connection(password, *, permitted=False, slow_scan=False):
             time.sleep(.1)
         raise RuntimeError("Stop sent, hold unconfirmed. Check the arm at the bench now.")
 
-    with connect("wss://" + HOST + "/stream", additional_headers=headers,
-                 compression=None, proxy=None, open_timeout=6, close_timeout=1) as socket:
-        with Stream(socket, stop, permitted=permitted, slow_scan=slow_scan) as session:
+    with ExitStack() as stack:
+        def open_feed():
+            return stack.enter_context(connect("wss://" + HOST + "/stream", additional_headers=headers,
+                                               compression=None, proxy=None, open_timeout=6, close_timeout=1))
+
+        # The bridge indexes pairs by capture, across viewers. Only the first
+        # connection owns commands and their receipts. Neither is reconnected.
+        pilot = open_feed()
+        observer = open_feed() if permitted and not slow_scan else None
+        with Stream(pilot, stop, permitted=permitted, slow_scan=slow_scan,
+                    observer=observer) as session:
             yield session

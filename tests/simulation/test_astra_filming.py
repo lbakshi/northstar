@@ -271,3 +271,35 @@ class Filming(unittest.TestCase):
             guard = Guard(lambda: True)
             self.assertTrue(guard.cancelled())
             self.assertTrue(guard.cancelled())
+
+    def test_reviewed_requeue_stays_idle_until_one_new_supervised_claim(self):
+        path = self.root / "queue.json"
+        queue = IssueQueue(path, self.api)
+        first = self.api.reserve(self.api.snapshots()[1][0])
+        queue.claim(first)
+        queue.finish(first, "stopped")
+        self.api.withdraw(first)
+        self.api.rows[1] = issue(1, updated="u3")
+        self.api.calls.clear()
+        cmd = ["requeue", "--issue", "1", "--title"]
+        args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
+        with patch.object(astra, "STATE", self.root), patch("builtins.print"), \
+             patch.object(astra, "FilmingIssues", return_value=self.api), \
+             patch.object(astra, "approve", return_value="test") as approve, \
+             patch.object(astra_peer, "connection", return_value=nullcontext(object())) as connect, \
+             patch.object(astra_session, "run_goal", return_value="stopped") as run:
+            with self.assertRaisesRegex(RuntimeError, "previously claimed"):
+                astra.perform(args, self.root, self.api)
+            with self.assertRaisesRegex(ValueError, "reviewed goal"):
+                astra.main(cmd + ["A different title"])
+            astra.main(cmd + ["Film wrist"])
+            self.assertEqual(self.api.calls, [])
+            approve.assert_not_called()
+            connect.assert_not_called()
+            run.assert_not_called()
+            self.assertEqual(astra.perform(args, self.root, self.api), "stopped")
+            self.api.rows[1] = issue(1, updated="u4")
+            with self.assertRaisesRegex(RuntimeError, "previously claimed"):
+                astra.perform(args, self.root, self.api)
+            self.assertEqual(connect.call_count, 1)
+            self.assertEqual(run.call_count, 1)
