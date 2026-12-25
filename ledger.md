@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Persistent Live surroundings](docs/so101/Live-Map-Plan.md) | Codex 07d8 (detached → main) | In progress | Own the Live map in Skydive app.js, index.html, check-live-map.mjs and the viewer guide. Verify retention and visibility with offline fixtures and private replay. No pilot or queue changes. |
 | [Astra idle polling](docs/so101/Queue-Polling-Plan.md) | Codex d3c3 (detached → main) | [Verified offline](#astra-idle-polling) | Use the [updated runner](docs/so101/Astra-Filming.md#continuous-supervised-pickup) at the next attended session. New issues can wait up to five minutes after prolonged inactivity. |
 | [Astra completion comments and closed issues](docs/Implementation-Plan.md) | Codex b945 (detached → main) | In progress | Summarize each successful run on GitHub before closing. Verify manually and automatically closed issues disappear from both Macs. Use synthetic issues and peers only. |
 | [Astra direct goal approval](docs/so101/Goal-Approval-Plan.md) | Codex 0b49 (detached → main) | [Software verified](#astra-direct-goal-approval) | Use the updated supervised runner for direct and labelled tasks, including [continuous pickup](#continuous-astra-pickup). |
