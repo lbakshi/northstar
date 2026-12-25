@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Skydive Practice twin | Codex (f950, detached → main) | [Practice integration](docs/so101/Skydive-Practice-Plan.md) | Verify simulated telemetry, wrist and collision previews without piloting. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | [Live feed verified](#skydive-live-hold) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
@@ -1317,3 +1318,7 @@ All 169 simulation tests and 50 vision tests passed. Verified both decision imag
 2026-12-25 UTC · Codex db19 on `84285ef` plus the [incremental surface map](coordination/astra/surface_map.py). A seeded tabletop with paper grain gave 75,434 supported patches on the second wrist image in the first local preview. The original fine-grain material lost much of the pale front to the low-texture filter. Adding coarser, fixed paper texture improved the matches. The revised fixture raises the viewpoint to see the tabletop and top face, so its route and counts differ. The new camera-review interface in `05cb1b1` now supplies the disagreement decisions.
 
 Five new surface tests passed, including a turn in place, late input, stale observations, a changed epoch, reordered point rows and the older pending-change path. The first preview ran in isolated headless Chrome. Next for db19 is the complete local replay, matched scoring and browser checks. Simulation only.
+
+### Skydive Practice integration claim
+
+2026-12-25 UTC · Codex f950 on `ff6b6db`. Own local SO-101 Practice, shared pose display, isolated simulation preview and associated checks. Leave physical control and the active mapping worktrees unchanged. Keep the [arm plan](docs/so101/Skydive-Practice-Plan.md) separate from the survey plan.
