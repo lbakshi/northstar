@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Single-screen Live cockpit | Codex on main | Active | Verify controls and wrist feed at laptop sizes, then deploy. |
+| Single-screen Live cockpit | Codex on main | CI pending | Verify controls and wrist feed at laptop sizes, then deploy. |
 | Physical ornament hanging | Codex on main | Shoulder inspection needed | Verify shoulder clearance and cable slack from outside the wrist view before further travel. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
@@ -2124,3 +2124,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Ornament transport update
 
 2026-12-25 UTC · Operator reported no obstruction and requested continuation. Skydive elbow and wrist carried the silver ball above the mat to a striped hanger. No verified engagement. Base remained at 1922 on two small positive moves. Wrist roll tracked −98. Last verified powered hold near wire with no offsets staged. Operator requested one-screen controls. Chrome measured 1368 px of content at 1512 × 805.
+
+### Compact Live cockpit
+
+2026-12-25 UTC · Codex on main. Desktop physical Live uses adjacent twin, wrist, pilot and servo columns at ≥1051 × 640. Joint inputs share rows with readings. Recovery notices moved off the camera. Focus on the sixth input kept the viewport at zero scroll at 1512 × 805, 1280 × 720 and 1100 × 660. Isolated Chrome checks including edge-on joint controls, Live mapping and simulated pilot passed. 93 Skydive unit tests passed. Production verification pending.

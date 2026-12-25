@@ -262,6 +262,87 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #fleet-cards section{padding-bottom:12px}
 .swarm .airbar #air-toggle{font-size:12px}
 .swarm #feedback{font-size:11px}
+/* Only physical Live uses the viewport budget. Keep the camera and Stop in sight. */
+@media(min-width:1051px) and (min-height:640px){
+ body:not(.swarm):has(#arm-body:not([hidden]) #pilot:not([hidden])){
+  --mono:clamp(11px,.83vw,12px) ui-monospace,SFMono-Regular,monospace;
+  display:flex;flex-direction:column;height:100dvh;
+  header{padding:0 1.5%;gap:24px}
+  nav button{padding:11px 16px}
+  main{min-height:0;position:relative;display:flex;flex-direction:column;width:100%;padding:6px 1.5% 8px;gap:6px;flex:1}
+  h1{font-size:19px}
+  h2{font-size:14px}
+  h2:before{padding-right:7px;margin-right:7px}
+  button:not(nav button,.joint-pin,#raise,#lower),select{padding:5px 10px;font-size:12px}
+  #bodies{display:contents}
+  #arm-body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) repeat(2,clamp(170px,14vw,225px));
+   grid-template-rows:minmax(90px,auto) minmax(0,1fr) 42px 75px;column-gap:6px}
+  #arm-grid{grid-area:1/1/-1/2;margin:0;gap:6px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr)}
+  #arm-grid section{min-height:0}
+  #arm-grid .view{height:auto;min-height:0;flex:1 1 0}
+  section>.row,footer,#arm-grid .row{padding:5px 11px;min-height:0;gap:5px 10px}
+  #arm-grid .row{min-height:37px}
+  #arm-grid footer{line-height:1.25}
+  #live-map-display{padding:5px 11px}
+  .map-tools,.map-readout,#live-map-key{gap:3px 9px;line-height:1.25}
+  .map-readout,#live-map-key{margin-top:4px}
+  #live-map-opacity{width:56px}
+  #live-map-display button,#scan-controls button{padding:4px 7px;font-size:11px}
+  #pilot,#servos{margin:0;display:grid;grid-template-rows:subgrid;grid-row:1/-1;min-width:0}
+  #pilot{grid-column:2}
+  #servos{grid-column:3}
+  #pilot>.row,#servos>.row{padding:7px 9px;align-content:start;gap:5px}
+  #feedback,#receipt,#alerts,#status{overflow-wrap:anywhere;line-height:1.25;font-size:11px}
+  #drive{margin-left:auto}
+  #stop,#resume{order:1;width:100%}
+  #stop{background:#9c233d;color:white;border-color:#9c233d}
+  #stop:hover{background:#78172d}
+  #feedback{position:absolute;left:30%;right:14%;top:7px;line-height:1.15;text-align:center;align-content:center;height:28px}
+  #pilot{overflow:visible}
+  #pilot>.row:first-child,#servos>.row{min-width:0}
+  #pilot>.row:first-child{align-content:center}
+  #arm-body{min-height:0}
+  #pilot,#servos,#offsets,#stats{min-height:0}
+  #servos>.row{align-content:center}
+  #pilot>.row:last-of-type button{white-space:nowrap}
+  #receipt,#diagnostic-key{overflow:auto}
+  #alerts:empty{display:none}
+  #status{margin:0}
+  #offsets,#stats{grid-row:2;display:grid;grid-template-columns:1fr;grid-template-rows:repeat(6,minmax(0,1fr));padding:0;gap:0}
+  #offsets label,#stats article,#stats .absent{align-content:center;display:block;border-top:1px solid var(--line);padding:3px 9px;box-shadow:none;line-height:1.25;font-size:13px}
+  #offsets label{font:600 12px -apple-system,BlinkMacSystemFont,sans-serif}
+  #offsets input{display:block;margin:3px 0;padding:4px 7px;font-size:14px;height:28px}
+  #offsets label:focus-within{background:#e6f2eb;box-shadow:inset 3px 0 var(--ink)}
+  #offsets small,#stats small{font-size:11px;letter-spacing:-.45px}
+  #pilot>.row:last-of-type{grid-row:3;border-top:1px solid var(--line);padding:6px}
+  #pilot>.row:last-of-type small{display:none}
+  #pilot>.row:last-of-type button{padding:6px 4px;flex:1;font-size:11px}
+  #receipt{grid-row:4}
+  #diagnostic-key{grid-row:3/5}
+  #receipt,#diagnostic-key{font-size:11px;line-height:1.25;padding:6px 9px;align-content:start}
+  article b{font-size:16px}
+  .bar{height:3px;margin:4px 0}
+  @media(max-height:780px){
+   nav button{padding-block:8px}
+   main{padding-block:3px;gap:4px}
+   #pilot>.row,#servos>.row{padding-block:3px}
+   #feedback{top:3px}
+   #arm-body{grid-template-rows:minmax(80px,auto) minmax(0,1fr) 39px 69px}
+   #stats article{font-size:12px;line-height:1.1}
+   #stats .bar{margin:2px 0}
+   #stats b{font-size:14px}
+   #offsets input{height:23px;margin:1px 0}
+   #feedback,#receipt,#diagnostic-key{font-size:10px}
+   #arm-grid .row{min-height:32px;padding-block:3px}
+  }
+  #toasts{position:absolute;top:92px;left:2%;right:auto;bottom:auto;width:min(350px,30vw);gap:4px}
+  #toasts div{pointer-events:none;padding:6px 10px;font-size:12px}
+  @media(max-width:1200px){
+   #offsets small{font-size:10px}
+   #hint{font-size:10px}
+  }
+ }
+}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>

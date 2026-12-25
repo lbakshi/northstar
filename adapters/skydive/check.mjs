@@ -85,6 +85,27 @@ try {
   // MuJoCo's gripperframe at the measured counts above, rounded to millimetres.
   assert.equal(await page.textContent('#tool'),'Tool XYZ ≈ 158 / 60 / -4 mm')
   assert.equal(await page.locator('#tool').isVisible(),true)
+  // Changing joints must not scroll either view or Stop out of the cockpit.
+  const initialSize=page.viewportSize()
+  for(const [width,height] of [[1512,805],[1280,720],[1100,660]]){
+    await page.setViewportSize({width,height})
+    await page.locator('#offsets input').last().focus()
+    const layout=await page.evaluate(()=>({
+      scroll:[scrollX,scrollY,document.documentElement.scrollHeight],
+      aligned:[...document.querySelectorAll('#offsets label')].every((label,i)=>{
+        const input=label.getBoundingClientRect()
+        const reading=document.querySelectorAll('#stats article')[i].getBoundingClientRect()
+        return input.right<=reading.left && Math.abs(input.top-reading.top)<1
+      }),
+      visible:['#monitor','#scene','#stop','#send','#stats','#offsets input'].every(selector=>
+        [...document.querySelectorAll(selector)].every(el=>{
+          const r=el.getBoundingClientRect()
+          return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth && r.height>0
+        }))
+    }))
+    assert.deepEqual(layout,{scroll:[0,0,height],aligned:true,visible:true})
+  }
+  await page.setViewportSize(initialSize)
   const wrist=page.getByRole('button',{name:'J5 wrist roll',exact:true})
   await wrist.click()
   const ring=page.locator('#near-arc')
@@ -99,7 +120,9 @@ try {
   await page.locator('.joint-pin').first().click()
   await page.mouse.move(view.x+105,view.y+160)
   await page.mouse.down()
-  await page.mouse.move(view.x+105,view.y+130)
+  // OrbitControls maps one scene height to a full turn. Undo the fit elevation.
+  const elevation=Math.atan2(.55,Math.hypot(.65,1))
+  await page.mouse.move(view.x+105,view.y+160-view.height*elevation/(2*Math.PI))
   await page.mouse.up()
   const edge=await ring.boundingBox()
   assert(edge.height<edge.width*.12)
