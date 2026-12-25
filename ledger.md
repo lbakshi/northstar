@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Astra issue failure reports](docs/so101/Issue-Stops-Plan.md) | Codex b945 (detached → main) | In progress | Own GitHub result handling after a claimed run, progress summaries, outcome labels and the guide’s completion section. d3c3 keeps launcher, control, guard and queue startup. Verify stop and fault paths offline. |
 | [Astra background runner](docs/Implementation-Plan.md) | Codex d3c3 (detached → main) | In progress | Add explicit background start, status and stop for an attended queue. Verify Terminal closure, exclusive ownership and cancellation using synthetic tasks only. |
 | [Persistent Live surroundings](docs/so101/Live-Map-Plan.md) | Codex 07d8 (detached → main) | In progress | Own Skydive Live map, viewer guide, local map input in astra_session.py, Director observation memory and focused tests. Preserve the completion result and leave queue code and launcher to d3c3. No physical operation. |
 | [Astra idle polling](docs/so101/Queue-Polling-Plan.md) | Codex d3c3 (detached → main) | [Verified offline](#astra-idle-polling) | Use the [updated runner](docs/so101/Astra-Filming.md#continuous-supervised-pickup) at the next attended session. New issues can wait up to five minutes after prolonged inactivity. |
