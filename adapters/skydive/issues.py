@@ -39,6 +39,15 @@ class GhIssueAPI:
     def get(self, number):
         return self._call(f"issues/{number}")
 
+    def comment(self, number, body):
+        receipt = self._call(f"issues/{number}/comments", method="POST", fields=(f"body={body}",))
+        if (not isinstance(receipt, dict) or type(receipt.get("id")) is not int or receipt["id"] < 1
+                or receipt.get("issue_url") != f"https://api.github.com/repos/{REPOSITORY}/issues/{number}"
+                or receipt.get("body") != body
+                or not isinstance(receipt.get("created_at"), str) or not receipt["created_at"]):
+            raise ValueError("Unexpected issue comment receipt")
+        return receipt["created_at"]
+
     def close(self, number):
         return self._call(f"issues/{number}", method="PATCH",
                           fields=("state=closed", "state_reason=completed"))
@@ -238,42 +247,71 @@ class IssueQueue:
             self._save()
 
     def _check(self, item, *, raise_api=False):
+        """Return the current GitHub issue only while it matches the original claim."""
         if self._state["active"] != item:
-            return False
+            return None
         try:
-            fresh = _identity(self.api.get(item["number"]))
+            issue = self.api.get(item["number"])
+            fresh = _identity(issue)
         except (OSError, ValueError, subprocess.SubprocessError, KeyError, TypeError) as error:
             self._latch()
             if raise_api:
                 raise RuntimeError("Issue intake unavailable") from error
-            return False
+            return None
         if fresh != item:
             self._latch()
-            return False
-        return True
+            return None
+        return issue
 
     def current(self, item: dict) -> bool:
         """Fresh confirmation for an independent monitor; never writes to GitHub."""
         with self._lock:
-            return self._check(item)
+            return self._check(item) is not None
 
-    def finish(self, item: dict, outcome: str, *, publish=False) -> bool:
+    def _publish(self, item, before, summary):
+        number = item["number"]
+        comments = before.get("comments")
+        if type(comments) is not int or comments < 0:
+            raise RuntimeError("Cannot confirm issue comment count")
+        try:
+            if not isinstance(summary, str) or not summary.strip():
+                raise ValueError("Missing completion summary")
+            posted_at = self.api.comment(number, summary)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            raise RuntimeError("Issue comment was not confirmed. Check GitHub before continuing.") from None
+
+        try:
+            # Our comment can change updated_at. Accept only that change and one
+            # new comment, with the same open issue, author, task and labels.
+            after = self.api.get(number)
+            fresh = _identity(after)
+            if (fresh not in (item, dict(item, updated_at=posted_at))
+                    or after.get("body") != before.get("body")
+                    or after["labels"] != before["labels"]
+                    or after.get("comments") != comments + 1):
+                return False
+            closed = self.api.close(number)
+            if (not isinstance(closed, dict) or closed.get("state") != "closed"
+                    or closed.get("id") != item["id"]):
+                raise ValueError("Close was not confirmed")
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            raise RuntimeError("Summary posted but issue close was not confirmed. Check GitHub.") from None
+        return True
+
+    def finish(self, item: dict, outcome: str, *, publish=False, summary=None) -> bool:
         if outcome not in ("done", "cancelled", "stopped"):
             raise ValueError("Unknown outcome")
         with self._lock:
             if self._state["active"] != item:
                 return False
-            if outcome != "done" or not self._check(item):
+            if outcome != "done" or not publish:
                 self._latch()
                 return False
-            # No publish on a stale issue. A failed write never retries automatically.
-            if publish:
-                try:
-                    closed = self.api.close(item["number"])
-                    if not isinstance(closed, dict) or closed.get("state") != "closed" or closed.get("id") != item["id"]:
-                        raise ValueError("Close was not confirmed")
-                except (OSError, ValueError, subprocess.SubprocessError):
-                    self._latch()
-                    raise RuntimeError("Issue close was not confirmed") from None
-            self._latch()
-            return publish
+            before = self._check(item)
+            if before is None:
+                return False
+            try:
+                return self._publish(item, before, summary)
+            finally:
+                # A failed or uncertain write must never trigger a replay.
+                self._latch()

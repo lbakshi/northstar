@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from adapters.skydive import astra, astra_peer, astra_session
+from adapters.skydive.astra_session import GoalResult
 from adapters.skydive.issues import IssueQueue
 from tests.simulation.test_filming_issues import Fake, issue
 
@@ -48,7 +49,8 @@ class QueueRunner(unittest.TestCase):
         self.enterContext(patch("builtins.print"))
         self.enterContext(patch("builtins.input", side_effect=AssertionError("Unexpected prompt")))
         self.login = self.enterContext(patch.object(astra, "getpass", return_value="synthetic"))
-        self.work = self.enterContext(patch.object(astra_session, "run_goal", return_value="done"))
+        self.work = self.enterContext(patch.object(
+            astra_session, "run_goal", return_value=GoalResult("done", 1, "The cap is visible")))
         # Simulate only the runner's clock. The active issue guard keeps its own timing.
         self.clock = self.enterContext(patch.object(astra, "time", wraps=time))
         self.clock.monotonic.return_value = 1000
@@ -93,6 +95,7 @@ class QueueRunner(unittest.TestCase):
         for number in (3, 4, 5):
             self.assertEqual(self.api.rows[number]["state"], "closed")
             self.assertEqual(self.api.rows[number]["state_reason"], "completed")
+            self.assertEqual(self.api.rows[number]["comments"], 1)
             self.assertEqual(self.labels(number), {"other", "astra-task", "astra-running"})
         self.assertEqual(self.labels(1), {"other", "astra-task"})
         self.assertEqual(self.labels(2), {"other"})
@@ -114,7 +117,7 @@ class QueueRunner(unittest.TestCase):
 
         def work(*args, **kwargs):
             self.clock.monotonic.return_value += 240
-            return "done"
+            return GoalResult("done", 1, "The cap is visible")
 
         self.sleep.side_effect = idle
         self.work.side_effect = work
@@ -187,12 +190,13 @@ class QueueRunner(unittest.TestCase):
 
     def test_stop_ends_runner_without_advancing(self):
         self.api.rows = {1: issue(1), 2: issue(2)}
-        self.work.return_value = "stopped"
+        self.work.return_value = GoalResult("stopped", 0, "No view")
         self.run_queue()
         self.work.assert_called_once()
         self.assertEqual(self.labels(1), {"other"})
         self.assertIn("astra-task", self.labels(2))
         self.api.close.assert_not_called()
+        self.assertEqual(self.api.rows[1]["comments"], 0)
         self.sleep.assert_not_called()
 
     def test_cancellation_fault_and_interruption_never_advance(self):
@@ -203,6 +207,7 @@ class QueueRunner(unittest.TestCase):
                 with self.assertRaises(error):
                     self.run_queue()
                 self.assertEqual(self.labels(i), {"other"})
+                self.assertEqual(self.api.rows[i]["comments"], 0)
                 self.assertIn("astra-task", self.labels(9))
                 self.assertEqual(self.work.call_count, i)
 
@@ -211,13 +216,70 @@ class QueueRunner(unittest.TestCase):
 
         def edit(*args, **kwargs):
             self.api.rows[1]["title"] = "Changed during work"
-            return "done"
+            return GoalResult("done", 1, "The cap is visible")
 
         self.work.side_effect = edit
         with self.assertRaises(InterruptedError):
             self.run_queue()
         self.work.assert_called_once()
         self.api.close.assert_not_called()
+        self.assertNotIn("astra-running", self.labels(2))
+        self.assertEqual(self.api.rows[1]["comments"], 0)
+
+    def test_manual_close_during_work_drops_claim_without_comment_or_next_task(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+
+        def close_manually(*args, **kwargs):
+            self.api.rows[1].update(state="closed", state_reason="not_planned")
+            return GoalResult("done", 1, "The cap is visible")
+
+        self.work.side_effect = close_manually
+        with self.assertRaises(InterruptedError):
+            self.run_queue()
+        self.work.assert_called_once()
+        self.assertEqual(self.api.calls, [("issues/1/labels", "POST", ("labels[]=astra-running",))])
+        self.assertEqual(self.api.rows[1]["state_reason"], "not_planned")
+        active, waiting = self.api.snapshots()
+        self.assertIsNone(active)
+        self.assertEqual([row["number"] for row in waiting], [2])
+
+    def test_uncertain_comment_halts_without_closing_retrying_or_advancing(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        comment = self.api.comment
+
+        def lost_reply(number, body):
+            self.assertEqual(self.sessions[-1][0], "disconnected")
+            comment(number, body)
+            raise OSError("reply lost")
+
+        with patch.object(self.api, "comment", side_effect=lost_reply), \
+             self.assertRaisesRegex(RuntimeError, "comment was not confirmed"):
+            self.run_queue()
+        self.assertEqual(self.api.rows[1]["comments"], 1)
+        self.assertEqual(self.api.rows[1]["state"], "open")
+        self.assertEqual(self.labels(1), {"other", "astra-task", "astra-running"})
+        self.assertEqual(self.labels(2), {"other", "astra-task"})
+        self.api.close.assert_not_called()
+        self.work.assert_called_once()
+        self.sleep.assert_not_called()
+
+    def test_manual_close_after_comment_preserves_the_manual_resolution(self):
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        comment = self.api.comment
+
+        def close_manually(number, body):
+            posted = comment(number, body)
+            self.api.rows[number].update(state="closed", state_reason="not_planned")
+            return posted
+
+        with patch.object(self.api, "comment", side_effect=close_manually), \
+             self.assertRaisesRegex(InterruptedError, "Issue changed"):
+            self.run_queue()
+        self.api.close.assert_not_called()
+        self.assertEqual(self.api.rows[1]["state_reason"], "not_planned")
+        self.assertEqual(self.api.rows[1]["comments"], 1)
+        self.assertIsNone(self.api.snapshots()[0])
+        self.work.assert_called_once()
         self.assertNotIn("astra-running", self.labels(2))
 
     def test_unconfirmed_close_halts_before_next_claim(self):
@@ -227,6 +289,7 @@ class QueueRunner(unittest.TestCase):
             self.run_queue()
         self.api.close.assert_called_once_with(1)
         self.work.assert_called_once()
+        self.assertEqual(self.api.rows[1]["comments"], 1)
         self.assertEqual(self.labels(2), {"other", "astra-task"})
 
     def test_active_claim_and_no_terminal_prevent_login(self):

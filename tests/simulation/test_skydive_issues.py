@@ -17,7 +17,7 @@ def issue(number=1, *, author=42747310, title="Film the wrist", labels=None,
     row = {"id": number + 1000, "number": number, "user": {"id": author},
            "title": title, "labels": [{"name": name} for name in
                                      (["astra-task"] if labels is None else labels)],
-           "state": state, "updated_at": updated, "created_at": created}
+           "state": state, "updated_at": updated, "created_at": created, "comments": 0}
     if pr:
         row["pull_request"] = {"url": "example"}
     return row
@@ -27,6 +27,7 @@ class FakeAPI:
     def __init__(self, *rows):
         self.rows = {row["number"]: row for row in rows}
         self.fail = False
+        self.comments = []
         self.closed = []
         self.fail_close = False
 
@@ -39,6 +40,12 @@ class FakeAPI:
         if self.fail:
             raise OSError("unavailable")
         return self.rows[number]
+
+    def comment(self, number, body):
+        self.comments.append((number, body))
+        row = self.rows[number]
+        self.rows[number] = dict(row, comments=row["comments"] + 1, updated_at="2026-12-25T00:01:00Z")
+        return self.rows[number]["updated_at"]
 
     def close(self, number):
         if self.fail_close:
@@ -105,7 +112,8 @@ class IssueQueueTests(unittest.TestCase):
                 change(api)
                 self.assertFalse(queue.current(item))
                 self.assertFalse(queue.current(item))
-                queue.finish(item, "done", publish=True)
+                queue.finish(item, "done", publish=True, summary="Completed")
+                self.assertEqual(api.comments, [])
                 self.assertEqual(api.closed, [])
                 api.fail = False
                 api.rows[1] = issue(1)
@@ -126,10 +134,12 @@ class IssueQueueTests(unittest.TestCase):
         first = queue.pending()[0]
         queue.claim(first)
         queue.finish(first, "done")
+        self.assertEqual(api.comments, [])
         self.assertEqual(api.closed, [])
         second = queue.pending()[0]
         queue.claim(second)
-        queue.finish(second, "done", publish=True)
+        self.assertTrue(queue.finish(second, "done", publish=True, summary="Inspected the cap"))
+        self.assertEqual(api.comments, [(2, "Inspected the cap")])
         self.assertEqual(api.closed, [2])
         self.assertEqual(queue.pending(), [])
 
@@ -146,6 +156,45 @@ class IssueQueueTests(unittest.TestCase):
         self.assertEqual(kwargs["timeout"], 8)
         self.assertTrue(kwargs["check"])
 
+    def test_comment_is_one_raw_field_and_must_match_the_issue_and_body(self):
+        api = GhIssueAPI()
+        body = "Checked both views.\n\nThe cap is red."
+        url = "https://api.github.com/repos/lbakshi/northstar/issues/1"
+        receipt = dict(id=5, issue_url=url, body=body, created_at="2026-12-25T00:01:00Z")
+        with patch("adapters.skydive.issues.subprocess.run") as run:
+            run.return_value.stdout = json.dumps(receipt)
+            self.assertEqual(api.comment(1, body), receipt["created_at"])
+            self.assertEqual(run.call_args.args[0][4:], [
+                "repos/lbakshi/northstar/issues/1/comments", "--method", "POST", "-f", "body=" + body])
+            for bad in (None, {}, dict(receipt, id=True), dict(receipt, issue_url=url + "2"),
+                        dict(receipt, body="Other"), dict(receipt, created_at="")):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    run.return_value.stdout = json.dumps(bad)
+                    api.comment(1, body)
+
+    def test_concurrent_change_after_comment_blocks_close_and_replay(self):
+        for change in (dict(title="New goal"), dict(body="Revised details"), dict(comments=2),
+                       dict(updated_at="2026-12-25T00:02:00Z"), dict(labels=[]),
+                       dict(labels=[{"name": "astra-task"}, {"name": "new label"}])):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as root:
+                api = FakeAPI(issue(1))
+                queue = IssueQueue(Path(root) / "queue.json", api)
+                item = queue.pending()[0]
+                queue.claim(item)
+                comment = api.comment
+
+                def edit(number, body):
+                    posted = comment(number, body)
+                    api.rows[number].update(change)
+                    return posted
+
+                with patch.object(api, "comment", side_effect=edit):
+                    self.assertFalse(queue.finish(item, "done", publish=True, summary="Completed"))
+                    self.assertFalse(queue.finish(item, "done", publish=True, summary="Completed"))
+                self.assertEqual(api.comments, [(1, "Completed")])
+                self.assertEqual(api.closed, [])
+                self.assertEqual(IssueQueue(queue.path, api).pending(), [])
+
     def test_failed_close_and_stop_never_retry(self):
         api = FakeAPI(issue(1), issue(2))
         queue = IssueQueue(self.path, api=api)
@@ -153,12 +202,14 @@ class IssueQueueTests(unittest.TestCase):
         queue.claim(first)
         api.fail_close = True
         with self.assertRaisesRegex(RuntimeError, "close was not confirmed"):
-            queue.finish(first, "done", publish=True)
+            queue.finish(first, "done", publish=True, summary="Inspected the cap")
+        self.assertEqual(api.comments, [(1, "Inspected the cap")])
         api.fail_close = False
         self.assertEqual([item["number"] for item in queue.pending()], [2])
         second = queue.pending()[0]
         queue.claim(second)
         queue.finish(second, "stopped")
+        self.assertEqual(api.comments, [(1, "Inspected the cap")])
         self.assertEqual(queue.pending(), [])
         self.assertEqual(api.closed, [])
 

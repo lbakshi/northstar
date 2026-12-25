@@ -1,6 +1,7 @@
 """One bounded goal, with visual feedback after each model-selected action."""
 
 from base64 import b64encode
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import subprocess
@@ -12,6 +13,13 @@ from .astra_peer import same_scene
 
 ROOT = Path(__file__).resolve().parents[2]
 VISION = ROOT / "adapters/vision/Saved/venv/bin/python"
+
+
+@dataclass(frozen=True)
+class GoalResult:
+    outcome: str
+    moves: int
+    reason: str
 
 
 def spatial(frames, extra=None):
@@ -48,7 +56,7 @@ def screen_path():
 
 
 def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
-             model=decide, mapper=spatial, announce=print):
+             model=decide, mapper=spatial, announce=print, public_result=False) -> GoalResult:
     """Guard rechecks the issue before submission and polls during long calls."""
     previous = []
     if memory and memory.exists():
@@ -90,6 +98,10 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
                       "After that view, report done or stop.\n" + director.prompt(advice, summary))
         else:
             prompt = director.prompt(sample, summary)
+        if public_result:
+            prompt = ("For done, the reason will be public on GitHub. Describe only the visible "
+                      "task outcome in one short sentence. Omit personal information, text unrelated "
+                      "to the goal, identifiers, links and telemetry.\n" + prompt)
         check()
         announce(f"Deciding · {summary['status']} · {summary['tracked_features']} tracked features")
         request = director.accept(model(prompt, sample["jpeg"], cancelled))
@@ -97,13 +109,13 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         action = request["action"]
         announce(action.title() + " · " + request["reason"])
         if action == "stop":
-            return "stopped"
+            return GoalResult("stopped", director.steps, request["reason"])
         guard.confirm()
         check()
         if action == "done":
             if physical:
                 same_scene(sample, arm.observe())
-            return "done"
+            return GoalResult("done", director.steps, request["reason"])
         if screen:
             screen(arm.observe(), request["delta"])
         check()

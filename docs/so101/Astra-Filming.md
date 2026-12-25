@@ -9,7 +9,7 @@ Joshua’s Mac runs Astra through the signed-in Codex CLI. Skydive on the bench 
 Use a current checkout of Northstar, Python 3.11 and GitHub CLI signed in to an account with access to the repository. Open [Astra Queue.command](../../adapters/skydive/Astra%20Queue.command) once per Mac and leave its Terminal window open. If the pages are running already, use the links directly.
 
 - [Examples](http://127.0.0.1:8778/) lets you add a goal, clear the waiting list, cancel the active example, advance or reset. It never uses GitHub, the model or hardware.
-- [GitHub queue](http://127.0.0.1:8779/) shows the same eligible issues on both Macs. It refreshes from GitHub every ten seconds. The runner’s Mac also shows the current decision when an issue is active. The other Mac sees its claim status. No incoming task can start the arm from this page.
+- [GitHub queue](http://127.0.0.1:8779/) shows the same eligible open issues on both Macs. It refreshes from GitHub every ten seconds. A waiting or active issue closed by anyone disappears on the next successful refresh, even with both labels intact. The runner’s Mac also shows the current decision when an issue is active. The other Mac sees its claim status. No incoming task can start the arm from this page.
 
 To launch just one page from the repository root, use `python3 -B -m adapters.skydive.astra demo` or `python3 -B -m adapters.skydive.astra watch`. The pages bind only to this Mac. They need no Skydive access. Stop each process with Control-C.
 
@@ -43,7 +43,7 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --queue
 - **Pickup** checks GitHub immediately on launch. While idle, the runner checks every 30 seconds for ten minutes, then every five minutes. Each completed task resets the ten-minute window. Only idle reads retry temporary GitHub errors, on the same schedule. Active safety checks keep their own timing.
 - **Selection** starts with the oldest eligible issue the runner can claim. It skips previously consumed issues unless you arranged a [one-time requeue](#requeue-a-stopped-issue-once).
 - **Each goal** gets a fresh claim, Skydive connection, wrist observations, move budget and five-minute limit. The runner looks up the peer password when the first task arrives and keeps it in memory for this run. Use `--queue --slow-scan` for one controller-paced pan per issue. Ordinary mode defaults to six moves per issue.
-- **Completion** closes the unchanged issue automatically with its labels intact. After GitHub confirms closure, the runner checks the queue again immediately. It keeps waiting when the queue empties.
+- **Completion** posts a [public summary](#github-completion-and-stops) before closing the unchanged issue with its labels intact. After GitHub confirms closure, the runner checks the queue again immediately. It keeps waiting when the queue empties.
 - **Control-C** ends the runner, including while idle. Stop it before leaving the bench, relabelling a stopped task or switching pilots. Cancelling the active issue, an existing claim, a fault or a failed handoff ends the run without starting another task. Check the queue and measured hold before launching again. Use the independent bench stop for immediate intervention.
 
 ## One physical goal
@@ -74,9 +74,11 @@ Both paths require Skydive login. The runner tries the peer login in macOS Keych
 
 ### GitHub completion and stops
 
-For `--issue`, `--next` and `--queue`, Astra judges completion from the wrist view. The runner checks that the scene, arm state and claimed issue are unchanged, then automatically closes the issue as **completed**. It keeps **astra-task**, **astra-running** and all other labels. If GitHub does not confirm closure, the runner stops without retrying. Check the issue before continuing.
+For `--issue`, `--next` and `--queue`, Astra judges completion from the wrist view. After the final scene, arm and claim checks, the runner posts one **public comment** using the Mac’s signed-in GitHub account. It summarizes the current run’s actions and Astra’s assessment of the visible outcome. For example, an observation may need no movement. A scan or a series of movement commands includes a check of the new view and joint feedback. The runner sends no images, raw joint readings or session logs to GitHub. Keep sensitive material out of view. If the assessment contains a link, mention or other unsupported text, the comment uses a general completion statement.
 
-The queue only lists open issues, so the closed task disappears on refresh. Reopening it with both labels makes it appear active again and blocks pickup. To reopen it for discussion alone, remove **astra-task** before reopening.
+The runner checks GitHub’s comment receipt and reads the issue again before closing it as **completed**. It keeps **astra-task**, **astra-running** and all other labels. A changed claim, a manual closure or an uncertain write stops the handoff. A summary can remain on an open issue if the close failed. Check GitHub before continuing. The runner never retries these writes automatically.
+
+Manually closing a waiting issue removes it from pickup. Closing an active issue cancels the run on the next claim check. Neither action requests a completion comment. Reopening an issue with both labels makes it appear active again and blocks pickup. To reopen it for discussion alone, remove **astra-task** before reopening.
 
 Stopped or cancelled goals stay open. The runner removes the queue labels if the claim is still current. Control-C interrupts the session. On an interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop. A crash may leave an old claim on GitHub. Review it, remove its task label and create a new issue to try again. Previously claimed IDs do not automatically replay.
 

@@ -50,6 +50,7 @@ try{
     'https://github.com/lbakshi/northstar/issues?q=is%3Aissue+is%3Aclosed+label%3Aastra-task')
   assert((await page.textContent('#context')).includes('the arm can move automatically'))
   assert((await page.textContent('#context')).includes('closes completed issues'))
+  assert((await page.textContent('#context')).includes('Issues closed by anyone leave this queue'))
   await page.waitForFunction(()=>document.querySelector('#astra-state').textContent==='Offline')
   assert(await page.isDisabled('#astra-clear'))
   assert(await page.isDisabled('#astra-cancel'))
@@ -69,6 +70,27 @@ try{
     'https://github.com/lbakshi/northstar/issues/42')
   assert.equal(await page.locator('#astra-waiting a').count(),2)
   assert.equal(await page.textContent('#astra-action'),queue.action)
+  // A fresh GitHub snapshot drops both a manually closed active issue and a closed waiting issue.
+  const initialQueue=queue
+  await page.click('#astra-cancel')
+  assert.equal(await page.textContent('#astra-cancel'),'Confirm cancel')
+  assert.equal(posts.length,0,'first click is only a confirmation')
+  queue={...queue,active:null,waiting:[queue.waiting[1]],action:'No claimed goal'}
+  await page.waitForFunction(()=>document.querySelector('#astra-active').textContent==='No active task' &&
+    document.querySelector('#astra-wait-count').textContent==='1')
+  assert.equal(await page.textContent('#astra-waiting'),'#44Film star')
+  assert.equal(await page.textContent('#astra-action'),'No claimed goal')
+  assert.equal(await page.textContent('#astra-cancel'),'Cancel active','closed active task clears confirmation')
+  assert.equal(await page.textContent('#astra-message'),'Queue changed · Review current tasks')
+  assert(await page.isDisabled('#astra-cancel'))
+  assert.equal(posts.length,0,'refresh sends no cancellation')
+  queue={...queue,waiting:[]}
+  await page.waitForFunction(()=>document.querySelector('#astra-wait-count').textContent==='0')
+  assert(await page.isDisabled('#astra-clear'),'closed waiting task leaves no clear action')
+  assert.equal(posts.length,0,'refresh sends no label writes')
+  queue=initialQueue
+  await page.waitForFunction(()=>document.querySelector('#astra-active').textContent.includes('#42') &&
+    document.querySelector('#astra-wait-count').textContent==='2')
   await page.click('#astra-clear')
   assert.equal(posts.length,0,'first click does not send')
   queue={...queue,waiting:[queue.waiting[0],{id:'issue-45-jkl',goal:'Changed waiting issue'}]}

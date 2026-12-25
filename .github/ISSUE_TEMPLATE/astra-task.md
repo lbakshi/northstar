@@ -11,5 +11,6 @@ For example, “Inspect the red ornament from two viewpoints.”
 For issues by Joshua or Lakshya, the astra-task label approves physical motion
 and sharing wrist images with the signed-in model. While Run Astra Arm.command
 is active, the arm can move automatically for this task without a START prompt.
-Astra closes the issue after completion checks pass.
+Astra posts a public summary of its actions and the visible result before
+closing the issue. Keep private information out of the goal and camera view.
 -->

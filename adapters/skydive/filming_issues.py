@@ -79,7 +79,8 @@ class FilmingIssues(GhIssueAPI):
             # status marker only if the same issue has not been requeued.
             after = self.get(fresh["number"])
             names = {label["name"] for label in after["labels"]}
-            if after["id"] == fresh["id"] and RUNNING in names and "astra-task" not in names:
+            if (after["id"] == fresh["id"] and after.get("state") == "open"
+                    and RUNNING in names and "astra-task" not in names):
                 self._call(f"issues/{fresh['number']}/labels/{RUNNING}", method="DELETE")
 
     def release(self, item):

@@ -3,6 +3,7 @@
 import unittest
 
 from adapters.skydive.filming_issues import FilmingIssues
+from adapters.skydive.astra_board import Board
 
 
 def issue(number, *, running=False, author=42747310, updated="u1", created="c1",
@@ -12,7 +13,7 @@ def issue(number, *, running=False, author=42747310, updated="u1", created="c1",
         names.append("astra-running")
     row = {"number": number, "id": 1000 + number, "user": {"id": author},
            "title": title, "state": "open", "updated_at": updated,
-           "created_at": created, "labels": [{"name": name} for name in names]}
+           "created_at": created, "comments": 0, "labels": [{"name": name} for name in names]}
     if pr:
         row["pull_request"] = {}
     return row
@@ -41,6 +42,10 @@ class Fake(FilmingIssues):
         if method == "PATCH":
             row.update(field.split("=", 1) for field in fields)
             return row
+        if method == "POST" and endpoint == f"issues/{number}/comments":
+            self.rows[number] = dict(row, comments=row["comments"] + 1, updated_at="u3")
+            return dict(id=2000 + number, body=fields[0].removeprefix("body="), created_at="u3",
+                        issue_url=f"https://api.github.com/repos/lbakshi/northstar/issues/{number}")
         if method == "POST":
             names = [label["name"] for label in row["labels"]]
             names.append("astra-running")
@@ -53,6 +58,24 @@ class Fake(FilmingIssues):
 
 
 class FilmingIssuesTests(unittest.TestCase):
+    def test_closed_active_and_waiting_issues_disappear_on_both_macs_without_label_writes(self):
+        api = Fake(issue(1, running=True), issue(2), issue(3))
+        boards = [Board(api), Board(api)]
+        for board in boards:
+            board.refresh()
+            self.assertIsNotNone(board.snapshot()["active"])
+            self.assertEqual(len(board.snapshot()["waiting"]), 2)
+        api.rows[1].update(state="closed", state_reason="completed")
+        api.rows[2].update(state="closed", state_reason="not_planned")
+        for board in boards:
+            board.refresh()
+            view = board.snapshot()
+            self.assertIsNone(view["active"])
+            self.assertEqual(view["action"], "No claimed goal")
+            self.assertEqual(len(view["waiting"]), 1)
+            self.assertTrue(view["waiting"][0]["id"].startswith("issue-3-"))
+        self.assertEqual(api.calls, [])
+
     def test_sorted_trusted_snapshots_and_one_active(self):
         api = Fake(issue(1, created="c2"), issue(2, created="c1", running=True),
                    issue(3, author=999), issue(4, labels=[]), issue(5, pr=True))
@@ -106,6 +129,21 @@ class FilmingIssuesTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             api.release(active)
         self.assertEqual(len(api.calls), 2)
+
+    def test_manual_close_during_withdrawal_prevents_another_label_write(self):
+        api = Fake(issue(1, running=True))
+        item = api.snapshots()[0]
+        call = api._call
+
+        def close_after_withdraw(*args, **kwargs):
+            result = call(*args, **kwargs)
+            api.rows[1]["state"] = "closed"
+            return result
+
+        api._call = close_after_withdraw
+        api.withdraw(item)
+        self.assertEqual(api.calls, [("issues/1/labels/astra-task", "DELETE", ())])
+        self.assertEqual(api.snapshots(), (None, []))
 
     def test_write_failure_and_changed_issue_do_not_retry(self):
         api = Fake(issue(1))

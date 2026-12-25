@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 from adapters.skydive import astra, astra_peer, astra_session
 from adapters.skydive.astra_board import Board
 from adapters.skydive.astra_guard import Guard
+from adapters.skydive.astra_session import GoalResult
 from adapters.skydive.issues import IssueQueue
 from sim.so101.planning.filming import Rehearsal
 from tests.simulation.test_astra_director import decision
@@ -92,7 +93,7 @@ class Filming(unittest.TestCase):
             result = astra_session.run_goal(arm, "Inspect cap", 1, guard, model=model,
                         memory=memory, mapper=lambda _: dict(status="first", tracked_features=0),
                         announce=lambda _: None)
-        self.assertEqual(result, "done")
+        self.assertEqual(result, GoalResult("done", 1, "Inspect cap"))
         self.assertEqual(arm.step, 1)
         self.assertNotEqual(seen[0][0], seen[1][0])
         self.assertEqual(seen[1][1]["recent_outcomes"], json.loads(memory.read_text()))
@@ -152,7 +153,7 @@ class Filming(unittest.TestCase):
              patch("subprocess.run") as lookup, \
              patch.object(astra, "STATE", self.root), patch.object(astra, "FilmingIssues", return_value=self.api), \
              patch.object(astra_peer, "connection", return_value=nullcontext(object())) as connect, \
-             patch.object(astra_session, "run_goal", return_value="done") as run:
+             patch.object(astra_session, "run_goal", return_value=GoalResult("done", 1, "The cap is visible")) as run:
             lookup.return_value = Namespace(stdout="synthetic\n", returncode=0)
             astra.main(["supervised", "Inspect the cap", "--steps", "2"])
             lookup.assert_called_once()
@@ -214,6 +215,7 @@ class Filming(unittest.TestCase):
         runner = astra_session.run_goal
 
         def done(prompt, jpeg, cancelled):
+            self.assertIn("public on GitHub", prompt)
             return decision(prompt, action="done", reason="The cap is visible")
 
         with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
@@ -233,16 +235,56 @@ class Filming(unittest.TestCase):
             self.assertEqual(run.call_args.args[1:3], ("Film wrist", 1))
             prompt.assert_not_called()
         self.assertEqual(self.api.snapshots(), (None, []))
+        note = ("**Astra completed this task.**\n\n"
+                "I checked the wrist camera view without moving the arm.\n\n"
+                "**Outcome**\n\nThe cap is visible")
         self.assertEqual(self.api.calls, [
             ("issues/2/labels", "POST", ("labels[]=astra-running",)),
+            ("issues/2/comments", "POST", ("body=" + note,)),
             ("issues/2", "PATCH", ("state=closed", "state_reason=completed")),
             ("issues/1/labels", "POST", ("labels[]=astra-running",)),
+            ("issues/1/comments", "POST", ("body=" + note,)),
             ("issues/1", "PATCH", ("state=closed", "state_reason=completed")),
         ])
         for row in self.api.rows.values():
             self.assertEqual(row["state"], "closed")
             self.assertEqual([label["name"] for label in row["labels"]],
                              ["astra-task", "other", "astra-running"])
+
+    def test_summary_counts_only_this_goal_and_omits_private_feedback(self):
+        args = Namespace(command="supervised", goal=None, issue=1, next=False, steps=2, extra=None)
+        (self.root / "physical.json").write_text(json.dumps(["Private lesson from another goal"]))
+        socket = MemorySocket(sample())
+        arm = astra_peer.Stream(socket, self.fail, permitted=True)
+        runner = astra_session.run_goal
+
+        def model(prompt, jpeg, cancelled):
+            observation = json.loads(prompt.splitlines()[-1])
+            if not observation["completed_moves_in_this_task"]:
+                return decision(prompt, delta=[8, 0, 0, 0, 0, 0], reason="Private planning detail")
+            return decision(prompt, action="done", reason="The red cap is visible from both views.")
+
+        with patch.object(astra, "approve", return_value="synthetic"), patch("builtins.print"), \
+             patch.object(astra_peer, "connection", return_value=arm), \
+             patch.object(astra_session, "spatial", return_value=dict(status="first", tracked_features=0)), \
+             patch.object(astra_session, "run_goal", side_effect=lambda *a, **kw: runner(*a, **kw, model=model)):
+            self.assertEqual(astra.perform(args, self.root, self.api), "done")
+        self.assertEqual([cmd["action"] for cmd in socket.commands], ["move", "watch"])
+        note, = [fields[0] for path, _, fields in self.api.calls if path == "issues/1/comments"]
+        self.assertIn("one movement command", note)
+        self.assertIn("The red cap is visible from both views.", note)
+        self.assertNotIn("Private", note)
+        self.assertNotIn("capture", note)
+        self.assertNotIn("synthetic", note)
+
+    def test_scan_summary_excludes_unsafe_model_text(self):
+        for reason in ("@someone", "Close #1", "[visit](https://example.org)",
+                       "secret token", "Private\n> second line", "![image](data:...)"):
+            with self.subTest(reason=reason):
+                note = astra.completion_comment(GoalResult("done", 1, reason), slow_scan=True)
+                self.assertIn("one slow base turn", note)
+                self.assertNotIn(reason, note)
+                self.assertIn("final wrist view", note)
 
     def test_changed_scene_vetoes_done_and_stopped_goal_stays_open(self):
         args = Namespace(command="supervised", goal=None, issue=None, next=True, steps=2, extra=None)
@@ -270,12 +312,13 @@ class Filming(unittest.TestCase):
         args = Namespace(command="supervised", goal=None, issue=None, next=True, steps=2, extra=None)
         with patch.object(astra, "approve", return_value="synthetic"), \
              patch.object(astra_peer, "connection", return_value=nullcontext(object())), \
-             patch.object(astra_session, "run_goal", return_value="done"), \
+             patch.object(astra_session, "run_goal", return_value=GoalResult("done", 1, "The cap is visible")), \
              patch.object(self.api, "close", return_value=dict(issue(2), state="closed")) as close, \
              self.assertRaisesRegex(RuntimeError, "close was not confirmed"):
             astra.perform(args, self.root, self.api)
         close.assert_called_once_with(1)
-        self.assertEqual(self.api.calls, [("issues/1/labels", "POST", ("labels[]=astra-running",))])
+        self.assertEqual([(path, method) for path, method, _ in self.api.calls],
+                         [("issues/1/labels", "POST"), ("issues/1/comments", "POST")])
         active, waiting = self.api.snapshots()
         self.assertEqual(active["number"], 1)
         self.assertEqual([row["number"] for row in waiting], [2])
@@ -283,7 +326,7 @@ class Filming(unittest.TestCase):
     def test_rehearsal_done_leaves_github_untouched(self):
         args = Namespace(command="rehearse", goal=None, issue=None, next=True, steps=2,
                          extra=None, scene="wrist")
-        with patch.object(astra_session, "run_goal", return_value="done"):
+        with patch.object(astra_session, "run_goal", return_value=GoalResult("done", 1, "The cap is visible")):
             self.assertEqual(astra.perform(args, self.root, self.api), "done")
         self.assertEqual(self.api.calls, [])
         self.assertEqual(len(self.api.snapshots()[1]), 2)
@@ -309,7 +352,7 @@ class Filming(unittest.TestCase):
              patch.object(astra, "FilmingIssues", return_value=self.api), \
              patch.object(astra, "approve", return_value="test") as approve, \
              patch.object(astra_peer, "connection", return_value=nullcontext(object())) as connect, \
-             patch.object(astra_session, "run_goal", return_value="stopped") as run:
+             patch.object(astra_session, "run_goal", return_value=GoalResult("stopped", 0, "No view")) as run:
             with self.assertRaisesRegex(RuntimeError, "previously claimed"):
                 astra.perform(args, self.root, self.api)
             with self.assertRaisesRegex(ValueError, "reviewed goal"):
