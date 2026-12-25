@@ -23,7 +23,7 @@ class ReaderTests(unittest.TestCase):
         with (
             patch.object(sky.threading, "Event", return_value=stop),
             patch.object(sky.threading, "Thread"),
-            patch.object(sky, "clock", side_effect=[0, 11_000_000_000]),
+            patch.object(sky, "clock", side_effect=[0, 11_000_000_000, 11_000_000_001]),
             patch.object(sky, "measured", side_effect=RuntimeError("late reply")),
             patch.object(sky, "Pilot", return_value=pilot),
         ):
@@ -123,9 +123,32 @@ class PilotTests(unittest.TestCase):
             self.tick()
         self.assertFalse(self.writes)
 
+    def test_wide_group(self):
+        self.tick(dict(self.ready(), delta=[180, -90, 0, 0, 0, 0]))
+        for _ in range(1200):
+            self.tick()
+        self.assertEqual(self.pilot.goals, [2227, 1957, 2047, 2047, 2047, 2047])
+        self.assertEqual(self.pilot.state, "Holding")
+        self.assertEqual(len(self.writes), 270)
+
+    def test_margin(self):
+        with self.assertRaises(ValueError):
+            sky.group(self.pilot.arm, [2047] * 5 + [2700], [0] * 5 + [50])
+
+    def test_pairing(self):
+        rows = [
+            dict(ms=t, state="Holding", generation="one", ready_ms=20)
+            for t in (30, 40, 50)
+        ]
+        self.assertEqual(sky.paired_sample(rows, 38)["ms"], 40)
+        self.assertIsNone(sky.paired_sample(rows, 19))
+        self.assertIsNone(sky.paired_sample(rows, 80))
+        rows[-1]["generation"] = "two"
+        self.assertIsNone(sky.paired_sample(rows, 38))
+
     def test_excess(self):
         with self.assertRaises(ValueError):
-            self.tick(dict(self.ready(), delta=[21] * 6))
+            self.tick(dict(self.ready(), delta=[181] * 6))
         self.assertFalse(self.writes)
 
 

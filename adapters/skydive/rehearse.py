@@ -46,6 +46,7 @@ def rehearse():
         frames=[],
         pi=True,
         physical=True,
+        streaming=True,
         scout={},
     )
     server.LINK = server.bridge.Bridge(True, server.valid, server.PROFILE["arm_id"])
@@ -72,11 +73,12 @@ try{
   page.setDefaultTimeout(6000)
   await page.goto('http://127.0.0.1:'+process.argv[1])
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding')
-  await page.getByRole('spinbutton',{name:'wrist roll'}).fill('4')
+  await page.getByText(/WebSocket · Pi/).waitFor()
+  await page.getByRole('spinbutton',{name:'wrist roll'}).fill('32')
   await page.getByRole('spinbutton',{name:'gripper'}).fill('-3')
   await page.check('#clear')
   await page.click('#send')
-  await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('[0, 0, 0, 0, 4, -3]'))
+  await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('[0, 0, 0, 0, 32, -3]'))
   console.log(await page.textContent('#feedback'))
   await page.click('#stop')
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Stopped')

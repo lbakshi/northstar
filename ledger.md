@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice integration](docs/so101/Skydive-Practice-Plan.md) | Verify simulated telemetry, wrist and collision previews without piloting. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
-| Skydive portal | Codex (main) | WebSocket streaming and Pi time alignment underway | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
+| Skydive portal | Codex (main) | [Live WebSocket and wider groups](#skydive-live-pi-synchronization) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
@@ -1345,3 +1345,13 @@ Seed 3847057189, one uncaptured translated viewpoint. Pairs compare surface patc
 All four setups on this layout and seeds 0 and 1 reached the 14-wrist-image limit before the sparse explorer met its angular goal. Seed 1 wrist coverage was 97.4%, with 96.0% of visible samples within 0.18 scene units. On seed 0 wrist coverage was 84.3% but only 57.5% met that tolerance. Additional cameras can reveal hidden surfaces and also add false area. An occluded sparse point projected against the front surface can have a large Z error. These figures do not establish complete reconstruction, real-time throughput or clearance.
 
 All 61 vision and 169 simulation tests passed. Isolated headless Chromium checked the four camera setups, four challenge replays and seed 1 wrist replay at 1360 and 390 px. Checks included paired images, empty start, orbit, aligned and sparse views, overlays, play, pause, camera changes, reversible scrubbing and no external requests. The next simulation owner is Astra for drift and edge errors. No live adapter, portal, hardware, motion, training or shared policy changes.
+
+### Skydive live Pi synchronization
+
+2026-12-25 UTC · Codex on main · [Setup and piloting](adapters/skydive/README.md#live-synchronization)
+
+- Increased signed travel per joint from 20 to 180 counts (15.82°) in one coordinated group. The Pi computes available travel from goals, calibration and lead margins. Wrist flex allowed +112 at deployment. Feedback, thermal checks, watch and stop remain active. Nominal maximum group time is 10.8 s before settling.
+- Pi capture and nearest measured sweep now travel together over WebSocket to the camera, model and diagnostics. A 25 ms pairing cutoff and two outstanding frames bound lag. Commands stay on the separate checked POST path.
+- Restarted during stationary hold. One serial owner before and after, all torque enabled, no reported faults and unchanged goals. No physical travel commanded. Authenticated temporary tunnel renewed. Login stays in the private local access file.
+- Chrome sampled 68 local and 72 public frames at about 13 fps. Median / p95 capture-to-browser receipt was 36 / 123 ms locally and 57 / 140 ms publicly, subject to clock offset. Median midpoint skew 2 ms, maximum 4 ms. Six-servo sweeps took about 7 ms. These short samples exclude display latency.
+- All 264 hardware tests passed, including simulated 180-count travel. Chrome rehearsal exercised a 32-count simulated move and stop. Offline portal checks and public authentication, origin, stale watch and private image checks passed. Next physical pilot must verify clearance and start with short observed moves. Wide travel under load and moving camera registration remain unverified.

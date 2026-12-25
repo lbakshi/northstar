@@ -13,11 +13,8 @@ from http.server import ThreadingHTTPServer
 ACCESS = Path(__file__).resolve().parent / "Saved/peer-access.txt"
 
 
-def launch(handler):
-    password = secrets.token_urlsafe(24)
+def gateway_handler(handler, hostname, password):
     expected = b"Basic " + base64.b64encode(("peer:" + password).encode())
-    ACCESS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    ACCESS.unlink(missing_ok=True)
 
     class Peer(handler):
         remote = True
@@ -28,8 +25,11 @@ def launch(handler):
         def origin(self):
             return "https://" + hostname
 
+        def stream_allowed(self):
+            return ACCESS.is_file() and self.headers.get("X-Forwarded-Proto") == "https"
+
         def authenticated(self):
-            if not ACCESS.is_file() or not self.local_host():
+            if not self.stream_allowed() or not self.local_host():
                 self.send_error(403)
                 return False
             if not hmac.compare_digest(
@@ -52,7 +52,15 @@ def launch(handler):
             if self.authenticated():
                 super().do_POST()
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as gateway:
+    return Peer
+
+
+def launch(handler):
+    password = secrets.token_urlsafe(24)
+    ACCESS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ACCESS.unlink(missing_ok=True)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as gateway:
         proc = subprocess.Popen(
             [
                 "cloudflared",
@@ -72,6 +80,9 @@ def launch(handler):
                 match = re.search(r"https://([a-z0-9-]+\.trycloudflare\.com)\b", line)
                 if match and not hostname:
                     hostname = match.group(1)
+                    gateway.RequestHandlerClass = gateway_handler(
+                        handler, hostname, password
+                    )
                     with os.fdopen(
                         os.open(ACCESS, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
                         "w",

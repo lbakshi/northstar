@@ -3,7 +3,7 @@ import { OrbitControls } from './orbit.js'
 import { STLLoader } from './loader.js'
 
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout, pi, physical, peer} = await (await fetch('/config')).json()
+const {profile:p, links, frames, scout, pi, physical, peer, streaming} = await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
 $('scene').append(renderer.domElement)
@@ -189,7 +189,8 @@ const offsets=names.map(name=>{
   const input=document.createElement('input')
   Object.assign(input,{type:'number',min:-20,max:20,value:0,required:true})
   input.oninput=()=>{ $('clear').checked=false; buttons() }
-  label.append(input)
+  const range=document.createElement('small')
+  label.append(input,range)
   $('offsets').append(label)
   return input
 })
@@ -203,11 +204,19 @@ $('clear').onchange=buttons
 function buttons(){
   const passive=last?.state==='Passive'
   $('send').textContent=passive?'Engage measured hold':'Send group'
+  offsets.forEach((input,i)=>{
+    const [min,max]=last?.bounds?.[i] ?? [-20,20]
+    input.min=Math.min(min,0)
+    input.max=Math.max(max,0)
+    input.disabled=passive || !last?.pilot || last.state!=='Holding'
+    const degrees=Number(input.value)*360/p.counts_per_turn
+    input.nextElementSibling.textContent=last?.pilot?
+      (input.validity.valid?degrees.toFixed(2)+'°':'Out of range')+' · '+min+'…+'+max:'—'
+  })
   $('send').disabled=!(last?.pilot && last.generation && sentGeneration!==last.generation &&
     $('clear').checked && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
     (passive || (last.state==='Holding' && offsets.every(i=>i.validity.valid) &&
       offsets.some(i=>Number(i.value)))))
-  offsets.forEach(input=>input.disabled=passive || !last?.pilot || last.state!=='Holding')
   $('clear').disabled=!last?.pilot || !last.generation || !['Passive','Holding'].includes(last.state)
 }
 const pilotWindow=crypto.randomUUID()
@@ -246,7 +255,11 @@ function pilot(sample){
   }
   $('drive').textContent=enabled?sample.state:'Offline'
   $('feedback').textContent=enabled?sample.result:'Command link unavailable'
-  if(enabled && sample.generation && !watching && !document.hidden){
+  if(enabled && sample.state==='Moving') $('feedback').textContent=sample.remaining+' steps left'
+  if(enabled && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
+    $('receipt').textContent=sample.state+' · '+sample.result
+  }
+  if(enabled && sample.generation && !watching && !document.hidden && (!sample.bounds || sample.state==='Moving')){
     watching=true
     post({action:'watch',generation:sample.generation,capture:sample.capture})
       .catch(()=>{}).finally(()=>watching=false)
@@ -286,8 +299,11 @@ function show(sample,message='No fresh paired sample'){
     draw()
     return
   }
-  $('photo').src=sample.image
+  if(sample.image) $('photo').src=sample.image
   if(sample.capture) $('stamp').textContent+=' · '+Math.round(Date.now()-sample.capture)+' ms'
+  if(sample.capture && !sample.image){
+    $('source').textContent='WebSocket · Pi frame / pose skew '+Math.abs(sample.capture-sample.ms)+' ms · Sweep '+(sample.sweep_us/1000).toFixed(1)+' ms'
+  }
   const [counts,goals,raw,temp,current]=sample.row
   pose(counts)
   const warnings=[]
@@ -350,6 +366,51 @@ preview.textContent='Preview combined pose'
 preview.onclick=()=>{pose(sliders.map(s=>Number(s.value)));fit()}
 $('axes').append(preview)
 
+let socket=null
+function connectStream(token){
+  const url=new URL('/stream',location.href)
+  url.protocol=location.protocol==='https:'?'wss:':'ws:'
+  const ws=socket=new WebSocket(url)
+  ws.binaryType='arraybuffer'
+  let newest=-1
+  const active=()=>socket===ws && epoch===token
+  ws.onmessage=async event=>{
+    const bytes=new Uint8Array(event.data)
+    const split=bytes.indexOf(10)
+    if(split<1) return ws.close()
+    const s=JSON.parse(new TextDecoder().decode(bytes.subarray(0,split)))
+    const image=new Image()
+    const src=URL.createObjectURL(new Blob([bytes.subarray(split+1)],{type:'image/jpeg'}))
+    try{
+      if(!active() || !fresh(s) || s.capture<=newest || s.id!==p.arm_id) return
+      image.src=src
+      await image.decode()
+      if(!active() || !fresh(s) || s.capture<=newest) return
+      newest=s.capture
+      const initial=!last
+      // Commit an already decoded image and its matching measured pose in
+      // one browser turn. Never extrapolate motion from requested targets.
+      image.id='photo'
+      image.alt='Wrist observation'
+      $('photo').replaceWith(image)
+      arm.visible=true
+      show(s)
+      if(initial) fit()
+    }catch(e){
+      if(active()) ws.close()
+    }finally{
+      URL.revokeObjectURL(src)
+      if(ws.readyState===WebSocket.OPEN) ws.send(String(s.capture))
+    }
+  }
+  ws.onclose=()=>{
+    if(!active()) return
+    socket=null
+    offline()
+    setTimeout(()=>{if(epoch===token) connectStream(token)},500)
+  }
+}
+
 async function poll(token){
   let sample
   try{
@@ -391,11 +452,16 @@ function offline(){
   if(pi) link()
 }
 setInterval(()=>{
-  if(!isScout && $('mode').value==='Live' && last && !fresh(last)) offline()
+  if(!isScout && $('mode').value==='Live' && last){
+    if(!fresh(last)) offline()
+    else if(Date.now()-last.capture>=700) $('send').disabled=true
+  }
 },100)
 function select(scoutMode){
   pilotSession=''
   epoch++
+  socket?.close()
+  socket=null
   pause()
   isScout=scoutMode
   const mode=$('mode').value
@@ -416,7 +482,7 @@ function select(scoutMode){
   arm.visible=!isScout && mode!=='Live'
   if(isScout) show(null,scout.board+' · No feed connected')
   else if(mode==='Replay') replay()
-  else if(mode==='Live'){offline();poll(epoch)}
+  else if(mode==='Live'){offline();if(pi && streaming) connectStream(epoch);else poll(epoch)}
   else {
     show(null,'Practice · Geometry only')
     preview.click()

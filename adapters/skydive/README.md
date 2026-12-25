@@ -8,6 +8,7 @@ local processes can command hardware. Keep port 8765 private. Use the separate a
 
 ## Paired Raspberry Pi
 
+Install the Mac WebSocket dependency with `python3 -m pip install -r requirements.txt`.
 From this directory use `npm start -- --pi` for observation or
 `npm start -- --pi --pilot` for explicit physical pilot access. The default
 `npm start` has no SSH connection or actuator access. The Pi needs the paired
@@ -23,6 +24,19 @@ Verify the previous session's last goals, torque and settings against the new
 observations before any restart movement. A new process cannot prove continuity
 across a gap. Never power-cycle the arm to reconnect the camera.
 
+### Live synchronization
+
+The Pi matches each wrist capture to the nearest measured servo sweep midpoint
+within 25 ms, rejecting mismatched control states and generations. Each binary
+`/stream` WebSocket message carries a JSON line and its JPEG. Chrome decodes
+the image before updating the view, measured joint model and diagnostics
+together. Check capture age, sweep duration and pairing skew separately.
+The six motors are sampled sequentially. Clock offsets affect apparent age.
+
+At most two pairs await browser acknowledgement. Slow viewers skip older
+samples. Reconnection never replays a command. Keep using `/live` for local
+snapshot readers and `/pilot` for checked commands, watch updates and stop.
+
 ### Computer use
 
 1. Select SO-101 and Live. Inspect the wrist view, all six torque indicators,
@@ -34,8 +48,12 @@ across a gap. Never power-cycle the arm to reconnect the camera.
 3. In Holding, fill the signed offsets for the desired joints in a single group.
    Each increment is relative to the current goal. Verify clearance, select the
    checkbox and click **Send group** once. The Pi checks the observed start,
-   limits, thermal state and feedback on a shared precision schedule (up to 20
-   counts per joint). Compare the returned measured changes with the new image.
+   limits, thermal state and feedback on a shared precision schedule. Each joint
+   accepts up to ±180 counts (15.82°) per group, reduced by calibration and
+   tracking margins. The field shows current available travel and converts
+   counts to degrees. The longest axis advances one count per 60 ms nominally
+   (about 10.8 seconds for 180 counts). Other axes finish on the same schedule.
+   Use short groups near contact. Available travel says nothing about obstacles. Compare the returned measured changes with the new image.
    Settling alone does not establish placement or contact.
 4. **Stop progression** latches further writes off. It does not brake the arm
    or release torque. Verify stopped feedback and support locally. A lost feed

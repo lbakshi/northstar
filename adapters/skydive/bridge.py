@@ -71,6 +71,7 @@ class Bridge:
         self.validate = validate
         self.identity = identity
         self.lock = threading.Lock()
+        self.updated = threading.Condition(self.lock)
         self.sample = self.process = self.used = None
         self.status = "Connecting to paired Pi"
         self.owner = None
@@ -132,6 +133,7 @@ class Bridge:
                                     s["row"][:2],
                                 )
                                 self.sample = s
+                                self.updated.notify_all()
                 except (
                     OSError,
                     ValueError,
@@ -192,9 +194,14 @@ class Bridge:
                     not isinstance(v, list)
                     or len(v) != 6
                     or not any(v)
-                    or any(type(d) is not int or abs(d) > 20 for d in v)
+                    or any(type(d) is not int or abs(d) > 180 for d in v)
                 ):
-                    raise ValueError("Use 1–20 counts per moving joint")
+                    raise ValueError("Use 1–180 counts per moving joint")
+                if any(
+                    d and not low <= d <= high
+                    for d, (low, high) in zip(v, s.get("bounds", [[-20, 20]] * 6))
+                ):
+                    raise ValueError("Outside Pi travel bounds")
             self.owner = client
             self.send(dict(action="watch", capture=msg["capture"]))
             self.used = s["generation"]

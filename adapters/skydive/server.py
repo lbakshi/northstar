@@ -121,6 +121,9 @@ class Handler(BaseHTTPRequestHandler):
     def origin(self):
         return "http://" + self.headers["Host"]
 
+    def stream_allowed(self):
+        return not self.remote
+
     def local_host(self):
         return self.headers.get("Host") in (
             f"localhost:{self.server.server_port}",
@@ -162,6 +165,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local_host():
             return self.send_error(403)
+        if self.path == "/stream" and LINK:
+            if __package__:
+                from . import stream
+            else:
+                import stream
+            return stream.serve(self, LINK)
         if self.path == "/workspace":
             if self.remote or LINK is not None or CONFIG.get("pi"):
                 return self.send_error(404)
@@ -216,7 +225,7 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
     if "--pi" in sys.argv:
         LINK = bridge.Bridge("--pilot" in sys.argv, valid, PROFILE["arm_id"])
-        CONFIG.update(pi=True, physical=LINK.enabled)
+        CONFIG.update(pi=True, physical=LINK.enabled, streaming=True)
         threading.Thread(target=LINK.run, daemon=True).start()
     if "--peer" in sys.argv:
         if not LINK:

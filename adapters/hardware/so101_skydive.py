@@ -12,7 +12,7 @@ import time
 
 from . import so101, so101_limits, so101_pi_read
 from .so101_hold import FRESH
-from .so101_pulse import Pulse
+from .so101_pulse import LEAD, PACE
 from .so101_return import measured
 from .so101_support import prepare
 from .so101_temperature import TemperatureGate
@@ -22,6 +22,34 @@ NAMES = so101.JOINTS
 KEYS = ("position_counts", "goal_counts", "load_raw", "temperature_c", "current_raw")
 LEADS = (8, 16, 18, 9, 8, 8)
 clock = time.monotonic_ns
+MAX_TRAVEL = 180
+
+
+def travel(arm, goals):
+    """Signed available goal travel, in saved encoder counts."""
+    result = []
+    for name, goal in zip(NAMES, goals):
+        joint = arm["joints"][name]
+        result.append(
+            [
+                max(-MAX_TRAVEL, joint["range_min"] + LEAD[name] - goal),
+                min(MAX_TRAVEL, joint["range_max"] - LEAD[name] - goal),
+            ]
+        )
+    return result
+
+
+def group(arm, goals, values):
+    bounds = travel(arm, goals)
+    if not any(values) or any(
+        d and not low <= d <= high for d, (low, high) in zip(values, bounds)
+    ):
+        raise ValueError("Outside available joint travel")
+    length = max(map(abs, values))
+    return [
+        {n: g + round(d * k / length) for n, g, d in zip(NAMES, goals, values) if d}
+        for k in range(1, length + 1)
+    ]
 
 
 def vector(row, key):
@@ -36,6 +64,7 @@ class Pilot:
         self.history = deque(maxlen=100)
         self.goals = self.drive = self.previous = self.hold = None
         self.frames = deque()
+        self.timeout = 4_000_000_000
         self.reason = ""
         self.result = "Observing"
         self.state = "Checking"
@@ -107,7 +136,7 @@ class Pilot:
             return
         powered = self.check(row, limits, now)
         pos = vector(row, "position_counts")
-        if self.started and now - self.started > 4_000_000_000:
+        if self.started and now - self.started > self.timeout:
             raise ValueError("Motion or settling timeout")
         if self.hold:
             self.hold.update(row, now)
@@ -178,12 +207,11 @@ class Pilot:
             values = request["delta"]
             if len(values) != 6 or any(type(v) is not int for v in values):
                 raise ValueError("Invalid offsets")
-            delta = {n: v for n, v in zip(NAMES, values) if v}
-            origin = dict(zip(NAMES, self.goals))
-            frames, self.interval = Pulse("precision", delta, origin).plan(
-                self.arm, origin
+            self.frames.extend(group(self.arm, self.goals, values))
+            self.interval = PACE["precision"][1] * 1_000_000
+            self.timeout = (
+                4_000_000_000 + max(0, len(self.frames) - 20) * self.interval * 2
             )
-            self.frames.extend(frames)
             self.state = "Moving"
         else:
             raise ValueError("Wrong drive state")
@@ -206,7 +234,7 @@ def camera_worker():
         camera.configure(
             camera.create_video_configuration(
                 main={"size": (800, 600), "format": "BGR888"},
-                controls={"FrameRate": 6, "ExposureValue": -1.0},
+                controls={"FrameRate": 12, "ExposureValue": -1.0},
             )
         )
         camera.start()
@@ -254,24 +282,35 @@ def input_loop(shared, stop):
         stop.set()
 
 
+def paired_sample(history, capture):
+    """Nearest full sweep at exposure, never cross a control transition."""
+    if not history:
+        return None
+    sample = min(history, key=lambda r: abs(r["ms"] - capture))
+    newest = history[-1]
+    if (
+        abs(sample["ms"] - capture) > 25
+        or sample["generation"] != newest["generation"]
+        or sample["state"] != newest["state"]
+        or sample["state"] in ("Holding", "Passive")
+        and capture < sample["ready_ms"]
+    ):
+        return None
+    return sample
+
+
 def output_loop(shared):
     last_frame = None
     while True:
-        time.sleep(0.025)
-        frame, sample = shared.get("frame"), shared.get("sample")
-        if (
-            frame
-            and sample
-            and frame[0] != last_frame
-            and abs(frame[0] - sample["ms"]) <= 250
-        ):
-            if (
-                sample["state"] in ("Holding", "Passive")
-                and frame[0] < sample["ready_ms"]
-            ):
-                continue
-            print(json.dumps(dict(sample, capture=frame[0], jpeg=frame[1])), flush=True)
-            last_frame = frame[0]
+        time.sleep(0.004)
+        frame = shared.get("frame")
+        if not frame or frame[0] == last_frame:
+            continue
+        sample = paired_sample(shared["history"].copy(), frame[0])
+        if sample is None:
+            continue
+        print(json.dumps(dict(sample, capture=frame[0], jpeg=frame[1])), flush=True)
+        last_frame = frame[0]
 
 
 def main():
@@ -288,7 +327,7 @@ def main():
 
 
 def serve(port, camera):
-    shared = {}
+    shared = {"history": deque(maxlen=128)}
     stop = threading.Event()
     pilot = Pilot(lambda name, value: _packet(port, 42, value, name))
     for fn, args in [
@@ -317,7 +356,9 @@ def serve(port, camera):
     while not stop.is_set():
         limits = {}
         try:
+            start = clock()
             row = measured(port, pilot.arm, clock, limits=limits)
+            span = clock() - start
             ms = time.time_ns() // 1_000_000
             if shared.get("halt"):
                 pilot.stop("Pilot stop")
@@ -329,21 +370,26 @@ def serve(port, camera):
             ):
                 raise ValueError("Stale or busy")
             pilot.tick(row, limits, clock(), request, permit)
-            shared["sample"] = dict(
-                id=pilot.arm["arm_id"],
-                ms=ms,
-                row=[vector(row, k) for k in KEYS],
-                faults=list(map(bool, vector(row, "fault"))),
-                torque=vector(row, "torque"),
-                state=pilot.state,
-                generation=pilot.generation,
-                ready_ms=getattr(pilot, "ready_ms", 0),
-                result=pilot.reason or pilot.result,
+            shared["history"].append(
+                dict(
+                    id=pilot.arm["arm_id"],
+                    ms=ms - round(span / 2_000_000),
+                    sweep_us=span // 1000,
+                    bounds=travel(pilot.arm, vector(row, "goal_counts")),
+                    remaining=len(pilot.frames),
+                    row=[vector(row, k) for k in KEYS],
+                    faults=list(map(bool, vector(row, "fault"))),
+                    torque=vector(row, "torque"),
+                    state=pilot.state,
+                    generation=pilot.generation,
+                    ready_ms=getattr(pilot, "ready_ms", 0),
+                    result=pilot.reason or pilot.result,
+                )
             )
         except Exception as exc:
             pilot.stop(exc)
             print("Stopped:", exc, file=sys.stderr, flush=True)
-            shared.pop("sample", None)
+            shared["history"].clear()
             time.sleep(0.05)
             # After a fault, clear late reply bytes only for read-only monitoring.
             # The stop stays latched and no command is retried.
