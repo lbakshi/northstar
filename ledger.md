@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Single-screen Live cockpit | Codex on main | CI pending | Verify controls and wrist feed at laptop sizes, then deploy. |
+| Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
 | Physical ornament hanging | Codex on main | Shoulder inspection needed | Verify shoulder clearance and cable slack from outside the wrist view before further travel. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
@@ -2128,3 +2128,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Compact Live cockpit
 
 2026-12-25 UTC · Codex on main. Desktop physical Live uses adjacent twin, wrist, pilot and servo columns at ≥1051 × 640. Joint inputs share rows with readings. Recovery notices moved off the camera. Focus on the sixth input kept the viewport at zero scroll at 1512 × 805, 1280 × 720 and 1100 × 660. Isolated Chrome checks including edge-on joint controls, Live mapping and simulated pilot passed. 93 Skydive unit tests passed. Production verification pending.
+
+### Live layout verified
+
+2026-12-25 UTC · Codex on main. Approved CI run 51867024030, retrieved the exact run through GitHub because the run list lagged, and verified the public revision a6fe8d2. On Lakshya’s local Live tab at 1512 × 805, document height fell from 1368 to 805 px. Focusing J6 kept scroll at zero and the camera, twin, Stop, send and paired diagnostics visible. No physical commands during UI deployment. Silver still held near the hanger, no confirmed placement.
