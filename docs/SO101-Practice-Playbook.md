@@ -84,6 +84,10 @@ Check the held joints when interpreting a miss. In the [joint accuracy experimen
 
 ## Fixed wrist framing replay
 
+The [printed tree](../sim/so101/planning/tree_target.py) starts with 77.002% of its sampled silhouette in frame. The target plane is used for rendering, collision checks and independent scoring. Astra gets wrist images, measured feedback and simulated path results. Keep the exact crop and plane distance out of decision inputs.
+
+Run `sim/so101/Saved/venv/bin/python -B -m unittest tests.simulation.test_tree_target tests.simulation.test_paired_depth` for the fixture and measured stereo. Random textures at 180, 230 and 320 mm supported depth. Repeating print produced plausible false matches with a local patch check alone. The estimator now checks for repeating edges across each image too. A blank, ambiguous or stale pair gives no depth. See the [stereo check](../ledger.md#practice-stereo-check).
+
 Run `sim/so101/Saved/venv/bin/python -B -m unittest discover -s tests/simulation -p 'test_framing*.py'` for the [partial-view comparison](so101/Astra-Filming.md#framing-a-camera-view). With a synthetic textured tree, start at 89.8% visible and compare 72.2% and 98.6% visible. All three views clip the same two edges. The first alternative should lower the rank of the previous direction. The second should become the new reference. A single clipped edge at 80.8% is also a loss. Only the fixture knows the hidden silhouette.
 
 Check that enlarging the visible region alone earns no gain. A stationary image shift, competing feature motions and weak texture should leave the comparison unknown. A retreat can briefly worsen the framing. Keep the strand checks independent of the coverage estimate. See the [offline results](../ledger.md#partial-view-comparison) for the test limits.

@@ -2056,3 +2056,7 @@ All 497 simulation tests and 91 Skydive adapter tests passed. The 59 focused fra
 ### Practice framing from a larger crop
 
 2026-12-25 UTC · Codex 07d8, starting from `09b8723`. The signed-in model stopped on the 77% simulated view, citing disabled physical movement and unknown clearance. A separate planner given exact crops framed it in six moves. Practice’s image-only reconstruction found no depth. Rehearse with simulated sweep evidence scoped to the current observation and depth from paired images and poses. Keep scoring independent of decisions. Physical clearance remains unknown.
+
+#### Practice stereo check
+
+Codex 07d8 on `86af533` plus the fixture and stereo implementation. The deterministic tree renderer reproduced the same starting JPEG, 77.002% visible. The simulation-only estimator uses measured wrist poses and full-resolution JPEG details. The initial patch matcher accepted repeated print even after denser searches. A separate whole-image check for repeated edges now rejects that case at three tested depths. Six focused tests passed, including variable depth, stale and ambiguous pairs, the fixture and independent scoring. The nominal camera model and physical clearance remain unverified.
