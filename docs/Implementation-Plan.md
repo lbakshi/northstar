@@ -16,7 +16,8 @@ Verify camera framing and saved scene changes independently of website delivery 
 - [x] Resolve the concurrent work board update, preserving both the partial-view results and the CI record.
 - [x] Cover the new offline comparison and matching tests on `09b8723` in the framing workflow. Update the local instructions, check the paths and rerun the focused tests.
 - [x] Confirm the expanded PR checks on `fdf33d5` and trace the camera recovery path missed by both trigger lists.
-- [ ] Include the six suites’ imported modules and bench profile in the shared filter. Verify both events, negative controls and current PR results.
+- [x] Include the six suites’ imported modules and bench profile in the shared filter. Verify both events and negative controls.
+- [ ] Check PR #5 on the new revision before merging.
 
 ## Open questions
 - None.
