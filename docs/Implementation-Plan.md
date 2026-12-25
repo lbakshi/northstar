@@ -13,6 +13,9 @@ Give Astra a way to back away from a visibly separate obstacle, check the result
 - [x] Check separation after a retreat and try a distinct angle within the session. Keep holds, cancellation, budgets and observation-only goals final.
 - [x] Exercise success, failed retreat, occlusion, snag risk, stale inputs and cancellation in synthetic tests. Inspect the saved issue views privately.
 - [x] Run focused and broader offline tests. Update the operator guides, practice evidence and ledger before publishing.
+- [x] Record the attended check on `3a9be6c`. The gap was unresolved and no movement was attempted.
+- [ ] Make the stationary recheck inspect shadow detail alongside the unmodified exposure. Replay privately without any connection to the arm.
+- [ ] Verify a delayed stop receipt and manual label cleanup in offline queue tests. Preserve one-use claims and require a later explicit approval.
 
 ## Open questions
 - None.
