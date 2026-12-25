@@ -23,7 +23,7 @@ class ReaderTests(unittest.TestCase):
         with (
             patch.object(sky.threading, "Event", return_value=stop),
             patch.object(sky.threading, "Thread"),
-            patch.object(sky, "clock", side_effect=[0, 11_000_000_000, 11_000_000_001]),
+            patch.object(sky, "clock", side_effect=[0, 11_000_000_000, 11_000_000_001, 11_000_000_002]),
             patch.object(sky, "measured", side_effect=RuntimeError("late reply")),
             patch.object(sky, "Pilot", return_value=pilot),
         ):
@@ -161,11 +161,12 @@ class PilotTests(unittest.TestCase):
         self.assertNotIn(4, self.pilot.braking)
         self.assertFalse(self.pilot.reason)
 
-    def test_brake_that_never_settles_still_stops(self):
+    def test_brake_that_never_settles_stops_after_rebrakes(self):
         self.roll_brake(1500)
-        with self.assertRaisesRegex(ValueError, "Powered stop did not settle"):
-            for _ in range(220):
+        with self.assertRaisesRegex(ValueError, "after 3 re-brakes"):
+            for _ in range(900):
                 self.tick()
+        self.assertEqual(len(self.writes), 2 + sky.REBRAKES)
 
     def test_loaded_joint_holding_near_goal_counts_as_stopped(self):
         motor = self.roll_brake(0)
@@ -175,12 +176,58 @@ class PilotTests(unittest.TestCase):
         self.assertNotIn(4, self.pilot.braking)
         self.assertFalse(self.pilot.reason)
 
-    def test_brake_far_from_goal_still_stops_with_detail(self):
+    def test_overshot_brake_rebrakes_at_measured_position(self):
         motor = self.roll_brake(0)
-        _set_word(motor, 56, 2081)  # 10 counts off
-        with self.assertRaisesRegex(ValueError, "wrist_roll 10 counts off"):
-            for _ in range(60):
-                self.tick()
+        _set_word(motor, 56, 2081)  # overshot 10 counts and stopped there
+        for _ in range(100):
+            self.tick()
+        self.assertEqual(self.writes[-1], ("wrist_roll", 2081))
+        self.assertNotIn(4, self.pilot.braking)
+        self.assertFalse(self.pilot.reason)
+        motor[66] = 0
+        for _ in range(60):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Holding")
+
+    def stopped_row(self):
+        return {n: dict(fault=0) for n in sky.NAMES}
+
+    def test_automatic_stop_self_recovers(self):
+        self.ready()
+        self.pilot.stop("Tracking stalled")
+        row = self.stopped_row()
+        self.assertFalse(self.pilot.recover(row, self.now + 500_000_000, False))
+        self.assertTrue(self.pilot.recover(row, self.now + 1_000_000_000, False))
+        self.assertIn("Self-recovering from: Tracking stalled", self.pilot.result)
+        self.now += 1_000_000_000
+        for _ in range(50):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Holding")
+        self.assertFalse(self.writes)
+
+    def test_operator_stop_and_faults_are_not_self_recovered(self):
+        self.ready()
+        self.pilot.stop("Pilot stop")
+        later = self.now + 5_000_000_000
+        self.assertFalse(self.pilot.recover(self.stopped_row(), later, True))
+        row = self.stopped_row()
+        row["elbow_flex"]["fault"] = 32
+        self.assertFalse(self.pilot.recover(row, later, False))
+        self.assertTrue(self.pilot.reason)
+
+    def test_repeated_stops_wait_for_operator(self):
+        self.ready()
+        t = self.now
+        for _ in range(sky.RECOVERIES):
+            self.pilot.stop("Target or drive changed")
+            t += 2_000_000_000
+            self.assertTrue(self.pilot.recover(self.stopped_row(), t, False))
+        self.pilot.stop("Target or drive changed")
+        t += 2_000_000_000
+        self.assertFalse(self.pilot.recover(self.stopped_row(), t, False))
+        self.assertTrue(self.pilot.reason.startswith("Needs operator"))
+        self.pilot.resume()  # the operator can still resume
+        self.assertFalse(self.pilot.reason)
 
     def test_slow_brake_window_is_capped(self):
         v = dict(acceleration=1, speed_raw=-3000)

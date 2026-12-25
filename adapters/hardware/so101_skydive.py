@@ -25,6 +25,10 @@ DRAG_MS = 350
 BRAKE_NS = 400_000_000  # Shortest powered-stop window
 BRAKE_CAP_NS = 2_000_000_000  # Longest, for slow deceleration settings
 CREEP = 20  # steps/s, about 1.8°/s: no longer travelling
+REBRAKES = 3  # Re-target an unsettled brake to its measured position
+RECOVER_DELAY_NS = 1_000_000_000
+RECOVER_WINDOW_NS = 60_000_000_000
+RECOVERIES = 3  # Automatic recoveries per window before asking the operator
 
 
 def brake_window(v):
@@ -105,6 +109,8 @@ class Pilot:
         self.generation = secrets.token_hex(16)
         self.drag = None
         self.move_start = self.first_change = self.last_change = None
+        self.stopped_ns = None
+        self.recoveries = deque()
 
     def freeze(self, row, axes):
         # Cancel outstanding goals only on known powered motors. No retries,
@@ -125,15 +131,46 @@ class Pilot:
             if pos != self.goals[i]:
                 self.write(n, pos, False)
                 self.goals[i] = pos
-                self.braking[i] = (clock(), brake_window(v))
+                self.braking[i] = (clock(), brake_window(v), 0)
             del self.tracking[i]
 
     def stop(self, reason):
         self.groups.clear()
         self.drag = None
         self.state = "Stopped"
+        if not self.reason:
+            self.stopped_ns = clock()
         self.reason = self.reason or str(reason)
         self.generation = ""
+
+    def recover(self, row, now, operator_stop):
+        """Self-repair after an automatic stop. Commands nothing.
+
+        Only when no cancellation is pending, the operator has not stopped the
+        pilot and no servo reports a fault. The ordinary resume re-verifies the
+        hold; a persisting cause stops again. After RECOVERIES attempts within
+        RECOVER_WINDOW_NS the stop waits for the operator.
+        """
+        if (
+            not self.reason
+            or self.tracking
+            or operator_stop
+            or self.stopped_ns is None
+            or now - self.stopped_ns < RECOVER_DELAY_NS
+            or any(v["fault"] for v in row.values())
+        ):
+            return False
+        while self.recoveries and now - self.recoveries[0] > RECOVER_WINDOW_NS:
+            self.recoveries.popleft()
+        if len(self.recoveries) >= RECOVERIES:
+            if not self.reason.startswith("Needs operator"):
+                self.reason = "Needs operator · repeated stops · " + self.reason
+            return False
+        cause = self.reason
+        self.recoveries.append(now)
+        self.resume()
+        self.result = "Self-recovering from: " + cause + " · verifying hold"
+        return True
 
     def resume(self):
         """Operator re-admission after a latched stop. Commands nothing.
@@ -145,6 +182,7 @@ class Pilot:
         if not self.reason or self.tracking:
             raise ValueError("Nothing to resume")
         self.reason = ""
+        self.stopped_ns = None
         self.groups.clear()
         self.drag = None
         self.braking.clear()
@@ -216,15 +254,30 @@ class Pilot:
                     del self.braking[i]
                 elif now - self.braking[i][0] > self.braking[i][1]:
                     gap = abs(v["position_counts"] - goals[i])
+                    attempts = self.braking[i][2]
                     if gap <= LEAD[n] + 2 and abs(v["speed_raw"]) <= CREEP:
                         # Stopped inside the hold tolerance. A loaded joint can
                         # keep its moving flag while holding a few counts off.
                         # From here the ordinary hold check applies each sweep.
                         del self.braking[i]
                         steady = False
+                    elif attempts < REBRAKES and v["torque"] == 1 and not v["fault"]:
+                        # Self-repair: hold where the joint actually is now
+                        # (overshoot, load or slow deceleration) and wait again.
+                        self.write(n, v["position_counts"], False)
+                        self.goals[i] = v["position_counts"]
+                        self.braking[i] = (now, brake_window(v), attempts + 1)
+                        if self.started:
+                            # The re-brake window extends the settling budget.
+                            self.timeout = max(
+                                self.timeout,
+                                now - self.started + self.braking[i][1] + 4_000_000_000,
+                            )
+                        steady = False
                     else:
                         raise ValueError(
-                            f"Powered stop did not settle · {n} {gap} counts off,"
+                            f"Powered stop did not settle after {attempts} re-brakes"
+                            f" · {n} {gap} counts off,"
                             f" speed {v['speed_raw']}, moving {v['moving']}"
                         )
                 else:
@@ -680,6 +733,8 @@ def serve(port, camera):
             row = measured(port, pilot.arm, clock, limits=limits)
             span = clock() - start
             ms = time.time_ns() // 1_000_000
+            if pilot.recover(row, clock(), shared.get("halt") or stop.is_set()):
+                print("Self-recovering:", pilot.result, file=sys.stderr, flush=True)
             if shared.pop("resume", None):
                 # Only an idle latched stop. Never while a cancellation is pending.
                 if pilot.reason and not pilot.tracking and not stop.is_set():

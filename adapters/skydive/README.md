@@ -161,6 +161,12 @@ retried on another transport. Reconnection never replays a command.
    Keep the whole path clear and do not rely on network
    timing for emergency stopping. Inspect and resolve any fault before a fresh
    session. No automatic command retry or automatic release.
+   Automatic stops self-repair. A brake that has not settled by its deadline
+   is re-targeted to the joint's measured position, up to three times.
+   After any stop the operator did not request and with no servo fault, the
+   Pi resumes on its own after 1 s and re-verifies the hold. Nothing moves.
+   After three self-recoveries within 60 s it reports `Needs operator`.
+   Stop progression and servo faults stay latched.
    **Resume after stop** appears while stopped. It clears the latch only when no
    cancellation is pending. The Pi then commands nothing and re-verifies the
    powered hold over 40 quiet sweeps before accepting commands. Each braking
