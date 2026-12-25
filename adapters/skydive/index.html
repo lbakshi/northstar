@@ -135,6 +135,11 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #map-empty{padding:0 20px;max-width:315px;line-height:1.5}
 #map-empty b{display:block;font-size:17px;letter-spacing:-.3px;margin-bottom:6px}
 #map-warning{color:var(--warning)}
+#live-map .view{min-height:235px;height:clamp(260px,25vw,390px);background:#102b29}
+#live-map canvas{touch-action:none;cursor:grab}
+#live-map canvas:active{cursor:grabbing}
+#live-map-empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:#d8e8de;pointer-events:none}
+#live-map footer{line-height:1.45}
 #reconstruction footer{gap:4px 12px}
 #evidence{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:17px}
 #evidence>div{display:flex;align-items:center;gap:15px;padding:14px 16px;min-width:0}
@@ -332,6 +337,9 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
 <div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
+<section id="live-map" hidden><div class="row"><h2 data-id="03">Live surroundings</h2><small>Preliminary image estimate</small><button id="live-map-toggle" class="end" aria-pressed="false">Start map</button></div>
+<div class="view"><canvas id="live-map-canvas" hidden aria-label="Sparse colored 3D points estimated from paired live wrist images and measured poses. Drag to orbit."></canvas><div id="live-map-empty">Start map to compare overlapping wrist views</div></div>
+<footer><span id="live-map-status" role="status">Off</span><span id="live-map-count"></span><span>Nominal camera geometry · Scale and alignment unverified · Never use for clearance</span></footer></section>
 <section id="reconstruction" hidden>
 <div class="row"><h2 data-id="03">Relative map</h2><button id="map-fit" hidden>Fit map</button><small id="map-time" class="end"></small></div>
 <div class="view"><canvas id="map" hidden aria-label="Reconstructed wrist surfaces in relative camera coordinates. Drag to orbit."></canvas>

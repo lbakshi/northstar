@@ -219,6 +219,10 @@ faults, missing live readings and the stop control. With no fresh pair the
 reference schematic uses model center counts and explicitly marks the pose
 unknown. This diagram gives no evidence of current clearance.
 
+## Live surroundings
+
+On **SO-101 → Live**, select **Start map** to compare already streaming wrist images against measured joint positions. Drag to orbit the resulting sparse points and scroll to zoom. The display never commands motion. A stationary camera, poor texture or insufficient change of viewpoint leaves depth unknown. The estimates expire without new support and clear on leaving Live. The mount transform and lens are nominal. Do not use the displayed scale or empty regions to infer clearance. Run `node check-live-map.mjs` here for the synthetic browser check.
+
 ## Active perception
 
 With Python 3.11 and the local server started without Pi options, choose **SO-101 → Practice → Active perception**. The separate [tabletop comparison](../../sim/workspace/README.md#active-perception) pairs virtual camera samples with Astra’s estimated scene. Switch to **Full scene** to see the simulator’s reference. Use the browser’s Back button to return to Skydive.

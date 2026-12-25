@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Astra filming session | Codex 07d8 (detached → main) | [Goal and queue checks passed](docs/so101/Astra-Filming-Plan.md) | 07d8 coordinates Live map, goal reasoning, issue queue and supervised Skydive runner. Simulation verification only. Preserve live controls and delivery. |
+| Astra filming session | Codex 07d8 (detached → main) | [Live map ready for review](docs/so101/Astra-Filming-Plan.md) | 07d8 coordinates Live map, goal reasoning, issue queue and supervised Skydive runner. Simulation verification only. Preserve live controls and delivery. |
 | Skydive rotary control | Codex on main | [Lower feedback latency verified](#skydive-feedback-latency) | Compare other networks and payloads before generalizing |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Website verification passed](https://github.com/lbakshi/northstar/actions/runs/51721676557) | [Either reviewer](#skydive-reviewers) can approve the Practice link. Verify the served revision after pickup. |
@@ -1733,3 +1733,11 @@ Change: each powered stop now gets a brake window sized from the joint's measure
 Codex 07d8, detached from `f975441`. The Mac will take a high-level goal, without scripted motion. The director binds a decision to one exposure and checks measured effects. Issue intake recognizes only Joshua and Lakshya's accounts and the `astra-task` label. The title is untrusted data. Recheck the issue before use and during a task. A changed, unavailable or interrupted task cannot replay on restart. Prefer closing a verified task to deleting it. GitHub polling cannot provide an instantaneous stop.
 
 All 15 synthetic queue and director tests passed together. Created the label only, with no issue changes. Next, integrate model decisions, cancellation and the advisory Live map. Use synthetic verification. Physical operation requires explicit supervised admission and separate bench checks. No deployment workflow changes.
+
+### Skydive Live surroundings
+
+07d8 on `2354a2e`. The opt-in Live panel compares already paired wrist views with measured arm poses using nominal B0033 geometry. It makes no pilot requests. Matched sparse points can be inspected in 3D. Weak parallax, a stationary camera or insufficient texture can leave the map empty. Physical extrinsics, scale and environmental clearance remain unverified. Treat this as advisory.
+
+Checks passed on the integrated map before publication. The synthetic Live browser fixture displayed points, rejected low parallax, cleared stale evidence and reset on mode change with zero pilot requests. The first corner sample was too sparse for the eight-point threshold, so sampling density increased without weakening that gate. Mode transitions, seven isolated Practice scenes, 60 Skydive tests and the simulated browser-to-register rehearsal passed. No physical connection or actuation. Website approval and pickup remain separate.
+
+Direction update from Joshua: keep the visible queue on each Mac using GitHub for shared state. The trial public panel and server routes were removed before publication. No public queue installation or deployment policy change is needed. Only the map goes to website review.

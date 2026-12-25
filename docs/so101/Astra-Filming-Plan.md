@@ -10,10 +10,15 @@ Let Astra choose a next action from a filming goal and measured feedback, show r
 - [x] Review Skydive pairing, latched Stop, the [observer](../../adapters/vision/README.md), the [playbook](../SO101-Practice-Playbook.md) and the two-file approval path.
 - [x] Build the issue queue with restricted intake, durable deduplication, closure on verified success and cancellation on edits, deletion or loss of confirmation.
 - [x] Build Astra's observation and decision loop, check model replies against measured limits and retain useful feedback between decisions.
-- [ ] Show an advisory, time-aligned workspace map on Live. Drop unreliable or stale evidence.
+- [x] Show an advisory, time-aligned workspace map on Live. Drop unreliable or stale evidence.
 - [ ] Integrate the account-backed model with the authenticated peer and synthetic rehearsal, independent cancellation and explicit supervised admission.
 - [ ] Test a changing scene, stale observations, Stop, interrupted work and recovery. Run portal and simulator regressions and update guides and the ledger.
 - [ ] Publish for normal website review. Record operator requirements and any untested physical outcomes separately.
+
+## Updated scope
+- Show surroundings on Live. Keep issue monitoring and queue controls on each Mac, synchronized by GitHub labels. No new production server route or workflow change.
+- Start a physical session once under the operator’s standing arrangement for a person at the bench. The software cannot detect presence. Retain the independent stop, fault checks and fresh feedback.
+- Use the gripper view alone by default. Treat additional registered camera evidence as optional.
 
 ## Open questions
 - None.

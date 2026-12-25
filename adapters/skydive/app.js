@@ -241,6 +241,191 @@ function poseDegrees(angles){
     $('tool').textContent='Tool XYZ ≈ '+xyz.toArray().map(Math.round).join(' / ')+' mm'
   }
 }
+// This optional view only consumes the already paired Live image and measured
+// encoder pose. The B0033 V3 transform and 53.5° lens are nominal, not a
+// physical calibration. Points are advisory and never enter pilot requests.
+function createLiveMap(){
+  const panel=$('live-map'), canvas=$('live-map-canvas'), context=canvas.getContext('2d')
+  const work=document.createElement('canvas'), size=160
+  work.width=size;work.height=120
+  const pixels=work.getContext('2d',{willReadFrequently:true})
+  const button=$('live-map-toggle'), empty=$('live-map-empty')
+  let enabled=false, generation=0, previous=null, points=[], lastAccepted=0, lastWork=0, busy=false
+  let yaw=.55,pitch=.28,zoom=1,drag=null
+  const setStatus=(message,count='')=>{$('live-map-status').textContent=message;$('live-map-count').textContent=count}
+  function clear(message='Awaiting a second view with useful parallax'){
+    generation++;previous=null;points=[];lastAccepted=0;lastWork=0;busy=false
+    canvas.hidden=true;empty.hidden=false;empty.textContent=message
+    setStatus(enabled?'Preliminary · '+message:'Off')
+  }
+  function activate(show){
+    panel.hidden=!show
+    if(!show){enabled=false;button.setAttribute('aria-pressed','false');button.textContent='Start map';clear()}
+  }
+  button.onclick=()=>{
+    enabled=!enabled
+    button.setAttribute('aria-pressed',String(enabled))
+    button.textContent=enabled?'Stop map':'Start map'
+    clear(enabled?'Waiting for fresh paired wrist views':'Start map to compare overlapping wrist views')
+  }
+  function measured(sample){
+    const counts=sample?.row?.[0]
+    return (sample?.id==null || sample.id===p.arm_id) && Number.isFinite(sample.capture) && Number.isFinite(sample.ms) &&
+      Math.abs(sample.capture-sample.ms)<=250 && fresh(sample) && Array.isArray(counts) &&
+      counts.length===names.length && counts.every((v,i)=>Number.isInteger(v) &&
+        v>=p.saved[names[i]].range_min && v<=p.saved[names[i]].range_max)
+  }
+  function cameraPose(){
+    gripper.updateWorldMatrix(true,false)
+    const origin=gripper.localToWorld(new T.Vector3(.0025,.065745,-.003732))
+    const q=gripper.getWorldQuaternion(new T.Quaternion()), tilt=25*Math.PI/180
+    const right=new T.Vector3(1,0,0).applyQuaternion(q)
+    const down=new T.Vector3(0,-Math.cos(tilt),Math.sin(tilt)).applyQuaternion(q)
+    const forward=new T.Vector3(0,-Math.sin(tilt),-Math.cos(tilt)).applyQuaternion(q)
+    return {origin,right,down,forward}
+  }
+  function features(rgba){
+    const gray=new Uint8Array(size*120), candidates=[]
+    for(let i=0;i<gray.length;i++) gray[i]=Math.round((rgba[4*i]*3+rgba[4*i+1]*6+rgba[4*i+2])/10)
+    // A sparse corner score favors texture that can be identified in both
+    // frames; flat and one-directional edges provide no reliable match.
+    for(let y=5;y<115;y+=2) for(let x=5;x<155;x+=2){
+      const i=y*size+x, dx=Math.abs(gray[i-2]-gray[i+2]),dy=Math.abs(gray[i-2*size]-gray[i+2*size])
+      const cross=Math.abs(gray[i-2*size-2]-gray[i+2*size+2])
+      const score=Math.min(dx+cross,dy+cross)
+      if(score>35) candidates.push({x,y,score})
+    }
+    candidates.sort((a,b)=>b.score-a.score)
+    const chosen=[]
+    for(const point of candidates){
+      if(chosen.length===160) break
+      if(chosen.some(q=>Math.abs(q.x-point.x)<6 && Math.abs(q.y-point.y)<6)) continue
+      point.patch=[]
+      let sum=0
+      for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){const v=gray[(point.y+dy)*size+point.x+dx];point.patch.push(v);sum+=v}
+      point.patch=point.patch.map(v=>v-sum/25)
+      point.color=[rgba[4*(point.y*size+point.x)],rgba[4*(point.y*size+point.x)+1],rgba[4*(point.y*size+point.x)+2]]
+      chosen.push(point)
+    }
+    return chosen
+  }
+  function distance(a,b){let value=0;for(let i=0;i<25;i++){const d=a.patch[i]-b.patch[i];value+=d*d}return value/25}
+  function matches(a,b){
+    const candidates=[]
+    for(const one of a){
+      let first=Infinity,second=Infinity,choice=null
+      for(const two of b){
+        const d=distance(one,two)
+        if(d<first){second=first;first=d;choice=two}else if(d<second) second=d
+      }
+      if(first<900 && first<second*.65) candidates.push({one,two:choice,cost:first})
+    }
+    candidates.sort((a,b)=>a.cost-b.cost)
+    const used=new Set()
+    return candidates.filter(match=>{if(used.has(match.two)) return false;used.add(match.two);return true})
+  }
+  const focal=size/(2*Math.tan(53.5*Math.PI/360))
+  function ray(cam,feature){
+    return cam.right.clone().multiplyScalar((feature.x-(size-1)/2)/focal)
+      .addScaledVector(cam.down,(feature.y-59.5)/focal).add(cam.forward).normalize()
+  }
+  function triangulate(a,b,one,two){
+    const u=ray(a,one),v=ray(b,two),baseline=b.origin.clone().sub(a.origin)
+    const dot=u.dot(v),den=1-dot*dot
+    if(den<.0007) return null // less than ~1.5° intersection angle
+    const bu=baseline.dot(u),bv=baseline.dot(v)
+    const ta=(bu-dot*bv)/den,tb=(dot*bu-bv)/den
+    if(ta<.07 || tb<.07 || ta>2 || tb>2) return null
+    const pa=a.origin.clone().addScaledVector(u,ta),pb=b.origin.clone().addScaledVector(v,tb)
+    const gap=pa.distanceTo(pb)
+    if(gap>.012 || gap>Math.min(ta,tb)*.035) return null
+    const xyz=pa.add(pb).multiplyScalar(.5)
+    for(const [cam,pixel] of [[a,one],[b,two]]){
+      const delta=xyz.clone().sub(cam.origin),depth=delta.dot(cam.forward)
+      if(depth<=0) return null
+      const x=(size-1)/2+focal*delta.dot(cam.right)/depth
+      const y=59.5+focal*delta.dot(cam.down)/depth
+      if(Math.hypot(x-pixel.x,y-pixel.y)>2.5) return null
+    }
+    return xyz
+  }
+  function paint(){
+    if(!points.length || panel.hidden) return
+    const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2)
+    if(!w||!h) return
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
+    }
+    context.setTransform(dpr,0,0,dpr,0,0)
+    context.fillStyle='#102b29';context.fillRect(0,0,w,h)
+    const center=new T.Vector3()
+    for(const p of points) center.add(p.xyz)
+    center.multiplyScalar(1/points.length)
+    const factor=Math.min(w,h)*1.15*zoom
+    const projected=points.map(p=>{
+      const v=p.xyz.clone().sub(center).applyAxisAngle(new T.Vector3(0,0,1),yaw)
+      const y=v.y*Math.cos(pitch)-v.z*Math.sin(pitch),z=v.y*Math.sin(pitch)+v.z*Math.cos(pitch)
+      return {...p,x:w/2+v.x*factor,y:h/2-y*factor,z}
+    }).sort((a,b)=>a.z-b.z)
+    for(const p of projected){
+      context.fillStyle=`rgba(${p.color.join(',')},.85)`
+      context.beginPath();context.arc(p.x,p.y,Math.max(1.5,2.8+p.z*2),0,Math.PI*2);context.fill()
+    }
+    context.fillStyle='#c8dfd2';context.font='11px ui-monospace,monospace'
+    context.fillText('Nominal base view · orbit by dragging',12,21)
+  }
+  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)}
+  canvas.onpointermove=e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*.008;pitch=Math.max(-1.4,Math.min(1.4,drag[3]+(e.clientY-drag[1])*.008));paint()}
+  canvas.onpointerup=()=>drag=null
+  canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));paint()}
+  new ResizeObserver(paint).observe(panel)
+  function offer(sample,image){
+    if(!enabled || panel.hidden || busy || performance.now()-lastWork<300) return
+    if(!measured(sample) || !image?.naturalWidth || image.naturalWidth*3!==image.naturalHeight*4){
+      clear('Invalid or stale paired image and pose');return
+    }
+    if(previous && sample.capture<=previous.capture) return
+    // Postpone the small image comparison so showing camera and pilot feedback
+    // always takes priority. A newer frame supersedes this work.
+    busy=true;lastWork=performance.now();const token=generation,cam=cameraPose()
+    setTimeout(()=>{
+      if(token!==generation || !fresh(sample)){busy=false;return}
+      try{
+        pixels.drawImage(image,0,0,size,120)
+        const current={capture:sample.capture,cam,features:features(pixels.getImageData(0,0,size,120).data)}
+        if(!previous){previous=current;setStatus('Preliminary · Waiting for another angle');return}
+        const baseline=previous.cam.origin.distanceTo(current.cam.origin)
+        if(baseline<.012){setStatus('Preliminary · Move camera sideways for parallax');return}
+        if(baseline>.25 || current.capture-previous.capture>12000){
+          clear('View gap; starting a new map');previous=current;return
+        }
+        const estimates=[]
+        for(const match of matches(previous.features,current.features)){
+          if(Math.hypot(match.one.x-match.two.x,match.one.y-match.two.y)<2) continue
+          const xyz=triangulate(previous.cam,current.cam,match.one,match.two)
+          if(xyz) estimates.push({xyz,color:match.two.color})
+        }
+        if(estimates.length<8){setStatus('Preliminary · Insufficient matched 3D detail');return}
+        // Require support across more than one image patch to reject one
+        // isolated textured object or a repeated pattern.
+        const cells=new Set(estimates.map(point=>{
+          const v=point.xyz.clone().sub(current.cam.origin)
+          return Math.floor(v.dot(current.cam.right)*10)+','+Math.floor(v.dot(current.cam.down)*10)
+        }))
+        if(cells.size<3){setStatus('Preliminary · Detail too concentrated');return}
+        points.push(...estimates)
+        if(points.length>700) points=points.slice(-700)
+        previous=current;lastAccepted=current.capture
+        canvas.hidden=false;empty.hidden=true
+        setStatus('Preliminary · Matched views',points.length+' points · '+Math.round(baseline*1000)+' mm nominal baseline')
+        paint()
+      }catch{clear('Image comparison unavailable')}
+      finally{busy=false}
+    },0)
+  }
+  return {offer,activate,clear,stale(){if(lastAccepted && Date.now()-lastAccepted>2000) clear('Map expired; waiting for new views')}}
+}
+const liveMap=createLiveMap()
 let sentGeneration='', pilotSession='', watching=false
 const offsets=names.map(name=>{
   const label=document.createElement('label')
@@ -745,6 +930,7 @@ function connectStream(token){
       $('photo').replaceWith(image)
       arm.visible=true
       show(s)
+      liveMap.offer(s,image)
       if(initial) fit()
     }catch(e){
       if(active()) ws.close()
@@ -765,11 +951,11 @@ function connectStream(token){
 async function poll(token){
   // A queued poll may fire after Live has been replaced by Practice or Replay.
   if(token!==epoch || isScout || $('mode').value!=='Live') return
-  let sample
+  let sample,image
   try{
     sample=await (await fetch('/live',{signal:AbortSignal.timeout(1200)})).json()
     if(sample) {
-      const image=new Image()
+      image=new Image()
       image.src=sample.image
       await image.decode()
     }
@@ -779,6 +965,7 @@ async function poll(token){
     const initial=!last
     arm.visible=true
     show(sample)
+    liveMap.offer(sample,image)
     if(initial) fit()
   }else if(!last || !fresh(last)) offline()
   if(token===epoch && !isScout && $('mode').value==='Live') setTimeout(()=>poll(token),180)
@@ -787,6 +974,7 @@ function fresh(s){
   return [s.ms,s.capture].every(t=>Date.now()>=t && Date.now()-t<2000)
 }
 function offline(){
+  liveMap.clear('No fresh paired sample')
   if(arm.visible && !last && document.body.classList.contains("missing")) return
   const reset=!arm.visible||!!last
   arm.visible=true
@@ -807,7 +995,10 @@ function offline(){
 setInterval(()=>{
   if(!isScout && $('mode').value==='Live' && last){
     if(!fresh(last)) offline()
-    else if(Date.now()-last.capture>=700) $('send').disabled=true
+    else {
+      liveMap.stale()
+      if(Date.now()-last.capture>=700) $('send').disabled=true
+    }
   }
 },100)
 // Unscaled local body frame: X forward, Y left, Z up. No translation estimate.
@@ -1106,6 +1297,7 @@ function select(scoutMode,combined=false){
   $('air').hidden=!isScout&&!swarm
   $('arm-grid').hidden=isScout
   const mode=$('mode').value
+  liveMap.activate(!isScout && mode==='Live')
   $('arm').setAttribute('aria-pressed',!isScout&&!swarm)
   $('scout').setAttribute('aria-pressed',isScout)
   $('mode').hidden=$('servos').hidden=isScout
