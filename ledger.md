@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Camera obstacle recovery](docs/Implementation-Plan.md) | Codex 07d8 (detached → main) | In progress | Check retreat direction and reframe in simulation. Keep issue #4 stopped pending bench inspection and fresh approval. |
 | [Astra camera path assessment](docs/so101/Astra-Filming.md#framing-a-camera-view) | Codex 07d8 (detached → main) | [Partial physical result](#attended-camera-framing-result) | Check the possible obstruction at the bench before any further attempt. Background pickup off. |
 | [Live scene restoration](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Run 27 served and saved scan verified](#saved-scan-in-firefox) | Open the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox) and keep the companion tab open. The bench owner still owns the separate continuous relay handoff. |
 | [Encrypted environment sharing](docs/so101/Encrypted-Maps-Plan.md) | Codex 07d8 (detached → main) | [Verified offline](#live-map-interface) | [Single-repo setup](docs/so101/Spatial-Memory.md#one-repository-with-encrypted-maps) requires a local key shared privately and explicit activation on both Macs. Local-only by default. |
@@ -1970,3 +1971,7 @@ Approval completed at 09:24:24 UTC. The updater accepted the release in a tempor
 2026-12-25 UTC · Codex 07d8 on `b9c42f9`. Paused the idle runner and used one approved, attended [issue #4](https://github.com/lbakshi/northstar/issues/4) retry after 13 stable pairs. Astra considered six options against the 25 local historical points at each decision. Two ordinary-speed moves changed the wrist view. The base and wrist flex changed by 26 and 6 encoder counts in magnitude overall. Jaw target and measured opening stayed unchanged. Both commands settled but the director flagged residuals beyond its two-count tracking criterion. The controller reported Holding with no fault on readback. This is historical evidence only.
 
 The tree remained cropped. Astra stopped at a possible strand near a jaw. Physical clearance and contact cannot be inferred from that image. The relay was unavailable, the local scene retained 25 points and no new depth was verified. Captures stayed out of Git. GitHub confirmed the open issue was marked stopped and removed from pickup. Verified background pickup off. The next operator should inspect the possible obstruction before another separately approved session.
+
+## Camera obstacle recovery
+
+Codex 07d8 on `127e10f`. The previous framing attempt stopped at a possible strand near a jaw. Add a distinction between a separate obstruction with an available retreat and a possible snag. Reassess after each movement. Preserve unresolved depth, the existing contact prohibition and cancellation. No new movement follows from opening the plan.

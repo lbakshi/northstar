@@ -1,18 +1,18 @@
 # Plan
 
-Help Astra compare small wrist-camera movements against the available map and current arm pose before giving up on a framing goal.
+Give Astra a way to back away from a visibly separate obstacle, check the result and try a different camera angle while framing the whole target.
 
 ## Scope
-- In: Local supervised decision loop, nominal swept arm checks, alternative views, private replay, tests and a reviewed retry of issue #4.
-- Out: Automatic retries of stopped hardware commands, changing controller limits, publishing captures or deploying a website update.
+- In: Wrist evidence, directional checks along the proposed sweep, bounded recovery for camera goals, synthetic tests and private replay.
+- Out: Overriding safety stops, pulling on a possible snag, changing physical limits, auto-requeueing or publishing images.
 
 ## Action items
-- [x] Review the [spatial memory guide](so101/Spatial-Memory.md), [queue guide](so101/Astra-Filming.md) and the first-view stop.
-- [x] Check full interpolated arm geometry against mapped hazards and retain uncertainty.
-- [x] Offer several small fixed-jaw options with predicted framing changes and reject repeats.
-- [x] Reassess alternative plans within a single task without overriding stops, budget, cancellation or fresh feedback checks.
-- [x] Exercise synthetic obstacles, sparse history, failures and a private offline wrist replay. Run simulation discovery and Skydive checks.
-- [x] Update the two guides and ledger. Publish the runner and verify the active version before any separately attended retry.
+- [x] Review the [framing guide](so101/Astra-Filming.md), [map limits](so101/Spatial-Memory.md) and [last physical result](../ledger.md#attended-camera-framing-result).
+- [ ] Assess target edges and possible strand contact from each paired exposure before choosing a camera path.
+- [ ] Reject approach to the reported strand direction at planning and dispatch. Retain the whole-arm map checks.
+- [ ] Check separation after a retreat and try a distinct angle within the session. Keep holds, cancellation, budgets and observation-only goals final.
+- [ ] Exercise success, failed retreat, occlusion, snag risk, stale inputs and cancellation in synthetic tests. Inspect the saved issue views privately.
+- [ ] Run focused and broader offline tests. Update the operator guides, practice evidence and ledger before publishing.
 
 ## Open questions
 - None.
