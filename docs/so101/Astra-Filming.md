@@ -62,7 +62,7 @@ Only start when the bench is attended, the workspace and stopping distance are c
 
 ### One slow scan
 
-After the [bench runtime and website update](../../adapters/skydive/README.md#release-and-bench-handoff), open **SO-101 → Live → Start map**. Leave the viewer open. Choose either a manual base turn in the viewer or one Astra session. For an authorized Astra session from the repo root, use
+After the [bench runtime and website update](../../adapters/skydive/README.md#release-and-bench-handoff), open **SO-101 → Live**. Keep [Surroundings](../../adapters/skydive/README.md#live-surroundings) visible and wait for a wrist reference. Select **Start map** if comparisons are paused. Choose either a manual base turn in the viewer or one Astra session. For an authorized Astra session from the repo root, use
 
 ```sh
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --slow-scan "Inspect the surroundings from one additional clear viewpoint. Stop if uncertain."
@@ -119,6 +119,6 @@ Before a new supervised attempt, verify **Holding** and a fresh wrist view. If t
 
 ## Evidence and limits
 
-The camera on the gripper is sufficient for the loop. **Live → Start map** in the approved web release builds a separate advisory point cloud in the browser. The runner’s relative map uses the same wrist source and can also accept `--extra PATH`, a locally updated JSON file with `camera` ([lens profile](../../adapters/vision/wrist-v1.json) with a distinct ID and a `measured:` calibration label), `capture` in Unix milliseconds, `source` set to `capture`, and `jpeg` as base64. Its exposure must fall between consecutive wrist exposures and within 250 ms of the latest one. Only visually registered evidence that preserves wrist support can contribute. Missing images or uncertain registration leave the wrist view in use. No real second camera has been calibrated here.
+The camera on the gripper is sufficient for the loop. The [Live digital twin](../../adapters/skydive/README.md#live-surroundings) draws advisory observations around the arm from paired wrist images and measured joint positions. The runner’s relative map uses the same wrist source and can also accept `--extra PATH`, a locally updated JSON file with `camera` ([lens profile](../../adapters/vision/wrist-v1.json) with a distinct ID and a `measured:` calibration label), `capture` in Unix milliseconds, `source` set to `capture`, and `jpeg` as base64. Its exposure must fall between consecutive wrist exposures and within 250 ms of the latest one. Only visually registered evidence that preserves wrist support can contribute. Missing images or uncertain registration leave the wrist view in use. No real second camera has been calibrated here.
 
 The Mac saves recent measured action outcomes separately for simulation and physical sessions under `~/Library/Application Support/Northstar/Astra`, plus issue deduplication and current progress. This is feedback memory, not model training. Camera images are temporary inputs. Neither a point cloud nor a measured joint change proves successful grasping or placement. The two-view cap rehearsal and a stop when no tree was visible do not demonstrate decorating a tree.

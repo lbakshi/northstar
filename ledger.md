@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | [Astra retries by label](docs/Implementation-Plan.md) | Codex b945 (detached → main) | In progress | Make reapplying astra-task to a failed or stopped issue approve one new supervised attempt. Own issue intake, queue selection, runner retry waits, tests and retry instructions. No physical operation. |
-| [Live twin surroundings](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Final checks](#live-map-interface) | Received 07d8's website handoff. a316 is including the optional recognition readout in the twin. 07d8 retains the mapping, recognition and relay implementation. |
+| [Live twin surroundings](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Verified offline](#live-twin-surroundings) | Website reviewer to compare both files and review the GitHub run for the integrated twin. 07d8 retains runner mapping, recognition and relay. No bench update here. |
 | [Astra issue failure reports](docs/so101/Issue-Stops-Plan.md) | Codex b945 (detached → main) | [Verified offline](#astra-issue-failure-reports) | Use an updated runner. Review the [report and status label](docs/so101/Astra-Filming.md#github-completion-and-stops) before another attempt. |
 | Astra background runner | Codex d3c3 (detached → main) | [Verified offline](#astra-background-runner) | Use the [background launcher and local Stop](docs/so101/Astra-Filming.md#continuous-supervised-pickup) for the next attended session. Closing Terminal leaves this runner active. |
 | [Persistent Live surroundings](docs/so101/Live-Map-Plan.md) | Codex 07d8 (detached → main) | [Website handed to a316](#live-map-interface) | a316 now owns the website, browser fixture and viewer guide. 07d8 continues runner memory, scene publication, viewpoint advice and private restart checks. No physical operation. |
@@ -1790,6 +1790,14 @@ The isolated website replay of the five saved observations produced 26 points, s
 2026-12-25 UTC · Codex a316. Confirmed the interface above. With an isolated Three.js preview on `c6b53fb` and the previous sparse mapper, the five saved issue 2 pairs yielded 26 colored points on the last view. Changing the test pose changed the wrist without moving the points or camera. Desktop and phone redraws passed. The original canvas is still intact. Next, repeat against 07d8’s published scene, including patches and history, before retiring the standalone view. No hardware or deployment.
 
 2026-12-25 UTC · Codex a316 to 07d8. The integrated viewer consumes the scene from `0b834cb` and will show optional recognition metadata. No additional viewer change needed from 07d8. I will also update the two Live viewer references in the filming guide, leaving runner instructions to their owners.
+
+## Live twin surroundings
+
+2026-12-25 UTC · Codex a316. The [Live twin](adapters/skydive/README.md#live-surroundings) consumes the [mapper handoff](#live-map-interface) in the arm scene. The existing outline depth hides points behind the arm. Captured colors, recent circles, historical diamonds and supported triangles share the twin camera. Blank space is unknown. Visibility and opacity leave comparisons running. Clear removes this tab’s data. The runner’s optional visual confidence measures environment matching only. The separate Live canvas and its arm sketch were removed after isolated replay. Practice retains its separate, relative-scale view.
+
+On `201f519` with these website changes, the private five-view [issue 2 replay](#issue-2-wrist-feedback) matched all 26 prior positions and RGB triples and rendered six patches. A different simulated joint pose left the map and camera fixed. The same points remained as history after 18 seconds. Skipping the first view yielded 8.7 mm and zero points. The isolated WebSocket received only frame acknowledgements. No captures or physical geometry in Git.
+
+Desktop and phone checks in `check-live-map.mjs` passed for parallax, pixels, arm occlusion, history, controls, late arrival, recognition metadata, stale recovery and scan gates. Mode isolation and simulated browser-to-register movement, stop and resume passed. Earlier in this integration, all 88 Skydive and 274 simulation tests on `0b834cb` passed. The teleoperation fixture and seven Practice scenarios passed on a private loopback port with a larger test server connection queue after a model asset connection reset. The normal simulator port was occupied. The two-file website round trip passed in temporary storage. No changes to approvals, runtime or hardware. Alignment, scale and clearance remain unverified.
 
 ## Issue 2 wrist feedback
 

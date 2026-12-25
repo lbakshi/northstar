@@ -47,7 +47,6 @@ const links=Array.from({length:7},(_,i)=>({
 const stl=Buffer.from('solid test\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex .01 0 0\nvertex 0 .01 0\nendloop\nendfacet\nendsolid test\n')
 const assets={
   '/':['adapters/skydive/index.html','text/html'],
-  '/app.js':['adapters/skydive/app.js','text/javascript'],
   '/three.module.js':['adapters/skydive/node_modules/three/build/three.module.js','text/javascript'],
   '/three.core.js':['adapters/skydive/node_modules/three/build/three.core.js','text/javascript'],
   '/orbit.js':['adapters/skydive/node_modules/three/examples/jsm/controls/OrbitControls.js','text/javascript'],
@@ -60,6 +59,7 @@ try{
   const page=await browser.newPage({viewport:{width:1200,height:850}})
   const origin='http://127.0.0.1:9934',errors=[],requests=[],commands=[]
   let live=null, relay=false, snapshot=null
+  page.on('console',e=>{if(e.type()==='error') errors.push(e.text())})
   page.on('pageerror',error=>errors.push(error.message))
   await page.route('**/*',route=>{
     const url=new URL(route.request().url())
@@ -78,6 +78,8 @@ try{
     }
     if(url.pathname==='/link') return route.fulfill({body:'Synthetic link'})
     if(url.pathname.endsWith('.stl')) return route.fulfill({body:stl,contentType:'model/stl'})
+    if(url.pathname==='/app.js') return route.fulfill({contentType:'text/javascript',
+      body:source+'\nwindow.twin={scene,arm,gripper,camera,renderer,draw,surroundings,T}'})
     if(assets[url.pathname]){
       const [file,contentType]=assets[url.pathname]
       return route.fulfill({body:read(file),contentType})
@@ -133,15 +135,30 @@ try{
     faults:Array(6).fill(false),torque:Array(6).fill(1),busy:[]})
   const mapCount=async()=>Number((await page.textContent('#live-map-count')).match(/\d+ points/)?.[0].match(/\d+/)?.[0]||0)
   const pairCount=async()=>Number((await page.textContent('#live-map-count')).match(/\d+ pairs?/)?.[0].match(/\d+/)?.[0]||0)
+  // The arm and surroundings must share one renderer, orbit and scene. Inspect
+  // the actual WebGL pixels on the drawing turn, before the browser clears them.
   const mapVisual=()=>page.evaluate(()=>{
-    const canvas=document.querySelector('#live-map-canvas'),ctx=canvas.getContext('2d')
-    const {data}=ctx.getImageData(0,0,canvas.width,canvas.height)
-    let mint=0
-    for(let i=0;i<data.length;i+=4){
-      if(Math.abs(data[i]-147)<12 && Math.abs(data[i+1]-255)<12 && Math.abs(data[i+2]-219)<12) mint++
+    const {scene,arm,gripper,camera,renderer,draw,T}=window.twin
+    draw()
+    const group=scene.getObjectByName('Live surroundings')
+    const cloud=group.children.find(c=>c.isPoints)
+    const mesh=group.children.find(c=>c.isMesh)
+    const xyz=cloud?.geometry.attributes.position
+    const world=Array.from({length:xyz?.count||0},(_,i)=>
+      new T.Vector3().fromBufferAttribute(xyz,i).applyMatrix4(cloud.matrixWorld).toArray())
+    const canvas=renderer.domElement,gl=renderer.getContext()
+    const pixels=new Uint8Array(canvas.width*canvas.height*4)
+    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+    let teal=0,amber=0
+    const near=(i,r,g,b)=>Math.abs(pixels[i]-r)<3 && Math.abs(pixels[i+1]-g)<3 && Math.abs(pixels[i+2]-b)<3
+    for(let i=0;i<pixels.length;i+=4){
+      if(near(i,5,79,69)) teal++
+      if(near(i,173,82,3)) amber++
     }
-    return {image:canvas.toDataURL(),width:canvas.width,height:canvas.height,
-      background:[...data.slice(0,3)],mint}
+    return {teal,amber,world,faces:(mesh?.geometry.index.count||0)/3,
+      width:canvas.width,height:canvas.height,visible:group.visible && group.parent===arm.parent,
+      wrist:gripper.getWorldPosition(new T.Vector3()).toArray(),eye:camera.position.toArray(),
+      colors:cloud?Array.from(cloud.geometry.attributes.rgb.array):[]}
   })
   await page.selectOption('#mode','Live')
   await page.click('#live-map-toggle')
@@ -149,7 +166,7 @@ try{
   live=sample(frames[0],0)
   await page.waitForFunction(()=>document.querySelector('#live-map-status').textContent.includes('another angle'))
   await page.waitForTimeout(240)
-  assert.equal(await page.isVisible('#live-map-canvas'),false,'stationary repeat has no depth')
+  assert.equal((await mapVisual()).visible,false,'stationary repeat has no depth')
   await page.evaluate(()=>{
     window.mapStatuses=[]
     new MutationObserver(()=>window.mapStatuses.push(document.querySelector('#live-map-status').textContent))
@@ -162,14 +179,30 @@ try{
       'history:',await page.evaluate(()=>window.mapStatuses),'live requests:',requests.filter(x=>x==='/live').length,'errors:',errors)
     throw error
   }
-  assert(await page.isVisible('#live-map-canvas'))
+  assert.equal(await page.locator('#scene canvas').count(),1)
+  assert.equal(await page.locator('#live-map-canvas').count(),0,'no second surroundings viewer')
   const firstCount=await mapCount(),firstPairs=await pairCount()
   assert(firstCount>=8,'first synthetic pair reconstructs at least eight points')
   assert.equal(firstPairs,1,'first accepted comparison is one pair')
   const visual=await mapVisual()
   assert(visual.width>=600 && visual.height>=230,'map has a useful desktop canvas size')
-  assert.deepEqual(visual.background,[16,43,41],'canvas uses the dark map background')
-  assert(visual.mint>0,'newest points have visible high-contrast mint rings')
+  assert(visual.visible && visual.teal>0,'the twin shows recent matches with contrasting rims')
+  assert.equal(visual.world.length,firstCount)
+  assert.equal(visual.faces,Number((await page.textContent('#live-map-details')).match(/\d+/)[0]))
+  assert(visual.colors.some((c,i)=>i%3===0 && c!==visual.colors[i+1]),'captured color survives')
+  live=sample(frames[1],16)
+  live.row[1]=counts(0)
+  await page.waitForFunction(x=>document.getElementById('stamp').textContent.includes(x),
+    new Date(live.ms).toISOString().slice(11,23))
+  const changed=await mapVisual()
+  assert.notDeepEqual(changed.wrist,visual.wrist,'measured joints update the wrist')
+  assert.deepEqual(changed.world,visual.world,'the existing map stays fixed in base metres')
+  assert.deepEqual(changed.eye,visual.eye,'joint feedback does not reset the shared camera')
+  await page.locator('#live-map-opacity').fill('35')
+  assert.equal((await mapVisual()).teal,0,'opacity changes actual map pixels')
+  assert.equal(await mapCount(),firstCount)
+  await page.locator('#live-map-opacity').fill('100')
+  assert((await mapVisual()).teal>0)
   assert.equal(await page.isVisible('#live-map-history'),false,'new matched points are current')
   live=sample(frames[0],0)
   await page.waitForFunction(()=>/2 pairs/.test(document.querySelector('#live-map-count').textContent),null,{timeout:5000})
@@ -178,7 +211,7 @@ try{
   await page.click('#live-map-toggle')
   assert.equal(await page.textContent('#live-map-toggle'),'Start map')
   assert.equal(await mapCount(),secondCount,'Stop map keeps the accumulated points')
-  assert(await page.isVisible('#live-map-canvas'),'Stop map keeps the canvas visible')
+  assert((await mapVisual()).visible,'Stop map keeps the canvas visible')
   assert(await page.isVisible('#live-map-history'),'stopped points are labeled as history')
   live=sample(frames[0],0)
   await page.click('#live-map-toggle')
@@ -189,7 +222,7 @@ try{
   live=sample(frames[2],5.625)
   await page.waitForFunction(()=>/3 pairs/.test(document.querySelector('#live-map-count').textContent),null,{timeout:5000})
   assert((await mapCount())>=secondCount,'restart comparison keeps older points')
-  assert(await page.isVisible('#live-map-canvas'),'one synthetic 64-count baseline produces points')
+  assert((await mapVisual()).visible,'one synthetic 64-count baseline produces points')
   assert.equal(await page.isVisible('#live-map-history'),false,'a successful new match restores current state')
   assert.deepEqual(commands,[],'map viewing makes no pilot requests')
   const pilotSample=(overrides={})=>({...sample(frames[1],15),pilot:true,pilot_socket:false,
@@ -249,7 +282,8 @@ try{
     document.querySelector('#live-map-origin').textContent.includes(stamp),
     new Date(fixtureNow).toISOString().slice(11,23),{timeout:5000})
   assert.equal(await mapCount(),beforeAge,'fresh stationary frames retain points older than 15 seconds')
-  assert(await page.isVisible('#live-map-canvas'),'aged points stay on the canvas')
+  const aged=await mapVisual()
+  assert(aged.visible && aged.amber>0 && !aged.teal,'aged points stay visible as uncertain history')
   assert.equal(await pairCount(),pairsBeforeAge,'stationary view does not create a comparison')
   fixtureNow+=300
   await page.evaluate(now=>window.fixtureNow=now,fixtureNow)
@@ -266,7 +300,7 @@ try{
   live=sample(frames[1],15,fixtureNow-3000)
   await page.waitForFunction(()=>document.querySelector('#live-map-status').textContent.includes('No fresh paired sample'))
   assert.equal(await mapCount(),beforeOutage,'feed loss retains spatial history')
-  assert(await page.isVisible('#live-map-canvas'),'feed loss keeps historical points visible')
+  assert((await mapVisual()).visible,'feed loss keeps historical points visible')
   assert(await page.isVisible('#live-map-history'),'feed loss labels points as history')
   fixtureNow+=300
   await page.evaluate(now=>window.fixtureNow=now,fixtureNow)
@@ -280,22 +314,26 @@ try{
   await page.waitForFunction(before=>Number(document.querySelector('#live-map-count').textContent.match(/(\d+) pairs?/)?.[1]||0)>before,
     pairsBeforeOutage,{timeout:5000})
   assert.equal(await page.isVisible('#live-map-history'),false,'recovered match is current')
+  await page.click('#reset')
   const fitted=await mapVisual(),fitCount=await mapCount(),fitPairs=await pairCount()
-  const box=await page.locator('#live-map-canvas').boundingBox()
+  const box=await page.locator('#scene canvas').boundingBox()
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
   await page.mouse.down()
   await page.mouse.move(box.x+box.width/2+70,box.y+box.height/2+35,{steps:3})
   await page.mouse.up()
-  await page.locator('#live-map-canvas').dispatchEvent('wheel',{deltaY:-300,deltaMode:0})
-  assert.notEqual((await mapVisual()).image,fitted.image,'manual orbit and zoom change the drawing')
-  await page.click('#live-map-fit')
-  assert.equal((await mapVisual()).image,fitted.image,'Fit map restores the initial orbit and framing')
-  assert.equal(await mapCount(),fitCount,'Fit map keeps all points')
-  assert.equal(await pairCount(),fitPairs,'Fit map does not create a pair')
+  const turned=await mapVisual()
+  assert.notDeepEqual(turned.eye,fitted.eye,'orbit changes the shared camera')
+  await page.locator('#scene canvas').dispatchEvent('wheel',{deltaY:-300,deltaMode:0})
+  assert.notDeepEqual((await mapVisual()).eye,turned.eye,'scroll zooms the shared view')
+  await page.click('#reset')
+  assert.deepEqual((await mapVisual()).eye,fitted.eye,'Fit view restores the shared framing')
+  assert.equal(await mapCount(),fitCount,'Fit view keeps all points')
+  assert.equal(await pairCount(),fitPairs,'Fit view does not create a pair')
   await page.click('#live-map-clear')
   assert.equal(await page.getAttribute('#live-map-toggle','aria-pressed'),'true','Clear map leaves capture enabled')
   assert.equal(await page.textContent('#live-map-count'),'','Clear map removes all points and pair counts')
-  assert.equal(await page.isVisible('#live-map-canvas'),false,'Clear map hides empty canvas')
+  assert.deepEqual((await mapVisual()).world,[],'Clear map releases all geometry')
+  assert(await page.isVisible('#scene canvas'),'the arm is still visible')
   assert.equal(await page.isVisible('#live-map-history'),false,'Clear map removes the history label')
   assert.equal(await pairCount(),0)
   // Hold the same pose until a new reference has actually been captured.
@@ -311,7 +349,7 @@ try{
   assert.equal(await page.isVisible('#live-map'),false)
   await page.selectOption('#mode','Live')
   assert.equal(await page.getAttribute('#live-map-toggle','aria-pressed'),'false','mode switch resets the map')
-  assert.equal(await page.isVisible('#live-map-canvas'),false)
+  assert.equal((await mapVisual()).visible,false)
   assert.equal(await page.textContent('#live-map-count'),'','mode switch removes every point')
   assert.equal(await page.isVisible('#live-map-history'),false,'mode switch removes history')
   assert.equal(commands.filter(x=>x.action==='move').length,0,'scan never falls back to move')
@@ -328,12 +366,54 @@ try{
   await page.waitForFunction(()=>document.querySelector('#live-map-count').textContent.includes('2 points'))
   assert.equal(await page.getAttribute('#live-map-toggle','aria-pressed'),'true')
   assert(await page.isVisible('#live-map-history'))
+  assert.equal(await page.isVisible('#live-map-recognition'),false,'older relays have no visual confidence')
   await page.click('#live-map-visibility')
-  assert.equal(await page.isVisible('#live-map-canvas'),false)
-  snapshot={...snapshot,capture_ms:now+1,points:[...snapshot.points,[23,22,10,2,5,8,now]]}
+  assert.equal((await mapVisual()).visible,false)
+  snapshot={...snapshot,capture_ms:now+1,points:[...snapshot.points,[23,22,10,2,5,8,now]],
+    recognition:{status:'recognized',environment:'a1b2c3d4e5f60718',confidence:.81}}
   await page.waitForFunction(()=>document.querySelector('#live-map-count').textContent.includes('3 points'))
+  assert.match(await page.textContent('#live-map-recognition'),/a1b2c3d4 · recognized · 81% visual confidence/)
   await page.click('#live-map-visibility')
-  assert(await page.isVisible('#live-map-canvas'))
+  assert((await mapVisual()).visible)
+  const late=await mapVisual()
+  assert(late.amber>0 && late.teal===0,'restored points are history')
+  assert.deepEqual(late.world[0].map(v=>Math.round(v*1000)),[38,12,76])
+  assert.deepEqual(late.colors.slice(3,6),[190,20,40])
+  assert.equal(late.faces,0,'no patches inferred between isolated points')
+  await page.setViewportSize({width:390,height:850})
+  await page.waitForFunction(()=>document.querySelector('#scene canvas').clientWidth<390)
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  assert((await mapVisual()).amber>0,'history remains legible on a phone')
+  // Look down at the inside of the base STL triangle. Test a centered marker
+  // on either side, then sample a patch interior away from all three markers.
+  const pixels=await page.evaluate(()=>{
+    const {T,camera,renderer,surroundings}=window.twin
+    camera.up.set(0,1,0)
+    camera.position.set(.0025,.0025,.065)
+    camera.lookAt(.0025,.0025,0)
+    const point=(x,y,z)=>({xyz:new T.Vector3(x,y,z),capture:1,color:[232,38,60]})
+    function center(points,patches=[]){
+      surroundings.replace({points,patches,objects:[]},1)
+      const gl=renderer.getContext(),pixel=new Uint8Array(4)
+      gl.readPixels(gl.drawingBufferWidth/2,gl.drawingBufferHeight/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      return Array.from(pixel)
+    }
+    const triangle=[point(-.01,-.01,.008),point(.015,-.01,.008),point(.0025,.015,.008)]
+    return {behind:center([point(.0025,.0025,-.004)]),front:center([point(.0025,.0025,.008)]),
+      empty:center(triangle),patch:center(triangle,[triangle])}
+  })
+  assert.deepEqual(pixels.front,[232,38,60,255],'pixel matches the captured RGB bytes')
+  assert.deepEqual(pixels.behind,pixels.empty,'the opaque arm depth hides a point behind the base')
+  assert(pixels.patch[0]>pixels.patch[1]+60 && pixels.patch[3]<255,'only the supplied patch fills the gap')
+  await page.click('#live-map-clear')
+  assert.equal(await page.isVisible('#live-map-recognition'),false)
+  assert.deepEqual((await mapVisual()).world,[],'clear removes restored geometry too')
+  const next=Date.now()
+  snapshot={...snapshot,capture_ms:next,points:[...snapshot.points,[55,34,12,5,10,20,next]],
+    recognition:{status:'recognized',environment:'invalid',confidence:2}}
+  await page.waitForFunction(()=>document.querySelector('#live-map-count').textContent.startsWith('1 '),null,{timeout:5000})
+  assert.equal((await mapVisual()).world.length,1,'a later relay reply cannot restore cleared observations')
+  assert.equal(await page.isVisible('#live-map-recognition'),false,'invalid metadata stays hidden')
   assert.equal(commands.length,sentBefore,'late view and visibility never command the arm')
   assert.deepEqual(errors,[])
   console.log('Live map: persistent synthetic points, age, outage, clear, fit, contrast, scan gating and mode reset passed')
