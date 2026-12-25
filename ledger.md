@@ -76,7 +76,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Christmas flight | Codex (main) | Isolated Canopy mission, tree contact, lights, star and camera pilots | Verify placement using screen inputs |
 | Christmas multi-view | Codex (main) | Live vehicle feeds, per-vehicle inputs and single-point flight only | Verified camera pilot via local point interface and three scouts |
 | Astra workspace map | Codex (7968, detached → main) | Planning extra angles in simulation | Recheck the ten incomplete scans, compare unseen scenes and report remaining uncertainty. |
-| Camera-only surface reconstruction | Codex (db19, detached → main) | [Wrist replay in progress](sim/workspace/reconstruction/Plan.md) | Verify textured depth first, then matched optional views and held-out errors. Simulation only. |
+| Camera-only surface reconstruction | Codex (db19, detached → main) | [Textured replays verified](#camera-only-surface-results) | Astra to reduce pose drift and false surfaces near edges in simulation. Live portal work stays separate. |
 | Four-vehicle observation test | Open | Proposed | Define IDs, units, frames, timestamps and command results |
 | Airframe selection | Open | Later | Check arm payload and Whoosh camera access |
 
@@ -1328,3 +1328,20 @@ Five new surface tests passed, including a turn in place, late input, stale obse
 2026-12-25 UTC · Codex db19 on `4ea95a5` plus the [offline replay, evaluator and checks](sim/workspace/reconstruction/README.md). The first two overlapping wrist images of seed 1 produced 73,420 patches. The first three images supplied no supported samples in the tested part of the rear object hidden by the striped side. At image 4 the evaluator found 1,006 new samples there within 0.14 scene units of the final camera depth. The explorer chose the viewpoints. This fixture has finite textured surfaces and gaps, with no inferred back faces.
 
 The review comparison on the existing panels, seed 0, flagged 15,792 patches on image 3 in both runs. The one-image drone error retired none. With the actual shift, additional groups stayed open through image 7. Image 8 retired 17,580 disputed patches and added 18,020 from overlapping images. Other surface IDs remained in place. Next for db19 is the final revision and score handoff.
+
+### Camera-only surface results
+
+2026-12-25 UTC · Codex db19 tested `c708797` with the surface estimator from `ff6b6db`. The [commands and scoring definitions](sim/workspace/reconstruction/README.md) reproduce the local files under ignored `sim/workspace/Saved/reconstruction/`. Start with `edge/wrist.html`, seed 1, images 1, 2 and 4. A second run at the tested revision produced byte-identical HTML. The default comparison writes `wrist.html`, `drone.html`, `fixed.html`, `mixed.html` and `comparison.md` with JSON detail. The review examples include `extra_error.html`, `scene_change.html` and `challenges.md`.
+
+Seed 3847057189, one uncaptured translated viewpoint. Pairs compare surface patches / sparse points on identical images. Error measures absolute camera Z in simulator units. False area is projected area inside known gaps in square scene units. Times measure the median surface update. Memory counts peak retained array payloads.
+
+| Setup | Inputs | Supported pixels | Median error | P90 error | False area | ms | MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Wrist | 14 | 82.9% / 4.8% | 0.033 / 0.056 | 0.170 / 4.802 | 0.396 / 0.004 | 118 | 18.6 |
+| Drone | 17 | 88.8% / 4.3% | 0.027 / 0.107 | 0.169 / 4.841 | 0.491 / 0.002 | 129 | 18.5 |
+| Fixed | 18 | 82.0% / 4.5% | 0.032 / 0.067 | 0.171 / 4.804 | 0.467 / 0.003 | 117 | 18.2 |
+| Mixed | 21 | 93.2% / 4.9% | 0.028 / 0.054 | 0.168 / 4.782 | 0.550 / 0.002 | 131 | 18.9 |
+
+All four setups on this layout and seeds 0 and 1 reached the 14-wrist-image limit before the sparse explorer met its angular goal. Seed 1 wrist coverage was 97.4%, with 96.0% of visible samples within 0.18 scene units. On seed 0 wrist coverage was 84.3% but only 57.5% met that tolerance. Additional cameras can reveal hidden surfaces and also add false area. An occluded sparse point projected against the front surface can have a large Z error. These figures do not establish complete reconstruction, real-time throughput or clearance.
+
+All 61 vision and 169 simulation tests passed. Isolated headless Chromium checked the four camera setups, four challenge replays and seed 1 wrist replay at 1360 and 390 px. Checks included paired images, empty start, orbit, aligned and sparse views, overlays, play, pause, camera changes, reversible scrubbing and no external requests. The next simulation owner is Astra for drift and edge errors. No live adapter, portal, hardware, motion, training or shared policy changes.

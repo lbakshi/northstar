@@ -15,7 +15,7 @@ Build a causal, orbitable replay of textured surfaces from Astra’s autonomous 
 - [x] Verify memory, disocclusion, change handling, tracking loss, epoch isolation and identical prefixes in tests/vision.
 - [x] Compare wrist, drone, fixed and mixed surveys against withheld views and sparse points after capture.
 - [x] Run vision and affected simulation regressions and check local playback in isolated headless Chrome at desktop and phone sizes.
-- [ ] Document reproduction, experimental choices, limitations and evidence in the local README and ledger.
+- [x] Document reproduction, experimental choices, limitations and evidence in the local README and ledger.
 
 ## Open questions
 - None
