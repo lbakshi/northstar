@@ -21,7 +21,7 @@ Let Astra choose a next action from a filming goal and measured feedback, show r
 - Use the gripper view alone by default. Treat additional registered camera evidence as optional.
 
 ## Handoff
-- Use the [filming guide](Astra-Filming.md). The [map release](https://github.com/lbakshi/northstar/actions/runs/51740323002) reached manual review. Approval and activation are separate from publication to the repository.
+- Use the [filming guide](Astra-Filming.md). The [map release](https://github.com/lbakshi/northstar/actions/runs/51740323002) was approved by Joshua and verified on the official site at revision `266a112`.
 - The queue and model loop are local. No physical session, live calibration or tree manipulation was tested.
 
 ## Open questions
