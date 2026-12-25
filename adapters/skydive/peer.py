@@ -8,6 +8,7 @@ import re
 import secrets
 import subprocess
 import threading
+import time
 from http.server import ThreadingHTTPServer
 
 if __package__:
@@ -118,6 +119,32 @@ def launch(handler, reuse=False):
     if not reuse:
         ACCESS.unlink(missing_ok=True)
 
+    delay = 2
+    while True:
+        start = time.monotonic()
+        try:
+            run_tunnel(handler, password)
+        except OSError:
+            if not reuse:
+                raise
+        finally:
+            if not reuse:
+                ACCESS.unlink(missing_ok=True)
+        if not reuse:
+            return
+        if time.monotonic() - start >= 60:
+            delay = 2
+        print(f"Replacing Quick Tunnel in {delay}s", flush=True)
+        time.sleep(delay)
+        delay = min(delay * 2, 60)
+        # Never recreate access after the operator revokes a published login.
+        if not ACCESS.exists():
+            return
+        password = peer_password(ACCESS)
+
+
+def run_tunnel(handler, password):
+    """One connector lifetime. Never restart the portal or its serial owner."""
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as gateway:
         proc = subprocess.Popen(
             [
@@ -133,8 +160,14 @@ def launch(handler, reuse=False):
             text=True,
         )
         hostname = ""
+        serving = False
         try:
             for line in proc.stderr:
+                # An expired Quick Tunnel ID can keep reconnecting forever
+                # without exiting or ever receiving a new hostname.
+                if "Unauthorized: Tunnel not found" in line:
+                    print("Cloudflare discarded Quick Tunnel", flush=True)
+                    break
                 match = re.search(r"https://([a-z0-9-]+\.trycloudflare\.com)\b", line)
                 if match and not hostname:
                     hostname = match.group(1)
@@ -147,10 +180,17 @@ def launch(handler, reuse=False):
                         path.write_text(f"https://{hostname}\npeer\n{password}\n")
                         path.replace(ACCESS)
                     threading.Thread(target=gateway.serve_forever, daemon=True).start()
+                    serving = True
                     print("Peer URL https://" + hostname, flush=True)
                 elif "ERR" in line:
                     print(line.strip(), flush=True)
         finally:
+            if serving:
+                gateway.shutdown()
             proc.terminate()
-            if not reuse:
-                ACCESS.unlink(missing_ok=True)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            proc.stderr.close()

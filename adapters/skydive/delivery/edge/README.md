@@ -28,3 +28,10 @@ If the Mac cannot resolve the temporary tunnel, the challenge probe asks
 Cloudflare and Google DNS for its public address. Both must return a common
 public IPv4 address. The probe keeps the original TLS hostname, sends no
 credentials and requires the same Skydive authentication challenge.
+
+If Cloudflare reports `Unauthorized: Tunnel not found`, the installed peer
+gateway replaces the discarded Quick Tunnel. It also replaces a connector
+that exits. Retries back off from 2 to 60 seconds. This leaves the controller
+and motor targets alone. The next successful route renewal restores the
+public URL. Reload and sign in again with the existing password. Removing
+the peer access file during backoff prevents reopening the gateway.
