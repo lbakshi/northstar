@@ -23,40 +23,36 @@ The edge cue uses only estimates. It fires when at least 100 new samples lie ove
 
 Use the [SO-101 simulator](../../so101/README.md) for capture and the [vision environment](../../../adapters/vision/README.md#rehearse-without-a-device) for reconstruction. Both used Python 3.11 in this checkout. Each keeps its own pinned NumPy. The vision worker needs only the [vision requirements](../../../adapters/vision/requirements.txt). No real camera, arm, browser session, server or network connection is needed.
 
-Run from the repository root. Omit `--replay` to read complete snapshots on stdout. For the two decision images alone, omit the trailing `160` after `wrist`. For the occluded stop use `wrist-occluded` alone. Select another output name to keep earlier files.
+Run from the repository root. The [capture command](practice_frames.py) keeps every decision JPEG and the actual end of each simulated leg. `--every-ms` requests intervening views at the first simulation step at or after each interval. Decision images win at equal times. Only synthetic camera data enters [reconstruction](practice.py).
 
 ```sh
-OUT=sim/workspace/Saved/reconstruction/practice/route
-mkdir -p "$OUT"
-sim/so101/Saved/venv/bin/python -B - wrist 160 <<'PY' > "$OUT/input.jsonl"
-from base64 import b64encode
-from dataclasses import asdict
-import json, sys
-from sim.so101.planning import run_scene
-from sim.so101.planning.wrist import capture
-
-interval = int(sys.argv[2]) if len(sys.argv) > 2 else 0
-frames = {}
-
-def sample(model, data, phase):
-    ms = round(data.time * 1000)
-    if interval and ms % interval == 0 and ms not in frames:
-        frames[ms] = capture(model, data)
-
-def decision(frame):
-    frames[frame.at_ms] = frame
-
-report = run_scene(sys.argv[1], on_frame=decision, sample=sample)
-print(report["reason"], file=sys.stderr)
-for ms, f in sorted(frames.items()):
-    print(json.dumps(dict(camera=asdict(f.camera), at_ms=f.at_ms,
-                          time_source=f.time_source, jpeg_base64=b64encode(f.jpeg).decode())))
-PY
-adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice \
-    --replay "$OUT/wrist.html" < "$OUT/input.jsonl"
+OUT=sim/workspace/Saved/reconstruction/tracking
+mkdir -p "$OUT/continuous" "$OUT/recovered"
+for interval in 80 160
+do
+    if [ "$interval" = 80 ]; then folder=continuous; else folder=recovered; fi
+    PYTHONPATH=. sim/so101/Saved/venv/bin/python -B sim/workspace/reconstruction/practice_frames.py \
+        wrist --every-ms "$interval" > "$OUT/$folder/input.jsonl"
+    adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice \
+        --replay "$OUT/$folder/wrist.html" < "$OUT/$folder/input.jsonl"
+done
 ```
 
-The optional samples render extra poses from simulation, with decision images taking priority at equal times. Each exposure is processed once in simulated time order. Only camera data crosses the process boundary. At 160 ms the printed edges of the bench and part of the red cap emerge. At 602 ms, step 5 matches the last decision time. In this example the map grows once more at 640 ms. From 800 through 1,120 ms tracking is lost. Those images cannot add depth. The map stays incomplete over untextured regions. The occluded run still stops with `need_observation` even when substantial geometry is visible. The map supplies no clearance measurement or authority to continue.
+- **Continuous** has 18 views, including samples every 80 ms, the 602 ms decision and the final 1,202 ms exposure. Watch the printed bench extend at 720, 800 and 880 ms. The last image repeats 1,200 ms, so it adds no independent depth.
+- **Recovered** uses the original 160 ms intervals plus the endpoint. Turn on **Pause at milestones**. Steps 7 and 8 mark recovery at 800 and 960 ms. Use **Evidence colors** to distinguish new geometry from remembered patches and **Aligned camera** to follow the wrist. The two replays have different initial baselines.
+- Substitute `wrist-occluded` to see the original stop at 602 ms. The capture never advances a stopped task. Omit `--every-ms` for just decision images and leg endpoints. Optional `--reference PATH` writes simulator camera poses to a separate file for scoring only. The [route tests](../../../tests/vision/test_practice_routes.py) compare positions and orientations after the final update using one initial baseline per run.
+
+### How the wrist regains tracking
+
+When the wrist turns away from the red cap, consecutive views can share many features but too few known 3D landmarks. On the original detour, the strongest single reference gave eight consistent landmarks at 800 ms. The pose solver needs at least twelve. Keeping the last map alone cannot give the new camera pose.
+
+[Practice tracking](../../../coordination/astra/wrist_tracking.py) first uses the ordinary sparse mapper. Only an unregistered view with an existing map and no open review can request recovery.
+
+1. Combine matches across recent keyframes. Count each landmark and each image feature once, dropping ambiguous associations. Fit the pose using the original reprojection and image spread checks.
+2. If that fails, use matched image regions to guide optical flow between two earlier registered images and the new one. A projective transform only initializes the search. Require two-way corner tracking, triangulate temporary anchors from the earlier poses, then fit the current pose against those anchors. Require at least 18 pose inliers and agreement from at least three and at least half of the previous descriptor matches in that reference.
+3. Both paths must triangulate at least 18 additional features before review. Dense geometry still requires independent two-way stereo. A failed recovery gives no pose and adds no depth. Temporary flow anchors never become surface patches.
+
+These are experimental checks for a static textured scene. Simultaneous motion, repetitive patterns and missing overlap can still defeat registration. At 800 ms the 80 ms stream exceeded the [Practice portal worker](../../so101/planning/skydive.py) response limit of 2,000,000 bytes. The offline player reads its own data. The portal continues to consume decision snapshots only.
 
 ### Read one snapshot at a time
 
@@ -68,7 +64,8 @@ from sim.workspace.reconstruction.practice import PracticeSurfaces
 mapper = PracticeSurfaces()
 snapshot = mapper.update(frame)
 ```
-The equivalent worker command is `adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice`. Send the four JSON fields shown above, one line per synthetic exposure. Read one flushed JSON line per input. Neither interface reads a wall clock. Reject a failed worker's output and start a new instance on reset. Preserve the run identity outside the worker so a delayed previous response cannot replace a new scene.
+
+The equivalent worker command is `adapters/vision/Saved/venv/bin/python -B -m sim.workspace.reconstruction.practice`. Send one JSON line per synthetic exposure with `camera` (dataclasses.asdict), `at_ms`, `time_source` ("synthetic") and `jpeg_base64`. Read one flushed JSON line per input. Neither interface reads a wall clock. Reject a failed worker's output and start a new instance on reset. Preserve the run identity outside the worker so a delayed previous response cannot replace a new scene.
 
 | Snapshot fields | Meaning |
 | --- | --- |

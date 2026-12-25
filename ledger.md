@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Website CI in progress](docs/so101/Skydive-Integration-Plan.md) | Require the seven scenes before production review. Verify hosted results and hand off the exact workflow pin to the bench owner. |
-| Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement tracking](sim/workspace/reconstruction/Tracking-Plan.md). Diagnose lost registration from 800 ms. Keep the worker contract and portal integration separate. |
+| Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
 | Skydive portal | Codex (main) | [Protected delivery](#skydive-website-delivery) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
@@ -1497,3 +1497,20 @@ The installed Mac agent polled successfully. Local tests passed (22), including 
 - 193 simulation and 18 offline Skydive tests passed on `6a80ace`. The 76 vision tests passed on both `e732eee` and `7108f04`. The [mock transition check](#skydive-mode-check-timing) initially missed a repeat poll. The corrected check passed on `7108f04` in headless shell 1243 under concurrent vision testing.
 
 These checks cover the one-post simulation at decision times. Continuous tracking, physical registration and clearance remain separate. The [website workflow](.github/workflows/skydive.yml) at this revision does not run the independent Practice suite. The [delivery guide](adapters/skydive/delivery/README.md) keeps Practice local.
+
+### Full wrist tracking results
+
+2026-12-25 UTC · Codex db19, [tracking plan](sim/workspace/reconstruction/Tracking-Plan.md) at `82dbb6b`. Tested the [camera recovery](coordination/astra/wrist_tracking.py), [capture and replay](sim/workspace/reconstruction/README.md#replay-the-so-101-practice-wrist) and [regressions](tests/vision/test_practice_routes.py) on `745a50d` with these edits, then integrated with `092ec57` and the board update at `eb7c7ea`. Local files are under ignored `sim/workspace/Saved/reconstruction/tracking/`.
+
+At 800 ms the arm turned the wrist away from the cap. The strongest stored view yielded 8 consistent landmark correspondences against a 12-inlier minimum. The newer 640 ms image alone gave only 6. Combining unambiguous matches across the registered keyframes gave 12 inliers among 19 unique matches. At 960 ms, tracking corners forward and backward through three images supplied fresh pose anchors. These are triangulated from two earlier views and checked against the current image. Review, pose, reprojection, parallax and stereo checks still apply. Recovery is specific to simulated Practice and uses no reference poses or joint data.
+
+| Replay | What changed | Result |
+| --- | --- | --- |
+| `recovered/wrist.html` · 160 ms | Same nine JPEGs as the previous run plus the actual endpoint. Poses, sparse points and surface records through 640 ms matched exactly. | 21,031 patches at 640 ms, 24,046 at 800, 32,774 at 960, 33,910 at 1,120 and 33,963 at 1,202. No epoch reset. |
+| `continuous/wrist.html` · 80 ms | Added genuine intermediate views, retaining both decisions and the endpoint. Normal registration succeeded throughout. | 18 images. 41,500 patches at 800 ms and 47,840 at 1,200 ms. The identical 1,202 ms image added nothing. |
+
+After each run a separate scorer aligned the origin and first registered baseline once. Worst camera orientation errors were 2.35° at 160 ms spacing and 1.95° at 80 ms spacing. Maximum center errors were 0.305 and 1.162 in each run's own initial baseline units. The two units differ. Sparse texture, motion and loss of overlap can still leave holes or lose registration. Three unrelated insertions yielded no pose and left the previous map unchanged. No metric clearance or motion permission.
+
+All 79 vision and 193 simulation tests passed. Headless Chromium at 1360 and 390 px verified both offline replays, including the two recovery pauses at steps 7 and 8, orbit, aligned view and reverse navigation. The isolated seven-scene Practice integration passed, including decision image equality, the occlusion stop at 602 ms and no external, live, pilot or WebSocket traffic.
+
+**Next for the Practice portal owner.** The existing portal displays decision images only. Its worker accepted the entire 160 ms sequence in a separate offline check, with a maximum response of 1,812,136 JSON bytes before newline. The 80 ms stream first exceeded its 2,000,000-byte response limit at 800 ms, reaching 2,552,259 bytes including newline at the endpoint. Consider bounded incremental delivery when adding continuous playback. No portal changes, deployment, hardware or live access here.

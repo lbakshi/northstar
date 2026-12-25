@@ -83,6 +83,8 @@ def reconstruct_views(views):
                 review += f" {behind:,} patches lie behind earlier surfaces in the first view."
         if len(delta.remove):
             cue = "Revised surface"
+        if frame.get("recovery"):
+            cue = "Tracking recovered"
         playback.append(dict(item, decision=decision, reason=f"{delta.reason} {review}".strip(),
                              area=delta.area, cue=cue, stale=model.ids[model.stale].tolist(),
                              retained_bytes=model.retained_bytes(),

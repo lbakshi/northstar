@@ -6,9 +6,8 @@ from pathlib import Path
 import sys
 
 from adapters.vision.observer import paired
-from coordination.astra.camera_review import CameraReview
 from coordination.astra.surface_map import SurfaceMap
-from coordination.astra.visual_map import VisualMap
+from coordination.astra.wrist_tracking import WristTracking
 from interfaces.observations.camera import Camera, Exposure
 from . import _encode, reconstruct_views, replay
 
@@ -18,7 +17,7 @@ class PracticeSurfaces:
 
     def __init__(self):
         self._camera = None
-        self._world = VisualMap(review=CameraReview(), per_camera_history=True)
+        self._world = WristTracking()
         self._surfaces = SurfaceMap()
 
     def _register(self, frame):
@@ -28,6 +27,7 @@ class PracticeSurfaces:
                 self._camera is not None and frame.camera != self._camera):
             raise ValueError("Expected one calibrated camera per Practice run")
         state = paired(self._world, frame)
+        state["recovery"] = self._world.recovery
         self._camera = frame.camera
         return state
 
@@ -42,7 +42,8 @@ class PracticeSurfaces:
         snapshot = {k: state[k] for k in (
             "vehicle_id", "camera_id", "calibration", "at_ms", "epoch", "origin",
             "frame", "units", "pose", "status", "pending_change")}
-        return dict(snapshot, simulation=True, motion_permitted=False, reason=delta.reason,
+        reason = f"{state['recovery']} {delta.reason}".strip()
+        return dict(snapshot, simulation=True, motion_permitted=False, reason=reason,
                     landmark_count=len(state["points"]), disputed=bool(disputed or state["pending_change"]),
                     disputed_count=disputed, stale=bool(stale), stale_count=stale,
                     patch_count=len(supported), patches_b64=_encode(supported))
@@ -60,8 +61,15 @@ def main():
     run = PracticeSurfaces()
     frames = (exposure(**json.loads(line)) for line in sys.stdin)
     if args.replay:
-        views = ((f.camera, run._register(f), "Wrist observation · no motion permission") for f in frames)
-        _, playback, _ = reconstruct_views(views)
+        def views():
+            for frame in frames:
+                state = run._register(frame)
+                caption = {
+                    "first_view": "Establishing the wrist reference",
+                    "mapped": f"Tracking the wrist · {len(state['pixels'])} visible landmarks",
+                }.get(state["status"], "Waiting for a reliable wrist pose")
+                yield frame.camera, state, state["recovery"] or caption
+        _, playback, _ = reconstruct_views(views())
         args.replay.write_text(replay(None, "SO-101 Practice", playback), encoding="utf-8")
         return
     for frame in frames:
