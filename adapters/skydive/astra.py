@@ -95,20 +95,31 @@ def peer_password():
     return password
 
 
-def run_queue(args, root, api):
-    """One supervised pilot. Only confirmed issue closure advances the queue."""
-    require_terminal()
-    print(f"Physical SO-101 · watching {LABEL} issues. Ctrl+C ends the runner.")
+def queue_notice(args):
+    print(f"Physical SO-101 · watching {LABEL} issues. Motion can begin automatically.")
     print("Keep the bench attended, workspace clear and independent stop ready.")
     print("Wrist images go to your signed-in model. Each goal has five minutes.")
     print("Slow scan · one base turn per issue." if args.slow_scan else
           f"Ordinary pilot · up to {args.steps} moves per issue.")
+
+
+def run_queue(args, root, api, *, control=None, password=None):
+    """One supervised pilot. Only confirmed issue closure advances the queue."""
+    if control is None:
+        require_terminal()
+        queue_notice(args)
+        print("Ctrl+C ends the runner.")
+    elif not password:
+        raise PermissionError("Background startup requires a peer password")
     queue = IssueQueue(root / "queue.json", api)
-    password = None
     idle_since = time.monotonic()
     idle_status = None
     while True:
-        require_terminal()
+        if control is None:
+            require_terminal()
+        else:
+            control.check()
+            control.status = "checking GitHub"
         # Only the idle read may retry. Once selected, a failed task ends this runner.
         try:
             active, tasks = api.snapshots()
@@ -129,14 +140,22 @@ def run_queue(args, root, api):
             if message != idle_status:
                 print(message, file=stream, flush=True)
                 idle_status = message
-            time.sleep(delay)
+            if control is None:
+                time.sleep(delay)
+            else:
+                control.status = message
+                control.stopped.wait(delay)
             continue
 
         idle_status = None
         print(f"GitHub #{item['number']} · {json.dumps(item['goal'], ensure_ascii=True)}", flush=True)
         if password is None:
             password = peer_password()
-        result = run_selected(args, root, api, item["goal"], item, queue, password=password)
+        if control is not None:
+            control.check()
+            control.status = f"working on GitHub #{item['number']}"
+        result = run_selected(args, root, api, item["goal"], item, queue,
+                              password=password, control=control)
         if result != "done":
             return result
         idle_since = time.monotonic()
@@ -174,7 +193,7 @@ def completion_comment(result, *, slow_scan):
     return f"**Astra completed this task.**\n\n{action}\n\n**Outcome**\n\n{detail}"
 
 
-def run_selected(args, root, api, goal, item, queue, *, password=None):
+def run_selected(args, root, api, goal, item, queue, *, password=None, control=None):
     from .astra_guard import Guard
     from .astra_peer import connection
     from .astra_session import run_goal, spatial
@@ -187,6 +206,8 @@ def run_selected(args, root, api, goal, item, queue, *, password=None):
     current = None
     outcome = "stopped"
     if queue:
+        if control is not None:
+            control.check()
         waiting = item
         item = api.reserve(waiting)
         queue.claim(item, waiting=waiting)
@@ -207,7 +228,8 @@ def run_selected(args, root, api, goal, item, queue, *, password=None):
                         mapper=lambda frames: spatial(frames, args.extra), announce=announce)
 
     try:
-        with Guard(current) as guard:
+        guard = Guard(current) if control is None else Guard(current, stopped=control.stopped.is_set)
+        with guard:
             if physical:
                 with connection(password, permitted=True, slow_scan=slow_scan) as arm:
                     result = work(arm, guard)
@@ -239,6 +261,8 @@ def main(argv=None):
     modes.add_parser("demo", help="Interactive local examples only")
     modes.add_parser("inbox", help="Read the GitHub queue once")
     modes.add_parser("watch", help="Local GitHub monitor without pilot access")
+    background = modes.add_parser("background", help="Check or stop the local background runner")
+    background.add_argument("action", choices=("status", "stop"))
     retry = modes.add_parser("requeue", help="Allow one new claim of a reviewed, relabelled issue on this Mac")
     retry.add_argument("--issue", type=int, required=True)
     retry.add_argument("--title", required=True, help="Exact reviewed title of the waiting task")
@@ -260,11 +284,15 @@ def main(argv=None):
         else:
             source.add_argument("--queue", action="store_true",
                                 help="Watch trusted issues and run the next one after confirmed closure")
+            run.add_argument("--background", action="store_true",
+                             help="Start --queue interactively and allow Terminal to close after startup")
             run.add_argument("--slow-scan", action="store_true",
                              help="Limit each goal to one controller-paced base turn, overriding --steps")
     args = parser.parse_args(argv)
     if getattr(args, "queue", False) and args.goal is not None:
         parser.error("--queue cannot be combined with a direct goal")
+    if getattr(args, "background", False) and not args.queue:
+        parser.error("--background requires --queue")
     os.umask(0o077)
     if args.command == "demo":
         serve(Board())
@@ -276,6 +304,16 @@ def main(argv=None):
         serve(Board(api, STATE / "progress.json"))
     else:
         STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if args.command == "background":
+            from .astra_background import request
+            print(request(STATE, args.action))
+            return
+        if getattr(args, "background", False):
+            from .astra_background import start
+            require_terminal()
+            queue_notice(args)
+            start(args)
+            return
         with exclusive(STATE):
             if args.command == "requeue":
                 goal, item = resolve(args, api)

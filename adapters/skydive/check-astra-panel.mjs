@@ -49,6 +49,8 @@ try{
   assert.equal(await page.locator('#context a').nth(1).getAttribute('href'),
     'https://github.com/lbakshi/northstar/issues?q=is%3Aissue+is%3Aclosed+label%3Aastra-task')
   assert((await page.textContent('#context')).includes('the arm can move automatically'))
+  assert((await page.textContent('#context')).includes('even with Terminal closed'))
+  assert((await page.textContent('#context')).includes('Stop Astra Background.command'))
   assert((await page.textContent('#context')).includes('closes completed issues'))
   assert((await page.textContent('#context')).includes('Issues closed by anyone leave this queue'))
   await page.waitForFunction(()=>document.querySelector('#astra-state').textContent==='Offline')

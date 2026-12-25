@@ -34,17 +34,27 @@ Use `rehearse --next` to practice an eligible issue without claiming or closing 
 
 On Joshua’s Mac, finish the [setup above](#rehearse-from-joshuas-mac), check the waiting issues and meet the [physical session requirements](#one-physical-goal). Keep the bench attended and the independent stop ready for the whole run, including idle periods. Confirm Skydive shows **Holding** with fresh paired feedback before launching.
 
-Open [Run Astra Arm.command](../../adapters/skydive/Run%20Astra%20Arm.command) once and leave its terminal open. This starts the physical pilot. The separate **Astra Queue.command** only opens the local monitoring services. The equivalent command from the repository root is
+**Background pickup** lets you close Terminal. The Mac must stay awake and connected. Closing Terminal or the separate queue monitor does not stop background motion.
+
+1. Open [Start Astra Background.command](../../adapters/skydive/Start%20Astra%20Background.command) once. Complete any Skydive login prompt and wait for **Background runner started**. You can now close Terminal. The runner can start eligible tasks immediately.
+2. Open [Astra Background Status.command](../../adapters/skydive/Astra%20Background%20Status.command) to see whether the runner is checking GitHub, waiting, working on an issue, stopping or off. You can close this window too.
+3. Before leaving the bench, open [Stop Astra Background.command](../../adapters/skydive/Stop%20Astra%20Background.command). This wakes an idle runner or requests cancellation of the active goal. Wait for **Background runner is off** and verify the arm’s measured state. That message confirms software shutdown only. For immediate intervention use **Stop progression** and the independent bench stop. If startup or shutdown is unclear, check Status and the arm before trying again.
+
+Each launch starts one session. It installs no login item and never restarts automatically after a fault or reboot. The private controls on this Mac can only inspect or stop that session. The separate **Astra Queue.command** window is optional and runs only the monitoring pages.
+
+For **foreground pickup**, open [Run Astra Arm.command](../../adapters/skydive/Run%20Astra%20Arm.command) and leave its Terminal window open. Use Control-C to stop it. The two modes share the same Mac session lock. From the repository root, the background commands are
 
 ```sh
-sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --queue
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --queue --background
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra background status
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra background stop
 ```
 
 - **Pickup** checks GitHub immediately on launch. While idle, the runner checks every 30 seconds for ten minutes, then every five minutes. Each completed task resets the ten-minute window. Only idle reads retry temporary GitHub errors, on the same schedule. Active safety checks keep their own timing.
 - **Selection** starts with the oldest eligible issue the runner can claim. It skips previously consumed issues unless you arranged a [one-time requeue](#requeue-a-stopped-issue-once).
-- **Each goal** gets a fresh claim, Skydive connection, wrist observations, move budget and five-minute limit. The runner looks up the peer password when the first task arrives and keeps it in memory for this run. Use `--queue --slow-scan` for one controller-paced pan per issue. Ordinary mode defaults to six moves per issue.
+- **Each goal** gets a fresh claim, Skydive connection, wrist observations, move budget and five-minute limit. The background launcher collects the peer password at startup so it can run without later Terminal prompts. The foreground runner waits until the first task arrives. Both keep it in memory for this session. Omit `--background` for foreground operation. Add `--slow-scan` for one controller-paced pan per issue. Ordinary mode defaults to six moves per issue.
 - **Completion** posts a [public summary](#github-completion-and-stops) before closing the unchanged issue with its labels intact. After GitHub confirms closure, the runner checks the queue again immediately. It keeps waiting when the queue empties.
-- **Control-C** ends the runner, including while idle. Stop it before leaving the bench, relabelling a stopped task or switching pilots. Cancelling the active issue, an existing claim, a fault or a failed handoff ends the run without starting another task. Check the queue and measured hold before launching again. Use the independent bench stop for immediate intervention.
+- **Stops** apply in both modes. End the session before leaving the bench, relabelling a stopped task or switching pilots. Cancelling the active issue, an existing claim, a fault or a failed handoff ends the run without starting another task. Check the queue and measured hold before launching again.
 
 ## One physical goal
 

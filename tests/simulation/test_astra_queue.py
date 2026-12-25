@@ -5,10 +5,11 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from adapters.skydive import astra, astra_peer, astra_session
+from adapters.skydive import astra, astra_background, astra_peer, astra_session
 from adapters.skydive.astra_session import GoalResult
 from adapters.skydive.issues import IssueQueue
 from tests.simulation.test_filming_issues import Fake, issue
@@ -62,6 +63,74 @@ class QueueRunner(unittest.TestCase):
 
     def labels(self, number):
         return {label["name"] for label in self.api.rows[number]["labels"]}
+
+    def background(self, control):
+        self.terminal.return_value = False
+        args = SimpleNamespace(command="supervised", steps=3, slow_scan=False, extra=None)
+        astra.run_queue(args, self.root, self.api, control=control, password="synthetic")
+
+    def test_background_stop_during_lookup_prevents_claim(self):
+        control = astra_background.Control()
+
+        def lookup():
+            control.stopped.set()
+            return [issue(1)]
+
+        self.api.list = lookup
+        with self.assertRaises(InterruptedError):
+            self.background(control)
+        self.assertEqual(self.api.calls, [])
+        self.assertEqual(self.sessions, [])
+        self.login.assert_not_called()
+
+    def test_background_stop_reaches_moving_peer_and_blocks_next_goal(self):
+        from tests.simulation.test_astra_peer import MemorySocket, sample
+
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        control = astra_background.Control()
+        stops = []
+
+        def work(arm, goal, steps, guard, **kwargs):
+            self.assertIn("#1", control.status)
+            socket = MemorySocket(sample(), settle=False)
+            send = socket.send
+
+            def stop_after_send(payload):
+                send(payload)
+                if socket.commands:
+                    control.stopped.set()
+
+            socket.send = stop_after_send
+            with astra_peer.Stream(socket, stops.append, permitted=True) as peer:
+                peer.move(peer.observe(), [2, 0, 0, 0, 0, 0], guard.cancelled)
+
+        self.work.side_effect = work
+        with self.assertRaisesRegex(InterruptedError, "Cancelled during travel"):
+            self.background(control)
+        self.assertEqual(len(stops), 1)
+        self.work.assert_called_once()
+        self.api.close.assert_not_called()
+        self.assertEqual(self.labels(2), {"other", "astra-task"})
+
+    def test_background_drains_queue_then_stop_interrupts_long_wait(self):
+        control = astra_background.Control()
+        self.api.rows = {1: issue(1), 2: issue(2)}
+        waits = []
+
+        def wait(delay):
+            waits.append(delay)
+            if len(waits) == 1:
+                self.assertEqual(self.api.close.call_count, 2)
+                self.clock.monotonic.return_value += 600
+            else:
+                control.stopped.set()
+
+        with patch.object(control.stopped, "wait", side_effect=wait), self.assertRaises(InterruptedError):
+            self.background(control)
+        self.assertEqual(waits, [30, 300])
+        self.assertEqual([c.args[0] for c in self.api.close.call_args_list], [1, 2])
+        self.login.assert_not_called()
+        self.sleep.assert_not_called()
 
     def test_idle_arrivals_sequential_close_and_next_batch_without_prompts(self):
         self.api.rows = {1: issue(1, author=999), 2: issue(2, labels=["other"])}
@@ -300,12 +369,18 @@ class QueueRunner(unittest.TestCase):
         self.api.rows = {}
         with self.assertRaises(PermissionError):
             self.run_queue()
+        with self.assertRaises(PermissionError), patch.object(astra_background, "start") as start:
+            self.run_queue("--background")
+        start.assert_not_called()
         self.login.assert_not_called()
         self.sleep.assert_not_called()
 
     def test_queue_rejects_other_sources_and_rehearsal(self):
         for args in (["supervised", "--queue", "--issue", "1"],
                      ["supervised", "--queue", "--next"],
+                     ["supervised", "--background", "--next"],
+                     ["supervised", "--background", "Direct goal"],
+                     ["rehearse", "--background"],
                      ["supervised", "--queue", "Direct goal"],
                      ["rehearse", "--queue"]):
             with self.subTest(args=args), patch("sys.stderr"), self.assertRaises(SystemExit) as exit:

@@ -10,7 +10,7 @@ local processes can command hardware. Keep port 8765 private. Use the separate a
 
 Open [Astra Queue.command](Astra%20Queue.command) on either Mac for the [example queue](http://127.0.0.1:8778/) and the [GitHub monitor](http://127.0.0.1:8779/). These local pages have no route to the pilot. An open `astra-task` issue from Joshua or Lakshya approves one supervised physical goal without typing `START`. See the [filming guide](../../docs/so101/Astra-Filming.md) for issue creation, rehearsal, starting the runner and cancellation limits.
 
-For [continuous supervised pickup](../../docs/so101/Astra-Filming.md#continuous-supervised-pickup), open [Run Astra Arm.command](Run%20Astra%20Arm.command) once on Joshua’s Mac while the bench is attended and ready. **This launcher can move the physical arm.** It processes eligible issues oldest first and keeps watching until Control-C, a stop or an error.
+For [continuous supervised pickup](../../docs/so101/Astra-Filming.md#continuous-supervised-pickup) on Joshua’s Mac, use [Start Astra Background.command](Start%20Astra%20Background.command). Finish login and wait for **Background runner started** before closing Terminal. Check [Astra Background Status.command](Astra%20Background%20Status.command) and use [Stop Astra Background.command](Stop%20Astra%20Background.command) before leaving the bench. [Run Astra Arm.command](Run%20Astra%20Arm.command) keeps the foreground workflow with Control-C. **Both can move the physical arm automatically.** Keep the bench attended and the independent stop ready.
 
 ## Swarm bench
 
