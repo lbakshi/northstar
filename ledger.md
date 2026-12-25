@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Feedback-driven teleop](#skydive-direct-teleop) | Verify powered takeover and public release |
+| Skydive rotary control | Codex on main | [Direct teleop deployed](#skydive-direct-teleop) | Measure physical response before citing a speedup |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1671,3 +1671,5 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive direct teleop
 
 2026-12-25 UTC · Codex on main. Removed the timed one-count ramp, raw 42 speed requirement and raw 200 speed / three-count change rejection from Skydive. Each moving axis receives position and volatile running speed zero together after checking [STS phase bit 3](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md). The next sweep verifies speed and goal readback. Independent groups advance within existing measured following-error margins. Stop inhibits writes and leaves torque on. The last commanded goal may still complete. The 40 Skydive tests, offline browser checks and browser-to-register rehearsal passed. Physical speed under load remains unmeasured.
+
+2026-12-25 UTC · Codex on main. [Release 63fbff4](https://github.com/lbakshi/northstar/actions/runs/51714580286) passed CI and 293 local hardware tests. Installed Pi controller and verified stationary powered takeover with all six goals, torque limits and measured positions unchanged, one bus owner and no faults. Authenticated public Chrome confirmed the exact release, enabled J5 drag and a 56 ms old wrist frame. No physical motion commanded or latency benchmark performed. The Mac resolver failed on the new Quick Tunnel name. Added and installed a DNS fallback limited to the unauthenticated challenge probe, verified successful LaunchAgent renewal, HTML 200, unauthenticated API challenge and 42 Skydive tests including rejection of invalid challenges.

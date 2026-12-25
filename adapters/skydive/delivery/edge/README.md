@@ -23,3 +23,8 @@ install_agent.py once. Disable registration with
 `launchctl bootout "gui/$(id -u)/com.northstar.skydive.edge"`.
 Removing the peer login file revokes the underlying peer gateway as well.
 A custom-domain named tunnel is an alternative to this Worker deployment.
+
+If the Mac cannot resolve the temporary tunnel, the challenge probe asks
+Cloudflare and Google DNS for its public address. Both must return a common
+public IPv4 address. The probe keeps the original TLS hostname, sends no
+credentials and requires the same Skydive authentication challenge.

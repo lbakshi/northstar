@@ -1,15 +1,58 @@
 """Renew the fixed Worker route while this Mac's authenticated portal is up."""
 
+import ipaddress
+import socket
+import subprocess
 import json
 import re
 from pathlib import Path
 from urllib import request
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
+
+
+def check_tunnel_dns(origin):
+    # Only the public, unauthenticated challenge probe uses this fallback.
+    # Keep the original hostname for TLS and never follow a redirect.
+    host = origin.removeprefix("https://")
+    answers = [
+        set(
+            subprocess.check_output(
+                ["/usr/bin/dig", "+short", "+time=2", "+tries=1", resolver, host, "A"],
+                text=True,
+                timeout=4,
+            ).splitlines()
+        )
+        for resolver in ("@1.1.1.1", "@8.8.8.8")
+    ]
+    for address in sorted(answers[0] & answers[1]):
+        if not ipaddress.IPv4Address(address).is_global:
+            continue
+        result = subprocess.check_output(
+            [
+                "/usr/bin/curl",
+                "-q",
+                "-sS",
+                "--max-time",
+                "10",
+                "--resolve",
+                f"{host}:443:{address}",
+                "-o",
+                "/dev/null",
+                "-w",
+                "%{http_code} %header{www-authenticate}",
+                origin + "/config",
+            ],
+            text=True,
+        )
+        if result == '401 Basic realm="Skydive"':
+            return
+        raise ValueError("Peer gateway must require authentication")
+    raise ValueError("No matching public tunnel address")
 
 
 def renew(home):
@@ -37,6 +80,10 @@ def renew(home):
             or error.headers.get("WWW-Authenticate") != 'Basic realm="Skydive"'
         ):
             raise
+    except URLError as error:
+        if not isinstance(error.reason, socket.gaierror):
+            raise
+        check_tunnel_dns(origin)
     else:
         raise ValueError("Peer gateway must require authentication")
     update = request.Request(
