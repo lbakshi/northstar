@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | In progress | Use paired observations in task_scene.py for display-only surfaces. Extend the version library, companion, website and map guide. Leave obstacle recovery, pilot and planner to 07d8. Recorded scans and simulation only. |
 | [Camera obstacle recovery](docs/Implementation-Plan.md) | Codex 07d8 (detached → main) | In progress | Check retreat direction and reframe in simulation. Keep issue #4 stopped pending bench inspection and fresh approval. |
 | [Astra camera path assessment](docs/so101/Astra-Filming.md#framing-a-camera-view) | Codex 07d8 (detached → main) | [Partial physical result](#attended-camera-framing-result) | Check the possible obstruction at the bench before any further attempt. Background pickup off. |
 | [Live scene restoration](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Run 27 served and saved scan verified](#saved-scan-in-firefox) | Open the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox) and keep the companion tab open. The bench owner still owns the separate continuous relay handoff. |
