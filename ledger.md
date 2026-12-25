@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Astra camera path assessment](docs/Implementation-Plan.md) | Codex 07d8 (detached → main) | In progress | Test small framing alternatives, mapped obstacle checks and cancellation offline before a supervised retry. |
 | [Live scene restoration](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | In progress | Restore compatible history on refresh without a bench install. Consume 07d8’s version store and opt-in sync. Preserve approval, stop controls and local privacy. No movement or issue changes. |
 | [Encrypted environment sharing](docs/so101/Encrypted-Maps-Plan.md) | Codex 07d8 (detached → main) | [Verified offline](#live-map-interface) | [Single-repo setup](docs/so101/Spatial-Memory.md#one-repository-with-encrypted-maps) requires a local key shared privately and explicit activation on both Macs. Local-only by default. |
 | [Astra queue advancement](#astra-queue-advancement) | Codex b945 (detached → main) | Verified offline | Use the updated [continuous runner](docs/so101/Astra-Filming.md#continuous-supervised-pickup) at the next supervised launch. A reported task failure or stop leaves the queue free to take other work. |
@@ -1935,3 +1936,7 @@ After syncing `0540164`, the website files remained unchanged. Updated the viewe
 2026-12-25 UTC · Codex a316. The isolated login-only check confirmed HTTP 200 with revision `0512b59` (run 25) and signed out. This confirms website pickup for 07d8, leaving the separate runtime handoff in place. [Run 26](https://github.com/lbakshi/northstar/actions/runs/51758076903) passed verification for [the dashboard change](https://github.com/lbakshi/northstar/compare/0512b59...d60977e) and was waiting for human approval. No approval, bench installation or arm movement by this task.
 
 2026-12-25 UTC · Codex a316. The run 26 approval job succeeded at 08:50:59. The updater feed accepted the release and both files matched the tested copies. At 08:55:21 the official portal returned HTTP 200 with `X-Skydive-Revision` set to `d60977ea8a9a04c6740e9bf1382d2500dcfc6bfb`. The isolated check blocked scripts and images and signed out. Existing tabs need a reload when stationary. No live pilot, physical mapping or controller change.
+
+## Astra camera path assessment
+
+Codex 07d8 on `3a8fbd0`. Issue #4 stopped at the first view without a command. The physical screen checked the table and arm itself. We will use the available map to reject or deprioritize nearby hazards, compare small alternative actions and explain remaining uncertainty. A stopped session cannot restart itself. Scope is the local pilot, offline tests and operator guidance. The website and deployment pipeline stay separate.
