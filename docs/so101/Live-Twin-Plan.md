@@ -28,7 +28,8 @@ Show the wrist mapper’s measured observations in the Live SO-101 twin so one c
 - [x] Restore one compatible, unambiguous saved scene as history in the Live twin. Use an optional local Firefox companion on older portals. Retain fresh observations, clearing, pilot isolation and the existing relay path.
 - [x] Verify refresh, changed history, conflicts, stale data, mode transitions and no motion using isolated browser fixtures and recorded observations.
 - [x] Check the local runner against current main. Preserve all claim, supervision, stop and approval requirements. No physical task.
-- [ ] Update [the map guide](Spatial-Memory.md), publish through normal website review and record the actual installation and verification status in the ledger.
+- [x] Verify the installed companion and sync worker with the macOS login service environment. Test the installed launcher with the saved points.
+- [x] Update [the map guide](Spatial-Memory.md), publish through normal website review and record the actual installation and verification status in the ledger.
 
 ## Open questions
 - None.

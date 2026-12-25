@@ -19,6 +19,9 @@ LABEL = "com.northstar.astra.environments"
 CONFIG = "private-environments.json"
 WAKE = "environment-outbox"
 ROOT = Path(__file__).resolve().parents[2]
+# MuJoCo checks for Rosetta with sysctl when loading the wrist calibration.
+# Login jobs do not inherit the user's shell PATH.
+AGENT_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 
 def _write(path, data):
@@ -177,7 +180,7 @@ def configure_encrypted(root):
 def agent_description(root):
     return dict(Label=LABEL, RunAtLoad=True, StartInterval=60, ProcessType="Background",
                 WorkingDirectory=str(ROOT), WatchPaths=[str(root / WAKE)],
-                EnvironmentVariables=dict(PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
+                EnvironmentVariables=dict(PATH=AGENT_PATH,
                                           NORTHSTAR_WORKSPACE=library_at(root).identity["workspace"]),
                 ProgramArguments=[sys.executable, "-B", "-m", "adapters.skydive.environment_agent"])
 

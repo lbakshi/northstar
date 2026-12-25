@@ -1,5 +1,6 @@
 """Automatic task handoff and idle retry, with temporary Git repositories only."""
 
+import os
 from pathlib import Path
 import plistlib
 import subprocess
@@ -49,8 +50,9 @@ with patch.object(worker.transport, "_privacy", return_value=(sys.argv[2], "main
     assert worker.idle(root) == "current"
     assert not worker.Replica.configured(root).pending()
 """
+        environment = {**os.environ, **agent.agent_description(self.a)["EnvironmentVariables"]}
         subprocess.run([sys.executable, "-B", "-c", code, str(self.a), str(self.origin)],
-                       cwd=Path(__file__).resolve().parents[2], check=True)
+                       cwd=Path(__file__).resolve().parents[2], env=environment, check=True)
         published = self.tip()
         self.assertNotEqual(published, seed)
         self.privacy.side_effect = None

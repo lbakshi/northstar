@@ -12,7 +12,7 @@ import sys
 
 from .astra import STATE
 from .astra_peer import ORIGIN
-from .environment_agent import ROOT, _write
+from .environment_agent import AGENT_PATH, ROOT, _write
 from .saved_scene import snapshot
 
 
@@ -109,7 +109,7 @@ def main():
     if agent.exists() or (STATE / LAUNCHER).exists():
         raise SystemExit("Map viewer already installed or launcher exists")
     config = dict(Label=LABEL, RunAtLoad=True, WorkingDirectory=str(ROOT),
-                  EnvironmentVariables=dict(PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"),
+                  EnvironmentVariables=dict(PATH=AGENT_PATH),
                   ProgramArguments=[sys.executable, "-B", "-m", "adapters.skydive.map_companion", "serve"])
     if "NORTHSTAR_WORKSPACE" in os.environ:
         config["EnvironmentVariables"]["NORTHSTAR_WORKSPACE"] = os.environ["NORTHSTAR_WORKSPACE"]
