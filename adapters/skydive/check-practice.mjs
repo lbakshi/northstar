@@ -3,17 +3,19 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
 const origin='http://127.0.0.1:8767'
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking']})
+const shell=process.env.SKYDIVE_HEADLESS_SHELL
+const browser=await chromium.launch({...(shell?{executablePath:shell}:{channel:'chrome'}),headless:true,
+  args:['--enable-unsafe-swiftshader','--disable-background-networking']})
 try{
-  const page=await browser.newPage({viewport:{width:1360,height:960}})
+  const context=await browser.newContext({viewport:{width:1360,height:960},serviceWorkers:'block'})
   const errors=[], requests=[]
-  page.setDefaultTimeout(40000)
-  page.on('pageerror',error=>errors.push(error.message))
-  await page.routeWebSocket(/.*/,socket=>{
+  context.setDefaultTimeout(40000)
+  context.on('weberror',error=>errors.push(error.error().message))
+  await context.routeWebSocket(/.*/,socket=>{
     errors.push('Unexpected WebSocket')
     return socket.close()
   })
-  await page.route('**/*',route=>{
+  await context.route('**/*',route=>{
     const {origin:host,pathname}=new URL(route.request().url())
     requests.push(pathname)
     if(host!==origin || ['/pilot','/link','/live','/stream'].includes(pathname)){
@@ -22,6 +24,38 @@ try{
     }
     return route.continue()
   })
+  // Serve a synthetic peer page from the same checkout. Only the new tab can
+  // navigate to the simulator. Never request a public page or a real Pi feed.
+  const portal=await context.newPage()
+  const peer='https://skydive.test'
+  const config=await (await context.request.get(origin+'/config',{maxRedirects:0})).json()
+  assert(config.practice_only && config.practice && !config.frames.length)
+  assert(!config.pi && !config.physical && !config.peer && !config.streaming)
+  await portal.addInitScript(()=>{ window.WebSocket=class {close(){}} })
+  await portal.route(peer+'/**',async route=>{
+    const path=new URL(route.request().url()).pathname
+    if(path==='/config') return route.fulfill({json:{
+      profile:config.profile,links:config.links,scout:config.scout,frames:[],
+      pi:true,physical:true,streaming:true,peer:true,practice_only:false
+    }})
+    if(path==='/link') return route.fulfill({json:'Mock link'})
+    if(path==='/' || /\.(js|stl)$/.test(path)){
+      const response=await context.request.get(origin+path,{maxRedirects:0})
+      return route.fulfill({response})
+    }
+    errors.push('Unexpected peer request '+path)
+    return route.abort()
+  })
+  await portal.goto(peer)
+  await portal.waitForFunction(()=>document.querySelector('#mode').value==='Live')
+  await portal.selectOption('#mode','Practice')
+  assert.deepEqual(requests,[],'No loopback probes from the peer page')
+  const [page]=await Promise.all([context.waitForEvent('page'),portal.click('#local-practice a')])
+  await page.waitForSelector('#practice')
+  assert.equal(page.url(),origin+'/')
+  assert(await page.evaluate(()=>window.opener===null && document.referrer===''))
+  assert.equal(await portal.inputValue('#mode'),'Practice')
+  await portal.close()
   const text=id=>page.textContent('#'+id)
   const visible=id=>page.locator('#'+id).isVisible()
   const scenario=name=>page.selectOption('#scenario',name)
@@ -66,8 +100,6 @@ try{
         node.getContext('2d').getImageData(100,100,1,1).data[3]>0))
     }
   }
-  await page.goto(origin)
-  await page.waitForSelector('#practice')
   assert.equal(await page.inputValue('#mode'),'Practice')
   assert.equal(await page.locator('#mode option:disabled').count(),2)
   assert(!await visible('pilot'))

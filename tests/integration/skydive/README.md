@@ -1,5 +1,7 @@
 # Skydive Practice end-to-end check
 
+To check the website handoff, start [local Practice](../../../adapters/skydive/README.md#practice-with-the-digital-twin) on port 8767 and run `npm run test:practice` in `adapters/skydive`. The test serves a synthetic HTTPS peer, switches from simulated Live to Practice, opens the real loopback simulator in a new tab and runs the seven scenes. `npm run test:modes` covers an unavailable simulator and checks that the original page stays in Practice. Neither test needs a public login. The independent check below uses its own port.
+
 From the repository root, set up the [simulator](../../../sim/so101/README.md) and the separate [camera environment](../../../adapters/vision/README.md). The two environments use different NumPy versions. Install the [portal dependencies](../../../adapters/skydive/README.md#practice-with-the-digital-twin) once. For example, on a Mac with Python 3.11, Node and Chrome installed, run
 
 ```sh

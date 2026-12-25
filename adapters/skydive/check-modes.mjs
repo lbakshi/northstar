@@ -29,14 +29,14 @@ const assets={
   '/orbit.js': ['adapters/skydive/node_modules/three/examples/jsm/controls/OrbitControls.js','text/javascript'],
   '/loader.js': ['adapters/skydive/node_modules/three/examples/jsm/loaders/STLLoader.js','text/javascript'],
 }
-const origin='http://127.0.0.1:9933'
 const shell=process.env.SKYDIVE_HEADLESS_SHELL
 const browser=await chromium.launch({...(shell?{executablePath:shell}:{channel:'chrome'}),headless:true,
   args:['--enable-unsafe-swiftshader','--disable-background-networking']})
 try{
-  for(const stream of [false,true]){
+  for(const [stream,peer] of [[false,false],[true,false],[true,true]]){
+    const origin=peer?'https://skydive.test':'http://127.0.0.1:9933'
     const page=await browser.newPage({viewport:{width:1000,height:750}})
-    const errors=[], requests=[]
+    const errors=[], requests=[], launches=[]
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>{
       window.__sockets=[]
@@ -48,13 +48,18 @@ try{
       }
       window.WebSocket=FakeSocket
     })
-    await page.route('**/*',route=>{
+    await page.context().route('**/*',route=>{
       const url=new URL(route.request().url())
+      if(url.href==='http://127.0.0.1:8767/'){
+        launches.push(route.request())
+        // A missing simulator must leave the public tab in Practice.
+        return route.fulfill({status:503,contentType:'text/html',body:'Simulator offline'})
+      }
       assert.equal(url.origin,origin,'unexpected external request')
       const path=url.pathname
       requests.push(path)
       if(path==='/config') return route.fulfill({json:{profile,links,frames:[],scout,
-        pi:stream,physical:false,peer:false,streaming:stream,practice:stream?null:practice,practice_only:false}})
+        pi:stream,physical:peer,peer,streaming:stream,practice:stream?null:practice,practice_only:false}})
       if(path==='/live') return route.fulfill({json:null})
       if(path==='/link') return route.fulfill({body:'Synthetic link'})
       if(path.endsWith('.stl')) return route.fulfill({body:stl,contentType:'model/stl'})
@@ -91,9 +96,31 @@ try{
     }else{
       await enterPollingLive()
     }
+    const launcher=page.locator('#local-practice a')
+    assert(!await launcher.isVisible())
     await page.selectOption('#mode','Practice')
     const stopped=requests.length
     assert.equal(await page.locator('#practice').isVisible(),!stream)
+    assert.equal(await launcher.isVisible(),peer)
+    assert.equal(launches.length,0,'No background probes to loopback')
+    if(peer){
+      await page.setViewportSize({width:390,height:844})
+      await page.locator('#axes input').first().fill('2000')
+      const [tab]=await Promise.all([page.context().waitForEvent('page'),launcher.click()])
+      await tab.waitForSelector('body:has-text("Simulator offline")')
+      assert.equal(launches.length,1)
+      assert.equal(launches[0].method(),'GET')
+      assert(launches[0].isNavigationRequest())
+      assert.equal(await launches[0].headerValue('referer'),null)
+      assert(await tab.evaluate(()=>window.opener===null && document.referrer===''))
+      await tab.close()
+      assert.equal(await page.inputValue('#mode'),'Practice')
+      assert.equal(await page.locator('#axes input').first().inputValue(),'2000')
+      await page.click('#scout')
+      assert(!await launcher.isVisible())
+      await page.click('#arm')
+      assert(await launcher.isVisible())
+    }
     if(stream){
       await page.evaluate(()=>{
         const ws=window.__sockets[0]
@@ -111,6 +138,7 @@ try{
       await page.waitForTimeout(260)
     }
     assert.deepEqual(requests.slice(stopped),[],'Practice emitted a Live or control request')
+    assert.equal(launches.length,Number(peer))
     assert(!requests.some(p=>['/pilot','/stream'].includes(p)))
     assert.deepEqual(errors,[])
     if(!stream){

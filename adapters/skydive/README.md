@@ -53,6 +53,10 @@ loopback. No video capture, commands or recorded data are added by this view.
 
 ## Practice with the digital twin
 
+On [public Skydive](https://skydive.northstar-bench.workers.dev/), choose **SO-101 → Practice → Open local simulator**. The public tab keeps the pose preview. The new tab opens [the simulator on this computer](http://127.0.0.1:8767/) with **Wrist · Detour** selected. Look for **SIMULATION ONLY** before checking a path. Each person needs a local simulator. Opening the link on a phone would target the phone.
+
+The link is a fixed navigation without an opener, referrer, credentials or joint data. The public page makes no requests to the simulator. The two-file website release leaves the Python workers, hardware bridge and approval policy unchanged. If the browser cannot connect, start the local server as described below and retry the link. Practice never falls back to the pilot.
+
 From the repository root, set up the simulator, its separate [vision environment](../vision/README.md) and an isolated copy of Skydive. The two Python environments use different NumPy versions.
 
 ```sh
@@ -64,7 +68,7 @@ npm ci
 npm run practice
 ```
 
-Open [Skydive Practice](http://127.0.0.1:8767). This copy skips recorded history, live snapshots, SSH, peer sharing and actuator access. It can run beside another Skydive session. The ordinary local server without Pi options also includes the new tools under **SO-101 → Practice**. Pi and peer sessions keep the original pose-only Practice controls.
+Leave the server running while using Practice. This copy skips recorded history, live snapshots, SSH, peer sharing and actuator access. It can run beside another Skydive session. The ordinary local server without Pi options also includes the tools under **SO-101 → Practice**. Pi and peer servers continue to reject simulation requests.
 
 1. Choose **Wrist · Detour** and press **Check path**. The [MuJoCo worker](../../sim/so101/planning/skydive.py) runs a fresh simulation. The twin plays the measured motion at half speed. Blue dashes show the gripper's planned path. Teal traces measured travel up to the playhead. The collision check covers the whole modeled arm. **Run result** summarizes the entire simulation. Leg counts and stop details follow the playhead.
 2. Select **Show obstruction** to inspect the first pose that violates the direct path margin. The highlighted pose is a diagnostic. **Back to preview** returns to the executed simulation. A blocked goal produces no playback.
@@ -79,7 +83,7 @@ Tool XYZ is the estimated gripper site in millimetres from the upright base (+X 
 
 The local-only `POST /practice/preview` accepts a named scene and optional `goal_counts` for known layouts. Each wrist entry in `images` pairs `at_ms`, the JPEG data URI in `image` and `measured_deg` with the matching `surface` and `viewpoint`. An unavailable result is null with a `surface_error` or `viewpoint_error`. Each run has its own surface worker and viewpoint selector. One simulation runs at a time with a 30 s timeout. Switching views discards a pending reply. A cancelled worker can stay busy until it finishes.
 
-With both environments installed and the isolated server running, use `npm run test:practice` for all seven scenarios in headless Chrome. Run `npm run test:modes` for synthetic polling and WebSocket transitions. Practice sends no requests to `/live`, `/stream`, `/link` or `/pilot`. The [independent check](../../tests/integration/skydive/README.md) starts a separate temporary server.
+With both environments installed and the isolated server running, use `npm run test:practice` to open the real simulator from a mock HTTPS peer and try all seven scenarios in headless Chrome. Run `npm run test:modes` for synthetic polling, WebSocket transitions and a missing simulator. Practice sends no requests to `/live`, `/stream`, `/link` or `/pilot`. The [independent check](../../tests/integration/skydive/README.md) starts a separate temporary server.
 
 ## Paired Raspberry Pi
 

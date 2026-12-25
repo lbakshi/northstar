@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | Skydive rotary control | Codex on main | [Latency changes tested](#skydive-feedback-latency) | Verify live WebSocket age and wrist timing |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
-| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) · [Original pin restored](#skydive-original-pin-restored) | 07d8 integrating an isolated full simulator entry in SO-101 Practice. Preserve live control, owner review and delivery. |
+| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Public handoff tested offline](#skydive-practice-on-the-viewers-computer) | Check hosted verification, then [either reviewer](#skydive-reviewers) can review the two website files for activation. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
@@ -1693,3 +1693,13 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive feedback latency
 
 2026-12-25 UTC · Codex on main. Public Chrome eight-second sample before change saw 80 distinct frames, median displayed age 133 ms and p95 372 ms. Request 24 fps, wake on JPEG arrival and reuse diagnostic cards. Use the shared 200 ms stationary interval after normal moves and retain 40 sweeps for startup and thermal recovery. All 47 Skydive tests, isolated portal checks and simulated browser rehearsal passed. Actual frame rate and timing pending.
+
+### Skydive Practice on the viewer’s computer
+
+2026-12-25 UTC · Codex 07d8 on `a7f8f1d` plus the [Practice entry](adapters/skydive/README.md#practice-with-the-digital-twin). Public SO-101 Practice opens a fixed loopback address in a separate tab on request. No probing, opener, referrer, transfer of poses or changes to the Pi, gateway, reviewer policy or CI. The browser needs a local simulator. A missing instance leaves the original pose preview available.
+
+The [browser check](adapters/skydive/check-practice.mjs) opened an installed isolated simulator from a synthetic HTTPS peer. All seven scenes, edited targets, obstruction, camera evidence, reset, stale responses and small screens passed. The mode check covered an unavailable simulator. The [independent run](tests/integration/skydive/README.md) also passed all seven scenes with no external, WebSocket, live or pilot requests. At 602 ms the partial view stopped after one leg with 13,020 supported patches. The separate synthetic observation recovered the marker at 1,152 ms. No continuation or physical clearance claim.
+
+193 simulation tests and 46 offline Skydive tests passed. The separate local browser-to-register rehearsal stopped twice on synthetic shoulder pan feedback or setup outside the bench profile. A script-blocked login confirmed the existing public website at `eda4970`. No production approval or physical test.
+
+Synced the [feedback latency change](#skydive-feedback-latency) at `537b477`. The combined build passed all 47 Skydive tests and the updated browser-to-register rehearsal including drag, parallel moves and Stop. Mode transitions and all seven scenes passed again from the mock peer. The Mac app cold-started the standalone simulator. An offscreen WebKit fixture recognized the link and left the original page in place. Neither test used the production pilot.

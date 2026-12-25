@@ -88,7 +88,12 @@ output{width:4em}
 #send:hover,#play:hover{background:#185a47}
 button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:#61746d;background:#eff3ee;border-color:#d2dfd5}
 #drive{font-weight:bold}
-#practice{margin-top:17px}
+#practice,#local-practice{margin-top:17px}
+#local-practice p{margin:4px 0 0;color:var(--slate);line-height:1.45}
+#local-practice a{background:var(--ink);color:white;border-radius:5px;padding:9px 14px;font-weight:550;text-decoration:none}
+#local-practice a:hover{background:#18604e}
+#local-practice details{padding:0 17px 13px;color:var(--slate);font-size:13px}
+#local-practice summary{cursor:pointer;width:fit-content}
 #practice .row{gap:10px}
 #practice select{max-width:100%;padding-inline:8px}
 #plan{background:var(--ink);color:white;border-color:var(--ink)}
@@ -236,6 +241,13 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <main>
 <div class="row"><h1 id="title">Loading model…</h1><small id="identity"></small><a id="workspace-link" href="/workspace" hidden>Active perception · synthetic tabletop</a>
 <select aria-label="Data source" id="mode" class="end"><option>Replay</option><option>Live</option><option>Practice</option></select></div>
+<section id="local-practice" hidden aria-label="Local SO-101 simulator">
+<div class="row"><div><b>SO-101 simulator</b>
+<p>Check paths, collisions and simulated wrist views on this computer. No hardware connection.</p></div>
+<a class="end" href="http://127.0.0.1:8767/" target="_blank" rel="noopener noreferrer">Open local simulator <span aria-hidden="true">↗</span></a></div>
+<details><summary>Starting the simulator in a browser</summary>
+<p>With the Northstar simulator installed, run <code>npm run practice</code> from <code>adapters/skydive</code> on this computer. Leave it running and open the link in a new tab. The pose preview below works without it.</p></details>
+</section>
 <section id="practice" hidden aria-label="Simulation controls">
 <div class="row"><h2>Motion preview</h2>
 <select id="scenario" aria-label="Practice scenario">

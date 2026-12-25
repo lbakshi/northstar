@@ -36,6 +36,8 @@ A reproduced B and C's observation from a new start. The first attempts on V01 a
 
 ## Simulated obstacle routes
 
+From public **SO-101 → Practice**, use **Open local simulator** on the computer running the isolated server. Verify **SIMULATION ONLY**, a disabled Live option and the **Check path** control. The public tab retains its own pose sliders. No setting carries over. If the local service is unavailable, the public pose preview still works and supplies no path evidence.
+
 Use [Skydive Practice](../adapters/skydive/README.md#practice-with-the-digital-twin) to compare a target pose, the rejected direct path and the measured motion that actually ran. A pose preview alone says nothing about the intervening path. The camera visualization follows the gripper. Use **Astra image** for the actual time-stamped decision frame. In the partial-view example, the first leg completed but the second remained unexecuted. Missing visual evidence leaves clearance unknown.
 
 Match the JPEG, relative map and proposed observation by capture time. Rewinding past the 602 ms recheck should remove the second view's depth and proposal. The detour reached its goal with 4,874 supported patches at recheck. The partially hidden marker still stopped the arm with 13,020 patches. Patch count cannot establish clearance. The rendered suggestion to look around the jaw supplies no fresh evidence. Keep the interrupted leg stopped.

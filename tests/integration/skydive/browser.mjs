@@ -42,6 +42,8 @@ try {
   assert(!setup.pi && !setup.peer && !setup.physical && !setup.streaming)
   assert.equal(setup.frames.length, 0)
   await el('practice').waitFor()
+  assert.equal(await page.title(), 'Skydive · Local simulator')
+  assert(!await el('local-practice').isVisible(), 'The simulator must not link to itself')
   assert.equal(await el('mode').inputValue(), 'Practice')
   assert.deepEqual(await page.locator('#mode option:enabled').allTextContents(), ['Practice'])
 

@@ -1080,6 +1080,7 @@ function select(scoutMode,combined=false){
   $('scout').setAttribute('aria-pressed',isScout)
   $('mode').hidden=$('servos').hidden=isScout
   $('workspace-link').hidden=isScout || mode!=='Practice' || !!pi || !!peer
+  $('local-practice').hidden=!peer || isScout || swarm || mode!=='Practice' || !!demo
   $('axes').hidden=mode!=='Practice'
   $('timeline').hidden=isScout||mode!=='Replay'
   $('title').textContent=swarm?'Swarm':isScout?scout.craft_name:'SO-101 follower'
@@ -1113,5 +1114,8 @@ if(!frames.length){
   $('mode').value='Practice'
 }
 if(pi) $('mode').value='Live'
-if(practice_only) $('mode').options[1].disabled=true
+if(practice_only){
+  $('mode').options[1].disabled=true
+  document.title='Skydive · Local simulator'
+}
 select(location.hash==="#air65",location.hash==="#swarm")
