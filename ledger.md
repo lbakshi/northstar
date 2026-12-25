@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Single-screen Live cockpit | Codex on main | Active | Verify controls and wrist feed at laptop sizes, then deploy. |
 | Physical ornament hanging | Codex on main | Shoulder inspection needed | Verify shoulder clearance and cable slack from outside the wrist view before further travel. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
@@ -2119,3 +2120,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Silver ornament lift and shoulder interruption
 
 2026-12-25 UTC · Codex on main. Approved run 51865080765. Used authenticated GitHub reads with installed verification because anonymous run listing lagged. Confirmed public HTML and JS at 4c8954c. Existing cockpit tab retained the previous display. Silver stayed fixed relative to pads while the background moved on two partial elbow lifts. No placement. Shoulder feedback warning followed by isolated −88 request with +2 measured, repeated tracking stop and Needs operator. Automatic recovery returned to Holding. All torque on, 29–33 °C. Inspect shoulder and cable path externally before continuing. No automatic replay.
+
+### Ornament transport update
+
+2026-12-25 UTC · Operator reported no obstruction and requested continuation. Skydive elbow and wrist carried the silver ball above the mat to a striped hanger. No verified engagement. Base remained at 1922 on two small positive moves. Wrist roll tracked −98. Last verified powered hold near wire with no offsets staged. Operator requested one-screen controls. Chrome measured 1368 px of content at 1512 × 805.
