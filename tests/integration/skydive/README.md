@@ -1,13 +1,5 @@
 # Skydive Practice end-to-end check
 
-## Before a website release
-
-The [Skydive website workflow](../../../.github/workflows/skydive.yml) runs **Skydive Practice end-to-end** alongside the pilot and delivery checks. Both jobs must pass on the same revision before production review. The Practice job runs the mock mode transitions first, then all seven scenes. A failed setup, timeout, assertion or missing camera worker blocks approval. Inspect the failed step in GitHub Actions and reproduce it locally below.
-
-Relevant pull requests run the checks without requesting deployment. On `main`, changing the website workflow, `index.html` or `app.js` triggers the release checks. A manual website run also requires both jobs. A test-only push does not publish anything. See the [delivery guide](../../../adapters/skydive/delivery/README.md) for the owner's separate workflow review.
-
-## Run locally
-
 From the repository root, set up the [simulator](../../../sim/so101/README.md) and the separate [camera environment](../../../adapters/vision/README.md). The two environments use different NumPy versions. Install the [portal dependencies](../../../adapters/skydive/README.md#practice-with-the-digital-twin) once. For example, on a Mac with Python 3.11, Node and Chrome installed, run
 
 ```sh
@@ -17,10 +9,9 @@ adapters/vision/Saved/venv/bin/python -m pip install --only-binary=:all: -r adap
 npm ci --prefix adapters/skydive
 ```
 
-Run both checks from the same directory.
+Run the check from the same directory.
 
 ```sh
-npm --prefix adapters/skydive run test:modes
 adapters/vision/Saved/venv/bin/python -B tests/integration/skydive/run.py
 ```
 

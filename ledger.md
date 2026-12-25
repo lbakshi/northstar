@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
-| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Returning Practice to local testing](docs/so101/Skydive-Integration-Plan.md) | Restore the original website workflow and installer pin. No portal or installed agent changes. |
+| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
@@ -1523,7 +1523,7 @@ The new commands passed in a disposable checkout with Chromium headless shell 12
 
 2026-12-25 UTC · After integrating the tracking changes at `7aa4279`, all seven local scenes passed again. On `0d7e32d`, [GitHub Actions](https://github.com/lbakshi/northstar/actions/runs/51696190727) passed the 18 pilot tests, six delivery tests, simulated stop, mock mode transitions and seven Practice scenes before pausing for production review. The [separate delivery policy check](https://github.com/lbakshi/northstar/actions/runs/51696190503) passed too. Hosted Linux reconstructed 4,196 detour and 13,088 occluded patches. Local Mac counts were 4,874 and 13,020. Each host independently reproduced its own displayed evidence and recovered the marker at 1,152 ms with 0.02 mm simulated error. Cross-host patch counts are not a fixed target.
 
-New installations pin the workflow at `0d7e32d`. Verified exact bytes and the [Mac migration](adapters/skydive/delivery/README.md#adopt-the-practice-workflow-on-an-existing-mac) with a temporary home. Missing pause and changed staging were rejected. The bench owner must reject the [old request](https://github.com/lbakshi/northstar/actions/runs/51694752933), review and replace the existing local pin once, and review any release separately. No changes to an installed agent, production approval, deployment or physical operation by 07d8.
+New installations pin the workflow at `0d7e32d`. Verified exact bytes and the [Mac migration](https://github.com/lbakshi/northstar/blob/59e59586da0c2d30df9c829642cd8e17ddbc7eac/adapters/skydive/delivery/README.md#adopt-the-practice-workflow-on-an-existing-mac) with a temporary home. Missing pause and changed staging were rejected. The bench owner must reject the [old request](https://github.com/lbakshi/northstar/actions/runs/51694752933), review and replace the existing local pin once, and review any release separately. No changes to an installed agent, production approval, deployment or physical operation by 07d8.
 
 ### Skydive AIR65 R
 
@@ -1579,3 +1579,28 @@ Installed the reviewed gateway separately from website delivery. Shared peer log
 2026-12-25 UTC · Codex on main · [Setup and validation](adapters/skydive/delivery/README.md#named-cloudflare-tunnel)
 
 Installed the named gateway startup and existing-password reuse for the next portal launch. Cloudflare CLI accepted the isolated ingress test. All 30 focused tests passed. Existing temporary tunnel remained live during preparation. Chrome verified current login, persisted session, Swarm imagery, Holding and logout. No motion or controller restart. Cloudflare login expired and the Mac has no origin certificate. Await operator sign-in and zone selection before creating the named tunnel and DNS route, migrating during a stationary hold and verifying restart continuity. No permanent hostname active yet.
+
+### Restore the original Skydive workflow
+
+2026-12-25 UTC · Codex 07d8 on `be68da2`. Joshua requested local Practice checks for this short project. This supersedes [Practice before production review](#skydive-practice-before-production-review). The [website workflow](.github/workflows/skydive.yml) again matches `74942c5` byte for byte. The installer trusts that revision. The original pilot rehearsal and owner approval stay in place. The later sign-in, tunnel and Swarm changes are preserved.
+
+All seven [local Practice scenes](tests/integration/skydive/README.md), mock mode transitions and 28 offline Skydive tests passed. No shared service, approval or hardware changes.
+
+**One-time bench owner step.** The [sign-in handoff](#skydive-swarm-and-peer-sign-in) records a local pin change. On that Mac, [pause pickup](adapters/skydive/delivery/README.md#freeze-and-recover) and wait for the updater to be idle. From a trusted checkout compare the installed file to the original. A difference is expected if the Practice pin is still installed.
+
+```sh
+D="$HOME/Library/Application Support/Skydive"
+W=74942c5082c37ca0bd2eacdaecafc63804482fe3:.github/workflows/skydive.yml
+test -f "$D/PAUSE" && git show "$W" > "$D/trusted.yml.next" &&
+  diff -u "$D/trusted.yml" "$D/trusted.yml.next"
+```
+
+After reviewing and accepting the diff, replace just the pin in the same terminal.
+
+```sh
+test -f "$D/PAUSE" && test -s "$D/trusted.yml.next" &&
+  git show "$W" | cmp - "$D/trusted.yml.next" &&
+  mv "$D/trusted.yml.next" "$D/trusted.yml"
+```
+
+Resume only after success if this change created the pause. Keep any pre-existing pause. No installer rerun or portal restart is needed. Release approval remains separate.

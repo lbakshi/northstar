@@ -12,7 +12,7 @@ from release import ASSETS, PATH, activate
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BASE = "8bca678fd43c90ba711814d5224d3af6da8c8176"
-TRUST = "0d7e32d8533bea4dd1d43e174282d31f13aa0b55"
+TRUST = "74942c5082c37ca0bd2eacdaecafc63804482fe3"
 HOME = Path.home() / "Library/Application Support/Skydive"
 LABEL = "com.northstar.skydive.website"
 

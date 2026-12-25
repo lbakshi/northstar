@@ -6,17 +6,9 @@ Edit [index.html](../index.html) or [app.js](../app.js). Keep the single
 `src="app.js"` entry point and the existing Three.js import map. Test with
 `npm ci --ignore-scripts` and `python3 rehearse.py` from adapters/skydive
 with Chrome, Pillow and the requirements installed. Open a pull request.
-[Skydive website](../../../.github/workflows/skydive.yml) runs two jobs on
-GitHub-hosted runners. Both must succeed on the exact candidate revision
-before GitHub requests production review, including manual releases.
-
-- **verify** runs pilot and delivery tests and the simulated Chrome rehearsal.
-- **Skydive Practice end-to-end** checks polling and WebSocket isolation,
-  then runs the [seven simulated scenes](../../../tests/integration/skydive/README.md)
-  with the wrist mapper and viewpoint selector on a private loopback server.
-
-No bench credentials or self-hosted runner are involved. A pull request
-cannot publish. A failed, cancelled or skipped job blocks production review.
+[Skydive website](../../../.github/workflows/skydive.yml) runs the pilot tests
+and Chrome rehearsal on GitHub-hosted runners. No bench credentials or
+self-hosted runner are involved. A pull request cannot publish.
 
 After the website change reaches main, open the [workflow run](https://github.com/lbakshi/northstar/actions/workflows/skydive.yml).
 The production reviewer should compare **both files** at the run SHA against
@@ -51,40 +43,6 @@ from an incoming revision on the bench. The local bridge, controller bundle,
 Three.js, security headers, workflow pin and updater require separate operator
 review and local installation. Practice changes stay in development.
 No web release restarts the controller, sends a move or opens a new tunnel.
-
-## Adopt the Practice workflow on an existing Mac
-
-The old workflow can still have pending approvals. Reject those requests.
-Use a candidate whose **verify** and **Skydive Practice end-to-end** jobs
-both passed. The bench will refuse the new workflow until its owner reviews
-and replaces the local `trusted.yml` once. A normal website release never
-updates that file. Do not rerun the installer on an existing Mac.
-
-1. [Freeze pickup](#freeze-and-recover) and wait for the updater to be idle.
-   From a trusted repository checkout, inspect the reviewed revision against
-   the installed pin. A diff is expected on the first migration.
-
-   ```sh
-   D="$HOME/Library/Application Support/Skydive"
-   reviewed=0d7e32d8533bea4dd1d43e174282d31f13aa0b55
-   test -f "$D/PAUSE" &&
-     git show "$reviewed:.github/workflows/skydive.yml" > "$D/trusted.yml.next" &&
-     diff -u "$D/trusted.yml" "$D/trusted.yml.next"
-   ```
-
-2. Review both jobs, their test code, checkout permissions and the unchanged
-   production environment. Only after accepting the diff, verify the staged
-   bytes and replace the pin in the same terminal.
-
-   ```sh
-   test -f "$D/PAUSE" && test -s "$D/trusted.yml.next" &&
-     git show "$reviewed:.github/workflows/skydive.yml" | cmp - "$D/trusted.yml.next" &&
-     mv "$D/trusted.yml.next" "$D/trusted.yml"
-   ```
-
-3. Resume pickup only if this migration created the pause and the comparison
-   and replacement succeeded. Follow normal production review separately.
-   Leave the pause in place on any error. Older workflow bytes no longer match.
 
 ## Browser sign-in
 

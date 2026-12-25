@@ -4,16 +4,7 @@ on:
     paths:
       - '.github/workflows/skydive.yml'
       - 'adapters/skydive/**'
-      - 'adapters/hardware/whoosh-v2.json'
-      - 'adapters/vision/**'
-      - 'coordination/astra/**'
-      - 'interfaces/observations/**'
-      - 'sim/skyarm/upstream/**'
-      - 'sim/so101/**'
-      - 'sim/workspace/**'
       - 'tests/hardware/test_skydive.py'
-      - 'tests/hardware/test_skydive_delivery.py'
-      - 'tests/integration/skydive/**'
   push:
     branches: [main]
     paths:
@@ -39,36 +30,14 @@ jobs:
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install --only-binary=:all: websockets==16.0 pillow==12.1.1
           python -m unittest discover -s tests/hardware -p test_skydive.py
-          python -m unittest discover -s tests/hardware -p test_skydive_delivery.py
           cd adapters/skydive
           npm ci --ignore-scripts --no-audit --no-fund
           node --check app.js
           python rehearse.py
-  practice:
-    name: Skydive Practice end-to-end
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Install the portal and separate simulator and camera environments
-        run: |
-          npm ci --prefix adapters/skydive --include=dev --ignore-scripts --no-audit --no-fund
-          ./sim/so101/practice setup
-          python3 -m venv adapters/vision/Saved/venv
-          adapters/vision/Saved/venv/bin/python -m pip install --only-binary=:all: -r adapters/vision/requirements.txt
-      - name: Check polling and WebSocket isolation with mock feeds
-        run: npm --prefix adapters/skydive run test:modes
-      - name: Verify seven Practice scenes, wrist maps and proposed views in headless Chrome
-        run: adapters/vision/Saved/venv/bin/python -B tests/integration/skydive/run.py
   authorize:
     name: Approve exact website revision for the bench
-    needs: [verify, practice]
-    if: >-
-      needs.verify.result == 'success' && needs.practice.result == 'success' &&
-      github.repository_id == '1506280998' && github.ref == 'refs/heads/main' &&
-      github.event_name != 'pull_request'
+    needs: verify
+    if: github.repository_id == '1506280998' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     environment: skydive-production
     permissions: {}
