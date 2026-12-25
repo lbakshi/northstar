@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
-| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Required checks passed](#skydive-practice-before-production-review) | Bench owner to reject the pre-Practice approval request and [review the new pin](adapters/skydive/delivery/README.md#adopt-the-practice-workflow-on-an-existing-mac) before any release. |
+| Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Returning Practice to local testing](docs/so101/Skydive-Integration-Plan.md) | Restore the original website workflow and installer pin. No portal or installed agent changes. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Integrated decision playback](#skydive-practice-perception-playback) | 07d8 can rerun the [offline mode check](#skydive-mode-check-timing) and compare embedded observations independently. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
