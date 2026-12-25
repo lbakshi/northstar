@@ -19,7 +19,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | Worker ready for f950 and 07d8. Standard pair still empty pending the rectification fix. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice perception integration](docs/so101/Skydive-Perception-Plan.md) | Pair each decision JPEG with relative surfaces and proposed views. Check isolated playback with 07d8. |
 | SO-101 collision planning | Codex (f950, detached → main) | [Wrist-guided routes verified](#so-101-wrist-guided-routes) | Astra to test a fresh viewing angle after occlusion in simulation. |
-| Skydive portal | Codex (main) | [Live WebSocket and wider groups](#skydive-live-pi-synchronization) | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
+| Skydive portal | Codex (main) | Removing fixed pilot travel caps | [Pilot rehearsal passed](#skydive-pilot-rehearsal) · Check full clearance before physical piloting |
 | Whoosh USB integration | Codex (drone, main) | [USB observations verified](docs/Whoosh.md) | [Paired and verified both directions](docs/Whoosh.md#verify-the-paired-link). [Disarmed stick reception verified](#air65-disarmed-inputs). No powered test |
 | SO-101 temperature reporting | Codex (main) | [Rolling mean live](#c018-rolling-mean) | Investigate raw sensor spikes |
 | Cutlery sorting | Codex (main) | [Handle grip checks](#handle-grip-checks) | Paused by user. [Forks fell off](#cutlery-fall-and-self-assessment). Recheck bench and controller on resume. |
