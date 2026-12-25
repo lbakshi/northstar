@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Practice tree framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | In progress | Recheck 77% crop with Astra, measured depth and per-option simulated sweeps. No hardware or queue changes. |
+| [Practice tree framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Verified in Practice](#autonomous-practice-tree-result) | Repeat the [opt-in check](tests/integration/skydive/README.md#test-autonomous-tree-framing) after scene changes. Physical depth, strand and clearance remain unverified. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
 | [Framing coverage](docs/so101/Framing-Coverage-Plan.md) | Codex 07d8, detached → main | [Verified offline](#partial-view-comparison) | Check real outlines and relative gains on fresh paired views when the bench reconnects. No retry pending. |
@@ -2060,3 +2060,13 @@ All 497 simulation tests and 91 Skydive adapter tests passed. The 59 focused fra
 #### Practice stereo check
 
 Codex 07d8 on `86af533` plus the fixture and stereo implementation. The deterministic tree renderer reproduced the same starting JPEG, 77.002% visible. The simulation-only estimator uses measured wrist poses and full-resolution JPEG details. The initial patch matcher accepted repeated print even after denser searches. A separate whole-image check for repeated edges now rejects that case at three tested depths. Six focused tests passed, including variable depth, stale and ambiguous pairs, the fixture and independent scoring. The nominal camera model and physical clearance remain unverified.
+
+#### Autonomous Practice tree result
+
+2026-12-25 UTC · Codex 07d8. Two independent signed-in Astra rehearsals started at the [same crop](#practice-framing-from-a-larger-crop) and ended with the whole simulated tree in view after three model-selected moves. The first used a local browser harness with each move. The second used `a6d43f0` plus the accompanying runner and opt-in test, including the repeated-pattern fix. Both scored 77.002%, 92.468%, 98.790% and 100% visibility, with zero final occlusion. All three endpoints agreed with local Practice Direct in each check. No scripted move or exact coverage was given to Astra.
+
+Each choice used the current wrist JPEG, measured feedback and per-option simulated sweeps. After two moves the task map had 81 points from 86 fresh stereo matches. The last measured pair gave 87 matches, 0.97 mm median absolute error to the target plane and 110 accumulated points. Those are synthetic, sparse results. The plane contains no branches or loose strands. Estimated points never certify free space.
+
+The [opt-in check](tests/integration/skydive/README.md#test-autonomous-tree-framing) also passed all seven existing browser scenes. The separate [rehearsal command](docs/so101/Astra-Filming.md#rehearse-from-joshuas-mac) runs without a browser. No live request, queue action, deployment or controller change. Retain the [physical hold evidence](#fixed-wrist-physical-check).
+
+The full simulation pass ran 506 tests. All passed. Four focused rehearsal checks also passed, including a CLI isolation case added after discovery. All 91 Skydive adapter tests passed on simulated buses and mocks. No image, generated map or model response was checked in.

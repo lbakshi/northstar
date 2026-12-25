@@ -82,6 +82,7 @@ class TaskScene:
         self.observations = []
         self.recognition = dict(status="inconclusive", environment=None, confidence=0.)
         self.reference = None
+        self.practice_reference = None
         self.last = None
         self.disputed = 0
         self.summary = None
@@ -155,11 +156,31 @@ class TaskScene:
         self.recognition = result
         return result["environment"]
 
-    def observe(self, sample):
+    def _practice_stereo(self, sample, view, cancelled):
+        """Color supported full-resolution matches. The simulator keeps sub-tick poses."""
+        from sim.so101.planning.paired_depth import triangulate
+
+        estimates = []
+        for point in triangulate(self.practice_reference, sample, cancelled):
+            uv = view.project(point)
+            if uv is not None:
+                x, y = (int(v) for v in uv[:2])
+                estimates.append((point.tolist(), view.rgb[y, x].tolist()))
+        return estimates
+
+    def observe(self, sample, *, cancelled=lambda: False):
         if (sample.get("id") != ARM or self.physical == bool(sample.get("simulation")) or
                 sample.get("state") != "Holding" or sample.get("busy") or any(sample.get("faults", []))):
             raise ValueError("Expected paired idle wrist observation for this arm")
         view = self.geometry.view(sample)
+        precise = not self.physical and "measured_deg" in sample
+        if precise:
+            # A paired simulator pose must round to the same encoder readings.
+            from sim.so101.twin.profile import TICKS
+            angles = np.asarray(sample["measured_deg"], dtype=float)
+            if (sample.get("motion_permitted") is not False or angles.shape != (6,)
+                    or not np.allclose(angles, view.measured_deg, rtol=0, atol=180/TICKS+1e-5)):
+                raise ValueError("Mismatched simulated camera pose")
         if self.last is not None and view.capture <= self.last.capture:
             if (view.capture == self.last.capture and np.array_equal(view.rgb, self.last.rgb)
                     and np.array_equal(view.measured_deg, self.last.measured_deg)):
@@ -180,9 +201,16 @@ class TaskScene:
             # Refresh stationary images before a long model decision ends.
             self.reference = view
         elif shift >= 12:
-            estimates = triangulate_pair(ref, view)
-            if estimates:
+            if precise and self.practice_reference is not None:
+                # Keep the wide reference for the short rehearsal. A new
+                # matched pair is required for every fresh depth estimate.
+                estimates = self._practice_stereo(sample, view, cancelled)
+            else:
+                estimates = triangulate_pair(ref, view)
+            if estimates and not precise:
                 self.reference = view
+        if self.reference is view:
+            self.practice_reference = sample.copy() if precise else None
 
         batch = [[*(round(v, 2) for v in xyz), *rgb, view.capture] for xyz, rgb in estimates]
         base = before

@@ -13,7 +13,7 @@ from coordination.astra.view_choice import choose_view
 from .astra_model import decide
 from .astra_peer import ViewChanged, same_scene
 from .framing_evidence import inspect_framing, validate_evidence
-from .framing_session import CameraPlan, INSTRUCTIONS, framing_goal
+from .framing_session import CameraPlan, INSTRUCTIONS, PRACTICE_INSTRUCTIONS, framing_goal
 
 ROOT = Path(__file__).resolve().parents[2]
 VISION = ROOT / "adapters/vision/Saved/venv/bin/python"
@@ -138,6 +138,9 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         detail_center = None
         refreshed = False
     mapped = MappedPath() if framing else None
+    # Only a local simulator can supply path rollouts. Never infer this
+    # capability from goal text, an image, a saved map or peer metadata.
+    practice_sweeps = None if physical else getattr(arm, "practice_sweeps", None)
     # Retain mapped hazards for this task even if a later appearance mismatch
     # removes them from the displayed scene. Occlusion does not clear a path.
     hazards = {tuple(row[:3]): row for row in scene.rows}
@@ -203,7 +206,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         progress.attempted += 1
 
     def observe_scene(s):
-        summary = scene.observe(s)
+        summary = scene.observe(s, cancelled=cancelled) if practice_sweeps else scene.observe(s)
         hazards.update((tuple(row[:3]), row) for row in scene.rows)
         return summary
 
@@ -271,7 +274,7 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
             progress.stage = "checking alternative camera paths"
             summary["framing"] = framing.options(sample, assess, cancelled,
                                                   remaining=director.max_steps-director.steps,
-                                                  physical=physical)
+                                                  physical=physical, practice_sweeps=practice_sweeps)
             summary["framing"]["tip_depth"] = tip_depth
             coverage = summary["framing"]["coverage"]
             if "relative_change_pct" in coverage:
@@ -294,14 +297,18 @@ def _run_goal(arm, goal, steps, guard, *, physical, memory, model, mapper,
         else:
             prompt = director.prompt(sample, summary)
             if framing:
-                prompt = INSTRUCTIONS + prompt
+                prompt = (PRACTICE_INSTRUCTIONS if practice_sweeps else INSTRUCTIONS) + prompt
         if public_result:
             prompt = ("For done or stop, the reason will be public on GitHub. In one short sentence, "
                       "describe the visible result or what prevented completion. Omit personal "
                       "information, prior lessons, unrelated text, identifiers, links and telemetry.\n"
                       + prompt)
         check()
-        announce(f"Deciding · {summary['status']} · {summary['tracked_features']} tracked features")
+        if practice_sweeps and context["matched_now"]:
+            announce(f"Practice stereo · {context['matched_now']} fresh matches · "
+                     f"{context['point_count']} accumulated map points")
+        else:
+            announce(f"Deciding · {summary['status']} · {summary['tracked_features']} tracked features")
         progress.stage = "requesting a decision from the model"
         reply = model(prompt, sample["jpeg"], cancelled)
         progress.stage = "validating the proposed action"

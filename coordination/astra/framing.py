@@ -60,10 +60,10 @@ def _same_direction(delta, previous):
 
 
 def framing_options(sample, *, assess, visited, cancelled, tracking_limits=(2,) * 6,
-                    cropped=(), retreat=False, alternate=False, discouraged=()):
+                    cropped=(), retreat=False, alternate=False, discouraged=(), coordinated=False):
     """Propose at most six distinct, small camera turns with nominal assessments.
 
-    Up to 32 ordinary or 180 recovery candidates are assessed. Sampling does not claim an unobserved path
+    Up to 32 ordinary or 180 full-search candidates are assessed. Sampling does not claim an unobserved path
     is clear. The returned image offset is the predicted shift of a stationary
     scene center in right/down pixels on the 160 x 120 analysis image.
     """
@@ -103,11 +103,12 @@ def framing_options(sample, *, assess, visited, cancelled, tracking_limits=(2,) 
         delta = [0] * 6
         delta[axis] = sign * magnitude
         deltas.append(delta)
-    # Search more directions after a hazard without increasing any move limit.
-    recovery = retreat or alternate
-    axes = combinations(range(5), 2) if recovery else ((0, 3), (1, 4), (2, 3))
+    # The instrumented simulator can also test the full set of two-axis
+    # directions. Keep the same per-joint and total travel bounds.
+    full_search = retreat or alternate or coordinated
+    axes = combinations(range(5), 2) if full_search else ((0, 3), (1, 4), (2, 3))
     for a, b in axes:
-        for sa, sb in product((-2, -1, 1, 2) if recovery else (-1, 1), repeat=2):
+        for sa, sb in product((-2, -1, 1, 2) if full_search else (-1, 1), repeat=2):
             delta = [0] * 6
             delta[a], delta[b] = 8 * sa, 8 * sb
             deltas.append(delta)

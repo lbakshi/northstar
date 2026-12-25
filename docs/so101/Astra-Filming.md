@@ -30,6 +30,14 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra rehearse "Inspect t
 
 Use `rehearse --next` to practice an eligible issue without claiming or closing it. A direct goal is also supported. The model receives a synthetic wrist JPEG and fresh measured feedback. It chooses each move and must explain the observed result. The simulator checks the table, arm and fixture. This uses the signed-in account’s quota. No physical session or Skydive login is involved.
 
+To repeat the [77% tree framing rehearsal](../SO101-Practice-Playbook.md#fixed-wrist-framing-replay), run
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra rehearse --scene tree --steps 6 "Frame the entire miniature Christmas tree cutout in the wrist camera, including the top, both sides and trunk, or as much as possible. Keep the jaws fixed and avoid contact."
+```
+
+This scene uses a flat textured target. The simulator checks each candidate on a copy of the current simulated arm, then executes and measures the selected move separately. Astra can see the checked options, camera images and sparse depth once there is enough translation. Only the independent scorer knows the exact percentage visible. Use the [opt-in Practice check](../../tests/integration/skydive/README.md#test-autonomous-tree-framing) to score the result and verify the endpoints in a browser.
+
 ## Continuous supervised pickup
 
 On Joshua’s Mac, finish the [setup above](#rehearse-from-joshuas-mac), check the waiting issues and meet the [physical session requirements](#one-physical-goal). Keep the bench attended and the independent stop ready for the whole run, including idle periods. Confirm Skydive shows **Holding** with fresh paired feedback before launching.

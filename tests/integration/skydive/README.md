@@ -28,3 +28,17 @@ The seven scenarios cover a direct move, detours, a blocked goal and four wrist 
 3. [Viewpoint verification](check_views.py) recomputes each [proposal](../../../docs/so101/Wrist-Viewpoints.md) with the same inputs, then checks each proposed path in a separate MuJoCo instance. The simulated observation after occlusion must recover the marker within the fixture tolerance. The interrupted route stays stopped.
 
 One image cannot establish depth. An occluded marker must still stop the simulated route even when parts of the scene have depth. Surface counts describe relative image evidence. They do not establish physical scale, obstacle clearance or permission to move a device.
+
+## Test autonomous tree framing
+
+After the setup above, use the [signed-in rehearsal environment](../../../docs/so101/Astra-Filming.md#rehearse-from-joshuas-mac) and run
+
+```sh
+adapters/vision/Saved/venv/bin/python -B tests/integration/skydive/run.py --tree
+```
+
+The optional flag sends **synthetic images** to the signed-in model and uses its quota. The default seven-scene check stays offline. Neither path calls a physical controller or reads issues.
+
+[The tree check](check_tree.py) starts a fresh simulated arm with a fixed camera, no previous decisions and a six-move limit. Astra inspects each new image and chooses among simulated paths. A pass needs the model to finish, full unoccluded coverage from the 77% starting crop, a fixed jaw target and at least eight fresh stereo matches. At least 80% of the final pair’s points must be within 10 mm of the printed plane. A stop fails the check without replaying a move.
+
+The continuous simulation checks the trajectory. The browser separately enters each chosen target in Practice **Direct**, which always starts from its own default pose. Each displayed endpoint must match its simulation report and agree with the continuous rehearsal within 0.25° per joint. The tree is a rehearsal fixture outside the browser’s seven built-in scenes. See [evidence and limits](../../../docs/SO101-Practice-Playbook.md#fixed-wrist-framing-replay).
