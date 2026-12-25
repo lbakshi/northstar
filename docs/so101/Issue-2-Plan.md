@@ -13,7 +13,7 @@ Diagnose missing wrist feedback during the supervised scan and make issue 2 avai
 - [x] Permit a deliberate requeue of the reviewed issue while keeping previously claimed IDs protected.
 - [x] Test delayed and missing packets, Stop, edits, cancellation and replay with simulated peers and GitHub.
 - [x] Run the simulation and Skydive regressions. Document the measured limits.
-- [ ] Verify the waiting issue in GitHub and on the runner Mac.
+- [x] Verify the waiting issue in GitHub and on the runner Mac.
 
 ## Open questions
 - None.
