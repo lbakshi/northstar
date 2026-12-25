@@ -4,6 +4,7 @@
   "compatibility_date": "2026-01-01",
   "workers_dev": true,
   "preview_urls": false,
+  "vpc_services": [{"binding":"BENCH","service_id":"01a2af7f-ad6f-7fa1-ab13-28bd02a0a5d6"}],
   "durable_objects": {"bindings":[{"name":"ROUTES","class_name":"Route"}]},
   "migrations": [{"tag":"v1","new_sqlite_classes":["Route"]}]
 }

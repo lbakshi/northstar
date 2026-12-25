@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive permanent connection | Codex on main | Testing | Verify private WebSockets before switching the public Worker. |
+| Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Practice tree framing](docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Verified in Practice](#autonomous-practice-tree-result) | Repeat the [opt-in check](tests/integration/skydive/README.md#test-autonomous-tree-framing) after scene changes. Physical depth, strand and clearance remain unverified. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
@@ -2079,3 +2079,7 @@ The full simulation pass ran 506 tests. All passed. Four focused rehearsal check
 ### Skydive connector trial
 
 2026-12-25 UTC · Codex on main. Ran the installed peer supervisor on a separate loopback-only test handler and temporary credentials. The default resolver failed for a fresh hostname. With the same two-resolver check used by the installed renewal job, the first Quick Tunnel responded in 5.9 seconds. Terminated only its cloudflared process. A different hostname returned an unauthenticated 401 and authenticated 200 with unchanged test credentials after 7.8 seconds. This excludes the 45-second Worker renewal cycle and does not measure Cloudflare revocation. Production connector and arm remained up. Thirty public frames decoded, median age 33 ms, max skew 5 ms, six powered and Holding. Dashboard still shows no DNS zones. Mac Wrangler login expired. A named tunnel via a Worker VPC service needs separate HTTP and WebSocket checks before switching.
+
+### Named connector cutover
+
+2026-12-25 UTC · Codex on main. Deployed Worker 0e5232f4 and [Mac connector](adapters/skydive/delivery/edge/README.md). Retired the temporary lease heartbeat. Forced connector exit, launchd restored four connections. Public curl challenge 401, foreign origin 403. Timed Python challenge probe inconclusive. Verified 30 authenticated 800×600 wrist frames after recovery, 38 ms median age, maximum 5 ms telemetry skew. Six powered holds and goals unchanged, no motion requested. 93 Skydive tests passed. Connector restart does not start a stopped portal or wake the Mac.

@@ -84,7 +84,14 @@ if __name__ == "__main__":
     server.LINK = server.bridge.Bridge(True, server.valid, server.PROFILE["arm_id"])
     with server.ThreadingHTTPServer(("127.0.0.1", 8765), Published) as http:
         threading.Thread(target=server.LINK.run, daemon=True).start()
-        if not (HOME / "tunnel.json").exists():
+        if (HOME / "bench.token").is_file():
+            handler = peer.gateway_handler(
+                Published, "skydive.northstar-bench.workers.dev", peer.peer_password(peer.ACCESS)
+            )
+            with server.ThreadingHTTPServer(("127.0.0.1", 18769), handler) as gateway:
+                threading.Thread(target=gateway.serve_forever, daemon=True).start()
+                http.serve_forever()
+        elif not (HOME / "tunnel.json").exists():
             threading.Thread(
                 target=peer.launch,
                 args=(Published,),
