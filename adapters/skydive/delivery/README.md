@@ -111,8 +111,34 @@ independent of browser sessions. Never put credentials into a link.
 The current installation lives outside Git. Its private directory contains
 the temporary peer URL and password in `peer-access.txt`. Removing that file
 revokes gateway access. Keep it private. The local pilot stays accessible.
-The Quick Tunnel and origin require this Mac and its running portal process.
-The URL and password rotate when the portal restarts.
+The portal requires this Mac and its running origin. Browser sessions end
+when the portal exits. The installed service reuses the owner-only password
+on restart. A Quick Tunnel still changes URL. Never send credentials to a
+retired URL. Removing the file revokes access. With a named tunnel the file
+must exist before starting the gateway.
+
+### Named Cloudflare tunnel
+
+Use the [Cloudflare locally managed tunnel setup](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/)
+for an authorized zone. Use the production installation directory outside Git.
+Keep the account certificate on the Mac and exclude it from CI. Check the
+chosen hostname for conflicts. Never overwrite an unrelated DNS record.
+
+After Cloudflare login, create one dedicated tunnel with
+`cloudflared tunnel create --credentials-file "$D/connector.json" skydive`
+and route the selected hostname with
+`cloudflared tunnel route dns "$UUID" "$HOSTNAME"`. Set connector.json mode
+0600. Write a private `tunnel.json` in the same directory containing
+`{"id":"<tunnel UUID>","hostname":"skydive.example.com"}` with the real
+values. Use a stationary powered handoff before switching the portal.
+The service binds a separate authenticated loopback port, validates the
+ingress rules and runs the named connector. Other hosts receive 404. Never
+route traffic directly to the unauthenticated local portal.
+
+Verify the login page, denial of unauthenticated API requests, authenticated
+WebSocket observations and unchanged goals after restart. The connector can
+restart without restarting the arm. A stable hostname does not provide
+availability when the Mac is asleep or the portal is stopped.
 
 For a fresh Mac using this same repository and paired Pi, inspect the pins
 and code before running `python3 adapters/skydive/delivery/install.py` once.

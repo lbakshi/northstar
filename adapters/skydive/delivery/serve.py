@@ -34,6 +34,7 @@ if __name__ == "__main__":
     import server
     import threading
     import peer
+    import signal
 
     peer.ACCESS = HOME / "peer-access.txt"
 
@@ -83,5 +84,30 @@ if __name__ == "__main__":
     server.LINK = server.bridge.Bridge(True, server.valid, server.PROFILE["arm_id"])
     with server.ThreadingHTTPServer(("127.0.0.1", 8765), Published) as http:
         threading.Thread(target=server.LINK.run, daemon=True).start()
-        threading.Thread(target=peer.launch, args=(Published,), daemon=True).start()
-        http.serve_forever()
+        if not (HOME / "tunnel.json").exists():
+            threading.Thread(
+                target=peer.launch,
+                args=(Published,),
+                kwargs={"reuse": True},
+                daemon=True,
+            ).start()
+            http.serve_forever()
+        else:
+            sys.path.insert(0, str(HOME))
+            import tunnel
+
+            stop = threading.Event()
+
+            def shutdown(signum, frame):
+                raise SystemExit(0)
+
+            signal.signal(signal.SIGTERM, shutdown)
+            worker = threading.Thread(
+                target=tunnel.launch, args=(HOME, peer, Published, stop), daemon=True
+            )
+            worker.start()
+            try:
+                http.serve_forever()
+            finally:
+                stop.set()
+                worker.join(timeout=10)

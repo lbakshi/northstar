@@ -51,7 +51,7 @@ def install():
     )
     for name in ("peer.py", "signin.py"):
         shutil.copyfile(HERE.parent / name, portal / name)
-    for name in ("release.py", "serve.py"):
+    for name in ("release.py", "serve.py", "tunnel.py"):
         shutil.copyfile(HERE / name, HOME / name)
     (HOME / "trusted.yml").write_bytes(blob(TRUST, PATH))
     activate(HOME, BASE, 0, {n: (portal / n).read_bytes() for n in ASSETS})

@@ -2,7 +2,7 @@
 
 import base64
 import hmac
-import os
+import tempfile
 from pathlib import Path
 import re
 import secrets
@@ -91,10 +91,24 @@ def gateway_handler(handler, hostname, password):
     return Peer
 
 
-def launch(handler):
-    password = secrets.token_urlsafe(24)
+def peer_password(access):
+    if access.is_symlink() or access.stat().st_mode & 0o077:
+        raise PermissionError("Restrict the peer file to the current user")
+    _, username, password = access.read_text().splitlines()
+    if username != "peer" or not re.fullmatch("[A-Za-z0-9_-]{32,}", password):
+        raise ValueError("Invalid peer login")
+    return password
+
+
+def launch(handler, reuse=False):
+    password = (
+        peer_password(ACCESS)
+        if reuse and ACCESS.exists()
+        else secrets.token_urlsafe(24)
+    )
     ACCESS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    ACCESS.unlink(missing_ok=True)
+    if not reuse:
+        ACCESS.unlink(missing_ok=True)
 
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as gateway:
         proc = subprocess.Popen(
@@ -119,15 +133,16 @@ def launch(handler):
                     gateway.RequestHandlerClass = gateway_handler(
                         handler, hostname, password
                     )
-                    with os.fdopen(
-                        os.open(ACCESS, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
-                        "w",
-                    ) as f:
-                        print("https://" + hostname, "peer", password, sep="\n", file=f)
+                    with tempfile.TemporaryDirectory(dir=ACCESS.parent) as tmp:
+                        path = Path(tmp) / "peer-access.txt"
+                        path.touch(mode=0o600)
+                        path.write_text(f"https://{hostname}\npeer\n{password}\n")
+                        path.replace(ACCESS)
                     threading.Thread(target=gateway.serve_forever, daemon=True).start()
                     print("Peer URL https://" + hostname, flush=True)
                 elif "ERR" in line:
                     print(line.strip(), flush=True)
         finally:
             proc.terminate()
-            ACCESS.unlink(missing_ok=True)
+            if not reuse:
+                ACCESS.unlink(missing_ok=True)
