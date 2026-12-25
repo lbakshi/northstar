@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| Astra issue authorization | Codex d3c3 (detached → main) | In progress | Use the trusted `astra-task` issue as approval for one supervised goal. Verify prompt selection and cancellation offline. |
 | Skydive slow scan | Codex 07d8 (detached → main) | [Software verified](#skydive-slow-scan) · [Website approved](https://github.com/lbakshi/northstar/actions/runs/51745246321) | Bench owner to verify website pickup and [install the runtime](adapters/skydive/README.md#release-and-bench-handoff) before any separately approved test. |
 | Astra filming session | Codex 07d8 (detached → main) | [Local checks passed](#astra-filming-mac-handoff) · [Guide](docs/so101/Astra-Filming.md) | [Live map deployed](https://github.com/lbakshi/northstar/actions/runs/51740323002). Physical calibration and operation await a separately authorized bench trial. |
 | Skydive rotary control | Codex on main | [Lower feedback latency verified](#skydive-feedback-latency) | Compare other networks and payloads before generalizing |
