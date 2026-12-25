@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Live scene restoration](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | In progress | Restore compatible history on refresh without a bench install. Consume 07d8’s version store and opt-in sync. Preserve approval, stop controls and local privacy. No movement or issue changes. |
 | [Encrypted environment sharing](docs/so101/Encrypted-Maps-Plan.md) | Codex 07d8 (detached → main) | [Verified offline](#live-map-interface) | [Single-repo setup](docs/so101/Spatial-Memory.md#one-repository-with-encrypted-maps) requires a local key shared privately and explicit activation on both Macs. Local-only by default. |
 | [Astra queue advancement](#astra-queue-advancement) | Codex b945 (detached → main) | Verified offline | Use the updated [continuous runner](docs/so101/Astra-Filming.md#continuous-supervised-pickup) at the next supervised launch. A reported task failure or stop leaves the queue free to take other work. |
 | [Astra retries by label](#astra-retries-by-label) | Codex b945 (detached → main) | Verified offline | With the updated runner, [reapply astra-task once](docs/so101/Astra-Filming.md#requeue-a-stopped-issue-once) after reviewing the bench, title and outcome. No live retry was requested. |
