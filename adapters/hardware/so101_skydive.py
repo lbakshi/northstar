@@ -134,26 +134,94 @@ class Pilot:
         self.quiet = self.quiet + 1 if steady and not pending else 0
         return powered
 
+    def busy(self):
+        active = self.frames[0] if self.frames else {}
+        return [i for i, n in enumerate(NAMES) if n in active or i == self.drag]
+
+    def add_group(self, values, now):
+        if len(values) != 6 or any(type(v) is not int for v in values):
+            raise ValueError("Invalid offsets")
+        if any(values[i] for i in self.busy()):
+            raise ValueError("Joint already active")
+        # Zip the schedules at their current tick. Never append a second
+        # movement behind the first or change a goal on an occupied joint.
+        extra = group(self.arm, self.goals, values)
+        for old, new in zip(self.frames, extra):
+            old.update(new)
+        self.frames.extend(extra[len(self.frames) :])
+        self.timeout = max(
+            self.timeout,
+            now
+            - self.started
+            + 4_000_000_000
+            + len(extra) * PACE["precision"][1] * 2_000_000,
+        )
+        self.state = "Moving"
+
     def tick(self, row, limits, now, request, permit):
         if self.reason:
             return
         powered = self.check(row, limits, now)
         pos = vector(row, "position_counts")
-        if self.drag is not None:
-            self.follow(row, now, request, permit)
-            return
-        if self.started and now - self.started > self.timeout:
+        if (
+            self.started
+            and (self.frames or self.drag is None)
+            and now - self.started > self.timeout
+        ):
             raise ValueError("Motion or settling timeout")
+        if request and request["action"] == "add":
+            if (
+                not powered
+                or not self.started
+                or request["generation"] != self.generation
+                or not permit()
+            ):
+                raise ValueError("Invalid overlap")
+            for i, d in enumerate(request["delta"]):
+                if d and (
+                    request["goals"][i] != self.goals[i] or request["pose"][i] != pos[i]
+                ):
+                    raise ValueError("Additional joint changed")
+            self.add_group(request["delta"], now)
+            request = None
+        if (
+            request
+            and request["action"] == "drag"
+            and self.drag is None
+            and self.started
+            and not self.hold
+        ):
+            i = request["joint"]
+            if (
+                i in self.busy()
+                or request["goals"][i] != self.goals[i]
+                or request["pose"][i] != pos[i]
+            ):
+                raise ValueError("Drag joint changed")
+            self.drag = i
+            self.drag_capture = -1
+        drag_step = None
+        if self.drag is not None:
+            drag_step = self.follow(row, now, request, permit)
+            request = None
+            if self.drag is not None:
+                self.state = "Moving" if self.frames else "Dragging"
+            elif not self.frames:
+                return
         if self.hold:
             self.hold.update(row, now)
             if self.hold.state == "holding":
                 self.hold = None
             return
-        if self.frames:
+        if self.frames or self.drag is not None:
             if not permit():
                 raise ValueError("Pilot link expired")
-            if self.quiet and now - self.last >= self.interval:
-                target = self.frames[0]
+            if self.quiet and now - self.last >= TRANSIT_NS:
+                target = self.frames[0].copy() if self.frames else {}
+                if drag_step:
+                    target.update(drag_step)
+                if not target:
+                    return
                 if any(
                     abs(target[n] - pos[i]) > LEADS[i]
                     for i, n in enumerate(NAMES)
@@ -166,7 +234,10 @@ class Pilot:
                     if n in target and target[n] != self.goals[i]:
                         self.send(n, target[n], row, permit)
                         self.goals[i] = target[n]
-                self.frames.popleft()
+                if self.frames:
+                    self.frames.popleft()
+                    if not self.frames and self.drag is not None:
+                        self.state = "Dragging"
                 self.last = now
                 self.quiet = 0
             return
@@ -218,15 +289,7 @@ class Pilot:
             for n, v in zip(NAMES, pos):
                 self.send(n, v, row, permit)
         elif powered and request["action"] == "move":
-            values = request["delta"]
-            if len(values) != 6 or any(type(v) is not int for v in values):
-                raise ValueError("Invalid offsets")
-            self.frames.extend(group(self.arm, self.goals, values))
-            self.interval = TRANSIT_NS
-            self.timeout = (
-                4_000_000_000 + len(self.frames) * PACE["precision"][1] * 2_000_000
-            )
-            self.state = "Moving"
+            self.add_group(request["delta"], now)
         else:
             raise ValueError("Wrong drive state")
         self.result = "Accepted"
@@ -259,11 +322,12 @@ class Pilot:
             or not permit()
         ):
             self.drag = None
-            self.state = "Settling"
-            self.generation = secrets.token_hex(16)
-            self.started = now
-            self.quiet = 0
-            self.timeout = 4_000_000_000
+            if not self.frames:
+                self.state = "Settling"
+                self.generation = secrets.token_hex(16)
+                self.started = now
+                self.quiet = 0
+                self.timeout = 4_000_000_000
             self.result = (
                 "Released"
                 if request and request["action"] == "release"
@@ -274,14 +338,7 @@ class Pilot:
         if not diff or not self.quiet or now - self.last < TRANSIT_NS:
             return
         goal = self.goals[i] + (1 if diff > 0 else -1)
-        if abs(goal - row[NAMES[i]]["position_counts"]) > LEADS[i]:
-            if now - self.last > 400_000_000:
-                raise ValueError("Tracking stalled")
-            return
-        self.send(NAMES[i], goal, row, permit)
-        self.goals[i] = goal
-        self.last = now
-        self.quiet = 0
+        return {NAMES[i]: goal}
 
     def send(self, name, value, row, permit):
         if (
@@ -431,18 +488,25 @@ def serve(port, camera):
             if shared.get("halt"):
                 pilot.stop("Pilot stop")
             request = shared.pop("request", None)
-            if request and (
+            if request and request["action"] == "add":
+                if (
+                    request["generation"] != pilot.generation
+                    or pilot.state not in ("Moving", "Dragging", "Settling")
+                    or not 0 <= ms - request["capture"] < 750
+                ):
+                    request = None
+            elif request and (
                 not 0 <= ms - request["capture"] < 750
                 or pilot.state not in ("Holding", "Passive")
                 or request["capture"] < pilot.ready_ms
             ):
                 raise ValueError("Stale or busy")
-            drag = shared.pop("drag", None)
+            drag = None if request else shared.pop("drag", None)
             if drag and not request and drag["generation"] == pilot.generation:
                 if pilot.drag is not None:
                     request = drag
                 elif (
-                    pilot.state == "Holding"
+                    pilot.state in ("Holding", "Moving", "Settling")
                     and drag["action"] == "drag"
                     and (
                         pilot.ready_ms <= drag["capture"]
@@ -463,6 +527,8 @@ def serve(port, camera):
                     bounds=travel(pilot.arm, vector(row, "goal_counts")),
                     remaining=len(pilot.frames),
                     drag_ms=DRAG_MS,
+                    busy=pilot.busy(),
+                    dragging=pilot.drag,
                     drive=pilot.drive,
                     row=[vector(row, k) for k in KEYS],
                     faults=list(map(bool, vector(row, "fault"))),

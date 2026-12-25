@@ -111,6 +111,57 @@ class PilotTests(unittest.TestCase):
         self.assertFalse(self.writes)
         self.assertEqual(self.pilot.state, "Holding")
 
+    def test_parallel_groups_preserve_initial_schedule(self):
+        first = dict(self.ready(), delta=[12, 0, 0, 0, 0, 0])
+        self.tick(first)
+        for _ in range(6):
+            self.tick()
+        more = dict(
+            first,
+            action="add",
+            generation=self.pilot.generation,
+            delta=[0, 0, 0, 0, -20, 0],
+        )
+        self.tick(more)
+        self.tick()
+        self.tick()
+        self.assertEqual(self.pilot.busy(), [0, 4])
+        self.assertEqual(self.pilot.goals, [2050, 2047, 2047, 2047, 2046, 2047])
+        for _ in range(65):
+            self.tick()
+        self.assertEqual(self.pilot.goals, [2059, 2047, 2047, 2047, 2027, 2047])
+        self.assertEqual(len(self.writes), 32)
+
+    def test_drag_release_preserves_running_group(self):
+        first = dict(self.ready(), delta=[25, 0, 0, 0, 0, 0])
+        self.tick(first)
+        request = dict(
+            first,
+            action="drag",
+            joint=4,
+            target=2200,
+            capture=1000,
+            generation=self.pilot.generation,
+        )
+        with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
+            self.tick(request)
+            for _ in range(8):
+                self.tick()
+            self.assertEqual(self.pilot.goals[0], 2050)
+            self.assertEqual(self.pilot.goals[4], 2050)
+            self.tick(dict(action="release"))
+            self.assertEqual(self.pilot.busy(), [0])
+        for _ in range(130):
+            self.tick()
+        self.assertEqual(self.pilot.goals, [2072, 2047, 2047, 2047, 2050, 2047])
+        self.assertEqual(self.pilot.state, "Holding")
+
+    def test_disallow_overwrite(self):
+        request = self.ready()
+        self.tick(request)
+        with self.assertRaisesRegex(ValueError, "already active"):
+            self.tick(dict(request, action="add", generation=self.pilot.generation))
+
     def test_coordinated(self):
         request = self.ready()
         self.tick(request)
@@ -236,6 +287,18 @@ class BridgeTests(unittest.TestCase):
         self.link.command(request, client)
         self.link.command(dict(action="release", generation="session"), client)
         self.assertIsNone(self.link.drag)
+
+    def test_overlap_needs_owner_free_joint_and_new_capture(self):
+        self.link.owner = ("local", "one")
+        self.link.sample.update(state="Moving", busy=[0], drag_ms=350)
+        add = dict(self.cmd, action="add", delta=[0, 0, 0, 0, -10, 0])
+        with self.assertRaises(ValueError):
+            self.link.command(add, ("peer", "two"))
+        with self.assertRaises(ValueError):
+            self.link.command(dict(add, delta=[1] * 6), self.link.owner)
+        self.link.command(add, self.link.owner)
+        with self.assertRaises(ValueError):
+            self.link.command(add, self.link.owner)
 
     def test_reported_travel(self):
         with self.assertRaises(ValueError):

@@ -8,7 +8,7 @@ try {
   const errors=[]
   page.on('pageerror',e=>errors.push(e))
   let stream=false
-  let session=0
+  let session=0, moving=false
   const commands=[]
   await page.route('**/pilot',async route=>{
     commands.push(route.request().postDataJSON())
@@ -23,7 +23,7 @@ try {
   }
   await page.route('**/live',route=>route.fulfill({json:stream?
     {...sample,ms:Date.now(),capture:Date.now(),faults:Array(6).fill(false),
-     bounds:Array(6).fill([-700,500]),state:'Holding',drag_ms:350,generation:'offline-test'+session,pilot:true,result:'Test'}:null}))
+     bounds:Array(6).fill([-700,500]),state:moving?'Moving':'Holding',busy:moving?[0]:[],drag_ms:350,generation:'offline-test'+session,pilot:true,result:'Test'}:null}))
   await page.route('**/config',async route=>{
     const config=await (await route.fetch()).json()
     config.pi=false
@@ -102,13 +102,24 @@ try {
   const arrow=await page.locator('#raise').boundingBox()
   await page.mouse.move(arrow.x+12,arrow.y+12)
   await page.mouse.down()
-  await page.mouse.move(arrow.x+12+13*Math.sign(arrow.x+12-edge.x-edge.width/2),arrow.y+12,{steps:4})
+  // Travel far off the ring. Orthogonal drift must not affect the offset.
+  await page.mouse.move(arrow.x+15+24*Math.sign(arrow.x+15-edge.x-edge.width/2),arrow.y-115)
   await page.mouse.up()
   await page.waitForTimeout(350)
   assert(commands.some(c=>c.action==='drag' && c.joint===0 && c.target>2047))
   assert(commands.some(c=>c.action==='release'))
   await page.click('#zero')
-  await page.locator('.joint-pin').first().click()
+  moving=true
+  await page.getByText('Add joints',{exact:true}).waitFor()
+  assert(await page.locator('#offsets input').first().isDisabled())
+  await wrist.click()
+  await page.click('#raise')
+  await page.waitForTimeout(200)
+  assert.deepEqual(commands.find(c=>c.action==='add').delta,[0,0,0,0,10,0])
+  moving=false
+  session++
+  await page.getByText('Send group',{exact:true}).waitFor()
+  await wrist.click()
   await page.click('#reset')
   await page.click('#swarm')
   await page.waitForSelector('#photo')

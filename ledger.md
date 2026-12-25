@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | Adding concurrent joint input and forgiving drag | Verify ownership, overlap and release |
+| Skydive rotary control | Codex on main | [Concurrent motion tested](#skydive-parallel-joints) | Review production release and powered takeover |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1647,3 +1647,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive direct control deployment
 
 2026-12-25 UTC · Codex on main. Owner approved live drag and faster control. The second hosted rehearsal saw a 375 ms sample age. Reduced synthetic frame rate and waited for fresh video on the software renderer. [Run 12](https://github.com/lbakshi/northstar/actions/runs/51709310519) passed with the unchanged website and controller from 453df87. Activated e0c827d. Installed the reviewed bridge and Pi bundle separately. Verified sole bus ownership, unchanged six goals, torque on, expected drive profile, no faults and stationary readback across 15 samples. Public Chrome reported Holding, a 22 ms sample and enabled J5 live drag with no arm checkbox. Pilot requests were blocked in the verification browser. Simulated drag and release passed. No physical movement commanded. Actual travel speed and network release latency remain unmeasured.
+
+### Skydive parallel joints
+
+2026-12-25 UTC · Codex on main. The pilot window can add available axes to a move without replacing a scheduled target. Live drags use one fixed projected tangent, wider hit areas and Shift for precision. A drag release leaves other scheduled joints running. One active ring drag at a time. Tested 26 controller and bridge cases including competing owners, adding axes, release and tracking. Chrome passed off-ring and edge-on tests. The register simulator supports end-joint writes, so the browser rehearsal used J5 and J6 and settled at +96 and +10 counts. Physical overlap not tested. Awaiting release review.

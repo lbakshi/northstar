@@ -74,7 +74,8 @@ class Bridge:
         self.updated = threading.Condition(self.lock)
         self.sample = self.process = self.used = None
         self.status = "Connecting to paired Pi"
-        self.owner = self.drag = None
+        self.owner = self.drag = self.last_add = None
+        self.released_at = 0
         self.halted = False
         self.observed = {}
 
@@ -165,9 +166,11 @@ class Bridge:
                     self.drag
                     and client == self.owner
                     and self.drag[0] == msg["generation"]
+                    and self.drag[3] == msg.get("gesture")
                 ):
                     self.send(dict(action="release", generation=self.drag[0]))
                     self.drag = None
+                    self.released_at = time.time() * 1000
                 return "Released"
             if action == "stop":
                 self.halted = True
@@ -182,6 +185,65 @@ class Bridge:
                 or msg["capture"] > s["capture"]
             ):
                 raise ValueError("Stale or stopped")
+            concurrent = (
+                s["state"] in ("Moving", "Dragging", "Settling") and "busy" in s
+            )
+
+            def free(indices):
+                observed_generation, observed = self.observed[msg["capture"]]
+                if (
+                    not concurrent
+                    or self.owner != client
+                    or not client
+                    or not client[1]
+                    or not s["generation"]
+                    or observed_generation != s["generation"]
+                    or any(s["faults"])
+                    or any(
+                        i in s["busy"]
+                        or any(
+                            msg[k][i] != observed[j][i]
+                            or observed[j][i] != s["row"][j][i]
+                            for j, k in enumerate(("pose", "goals"))
+                        )
+                        for i in indices
+                    )
+                ):
+                    raise ValueError("Joint busy or observation changed")
+
+            if action == "add":
+                values = msg["delta"]
+                if (
+                    not isinstance(values, list)
+                    or len(values) != 6
+                    or not any(values)
+                    or any(type(v) is not int for v in values)
+                ):
+                    raise ValueError("Invalid additional offsets")
+                indices = [i for i, d in enumerate(values) if d]
+                free(indices)
+                if (
+                    not s.get("bounds")
+                    or any(
+                        not s["bounds"][i][0] <= values[i] <= s["bounds"][i][1]
+                        for i in indices
+                    )
+                    or (
+                        self.last_add
+                        and self.last_add[0] == s["generation"]
+                        and msg["capture"] <= self.last_add[1]
+                    )
+                    or (
+                        self.drag
+                        and self.drag[0] == s["generation"]
+                        and self.drag[1] in indices
+                    )
+                ):
+                    raise ValueError("Stale, occupied or outside travel")
+                self.last_add = (s["generation"], msg["capture"])
+                self.send(dict(action="watch", capture=msg["capture"]))
+                self.send(msg)
+                return "Added to current move"
             if action == "drag":
                 generation, i, target = msg["generation"], msg["joint"], msg["target"]
                 if (
@@ -200,13 +262,25 @@ class Bridge:
                 lo, hi = s["bounds"][i]
                 if not lo <= target - s["row"][1][i] <= hi:
                     raise ValueError("Outside drag bounds")
-                if self.used == generation:
+                gesture = msg.get("gesture")
+                if concurrent and (not self.drag or self.drag[0] != generation):
+                    free([i])
+                    if (
+                        s.get("dragging") is not None
+                        or not gesture
+                        or msg["capture"] <= self.released_at
+                    ):
+                        raise ValueError("Another drag is active")
+                elif self.used == generation:
                     if (
                         not self.drag
                         or self.drag[:2] != (generation, i)
+                        or self.drag[3] != gesture
                         or self.owner != client
                         or msg["capture"] <= self.drag[2]
-                        or s["state"] not in ("Holding", "Dragging")
+                        or msg["capture"] - self.drag[2] >= s["drag_ms"]
+                        or s["state"]
+                        not in ("Holding", "Dragging", "Moving", "Settling")
                     ):
                         raise ValueError("Drag no longer owned")
                 elif (
@@ -217,7 +291,7 @@ class Bridge:
                 ):
                     raise ValueError("Reobserve before dragging")
                 self.used, self.owner = generation, client
-                self.drag = (generation, i, msg["capture"])
+                self.drag = (generation, i, msg["capture"], gesture)
                 self.send(dict(action="watch", capture=msg["capture"]))
                 self.send(msg)
                 return "Tracking"

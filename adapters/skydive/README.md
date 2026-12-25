@@ -121,8 +121,14 @@ snapshot readers and `/pilot` for checked commands, watch updates and stop.
    supported passive arm with the expected RAM settings. It sends measured goals
    and can energize the motors. A joining powered session sends no startup goals.
 3. In Holding, select J1–J6 and drag the ring to move that joint immediately.
+   Drag straight in the direction of the arrow or tangent where you grabbed
+   the ring. You can move outside it. Hold Shift for one count per pixel.
    Hold the pointer at the target to let the servo catch up. Release to stop
    advancing the goal. An arrow tap or arrow key moves up to ten counts.
+   While moving, the same pilot window can nudge or drag a free joint or
+   use **Add joints** to start additional axes. Busy joints keep their
+   targets. Releasing a drag leaves other scheduled joints moving.
+   **Stop progression** stops all axes. Only one ring drag is active at once.
    For coordinated moves, enter signed offsets for the desired joints.
    Each increment is relative to the current goal. Verify clearance and click **Send group** once. The Pi checks the observed start,
    limits, thermal state and feedback on a shared transit schedule. The Pi reports each joint’s

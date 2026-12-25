@@ -318,6 +318,12 @@ function positionDial(w,h){
   gizmo={project,arc,edge:Math.abs(eye.z)/eye.length()<.12}
   drawDial()
 }
+function overlapping(){
+  return Array.isArray(last?.busy) && ['Moving','Dragging','Settling'].includes(last.state)
+}
+function available(i){
+  return last?.state==='Holding' || (overlapping() && !last.busy.includes(i))
+}
 function drawDial(){
   if(selectedJoint===null) return
   const input=offsets[selectedJoint]
@@ -325,10 +331,10 @@ function drawDial(){
   const d=dragStart
   const count=d?d.target-d.base:0, degrees=count*360/p.counts_per_turn
   const valid=!!last?.drag_ms && !!last.bounds?.[selectedJoint] && !last.faults.some(Boolean) &&
-    (last.state==='Holding' || (d && last.state==='Dragging'))
+    (available(selectedJoint) || (d && overlapping()) || (d && last.state==='Dragging'))
   if(!valid) endDrag()
 
-  $('turn').textContent=title+' · '+(valid?(d?'Target Δ '+degrees.toFixed(2)+'°':'Live drag'):'Unavailable')
+  $('turn').textContent=title+' · '+(valid?(d?'Target Δ '+degrees.toFixed(2)+'°':'Live drag'):last?.busy?.includes(selectedJoint)?'Moving':'Unavailable')
   $('sweep').setAttribute('d',valid && count && gizmo?gizmo.arc(0,T.MathUtils.degToRad(degrees)):'')
   $('raise').disabled=!valid || Number(input.max)<=0
   $('lower').disabled=!valid || Number(input.min)>=0
@@ -339,8 +345,8 @@ function drawDial(){
     knob.setAttribute('aria-value'+attr,value)
 }
 function canStart(){
-  return last?.pilot && last.drag_ms && last.generation && last.state==='Holding' &&
-    last.generation!==sentGeneration && !document.hidden && !last.faults.some(Boolean) &&
+  return last?.pilot && last.drag_ms && last.generation && available(selectedJoint) &&
+    (overlapping() || last.generation!==sentGeneration) && !document.hidden && !last.faults.some(Boolean) &&
     Date.now()-last.capture<last.drag_ms && last.bounds?.[selectedJoint]
 }
 function nudge(sign){
@@ -359,7 +365,7 @@ function endDrag(){
 function releaseDrag(d){
   if(d.released) return
   d.released=true
-  post({action:'release',generation:d.generation}).catch(()=>{
+  post({action:'release',generation:d.generation,gesture:d.gesture}).catch(()=>{
     $('receipt').textContent='Release unconfirmed · check feedback'
   })
 }
@@ -367,14 +373,14 @@ async function followPointer(){
   const d=dragStart
   if(!d || d.busy || (!d.sent && d.target===d.base)) return
   if(document.hidden || last?.generation!==d.generation || !last.pilot ||
-      !['Holding','Dragging'].includes(last.state) || last.faults.some(Boolean) ||
+      !['Holding','Dragging','Moving','Settling'].includes(last.state) || last.faults.some(Boolean) ||
       Date.now()-last.capture>=last.drag_ms) return endDrag()
   if(d.sent===last.capture) return
   d.sent=last.capture
   d.busy=true
   sentGeneration=d.generation
   try{
-    await post({action:'drag',joint:d.joint,target:d.target,generation:d.generation,
+    await post({action:'drag',gesture:d.gesture,joint:d.joint,target:d.target,generation:d.generation,
       capture:last.capture,pose:last.row[0],goals:last.row[1]})
     d.accepted=true
   }catch(e){
@@ -416,9 +422,12 @@ function startDrag(e,sign){
   knob.setPointerCapture(e.pointerId)
   const start=pointer(e),{project,edge}=gizmo
   const angle=nearest(start,project,0,Math.PI)
-  const tangent=project(.01).sub(project(-.01)).multiplyScalar(50)
+  // Lock the projected direction at the grab. Off-axis motion is harmless
+  // even as the arm moves or the pointer passes outside the canvas.
+  const t=edge?0:sign?sign*.48:angle
+  const tangent=project(t+.01).sub(project(t-.01)).normalize()
   const base=last.row[1][selectedJoint]
-  dragStart={id:e.pointerId,sign,start,angle,previous:angle,tangent,edge,project,
+  dragStart={id:e.pointerId,sign,start,tangent,travel:0,previous:0,gesture:crypto.randomUUID(),
     base,target:base,joint:selectedJoint,generation:last.generation,bounds:last.bounds[selectedJoint]}
   buttons()
 }
@@ -426,15 +435,14 @@ knob.onpointermove=e=>{
   const d=dragStart
   if(d?.id!==e.pointerId) return
   const point=pointer(e)
-  if(d.sign && point.distanceTo(d.start)<3) return
+  if(point.distanceTo(d.start)>=3) d.sign=0
+  const distance=point.sub(d.start).dot(d.tangent)
+  if(!d.moved && Math.abs(distance)<3) return
+  d.moved=true
   d.sign=0
-  let radians
-  if(d.edge) radians=point.sub(d.start).dot(d.tangent)/d.tangent.lengthSq()
-  else{
-    d.previous=nearest(point,d.project,d.previous,Math.PI/2)
-    radians=d.previous-d.angle
-  }
-  const delta=Math.round(radians*p.counts_per_turn/(2*Math.PI))
+  d.travel+=(distance-d.previous)*(e.shiftKey?1:4)
+  d.previous=distance
+  const delta=Math.round(d.travel)
   d.target=d.base+Math.max(d.bounds[0],Math.min(d.bounds[1],delta))
   drawDial()
   followPointer()
@@ -455,7 +463,7 @@ function zero(){
 $('zero').onclick=zero
 function buttons(){
   const passive=last?.state==='Passive'
-  $('send').textContent=passive?'Engage measured hold':'Send group'
+  $('send').textContent=passive?'Engage measured hold':overlapping()?'Add joints':'Send group'
   offsets.forEach((input,i)=>{
     const bounds=last?.bounds?.[i]
     if(!bounds){
@@ -466,15 +474,16 @@ function buttons(){
     const [min,max]=bounds
     input.min=Math.min(min,0)
     input.max=Math.max(max,0)
-    input.disabled=passive || !last?.pilot || last.state!=='Holding'
+    input.disabled=!last?.pilot || !available(i)
+    if(input.disabled) input.value=0
     const degrees=Number(input.value)*360/p.counts_per_turn
     input.nextElementSibling.textContent=last?.pilot?
       (input.validity.valid?degrees.toFixed(2)+'°':'Out of range')+' · '+min+'…+'+max:'—'
   })
   drawDial()
-  $('send').disabled=!(last?.pilot && last.generation && sentGeneration!==last.generation &&
-    !dragStart && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
-    (passive || (last.state==='Holding' && offsets.every(i=>!i.disabled && i.validity.valid) &&
+  $('send').disabled=!(last?.pilot && last.generation && (overlapping() || sentGeneration!==last.generation) &&
+    (!dragStart || overlapping()) && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
+    (passive || ((last.state==='Holding' || overlapping()) && offsets.every(i=>i.disabled || i.validity.valid) &&
       offsets.some(i=>Number(i.value)))))
 }
 const pilotWindow=crypto.randomUUID()
@@ -498,15 +507,19 @@ $('send').onclick=async()=>{
 async function dispatchMove(delta){
   const {generation,capture,row,state}=last
   sentGeneration=generation
-  zero()
+  const add=overlapping()
+  if(add){
+    offsets.forEach(input=>input.value=0)
+    buttons()
+  }else zero()
   try{
-    $('receipt').textContent=await post({action:state==='Passive'?'engage':'move',
+    $('receipt').textContent=await post({action:state==='Passive'?'engage':add?'add':'move',
       generation,capture,pose:row[0],goals:row[1],delta})
   }catch(e){ $('receipt').textContent='Check controller · '+e.message }
 }
 function pilot(sample){
   const enabled=!!sample?.pilot
-  if(enabled) $('hint').textContent=sample.drag_ms?'Live · Drag to move · Release to hold':'Group control only'
+  if(enabled) $('hint').textContent=sample.drag_ms?'Drag straight · Shift for fine control · Release to hold':'Group control only'
   else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
