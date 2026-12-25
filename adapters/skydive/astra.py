@@ -46,11 +46,15 @@ def resolve(args, api):
     raise ValueError("No matching open astra-task issue")
 
 
-def approve(goal, steps, issue):
+def approve(goal, steps, issue, *, slow_scan=False):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise PermissionError("Physical start requires a terminal")
     print("Physical SO-101 · " + json.dumps(goal, ensure_ascii=True))
-    print(f"One goal, up to {steps} moves or five minutes. Wrist images go to your signed-in model.")
+    if slow_scan:
+        print("Slow scan · one base turn up to 64 counts (5.6°). No jaw or other joint commands.")
+    else:
+        print(f"Ordinary pilot · up to {steps} moves at normal speed.")
+    print("One goal, five minutes. Wrist images go to your signed-in model.")
     print("Keep the workspace clear and an independent stop available. Ctrl+C cancels.")
     if issue:
         print(f"Claim #{issue['number']} on GitHub. A verified result closes it. A stop removes it from the queue.")
@@ -82,11 +86,13 @@ def perform(args, root, api):
     from .astra_session import run_goal, spatial
 
     physical = args.command == "supervised"
+    slow_scan = physical and getattr(args, "slow_scan", False)
+    steps = 1 if slow_scan else args.steps
     goal, item = resolve(args, api)
     queue = IssueQueue(root / "queue.json", api) if physical and item else None
     if queue and queue.seen(item):
         raise RuntimeError("A previously claimed issue cannot be replayed")
-    password = approve(goal, args.steps, item) if physical else None
+    password = approve(goal, steps, item, slow_scan=slow_scan) if physical else None
     current = None
     outcome = "stopped"
     if queue:
@@ -104,14 +110,14 @@ def perform(args, root, api):
             tmp.replace(root / "progress.json")
 
     def work(arm, guard):
-        return run_goal(arm, goal, args.steps, guard, physical=physical,
+        return run_goal(arm, goal, steps, guard, physical=physical,
                         memory=root / ("physical.json" if physical else "rehearsal.json"),
                         mapper=lambda frames: spatial(frames, args.extra), announce=announce)
 
     try:
         with Guard(current) as guard:
             if physical:
-                with connection(password, permitted=True) as arm:
+                with connection(password, permitted=True, slow_scan=slow_scan) as arm:
                     result = work(arm, guard)
                     if queue and result == "done":
                         witness = arm.observe()
@@ -156,6 +162,9 @@ def main(argv=None):
         if mode == "rehearse":
             run.add_argument("--scene", default="wrist", choices=(
                 "wrist", "wrist-clear", "wrist-hidden", "wrist-occluded"))
+        else:
+            run.add_argument("--slow-scan", action="store_true",
+                             help="Limit this session to one controller-paced base turn, overriding --steps")
     args = parser.parse_args(argv)
     os.umask(0o077)
     if args.command == "demo":

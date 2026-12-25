@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from adapters.skydive import astra, astra_peer, astra_session
 from adapters.skydive.astra_board import Board
@@ -14,7 +14,7 @@ from adapters.skydive.astra_guard import Guard
 from adapters.skydive.issues import IssueQueue
 from sim.so101.planning.filming import Rehearsal
 from tests.simulation.test_filming_issues import Fake, issue
-from tests.simulation.test_astra_peer import sample
+from tests.simulation.test_astra_peer import MemorySocket, sample
 
 
 class Filming(unittest.TestCase):
@@ -103,6 +103,41 @@ class Filming(unittest.TestCase):
                 self.fail()
         with patch("sys.stdin.isatty", return_value=False), self.assertRaises(PermissionError):
             astra.approve("Observe", 1, None)
+
+    def test_scan_mode_constrains_advice_and_requires_one_supervised_start(self):
+        screen = Mock(wraps=astra_session.screen_path())
+        args = Namespace(command="supervised", goal="Find another view", steps=6, next=False,
+                         issue=None, extra=None, slow_scan=True)
+        initial = sample()
+        initial.update(slow_scan=dict(version=1, limit_counts=64, active=False),
+                       bounds=[[-80, 100]] * 6)
+        socket = MemorySocket(initial)
+        session = astra_peer.Stream(socket, self.fail, permitted=True, slow_scan=True)
+
+        def model(prompt, jpeg, cancelled):
+            self.assertIn("Slow scan only", prompt)
+            scene = json.loads(prompt.splitlines()[-1])
+            first = scene["completed_moves_in_this_task"] == 0
+            self.assertEqual(scene["budget"]["remaining_moves"], int(first))
+            bounds = scene["observation"]["relative_travel_bounds_counts"]
+            self.assertEqual(bounds[1:], [[0, 0]] * 5)
+            if first:
+                self.assertEqual(bounds[0], [-64, 64])
+            return dict(observation_id=scene["observation"]["observation_id"],
+                        action="move" if first else "done", reason="Inspect cap",
+                        delta=[54, 0, 0, 0, 0, 0] if first else [0] * 6)
+
+        runner = astra_session.run_goal
+        with patch.object(astra, "approve", return_value="synthetic") as approve, \
+             patch.object(astra_peer, "connection", return_value=session) as connect, \
+             patch.object(astra_session, "screen_path", return_value=screen), \
+             patch.object(astra_session, "spatial", return_value=dict(status="first", tracked_features=0)), \
+             patch.object(astra_session, "run_goal", side_effect=lambda *a, **kw: runner(*a, **kw, model=model)):
+            self.assertEqual(astra.perform(args, self.root, self.api), "done")
+        approve.assert_called_once_with(args.goal, 1, None, slow_scan=True)
+        connect.assert_called_once_with("synthetic", permitted=True, slow_scan=True)
+        self.assertEqual(screen.call_args.args[1], [54, 0, 0, 0, 0, 0])
+        self.assertEqual([m["action"] for m in socket.commands], ["scan", "watch"])
 
     def test_no_keychain_until_start_and_lookup_is_host_scoped(self):
         with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \

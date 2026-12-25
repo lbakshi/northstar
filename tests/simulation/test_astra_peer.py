@@ -56,6 +56,8 @@ class MemorySocket:
         self.emit(initial)
 
     def emit(self, observation):
+        if "slow_scan" in self.initial and observation is not self.initial:
+            observation["slow_scan"] = dict(self.initial["slow_scan"], active=observation["state"] != "Holding")
         self.link.sample = observation
         self.link.observed[observation["capture"]] = (
             observation["generation"], observation["row"][:2]
@@ -75,16 +77,19 @@ class MemorySocket:
             return
         message = json.loads(payload)
         self.commands.append(message)
-        if message["action"] == "move" and self.refuse:
+        if message["action"] in ("move", "scan") and self.refuse:
             self.link.enabled = False
         reply = stream.pilot_reply(self.handler, self.link, payload)
         self.incoming.put(reply)
-        if message["action"] == "move" and not self.refuse:
+        if message["action"] in ("move", "scan") and not self.refuse:
             self.emit(sample(self.initial["capture"] + 130, state="Moving",
-                             busy=[0], result="Moving synthetic target"))
+                             busy=[0], result="Moving synthetic target",
+                             goals=self.initial["row"][1]))
         elif message["action"] == "watch" and self.settle:
             delta = self.commands[0]["delta"]
             target = [a + b for a, b in zip(self.initial["row"][1], delta)]
+            if self.commands[0]["action"] == "scan":
+                target[0] = self.initial["row"][0][0] + delta[0]
             self.emit(sample(self.initial["capture"] + 180, generation="second",
                              measured=target, goals=target))
 
@@ -93,6 +98,43 @@ class MemorySocket:
 
 
 class PeerTests(unittest.TestCase):
+    def test_one_scan_preserves_the_screened_target_without_a_move_fallback(self):
+        initial = sample(goals=[2001] + [2000] * 5)
+        initial.update(slow_scan=dict(version=1, limit_counts=64, active=False),
+                       bounds=[[-100, 100]] * 6)
+        socket = MemorySocket(initial)
+        stops = []
+        with astra_peer.Stream(socket, stops.append, permitted=True, slow_scan=True) as peer:
+            before = peer.observe()
+            for delta in ([0,0,0,0,0,1], [64,0,0,0,0,0], [-1,0,0,0,0,0]):
+                with self.assertRaises(ValueError):
+                    peer.move(before, delta, lambda: False)
+            self.assertEqual(socket.commands, [])
+            after = peer.move(before, [63,0,0,0,0,0], lambda: False)
+            self.assertEqual(after["row"][0], [2064] + [2000] * 5)
+            with self.assertRaisesRegex(ValueError, "one bounded pan"):
+                peer.move(after, [-5,0,0,0,0,0], lambda: False)
+        self.assertEqual([m["action"] for m in socket.commands], ["scan", "watch"])
+        self.assertEqual(socket.commands[0]["delta"], [64] + [0] * 5)
+        self.assertEqual(stops, [])
+
+    def test_older_pilot_and_refused_scan_never_issue_regular_move(self):
+        initial = sample()
+        socket = MemorySocket(initial)
+        with astra_peer.Stream(socket, self.fail, permitted=True, slow_scan=True) as peer:
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                peer.observe()
+        self.assertEqual(socket.commands, [])
+        initial = sample()
+        initial["slow_scan"] = dict(version=1, limit_counts=64, active=False)
+        socket = MemorySocket(initial, refuse=True)
+        stops = []
+        with astra_peer.Stream(socket, stops.append, permitted=True, slow_scan=True) as peer:
+            with self.assertRaises(RuntimeError):
+                peer.move(peer.observe(), [15,0,0,0,0,0], lambda: False)
+        self.assertEqual([m["action"] for m in socket.commands], ["scan"])
+        self.assertEqual(stops, [peer.window])
+
     def test_supervised_move_watches_and_waits_for_ack_and_settle(self):
         initial = sample()
         socket = MemorySocket(initial)
@@ -150,6 +192,8 @@ class PeerTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             peer.move(before, [1, 0, 0, 0, 0, 0], lambda: False)
         peer.permitted = True
+        with self.assertRaises(ValueError):
+            peer.move(before, [25, 0, 0, 0, 0, 0], lambda: False)
         with self.assertRaises(ValueError):
             peer.move(before, [31, 0, 0, 0, 0, 0], lambda: False)
         self.assertEqual(socket.commands, [])

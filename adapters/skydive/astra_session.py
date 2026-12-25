@@ -55,7 +55,9 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         previous = json.loads(memory.read_text())
         if not isinstance(previous, list) or not all(isinstance(v, str) for v in previous):
             raise ValueError("Invalid local outcomes")
-    director = Director(goal, max_steps=steps, lessons=previous)
+    scan = physical and getattr(arm, "slow_scan", False) is True
+    director = Director(goal, max_steps=1 if scan else steps, max_counts=64 if scan else 24,
+                        lessons=previous)
     screen = screen_path() if physical else None
     frames = []
     started = time.monotonic()
@@ -76,7 +78,18 @@ def run_goal(arm, goal, steps, guard, *, physical=False, memory=None,
         frames = (frames + [sample])[-5:]
         announce("Inspecting wrist view and measured joints")
         summary = mapper(frames)
-        prompt = director.prompt(sample, summary)
+        if scan:
+            # Preserve the real observation for the scene and collision
+            # checks. Only the advisor sees the restricted action space.
+            lo, hi = sample["bounds"][0]
+            error = sample["row"][1][0] - sample["row"][0][0]
+            pan = [max(lo, -64, lo-error, -64-error), min(hi, 64, hi-error, 64-error)]
+            advice = dict(sample, bounds=[pan] + [[0, 0]] * 5)
+            prompt = ("Slow scan only. Choose at most one shoulder_pan offset within the "
+                      "reported bounds for another view. Keep the other five offsets zero. "
+                      "After that view, report done or stop.\n" + director.prompt(advice, summary))
+        else:
+            prompt = director.prompt(sample, summary)
         check()
         announce(f"Deciding · {summary['status']} · {summary['tracked_features']} tracked features")
         request = director.accept(model(prompt, sample["jpeg"], cancelled))

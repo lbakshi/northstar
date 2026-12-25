@@ -11,6 +11,7 @@ import time
 
 from PIL import Image, ImageChops, ImageStat
 
+from .bridge import scan_supported
 from .server import PROFILE, valid
 
 HOST = "skydive.northstar-bench.workers.dev"
@@ -53,8 +54,9 @@ def same_scene(before, current):
 class Stream:
     """Consume images separately from the model. No reconnection or motion replay."""
 
-    def __init__(self, socket, stop, *, permitted=False):
+    def __init__(self, socket, stop, *, permitted=False, slow_scan=False):
         self.socket, self.stop, self.permitted = socket, stop, permitted
+        self.slow_scan = slow_scan
         self.window = secrets.token_hex(16)
         self.condition = threading.Condition()
         self.latest = self.error = None
@@ -123,6 +125,8 @@ class Stream:
             s = self.frame()
             if s["state"] != "Holding" or s.get("busy") != [] or not isinstance(s.get("events"), list):
                 raise ValueError("Need verified idle hold and event feedback")
+            if self.slow_scan and (not scan_supported(s.get("slow_scan")) or s["slow_scan"]["active"]):
+                raise ValueError("Slow scan unavailable on this controller")
             if not self.armed:
                 self.events = s["events"]
                 self.armed = True
@@ -142,17 +146,28 @@ class Stream:
             raise PermissionError("No supervised motion grant")
         current = self.observe()
         same_scene(before, current)
+        limit = 64 if self.slow_scan else 24
         if (len(delta) != 6 or not any(delta) or len(current["bounds"]) != 6 or
-                any(type(d) is not int or abs(d) > 24 or not low <= d <= high
+                any(type(d) is not int or abs(d) > limit or not low <= d <= high
                     for d, (low, high) in zip(delta, current["bounds"]))):
             raise ValueError("Invalid or out-of-bounds request")
         expected = [g+d for g,d in zip(current["row"][1], delta)]
+        if self.slow_scan:
+            # The model and collision screen use goal offsets. The Pi scan
+            # accepts only a measured-origin pan with the same final target.
+            pan = expected[0] - current["row"][0][0]
+            lo, hi = current["bounds"][0]
+            if (self.departure is not None or any(delta[1:]) or not lo <= pan <= hi
+                    or abs(pan) > limit or pan * delta[0] <= 0):
+                raise ValueError("Slow scan permits one bounded pan only")
+            delta = [pan, 0, 0, 0, 0, 0]
         if cancelled():
             raise InterruptedError("Cancelled before send")
         validate(current, time.time() * 1000)
         try:
             self.departure = current
-            self._send(current, "move", pose=current["row"][0], goals=current["row"][1], delta=delta)
+            self._send(current, "scan" if self.slow_scan else "move",
+                       pose=current["row"][0], goals=current["row"][1], delta=delta)
             deadline = time.monotonic() + 8
             last_watch = current["capture"]
             stamp = current["capture"]
@@ -161,17 +176,25 @@ class Stream:
                     raise InterruptedError("Cancelled during travel")
                 s = self.frame(after=stamp, timeout=.35)
                 stamp = s["capture"]
+                if self.slow_scan and (
+                    not scan_supported(s.get("slow_scan"))
+                    or s["slow_scan"]["active"] != (s["state"] != "Holding")
+                    or s["row"][1][1:] != expected[1:]
+                    or any(abs(a-b) > 2 for a,b in zip(s["row"][0][1:], current["row"][0][1:]))
+                ):
+                    raise ValueError("Unexpected scan feedback")
                 with self.condition:
                     self.receipts = {k:v for k,v in self.receipts.items() if not v}
                     acknowledged = not self.receipts
                 if s["state"] == "Holding" and s["generation"] != current["generation"]:
                     if (s["row"][1] != expected or s["busy"] or
                             not s["result"].startswith("Settled") or
+                            self.slow_scan and abs(s["row"][0][0]-expected[0]) > 2 or
                             any(abs(v-t) > 8 for v,t in zip(s["row"][0], expected))):
                         raise ValueError("Unexpected settled target")
                     if acknowledged and not cancelled():
                         return s
-                elif s["state"] == "Moving" and stamp - last_watch >= 120:
+                elif (s["state"] == "Moving" or self.slow_scan and s["state"] == "Settling") and stamp - last_watch >= 120:
                     if cancelled():
                         raise InterruptedError("Cancelled before watch")
                     self._send(s, "watch")
@@ -190,7 +213,7 @@ def peer_headers(password):
 
 
 @contextmanager
-def connection(password, *, permitted=False):
+def connection(password, *, permitted=False, slow_scan=False):
     """Fixed HTTPS origin and no redirects. A session never starts or engages the Pi."""
     from websockets.sync.client import connect
 
@@ -232,5 +255,5 @@ def connection(password, *, permitted=False):
 
     with connect("wss://" + HOST + "/stream", additional_headers=headers,
                  compression=None, proxy=None, open_timeout=6, close_timeout=1) as socket:
-        with Stream(socket, stop, permitted=permitted) as session:
+        with Stream(socket, stop, permitted=permitted, slow_scan=slow_scan) as session:
             yield session

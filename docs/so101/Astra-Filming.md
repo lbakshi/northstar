@@ -32,6 +32,18 @@ Use `rehearse --next` to practice an eligible issue without claiming or closing 
 
 Only start when the bench is attended, the workspace and stopping distance are clear, the independent stop is ready and the operator approves the task. The runner relies on that standing arrangement and cannot detect anyone’s presence. Use one pilot. Check the [bench handoff](../SO101-Mac-Handoff.md) and current calibration. A running, powered, stationary Skydive session with fresh paired feedback is required. The runner never starts the Pi, engages a passive arm or resumes after a stop.
 
+### One slow scan
+
+After the [bench runtime and website update](../../adapters/skydive/README.md#release-and-bench-handoff), open **SO-101 → Live → Start map**. Leave the viewer open. Choose either a manual base turn in the viewer or one Astra session. For an authorized Astra session from the repo root, use
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --slow-scan "Inspect the surroundings from one additional clear viewpoint. Stop if uncertain."
+```
+
+Confirm the terminal says **Slow scan** before typing **START**. Astra can choose a direction and distance or decline to move. The flag limits the whole session to one pan of at most 64 counts (about 5.6°), even with a larger step budget or a GitHub issue. It preserves the path screen, fresh scene check and post-move observation. Unsupported controllers and rejected scans have no normal-speed fallback. The browser is an observer during a terminal session. Closing its map does not cancel the terminal session. Use **Stop progression** or Control-C and verify the measured hold.
+
+### Ordinary pilot
+
 From Joshua’s Mac, select a single request with `supervised --next` or `supervised --issue NUMBER`. A quoted goal instead of the issue selector runs directly. For example, use the following only for a physical session.
 
 ```sh
