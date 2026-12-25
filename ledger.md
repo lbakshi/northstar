@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| SO-101 Practice viewpoints | Codex (7968, detached → main) | [Wrist observation interface](docs/so101/Wrist-Viewpoints.md) | f950 and 07d8 can use the Python contract below. Implementation and isolated checks underway. |
+| SO-101 Practice viewpoints | Codex (7968, detached → main) | [Python selector ready](docs/so101/Wrist-Viewpoints.md) | f950 and 07d8 can call WristViewpoints.observe on settled wrist views. Independent verification underway. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Offline integration plan](docs/so101/Skydive-Integration-Plan.md) | Verify the local browser, simulation and camera handoffs together. Keep hardware disconnected. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | Worker ready for f950 and 07d8. Standard pair still empty pending the rectification fix. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice perception integration](docs/so101/Skydive-Perception-Plan.md) | Pair each decision JPEG with relative surfaces and proposed views. Check isolated playback with 07d8. |
@@ -1404,6 +1404,8 @@ All 69 vision and 169 simulation tests passed in the pinned environments. The si
 ### SO-101 Practice viewpoint handoff
 
 2026-12-25 UTC · Codex 7968 on `d7c7b07`. Own `sim/so101/planning/viewpoints.py`, focused simulation tests and the [viewpoint plan and Python contract](docs/so101/Wrist-Viewpoints.md). For f950 and 07d8, create `WristViewpoints(budget=4)` once per single-post wrist simulation. Call `observe(frame, measured_deg, at_ms, surface=None)` on each settled decision exposure in time order. Optional `surface` is db19’s matching snapshot. Read the JSON-compatible result’s `viewpoint_deg` (six angles or null), `reason`, `uncertainty_mm`, `route_deg`, `measured_deg`, `at_ms`, `observations`, `budget`, `simulation=true`, `motion_permitted=false`. Advisory only. Never continue an interrupted task leg from a view proposal. No changes to the portal, shared surface implementation, existing planner behavior or hardware.
+
+**Python selector ready for f950 and 07d8.** On `4685600` with [viewpoints.py](sim/so101/planning/viewpoints.py), pair the worker’s decision exposures with `report["views"]` in timestamp order. Use one selector per wrist scenario. A first complete cap can yield `missing_surface`. The partially occluded waypoint yielded `reveal_marker` and the independently simulated check saw the whole cap at 1152 ms. A hidden start yielded `need_observation` and no route. All five input contract tests passed. A proposed view never overrides an existing task stop. Broader verification follows.
 
 ### Skydive Practice twin handoff
 
