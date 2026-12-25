@@ -169,6 +169,10 @@ class EnvironmentLibrary:
     def export(self):
         return {version: data for version, (_, data) in self._all().items()}
 
+    def validate(self, version_id, compressed_bytes):
+        """Check scope, digest, schema and point limits without a disk write."""
+        self._decode(version_id, compressed_bytes)
+
     def ingest(self, version_id, compressed_bytes):
         self._decode(version_id, compressed_bytes)
         directory = self._directory()

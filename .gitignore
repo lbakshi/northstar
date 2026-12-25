@@ -13,6 +13,7 @@ __pycache__/
 scene-*.json
 skydive-map-*.json
 environment-*.z
+astra-maps*.key
 /scenes/*/*.z
 
 /local-archive/

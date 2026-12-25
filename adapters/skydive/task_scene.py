@@ -223,17 +223,31 @@ def main():
     action.add_argument("--clear-saved-map", action="store_true")
     action.add_argument("--sync-private", type=Path, metavar="CHECKOUT")
     action.add_argument("--enable-private", type=Path, metavar="CHECKOUT")
-    action.add_argument("--disable-private", action="store_true")
+    action.add_argument("--create-map-key", action="store_true",
+                        help="Create an owner-only key locally, without enabling sync")
+    action.add_argument("--enable-encrypted", action="store_true",
+                        help="Publish this workspace's encrypted history to public Northstar")
+    action.add_argument("--disable-private", "--disable-sync", action="store_true")
     action.add_argument("--sync-status", action="store_true")
     args = parser.parse_args()
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     if args.sync_status:
         replica = agent.Replica.configured(STATE)
+        from .encrypted_maps import EncryptedReplica
+        mode = "Encrypted Northstar" if isinstance(replica, EncryptedReplica) else "Private sync"
         print("Local only" if not replica else
-              f"Private sync · {'pending' if replica.pending() else 'current'} · "
+              f"{mode} · {'pending' if replica.pending() else 'current'} · "
               f"{len(replica.library.conflicts())} conflicting environments")
         return
     with exclusive(STATE):
+        if args.create_map_key:
+            from .encrypted_maps import create_key
+            print(f"Keep this key private. Created {create_key(STATE)}")
+            return
+        if args.enable_encrypted:
+            agent.install(STATE, encrypted=True)
+            print("Encrypted map sync to Northstar enabled on this Mac.")
+            return
         if args.enable_private:
             agent.install(STATE, args.enable_private)
             print("Automatic private sync enabled on this Mac.")
@@ -259,6 +273,9 @@ def manage(root, args):
             replica.notify()
         print("Cleared the active workspace on this Mac. Old versions remain historical.")
     else:
+        from .encrypted_maps import EncryptedReplica
+        if isinstance(replica, EncryptedReplica):
+            raise ValueError("Disable encrypted sync before changing destinations")
         library = EnvironmentLibrary(root, bench_store(root).identity)
         sync(library, args.sync_private, expected_origin=replica.origin if replica else None)
         print(f"Private sync complete. Conflicting environments: {len(library.conflicts())}.")

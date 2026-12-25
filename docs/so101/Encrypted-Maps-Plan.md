@@ -8,11 +8,11 @@ Reuse the existing local Astra environment cache and idle worker to exchange aut
 
 ## Action items
 - [x] Check the existing agent, private sync tests, storage limits, public visibility and workflow paths.
-- [ ] Encrypt validated archives locally and conceal scope and version names. Reject wrong keys and altered data.
-- [ ] Isolate encrypted-only updates from working files. Refetch after races and skip existing versions.
-- [ ] Reuse the pre-task fetch, post-task notification and idle login agent. Keep local-only operation as default.
-- [ ] Exercise two synthetic Macs, offline recovery, tampering, no-op updates and overlapping changes on temporary repositories.
-- [ ] Update the operator guide and ledger with setup, exposure, checks and unverified activation.
+- [x] Encrypt validated archives locally and conceal scope and version names. Reject wrong keys and altered data.
+- [x] Isolate encrypted-only updates from working files. Refetch after races and skip existing versions.
+- [x] Reuse the pre-task fetch, post-task notification and idle login agent. Keep local-only operation as default.
+- [x] Exercise two synthetic Macs, offline recovery, tampering, no-op updates and overlapping changes on temporary repositories.
+- [x] Update the operator guide and ledger with setup, exposure, checks and unverified activation.
 
 ## Open questions
 None.

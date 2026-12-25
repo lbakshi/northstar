@@ -28,7 +28,30 @@ This saves empty versions and clears the local working cache. If sharing is enab
 
 ## Sharing between two Macs
 
-**Northstar is public. Never publish scans here.** Leave sync disabled until both operators approve a separate private GitHub repository for geometry, its readers and its retention policy. Every saved version can reveal the workspace, including versions created before opting in. Review those files first. Only compressed validated XYZ, RGB, timestamps, unverified status, opaque scope and version ancestry travel through that checkout. No camera files, model notes, task data, credentials or databases belong there.
+**Local only is the default.** For one repository, use encrypted Northstar sync. A separate private repository remains optional. Choose just one mode. Enabling sharing includes the entire validated version history in this workspace, including versions saved before opt-in. Review it and agree on access and retention with the bench owner first. Never add unencrypted maps, keys, images, recordings, databases or credentials to Northstar.
+
+### One repository with encrypted maps
+
+Use a trusted, reviewed checkout on each Mac, with Astra idle and noninteractive HTTPS Git access to Northstar. From the repository root, install the optional encryption dependency on both Macs.
+
+```sh
+sim/so101/Saved/venv/bin/python -m pip install --only-binary=:all: -r adapters/skydive/requirements-maps.txt
+```
+
+1. On **one Mac only**, run `sim/so101/Saved/venv/bin/python -B -m adapters.skydive.task_scene --create-map-key`. This creates an owner-only random file at `~/Library/Application Support/Northstar/Astra/astra-maps.key`. It neither starts sync nor prints the key.
+2. Transfer that same file privately to the second Mac, for example by AirDrop to the intended recipient. Keep it outside all repositories. Place it at the same path for that user with permissions `600`. Keep a protected backup. Never paste the contents into a chat, issue or command. Do not generate a second key.
+3. On **each Mac**, use the following commands when ready to publish encrypted history. This installs the existing background sync agent. No other repository, branch, service or deployment setup is required.
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.task_scene --enable-encrypted
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.task_scene --sync-status
+```
+
+The worker verifies the key against the existing encrypted library and uses [Fernet authenticated encryption](https://cryptography.io/en/latest/fernet/) locally. A separate random naming key conceals the workspace and version identifiers. Only encrypted files under `databases/so101-maps/v1/` enter a new commit on Northstar main. An isolated Git cache keeps source edits out of that commit. The current Skydive release workflows exclude these paths. A competing push leaves the updates pending until the next reconciliation. A missing key, key mismatch or failed authentication prevents exchange. There is no unencrypted fallback.
+
+**What remains public** includes encrypted file sizes, update times, approximate activity, paths and Git history. Anyone with the key can read prior versions and produce valid new ones. Loss of both copies and the backup makes the encrypted history unrecoverable. Disabling sync or clearing active geometry cannot revoke copies or erase Git history. If the key may have leaked, disable sync on both Macs and treat past uploads as exposed. Do not simply replace the key file while sync is active.
+
+### Optional private repository
 
 1. Use a dedicated private repository with an initial README and no source, workflows, Git hooks or filters. Use a separate clean checkout outside Northstar on each Mac with the default branch checked out, an ordinary GitHub origin and working noninteractive Git and GitHub CLI access. Keep both checkouts and the Astra Python environment at stable paths.
 2. With Astra idle, opt in once per Mac from the Northstar root. Replace the example path with the approved checkout. This verifies privacy, pins the target for that workspace and installs a user LaunchAgent.
@@ -38,9 +61,11 @@ sim/so101/Saved/venv/bin/python -B -m adapters.skydive.task_scene --enable-priva
 sim/so101/Saved/venv/bin/python -B -m adapters.skydive.task_scene --sync-status
 ```
 
+### Both modes
+
 Before the first observation of each physical task the runner fetches compatible versions and reconciles them with locally pending history. When offline it uses local observations. Git does not run during travel. The runner saves locally and wakes the independent login agent after changes. The agent checks again on login and every minute while logged in and awake. It compares version IDs with a durable receipt, fetches and merges before pushing, and skips unchanged history. Connection failures leave pending versions available after reboot. No task needs to run to trigger a retry.
 
-Divergent versions of one environment retain both tips. Automatic recognition pauses for that scope until the conflict is reviewed. A deliberate workspace clear can retire the conflicting tips. Git pushes never force a winner. If sync stays pending, check connectivity, repository privacy, access, branch and the dedicated checkout for local edits. A one-time diagnostic exchange uses `--sync-private /path/to/private-checkout`. Use `--disable-private` to unload the agent and remove its configuration without deleting local history.
+Divergent versions of one environment retain both tips. Automatic recognition pauses for that scope until the conflict is reviewed. A deliberate workspace clear can retire the conflicting tips. Git pushes never force a winner. If sync stays pending, check connectivity, Git access and the selected mode. For a private checkout only, check branch, privacy and local edits and use `--sync-private /path/to/private-checkout` for a diagnostic exchange. Use `sim/so101/Saved/venv/bin/python -B -m adapters.skydive.task_scene --disable-sync` on each Mac to unload its agent and remove the configuration. This keeps the local key and history.
 
 ## Release boundaries
 

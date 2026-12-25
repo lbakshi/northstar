@@ -82,6 +82,11 @@ class Replica:
         library = library_at(root)
         if data["scope"] != library.scope:
             return None
+        if "mode" in data:
+            from .encrypted_maps import EncryptedReplica, MODE
+            if data["mode"] != MODE or not isinstance(data.get("key_id"), str):
+                raise ValueError("Unknown map sharing configuration")
+            return EncryptedReplica(library, data["key_id"])
         return cls(library, data["checkout"], data["origin"])
 
     def pending(self):
@@ -159,6 +164,16 @@ def configure(root, checkout):
     return replica
 
 
+def configure_encrypted(root):
+    from .encrypted_maps import EncryptedReplica, MODE
+    replica = EncryptedReplica(library_at(root))
+    replica.pull()
+    _write(root / CONFIG, json.dumps(dict(scope=replica.library.scope, mode=MODE,
+                                        key_id=replica.key_id)).encode())
+    replica.notify()
+    return replica
+
+
 def agent_description(root):
     return dict(Label=LABEL, RunAtLoad=True, StartInterval=60, ProcessType="Background",
                 WorkingDirectory=str(ROOT), WatchPaths=[str(root / WAKE)],
@@ -167,8 +182,10 @@ def agent_description(root):
                 ProgramArguments=[sys.executable, "-B", "-m", "adapters.skydive.environment_agent"])
 
 
-def install(root, checkout):
-    """Opt in on this Mac only, after a private destination has been approved."""
+def install(root, checkout=None, *, encrypted=False):
+    """Opt in on this Mac only, for one explicitly selected sharing mode."""
+    if encrypted != (checkout is None):
+        raise ValueError("Choose one map destination")
     if sys.platform != "darwin":
         raise RuntimeError("Automatic login sync requires macOS")
     agent = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
@@ -176,7 +193,10 @@ def install(root, checkout):
         raise RuntimeError("Disable existing private sync before changing its destination")
     agent.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(root, wait=True):
-        configure(root, checkout)
+        if encrypted:
+            configure_encrypted(root)
+        else:
+            configure(root, checkout)
         try:
             _write(agent, plistlib.dumps(agent_description(root)))
             subprocess.run(["launchctl", "bootstrap", f"gui/{os.getuid()}", str(agent)], check=True)
