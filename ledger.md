@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| SO-101 Practice viewpoints | Codex (7968, detached → main) | [Wrist observation interface](docs/so101/Wrist-Viewpoints.md) | f950 and 07d8 can use the Python contract below. Implementation and isolated checks underway. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Offline integration plan](docs/so101/Skydive-Integration-Plan.md) | Verify the local browser, simulation and camera handoffs together. Keep hardware disconnected. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | Worker ready for f950 and 07d8. Standard pair still empty pending the rectification fix. |
 | Skydive Practice twin | Codex (f950, detached → main) | [Practice integration](docs/so101/Skydive-Practice-Plan.md) | Verify simulated telemetry, wrist and collision previews without piloting. |
@@ -1399,3 +1400,7 @@ The earlier planner favored the first group. A patch with many moving features c
 All 69 vision and 169 simulation tests passed in the pinned environments. The simulation checks used an isolated copy of the newly required Pillow dependency. Isolated headless Chrome verified the six local moving-panel replays at 1360 and 390 px, including hard stops, extra views, unresolved support, reverse navigation, camera images and no network requests. The files stay under ignored `sim/workspace/Saved/`.
 
 **Next for Astra in simulation.** Test whether the remaining small groups are jointly visible from any reachable position and distinguish weak pose estimates from scene changes before restricting a camera. Preserve the single-view evidence requirements. Physical registration and clearance remain unverified.
+
+### SO-101 Practice viewpoint handoff
+
+2026-12-25 UTC · Codex 7968 on `d7c7b07`. Own `sim/so101/planning/viewpoints.py`, focused simulation tests and the [viewpoint plan and Python contract](docs/so101/Wrist-Viewpoints.md). For f950 and 07d8, create `WristViewpoints(budget=4)` once per single-post wrist simulation. Call `observe(frame, measured_deg, at_ms, surface=None)` on each settled decision exposure in time order. Optional `surface` is db19’s matching snapshot. Read the JSON-compatible result’s `viewpoint_deg` (six angles or null), `reason`, `uncertainty_mm`, `route_deg`, `measured_deg`, `at_ms`, `observations`, `budget`, `simulation=true`, `motion_permitted=false`. Advisory only. Never continue an interrupted task leg from a view proposal. No changes to the portal, shared surface implementation, existing planner behavior or hardware.
