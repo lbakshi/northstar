@@ -10,6 +10,7 @@ import numpy as np
 
 from coordination.astra.environment_match import recognize
 from .astra_peer import ARM, HOST
+from . import dense_surface, surface_preview
 from .environment_library import EnvironmentLibrary
 from .scene_evidence import evidence
 from .scene_store import SceneStore
@@ -70,6 +71,8 @@ class TaskScene:
         self.conflicts = self.library.conflicts() if self.library else set()
         self.candidates = {k: rows for k, (_, rows) in self.heads.items() if rows}
         self.new_id = None
+        self.surface = None
+        self.surface_environment = None
         self.rows = []
         if self.store and not self.conflicts:
             if not self.heads:
@@ -85,6 +88,37 @@ class TaskScene:
         self.patches = []
         self.groups = []
         self.retry_publication = False
+
+    def _display_surface(self, ref, view, chosen, matched):
+        """Preview independently of sparse landmarks. Only bind to an identified map."""
+        if not self.library or self.conflicts or ref is None:
+            return
+        if matched and not chosen:
+            # An inconclusive identity cannot carry geometry across maps.
+            self.surface = None
+            self.surface_environment = None
+            surface_preview.show(self.library, None)
+            return
+        if chosen and chosen != self.surface_environment:
+            # A fresh preview may precede the first recognized pair. Never
+            # carry a different environment's mesh into a new identification.
+            if self.surface_environment is not None:
+                self.surface = None
+            parent = self.heads.get(chosen)
+            old = self.library.surface(parent[0]) if parent else None
+            self.surface = dense_surface.combine(old, self.surface, view)
+            self.surface_environment = chosen
+        if (self.last is not None and np.array_equal(self.last.eye, view.eye)
+                and np.array_equal(self.last.axes, view.axes)):
+            return
+        fresh = dense_surface.reconstruct(ref, view)
+        if fresh:
+            self.surface = dense_surface.combine(self.surface, fresh, view)
+            try:
+                surface_preview.show(self.library, self.surface)
+            except OSError:
+                # A failed transient preview must not remove durable history.
+                pass
 
     def _support(self, view):
         # Never join unrelated captures. If a voxel is replaced, all patches
@@ -174,9 +208,18 @@ class TaskScene:
                 kept.append(row)
                 compatible += state == "compatible"
         self.rows = _merge(kept)
-        if chosen and self.rows != self.heads.get(chosen, (None, []))[1]:
+        previous_surface = self.surface
+        try:
+            self._display_surface(ref, view, chosen, bool(estimates))
+        except (OSError, ValueError, ArithmeticError):
+            # Display failures cannot modify the sparse planning evidence.
+            self.surface = None
+            self.surface_environment = None
+        if chosen and (self.rows != self.heads.get(chosen, (None, []))[1]
+                       or self.surface is not previous_surface):
             parent = self.heads.get(chosen, (None,))[0]
-            version = self.library.save(chosen, self.rows, parent=parent)
+            version = self.library.save(chosen, self.rows, parent=parent,
+                                        surface=self.surface if self.rows else None)
             self.heads[chosen] = version, self.rows
         if self.store and self.rows != before:
             self.store.save(self.rows)

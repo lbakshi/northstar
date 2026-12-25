@@ -1,4 +1,4 @@
-"""Private immutable, compressed history of unverified environment points."""
+"""Private immutable history of unverified points and display surfaces."""
 
 import hashlib
 import json
@@ -18,6 +18,46 @@ _MAX = 1_000_000
 
 def _json(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _surface_valid(surface):
+    """Bound and check display-only triangles in the nominal arm base frame."""
+    if type(surface) is not dict or set(surface) != {"vertices", "triangles"}:
+        return False
+    vertices, triangles = surface["vertices"], surface["triangles"]
+    if (type(vertices) is not list or not 3 <= len(vertices) <= 8192
+            or type(triangles) is not list or not 1 <= len(triangles) <= 14500):
+        return False
+    for vertex in vertices:
+        if (type(vertex) is not list or len(vertex) != 7
+                or any(type(value) is not int or abs(value) > 3000 for value in vertex[:3])
+                or any(type(value) is not int or not 0 <= value <= 255
+                       for value in vertex[3:6])
+                or type(vertex[6]) is not int
+                or not 1_000_000_000_000 <= vertex[6] <= 10_000_000_000_000):
+            return False
+    seen = set()
+    for face in triangles:
+        if (type(face) is not list or len(face) != 3
+                or any(type(index) is not int or not 0 <= index < len(vertices)
+                       for index in face)
+                or len(set(face)) != 3):
+            return False
+        key = tuple(sorted(face))
+        if key in seen:
+            return False
+        seen.add(key)
+        a, b, c = (vertices[index] for index in face)
+        if a[6] != b[6] or a[6] != c[6]:
+            return False
+        ab = [b[axis] - a[axis] for axis in range(3)]
+        ac = [c[axis] - a[axis] for axis in range(3)]
+        cross = (ab[1] * ac[2] - ab[2] * ac[1],
+                 ab[2] * ac[0] - ab[0] * ac[2],
+                 ab[0] * ac[1] - ab[1] * ac[0])
+        if not any(cross):
+            return False
+    return True
 
 
 class EnvironmentLibrary:
@@ -56,10 +96,13 @@ class EnvironmentLibrary:
             value = json.loads(raw)
         except (zlib.error, UnicodeError, RecursionError, OverflowError) as exc:
             raise ValueError("Invalid environment payload") from exc
+        basic = {"scope", "schema", "frame", "env_id", "parents", "rows", "status", "clear"}
         if (hashlib.sha256(raw).hexdigest() != version or type(value) is not dict
                 or _json(value) != raw
-                or set(value) != {"scope", "schema", "frame", "env_id", "parents", "rows", "status", "clear"}
-                or value["scope"] != self.scope or value["schema"] != "environment-v1"
+                or (value.get("schema") == "environment-v1" and set(value) != basic)
+                or (value.get("schema") == "environment-v2" and set(value) != basic | {"surface"})
+                or value.get("schema") not in ("environment-v1", "environment-v2")
+                or value["scope"] != self.scope
                 or value["frame"] != "nominal_arm_base_mm"
                 or type(value["env_id"]) is not str or not _ID.fullmatch(value["env_id"])
                 or type(value["parents"]) is not list or len(value["parents"]) > 1024
@@ -68,7 +111,10 @@ class EnvironmentLibrary:
                 or not _rows_valid(value["rows"])
                 or value["status"] != "historical_unverified"
                 or type(value["clear"]) is not bool
-                or (value["clear"] and value["rows"])):
+                or (value["clear"] and value["rows"])
+                or (value["schema"] == "environment-v2"
+                    and (not value["rows"] or value["clear"]
+                         or not _surface_valid(value["surface"])))):
             raise ValueError("Invalid environment content")
         return value
 
@@ -144,17 +190,31 @@ class EnvironmentLibrary:
         self.ingest(version, compressed)
         return version
 
-    def save(self, env_id, rows, *, parent=None):
-        if type(env_id) is not str or not _ID.fullmatch(env_id) or not _rows_valid(rows):
+    def save(self, env_id, rows, *, parent=None, surface=None):
+        if (type(env_id) is not str or not _ID.fullmatch(env_id) or not _rows_valid(rows)
+                or (surface is not None and (not rows or not _surface_valid(surface)))):
             raise ValueError("Invalid environment rows or id")
         versions = self._all()
         if parent is not None and (type(parent) is not str or parent not in versions
                                    or versions[parent][0]["env_id"] != env_id):
             raise ValueError("Unknown environment parent")
-        return self._put({"scope": self.scope, "schema": "environment-v1",
-                          "frame": "nominal_arm_base_mm", "env_id": env_id,
-                          "parents": [] if parent is None else [parent], "rows": rows,
-                          "status": "historical_unverified", "clear": False})
+        value = {"scope": self.scope,
+                 "schema": "environment-v2" if surface is not None else "environment-v1",
+                 "frame": "nominal_arm_base_mm", "env_id": env_id,
+                 "parents": [] if parent is None else [parent], "rows": rows,
+                 "status": "historical_unverified", "clear": False}
+        if surface is not None:
+            value["surface"] = surface
+        return self._put(value)
+
+    def surface(self, version):
+        """Return a validated archived display surface, or None for legacy and clears."""
+        if type(version) is not str or not _ID.fullmatch(version):
+            raise ValueError("Invalid environment version")
+        entry = self._all().get(version)
+        if entry is None:
+            raise ValueError("Unknown environment version")
+        return entry[0].get("surface")
 
     def clear(self):
         versions = self._all()

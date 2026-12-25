@@ -18,7 +18,7 @@ output{padding-top:1rem;border-top:1px solid #cddbd2}
 <main>
 <small>SKYDIVE　/　SO-101</small>
 <h1>Saved surroundings</h1>
-<p>Keep this tab open. When you refresh the Live twin, it will check for the latest saved scan. Historical points appear as amber diamonds.</p>
+<p>Keep this tab open. The Live twin shows new surfaces as Astra maps. Refresh to check for saved updates. Gaps are unknown. The scan cannot prove clearance.</p>
 <button type="button">Open Skydive ↗</button>
 <output>Waiting for the Live twin</output>
 </main>
@@ -35,21 +35,35 @@ window.addEventListener('message',async event=>{
      event.data!=='skydive.saved-scene.v1' || event.ports.length!==1) return
   const port=event.ports[0], current=++generation
   const messages={empty:'No saved points',ambiguous:'More than one possible map',unavailable:'Saved map unavailable'}
+  let version='', first=true, previous=''
+  port.onmessage=event=>{
+    if(event.data==='close' && current===generation) generation++
+  }
   try{
-    let result
-    for(let i=0;i<3;i++){
-      const response=await fetch('/refresh',{method:'POST',cache:'no-store',headers:{'X-Map-Viewer':'{{ticket}}'}})
+    while(current===generation && !viewer.closed){
+      const response=await fetch(first?'/refresh':'/watch',{method:'POST',cache:'no-store',
+        headers:{'X-Map-Viewer':'{{ticket}}','X-Map-Version':version}})
       if(!response.ok) throw Error()
-      result=await response.json()
-      if(current!==generation) return
-      if(result.sync!=='busy' || i===2) break
-      await new Promise(resolve=>setTimeout(resolve,800))
+      first=false
+      if(response.status!==204){
+        const raw=await response.text()
+        if(current!==generation || viewer.closed) return
+        version=response.headers.get('X-Map-Version')||''
+        if(raw!==previous){
+          const result=JSON.parse(raw)
+          previous=raw
+          port.postMessage(result)
+          const count=result.scene?.points.length
+          const triangles=result.scene?.surface?.triangles.length
+          const summary=triangles?triangles+' estimated triangles':count?count+' historical points':messages[result.status]
+          status.textContent=summary+' · '+(result.preview?'Provisional scan':
+            ({current:'Sync complete',offline:'Offline',local:'On this Mac',busy:'Map update in progress'})[result.sync])
+        }
+      }
+      await new Promise(resolve=>setTimeout(resolve,900))
     }
-    port.postMessage(result)
-    const count=result.scene?.points.length
-    status.textContent=(count?count+' historical points':messages[result.status])+' · '+
-      ({current:'Sync complete',offline:'Offline',local:'On this Mac',busy:'Map update in progress'})[result.sync]
   }catch{
+    if(current!==generation) return
     status.textContent='Reopen the private launcher to reconnect.'
     port.postMessage({status:'unavailable',sync:'offline'})
   }finally{port.close()}

@@ -1,6 +1,7 @@
 """Local, read-only map source for an authenticated Skydive tab in Firefox."""
 
 import argparse
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -40,6 +41,7 @@ def handler(root, ticket):
             pass
 
         def do_POST(self):
+            revision = None
             host = "%s:%s" % self.server.server_address
             if (self.headers.get_all("Host") != [host] or
                     self.headers.get("Transfer-Encoding") is not None):
@@ -58,17 +60,35 @@ def handler(root, ticket):
                 policy = ("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
                           "form-action 'none'; connect-src 'self'; "
                           f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'")
-            elif self.path == "/refresh":
+            elif self.path in ("/refresh", "/watch"):
                 if (origin != "http://" + host or
                         not secrets.compare_digest(self.headers.get("X-Map-Viewer", "").encode(), ticket.encode())):
                     return self.send_error(403)
-                payload = json.dumps(snapshot(root, refresh=True),
-                                     allow_nan=False, separators=(",", ":")).encode()
+                # Poll local changes only. Take the fingerprint before the
+                # read so a concurrent update cannot be lost. A page reload
+                # still requests a fresh authenticated replica pull.
+                stamp = sorted((p.name, s.st_ino, s.st_mtime_ns, s.st_size)
+                               for p in root.iterdir()
+                               if p.name.startswith(("environment-", "scene-", "preview-"))
+                               for s in _metadata(p))
+                revision = sha256(repr(stamp).encode()).hexdigest()
+                if self.path == "/watch" and self.headers.get("X-Map-Version") == revision:
+                    self.send_response(204)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                result = snapshot(root, refresh=self.path == "/refresh")
+                if result["sync"] == "busy" or result.get("preview"):
+                    # A preview is valid only while the writer holds its lock.
+                    revision = None
+                payload = json.dumps(result, allow_nan=False, separators=(",", ":")).encode()
                 mime, policy = "application/json", "default-src 'none'; frame-ancestors 'none'"
             else:
                 return self.send_error(404)
             self.send_response(200)
             self.send_header("Cache-Control", "no-store")
+            if revision:
+                self.send_header("X-Map-Version", revision)
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Content-Security-Policy", policy)
@@ -79,6 +99,13 @@ def handler(root, ticket):
             self.wfile.write(payload)
 
     return Reader
+
+
+def _metadata(path):
+    try:
+        yield path.lstat()
+    except FileNotFoundError:
+        pass  # An atomic replace or an ending preview. Recheck next poll.
 
 
 def serve(root):

@@ -13,6 +13,12 @@ from adapters.skydive.scene_store import SceneStore
 
 ENV = "a" * 16
 ROWS = [[1, 2, 3, 255, 0, 0, 1_700_000_000_000]]
+SURFACE = {
+    "vertices": [[0, 0, 100, 255, 0, 0, ROWS[0][6]],
+                 [20, 0, 100, 0, 255, 0, ROWS[0][6]],
+                 [0, 20, 100, 0, 0, 255, ROWS[0][6]]],
+    "triangles": [[0, 1, 2]],
+}
 
 
 class EnvironmentLibraryTests(unittest.TestCase):
@@ -45,6 +51,90 @@ class EnvironmentLibraryTests(unittest.TestCase):
         self.assertNotIn(b"bench", archive)
         self.assertNotIn(b"SO-101", archive)
         self.assertNotIn(b"cal-1", archive)
+
+    def test_surface_version_round_trip_and_legacy_bytes(self):
+        legacy = self.left.save(ENV, ROWS)
+        legacy_value = json.loads(zlib.decompress(self.left.export()[legacy]))
+        self.assertEqual(legacy_value["schema"], "environment-v1")
+        self.assertEqual(set(legacy_value),
+                         {"scope", "schema", "frame", "env_id", "parents", "rows", "status", "clear"})
+        self.assertIsNone(self.left.surface(legacy))
+        covered = self.left.save(ENV, ROWS, parent=legacy, surface=SURFACE)
+        self.assertNotEqual(covered, legacy)
+        self.transfer(self.left, self.right)
+        self.assertEqual(self.right.heads()[ENV], (covered, ROWS))
+        self.assertEqual(self.right.surface(covered), SURFACE)
+        self.assertIsNone(self.right.surface(legacy))
+        self.assertEqual(json.loads(zlib.decompress(self.right.export()[covered]))["schema"],
+                         "environment-v2")
+
+    def test_clear_retains_history_without_active_surface(self):
+        version = self.left.save(ENV, ROWS, surface=SURFACE)
+        self.left.clear()
+        cleared, rows = self.left.heads()[ENV]
+        self.assertEqual(rows, [])
+        self.assertIsNone(self.left.surface(cleared))
+        self.transfer(self.left, self.right)
+        self.assertEqual(self.right.heads()[ENV], (cleared, []))
+        self.assertEqual(self.right.surface(version), SURFACE)
+
+    def test_invalid_surface_is_rejected_at_write_and_import(self):
+        cases = [
+            {"vertices": SURFACE["vertices"], "triangles": SURFACE["triangles"], "image": "x"},
+            {"vertices": SURFACE["vertices"][:2], "triangles": SURFACE["triangles"]},
+            {"vertices": SURFACE["vertices"], "triangles": []},
+            {"vertices": SURFACE["vertices"], "triangles": [[0, 1, 3]]},
+            {"vertices": SURFACE["vertices"], "triangles": [[0, 1, 1]]},
+            {"vertices": SURFACE["vertices"], "triangles": [[0, 1, 2], [2, 0, 1]]},
+            {"vertices": [[True, *v[1:]] for v in SURFACE["vertices"]],
+             "triangles": SURFACE["triangles"]},
+            {"vertices": [[3001, *v[1:]] for v in SURFACE["vertices"]],
+             "triangles": SURFACE["triangles"]},
+            {"vertices": [[*v[:3], 256, *v[4:]] for v in SURFACE["vertices"]],
+             "triangles": SURFACE["triangles"]},
+            {"vertices": [[*v[:6], 100] for v in SURFACE["vertices"]],
+             "triangles": SURFACE["triangles"]},
+            {"vertices": [*SURFACE["vertices"][:2],
+                          [40, 0, 100, 0, 0, 255, ROWS[0][6]]],
+             "triangles": SURFACE["triangles"]},
+            {"vertices": [*SURFACE["vertices"][:2],
+                          [*SURFACE["vertices"][2][:6], ROWS[0][6] + 1]],
+             "triangles": SURFACE["triangles"]},
+        ]
+        for index, surface in enumerate(cases):
+            with self.subTest(index=index):
+                with self.assertRaises(ValueError):
+                    self.left.save(ENV, ROWS, surface=surface)
+                value = {"scope": self.left.scope, "schema": "environment-v2",
+                         "frame": "nominal_arm_base_mm", "env_id": ENV,
+                         "parents": [], "rows": ROWS, "status": "historical_unverified",
+                         "clear": False, "surface": surface}
+                raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+                with self.assertRaises(ValueError):
+                    self.right.ingest(hashlib.sha256(raw).hexdigest(), zlib.compress(raw))
+        with self.assertRaises(ValueError):
+            self.left.save(ENV, [], surface=SURFACE)
+        with self.assertRaises(ValueError):
+            self.left.surface("0" * 64)
+
+    def test_surface_requires_active_rows_in_imported_version(self):
+        value = {"scope": self.left.scope, "schema": "environment-v2",
+                 "frame": "nominal_arm_base_mm", "env_id": ENV,
+                 "parents": [], "rows": [], "status": "historical_unverified",
+                 "clear": False, "surface": SURFACE}
+        for clear in (False, True):
+            with self.subTest(clear=clear):
+                value["clear"] = clear
+                raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+                with self.assertRaises(ValueError):
+                    self.right.ingest(hashlib.sha256(raw).hexdigest(), zlib.compress(raw))
+        value["rows"] = ROWS
+        value["schema"] = "environment-v1"
+        value["clear"] = False
+        raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+        with self.assertRaises(ValueError):
+            self.right.ingest(hashlib.sha256(raw).hexdigest(), zlib.compress(raw))
+        self.assertEqual(self.right.export(), {})
 
     def test_divergent_heads_survive_exchange(self):
         first = self.left.save(ENV, ROWS)

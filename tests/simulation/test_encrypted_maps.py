@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from adapters.skydive import environment_agent as agent, encrypted_maps as maps, map_git
 from tests.simulation import test_environment_sync as fixtures
+from tests.simulation.test_environment_library import SURFACE
 
 
 class EncryptedSync(unittest.TestCase):
@@ -61,6 +62,28 @@ class EncryptedSync(unittest.TestCase):
         self.assertEqual(remote.library.heads()[self.env], (version, fixtures.ROWS_A))
         self.assertFalse(remote.pending())
         self.assertEqual(self.head(), head)
+
+    def test_surface_round_trip_remains_encrypted_and_clears(self):
+        origin = self.head()
+        writer = agent.configure_encrypted(self.a)
+        version = writer.library.save(self.env, fixtures.ROWS_A, surface=SURFACE)
+        self.assertEqual(agent.idle(self.a), "current")
+        self.assertNotEqual(self.head(), origin)
+        encrypted = map_git.MapGit(self.b).fetch()
+        self.assertEqual(set(encrypted), {maps.MARKER, writer._path(version)})
+        public = repr(encrypted).encode()
+        self.assertNotIn(repr(SURFACE).encode(), public)
+        self.assertNotIn(writer.library.export()[version], public)
+        reader = agent.configure_encrypted(self.b)
+        self.assertEqual(reader.library.heads()[self.env], (version, fixtures.ROWS_A))
+        self.assertEqual(reader.library.surface(version), SURFACE)
+        with agent.around_task(self.a):
+            writer.library.clear()
+        self.assertEqual(agent.idle(self.a), "current")
+        with agent.around_task(self.b):
+            cleared, rows = reader.library.heads()[self.env]
+            self.assertEqual(rows, [])
+            self.assertIsNone(reader.library.surface(cleared))
 
     def test_offline_changes_survive_process_restart_and_concurrent_edits(self):
         base = self.seed()

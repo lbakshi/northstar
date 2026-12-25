@@ -121,9 +121,10 @@ class Replica:
 @contextmanager
 def around_task(root):
     """Fetch before the first observation. Never perform Git work in motion."""
-    if root is None or not (root / CONFIG).exists():
+    if root is None:
         yield
         return
+    from .surface_preview import session
     with locked(root, wait=True):
         replica = None
         try:
@@ -133,7 +134,8 @@ def around_task(root):
         except (ValueError, OSError, KeyError, TypeError, RuntimeError):
             print("Private map sync unavailable. Using local observations.", file=sys.stderr)
         try:
-            yield
+            with session(root):
+                yield
         finally:
             if replica:
                 try:

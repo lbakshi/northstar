@@ -7,11 +7,23 @@ Its response contains historical geometry only and cannot certify clearance.
 from pathlib import Path
 
 from .environment_agent import CONFIG, Replica, library_at, locked
+from . import surface_preview
 from .scene_store import SceneStore, _rows_valid
 
 
 def _result(status, *, scene=None, sync="local"):
     return {"status": status, "scene": scene, "sync": sync}
+
+
+def _scene(library, rows, surface):
+    capture = max((p[6] for p in rows), default=0)
+    result = dict(device_id=library.identity["device_id"], frame="nominal_arm_base_mm",
+                  points=rows, patches=[], objects=[])
+    if surface:
+        capture = max(capture, max(v[6] for v in surface["vertices"]))
+        result["surface"] = surface
+    result["capture_ms"] = capture
+    return result
 
 
 def snapshot(root, *, refresh=False):
@@ -46,11 +58,14 @@ def snapshot(root, *, refresh=False):
             if expected != available:
                 return _result("unavailable", sync=sync)
 
+            surface = None
             if versions:
-                candidates = [rows for _, rows in library.heads().values() if rows]
+                candidates = [(version, rows) for version, rows in library.heads().values() if rows]
                 if library.conflicts() or len(candidates) > 1:
                     return _result("ambiguous", sync=sync)
-                rows = candidates[0] if candidates else []
+                version, rows = candidates[0] if candidates else (None, [])
+                if version:
+                    surface = library.surface(version)
             else:
                 rows = SceneStore(root, workspace=library.identity["workspace"],
                                   device_id=library.identity["device_id"],
@@ -59,16 +74,17 @@ def snapshot(root, *, refresh=False):
                 return _result("unavailable", sync=sync)
             if not rows:
                 return _result("empty", sync=sync)
-            return _result("saved", sync=sync, scene={
-                "device_id": library.identity["device_id"],
-                "frame": "nominal_arm_base_mm",
-                "capture_ms": max(point[6] for point in rows),
-                "points": [point.copy() for point in rows],
-                # Archived points lack the paired camera pose needed to
-                # establish a supported face or appearance group.
-                "patches": [], "objects": [],
-            })
+            return _result("saved", sync=sync, scene=_scene(library, rows, surface))
     except BlockingIOError:
+        # During a goal the replica lock stays with Astra. Only read the
+        # scoped preview, never a partially imported archive or a new remote.
+        try:
+            library = library_at(root)
+            preview = surface_preview.read(library)
+            if preview:
+                return dict(_result("saved", scene=_scene(library, [], preview)), preview=True)
+        except (OSError, ValueError):
+            pass
         return _result("unavailable", sync="busy")
     except (OSError, ValueError, KeyError, TypeError, RuntimeError):
         return _result("unavailable")
