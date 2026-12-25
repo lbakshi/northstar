@@ -84,6 +84,10 @@ Check the held joints when interpreting a miss. In the [joint accuracy experimen
 
 ## Fixed wrist framing replay
 
+Run `sim/so101/Saved/venv/bin/python -B -m unittest discover -s tests/simulation -p 'test_framing*.py'` for the [partial-view comparison](so101/Astra-Filming.md#framing-a-camera-view). With a synthetic textured tree, start at 89.8% visible and compare 72.2% and 98.6% visible. All three views clip the same two edges. The first alternative should lower the rank of the previous direction. The second should become the new reference. A single clipped edge at 80.8% is also a loss. Only the fixture knows the hidden silhouette.
+
+Check that enlarging the visible region alone earns no gain. A stationary image shift, competing feature motions and weak texture should leave the comparison unknown. A retreat can briefly worsen the framing. Keep the strand checks independent of the coverage estimate. See the [offline results](../ledger.md#partial-view-comparison) for the test limits.
+
 Run `sim/so101/Saved/venv/bin/python -B -m unittest tests.simulation.test_framing_session tests.simulation.test_strand_depth tests.simulation.test_camera_recovery` without hardware. The projected silhouette check starts cropped at the top and left and measures the new projection after each simulated response. The nominal test reached all edges in three moves using the first ranked proposal. That fixture supplies the silhouette and assumes exact joint tracking. It does not measure real camera calibration, model decisions or available tree coverage.
 
 The [fixed wrist replay](../ledger.md#fixed-wrist-replay) distinguishes a common projection offset from a strand moving on its own. Try an independently moved feature, split landmark support, a new obstacle during planning and an unchanged gap after a retreat. A recheck must use a fresh exposure. A magnified crop from that exposure cannot triangulate another view.

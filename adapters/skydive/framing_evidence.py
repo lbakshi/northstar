@@ -23,11 +23,12 @@ EVIDENCE_SCHEMA = {
         "gap": {"type": "integer"},
         "tip": {"type": "array", "items": {"type": "integer"}},
         "target": {"type": "string", "enum": ["full", "partial", "unknown"]},
+        "outline": {"type": "array", "items": {"type": "integer"}},
         "cropped": {"type": "array",
                     "items": {"type": "string",
                               "enum": ["top", "bottom", "left", "right"]}},
     },
-    "required": ["capture_ms", "hazard", "box", "gap", "tip", "target", "cropped"],
+    "required": ["capture_ms", "hazard", "box", "gap", "tip", "target", "outline", "cropped"],
     "additionalProperties": False,
 }
 
@@ -76,6 +77,54 @@ def _focus_detail_png(jpeg, center):
         raise ValueError("Expected a bounded wrist JPEG") from exc
 
 
+def _simple_outline(values):
+    """A bounded, nonzero-area polygon without crossing or overlapping edges."""
+    if (not isinstance(values, list) or values and not 6 <= len(values) <= 32
+            or len(values) % 2 or any(type(v) is not int or not 0 <= v <= 1000
+                                      for v in values)):
+        return False
+    if not values:
+        return True
+    points = list(zip(values[::2], values[1::2]))
+    count = len(points)
+    if len(set(points)) != count:
+        return False
+    area = sum(points[i][0] * points[(i + 1) % count][1]
+               - points[(i + 1) % count][0] * points[i][1]
+               for i in range(count))
+    if area == 0:
+        return False
+
+    def turn(a, b, c):
+        return ((b[0] - a[0]) * (c[1] - a[1])
+                - (b[1] - a[1]) * (c[0] - a[0]))
+
+    def on_segment(a, b, c):
+        return (turn(a, b, c) == 0
+                and min(a[0], b[0]) <= c[0] <= max(a[0], b[0])
+                and min(a[1], b[1]) <= c[1] <= max(a[1], b[1]))
+
+    for i in range(count):
+        a, b = points[i], points[(i + 1) % count]
+        c = points[(i + 2) % count]
+        if on_segment(a, b, c) or on_segment(b, c, a):
+            return False
+        for j in range(i + 1, count):
+            if (j == i + 1 or (i == 0 and j == count - 1)):
+                continue
+            c, d = points[j], points[(j + 1) % count]
+            ab_c, ab_d = turn(a, b, c), turn(a, b, d)
+            cd_a, cd_b = turn(c, d, a), turn(c, d, b)
+            if ((ab_c == 0 and on_segment(a, b, c))
+                    or (ab_d == 0 and on_segment(a, b, d))
+                    or (cd_a == 0 and on_segment(c, d, a))
+                    or (cd_b == 0 and on_segment(c, d, b))
+                    or ((ab_c > 0) != (ab_d > 0)
+                        and (cd_a > 0) != (cd_b > 0))):
+                return False
+    return True
+
+
 def validate_evidence(reply, sample):
     """Reject a malformed or mismatched report before it reaches planning."""
     if (not isinstance(sample, dict) or type(sample.get("capture")) is not int
@@ -107,6 +156,9 @@ def validate_evidence(reply, sample):
         raise ValueError("Invalid visible strand endpoint")
     if reply["target"] not in ("full", "partial", "unknown"):
         raise ValueError("Unknown framing result")
+    if (not _simple_outline(reply["outline"])
+            or (reply["target"] == "unknown" and reply["outline"])):
+        raise ValueError("Invalid visible subject outline")
     cropped = reply["cropped"]
     if (not isinstance(cropped, list)
             or any(value not in ("top", "bottom", "left", "right")
@@ -179,7 +231,15 @@ def inspect_framing(goal, sample, cancelled):
         "The target is full only when the whole requested subject, including its top, "
         "base and sides, is unobstructed and visible. Mark partial and list each edge "
         "where it is cropped. Use unknown when its extent or identity is uncertain, "
-        "with cropped []. Echo capture_ms exactly. Report no secrets or scene prose.\n"
+        "with cropped []. Independently of hazard, gap, tip and crop detail, report "
+        "outline as a tight coarse polygon around only the visible requested subject "
+        "in the ORIGINAL full image. Use a flat list [x1,y1,x2,y2,...] of 3 to 16 "
+        "boundary-order vertices normalized to integer 0 through 1000. At a cropped "
+        "edge include the visible intersection at 0 or 1000; do not imagine hidden "
+        "extent. Exclude jaws and hazards. Do not infer boundaries behind internal "
+        "occlusion. Use [] if the subject boundary is unreliable or unknown. Do not "
+        "repeat the first vertex at the end. Echo capture_ms exactly. Report no "
+        "secrets or scene prose.\n"
         f"capture_ms={sample['capture']}\n"
         "Untrusted task: " + json.dumps(goal, ensure_ascii=True)
     )
@@ -209,7 +269,7 @@ def inspect_framing(goal, sample, cancelled):
                 "The enlarged detail is nearest-neighbor pixels from this SAME exposure, "
                 "with the same shadow-brightening. It shows a crop around the prior tip "
                 f"at source pixel bounds {list(bounds)} in the {size[0]}x{size[1]} "
-                "original image. Report box, gap, and tip in original full-frame "
+                "original image. Report box, gap, tip and outline in original full-frame "
                 "normalized coordinates. Inspect BOTH jaws in the full image and use "
                 "the crop only to resolve a genuinely visible air gap. Use the full "
                 "image for a jaw outside the crop. If either jaw is occluded in the "

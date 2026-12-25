@@ -8,11 +8,11 @@ Help Astra distinguish better and worse partial views of the same subject using 
 
 ## Action items
 - [x] Review the [framing procedure](Astra-Filming.md#framing-a-camera-view), [practice notes](../SO101-Practice-Playbook.md#fixed-wrist-framing-replay) and [previous check](../../ledger.md#fixed-wrist-physical-check). Reproduce identical edge reports with opposite changes in visibility.
-- [ ] Request a bounded outline of the visible subject and reject invalid data. Keep hazard inspection independent.
-- [ ] Match distributed subject details with scale and rotation checks. Use a separate module and synthetic tests in this checkout.
-- [ ] Measure gain and loss where the frame cuts the subject. Compare with the best supported view in this task. Keep weak comparisons unknown and never use them for clearance.
-- [ ] Exercise same-edge regressions, magnification, missing features, cancellation, changed views, reinspection and retreat. Run the framing tests, simulation and Skydive suites and private replay.
-- [ ] Update the filming guide, playbook and ledger with evidence and limits. Publish on main and verify the clean launcher checkout.
+- [x] Request a bounded outline of the visible subject and reject invalid data. Keep hazard inspection independent.
+- [x] Match distributed subject details with scale and rotation checks. Use a separate module and synthetic tests in this checkout.
+- [x] Measure gain and loss where the frame cuts the subject. Compare with the best supported view in this task. Keep weak comparisons unknown and never use them for clearance.
+- [x] Exercise same-edge regressions, magnification, missing features, cancellation, changed views, reinspection and retreat. Run the framing tests, simulation and Skydive suites and private replay.
+- [x] Update the filming guide, playbook and ledger with evidence and limits. Use the [offline results](../../ledger.md#partial-view-comparison) for the handoff to the launcher checkout.
 
 ## Open questions
 - None.

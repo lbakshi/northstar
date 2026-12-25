@@ -35,7 +35,7 @@ def exposure(g, point, count, stamp, *, blank=False, offset=(0, 0)):
     s["jpeg"] = buf.getvalue()
     tip = np.rint((np.array([x, y]) + .5) * 1000 / sd.SIZE).astype(int).tolist()
     report = dict(capture_ms=stamp, tip=tip, hazard="uncertain", gap=0,
-                  box=[], target="partial", cropped=["left"])
+                  box=[], target="partial", cropped=["left"], outline=[])
     return s, g.view(s), report
 
 

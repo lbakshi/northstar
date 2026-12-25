@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Offline framing CI](docs/Implementation-Plan.md) | Codex on `codex/offline-framing-ci` | [Local checks complete](#offline-framing-ci) | Check both workflows on the PR. Website pickup requires separate operator review. |
 | [Fixed wrist framing](docs/so101/Fixed-Wrist-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
-| [Framing coverage](docs/so101/Framing-Coverage-Plan.md) | Codex 07d8, detached → main | In progress | Compare partial views offline and retain the best supported framing within a task. Independent of the CI branch. No hardware or queue changes. |
+| [Framing coverage](docs/so101/Framing-Coverage-Plan.md) | Codex 07d8, detached → main | [Verified offline](#partial-view-comparison) | Check real outlines and relative gains on fresh paired views when the bench reconnects. No retry pending. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Run 28 served and verified](#dense-live-reconstruction) | Reopen the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Physical alignment and completeness remain unverified. |
 | [Camera obstacle recovery](docs/so101/Astra-Filming.md#backing-away-from-a-loose-strand) | Codex 07d8 (detached → main) | [Held without motion](#attended-strand-check) | Shadow recheck and stop cleanup verified offline. Improve lighting at the jaws before another separately approved attended attempt. Pickup off. |
 | [Astra camera path assessment](docs/so101/Astra-Filming.md#framing-a-camera-view) | Codex 07d8 (detached → main) | [Partial physical result](#attended-camera-framing-result) | Check the possible obstruction at the bench before any further attempt. Background pickup off. |
@@ -2053,3 +2053,13 @@ uses the same Pillow release. Its approval job is unchanged. Confirm the
 hosted rehearsal on the PR. Before the next website pickup, the operator
 must [review the changed workflow pin](adapters/skydive/delivery/README.md#contribute-a-change).
 No controller, deployment or physical checks were performed.
+
+## Partial view comparison
+
+2026-12-25 UTC · Codex 07d8 on `ca96545` plus the accompanying implementation. The [framing runner](docs/so101/Astra-Filming.md#framing-a-camera-view) now estimates change relative to the previous visible subject and compares directly with its best reference in the task. Same-edge losses and smaller accumulated losses can discourage a direction. This does not penalize backing away from a strand. No old pose is commanded.
+
+With known outlines, 41 synthetic positions of the same textured tree gave 19 improvements, 14 losses and eight similar views. One signed-in model check on two synthetic images supplied its own outlines. Both were cropped at the top and left. The comparison matched 44 details and estimated a 19.6% relative loss as visibility fell from 89.8% to 72.2% of the known silhouette. Hidden extent on the real tree remains unknown.
+
+Local replay of the five earlier paired views with hand-marked tree regions matched 19–43 details on adjacent pairs. A later image shift at unchanged joint readings earned no gain. This checks matching only. The real inspector, tree extent, strand separation and physical framing still need fresh evidence. The public route returned 503. No hardware, issue, deployment or pipeline changes. Private captures stayed local.
+
+All 497 simulation tests and 91 Skydive adapter tests passed. The 59 focused framing tests are included in the simulation total. The [replay procedure](docs/SO101-Practice-Playbook.md#fixed-wrist-framing-replay) describes the contrary examples.

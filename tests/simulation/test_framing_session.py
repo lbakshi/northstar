@@ -21,7 +21,7 @@ STAMP = 1_700_000_000_000
 
 
 def clear_inspection(sample, *, full):
-    return dict(capture_ms=sample["capture"], hazard="none", box=[], gap=0, tip=[],
+    return dict(capture_ms=sample["capture"], hazard="none", box=[], gap=0, tip=[], outline=[],
                 target="full" if full else "partial", cropped=[] if full else ["left"])
 
 
@@ -244,6 +244,35 @@ class FramingSession(unittest.TestCase):
         self.assertEqual(revised["discouraged_directions"], self.arm.moves)
         self.assertEqual(revised["edge_change"]["previously_cropped"], ["left"])
         self.assertEqual(revised["edge_change"]["now_cropped"], ["left", "top"])
+
+    def test_smaller_visible_region_reaches_model_and_cannot_complete_the_goal(self):
+        from io import BytesIO
+        from PIL import Image
+        from tests.simulation.test_framing_coverage import tree
+
+        shots = [tree(-24, -16, 1), tree(-38, -29, 2)]
+        images = []
+        for s, _, _ in shots:
+            buf = BytesIO()
+            with Image.open(BytesIO(s["jpeg"])) as image:
+                image.resize((800, 600)).save(buf, format="JPEG", quality=96)
+            images.append(buf.getvalue())
+        original = self.arm.observe
+
+        def observe():
+            return dict(original(), jpeg=images[len(self.arm.moves)])
+
+        def inspect(goal, s, cancelled):
+            return dict(shots[len(self.arm.moves)][1], capture_ms=s["capture"])
+
+        self.arm.observe = observe
+        result = self.run_camera(["move", "done"], attended=True, inspector=inspect)
+        start, end = [entry["framing"] for entry in self.seen]
+        self.assertEqual((result.outcome, result.moves), ("stopped", 1))
+        self.assertEqual(end["coverage"]["trend"], "worse")
+        self.assertEqual(end["coverage"]["best_capture_ms"], start["inspection"]["capture_ms"])
+        self.assertEqual(end["discouraged_directions"], self.arm.moves)
+        self.assertEqual(self.arm.moves[0][-1], 0)
 
     def test_stationary_crop_uses_reported_tip_even_without_history(self):
         centers = []
