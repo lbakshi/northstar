@@ -337,7 +337,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 </div>
 <div id="arm-body"><div class="body-tag">SO-101<small>FOLLOWER · 6 AXES</small></div>
 <div class="grid" id="arm-grid">
-<section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="wrist-detail" title="Focus on the wrist camera and V3 mount">Arducam V3</button><button id="reset">Fit view</button></div>
+<section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="wrist-detail" title="Focus on the wrist camera and V3 mount">Arducam V3</button><button id="fit-surface" title="Inspect estimated surfaces from the wrist side" hidden>Fit scan</button><button id="reset">Fit view</button></div>
 <div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg>
 <div id="rotary" hidden>
 <svg fill="none" stroke="currentColor" stroke-width="1.6">
@@ -354,13 +354,14 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <div class="map-tools">
 <label><input type="checkbox" id="live-map-visibility" checked>Surroundings</label>
 <label>Opacity <input type="range" id="live-map-opacity" min="10" max="100" step="5" value="100"><output id="live-map-percent" for="live-map-opacity">100%</output></label>
+<label id="live-map-landmarks-control" hidden><input type="checkbox" id="live-map-landmarks">Show landmarks</label>
 <div class="end"><button id="live-map-toggle" aria-pressed="false">Start map</button>
 <button id="live-map-clear" title="Clear this tab’s map. Astra’s saved map is unchanged." disabled>Clear map</button>
-<button id="live-map-save" hidden title="Download a local JSON snapshot without images or commands">Save for Astra</button></div>
+<button id="live-map-save" hidden title="Download sparse landmarks for Astra. The display surface stays separate.">Save for Astra</button></div>
 </div>
 <div class="map-readout">
 <span id="live-map-status" role="status">Off</span><span id="live-map-origin"></span>
-<span id="live-map-saved" hidden></span><span id="live-map-recognition" hidden></span>
+<span id="live-map-saved" hidden></span><span id="live-map-surface" hidden></span><span id="live-map-recognition" hidden></span>
 </div>
 <div id="live-map-key" hidden>
 <b id="live-map-count"></b><b id="live-map-history" hidden>History only</b><span id="live-map-age"></span>

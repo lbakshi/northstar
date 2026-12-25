@@ -354,12 +354,13 @@ function createSurroundings(){
   scene.add(group)
   group.visible=false
   const show=$('live-map-visibility'), opacity=$('live-map-opacity')
+  const landmarks=$('live-map-landmarks'), landmarksControl=$('live-map-landmarks-control')
   const alpha={value:1}
-  function material(markers){
+  function material(markers,surface=false){
     return new T.ShaderMaterial({
-      transparent:true, depthWrite:markers, side:T.DoubleSide, forceSinglePass:true,
+      transparent:true, depthWrite:markers || surface, side:T.DoubleSide, forceSinglePass:true,
       uniforms:{armDepth:{value:faces.depthTexture},alpha,dpr:{value:renderer.getPixelRatio()}},
-      defines:markers?{MARKERS:1}:{},
+      defines:markers?{MARKERS:1}:surface?{SAVED_SURFACE:1}:{},
       vertexShader:`
         uniform float dpr;
         attribute vec3 rgb;
@@ -389,18 +390,25 @@ function createSurroundings(){
             vec3 color=r<.55 ? captured : r<.70 ? vec3(1.) : rim;
             gl_FragColor=vec4(color,alpha*(1.-smoothstep(.86,1.,r)));
           #else
-            gl_FragColor=vec4(captured,alpha*mix(.25,.51,current));
+            #ifdef SAVED_SURFACE
+              gl_FragColor=vec4(captured,alpha*.90);
+            #else
+              gl_FragColor=vec4(captured,alpha*mix(.25,.51,current));
+            #endif
           #endif
         }`
     })
   }
-  const dots=material(true), patchMaterial=material(false)
-  let snapshot=null, recentTime=null, firstView=false
+  const dots=material(true), patchMaterial=material(false), surfaceMaterial=material(false,true)
+  let snapshot=null, dense=null, recentTime=null, firstView=false
   function display(){
-    group.visible=show.checked && !!snapshot
+    group.visible=show.checked && !!(snapshot || dense)
+    $('fit-surface').hidden=!dense || !show.checked
     opacity.disabled=!show.checked
     alpha.value=Number(opacity.value)/100
     $('live-map-percent').value=opacity.value+'%'
+    for(const child of group.children) if(child.name==='Sparse landmarks')
+      child.visible=!dense || landmarks.checked
     // Frame the first visible batch once. Feedback must not pull the camera
     // away from a manual inspection or change the projection during a drag.
     if(firstView && group.visible && !inspecting && !dragStart) fit()
@@ -409,13 +417,32 @@ function createSurroundings(){
   }
   show.onchange=display
   opacity.oninput=display
-  function replace(data,latest=null){
-    if(snapshot===data && recentTime===latest) return
-    if(!snapshot) firstView=true
+  landmarks.onchange=display
+  function replace(data,latest=null,surface=null){
+    if(snapshot===data && recentTime===latest && dense===surface) return
+    if(!snapshot && !dense) firstView=true
     for(const child of group.children) child.geometry.dispose()
     group.clear()
     snapshot=data
+    dense=surface
     recentTime=latest
+    landmarksControl.hidden=!surface
+    $('live-map-surface').hidden=!surface
+    if(surface){
+      const geometry=new T.BufferGeometry()
+      geometry.setAttribute('position',new T.Float32BufferAttribute(
+        surface.vertices.flatMap(v=>v.xyz.toArray()),3))
+      geometry.setAttribute('rgb',new T.Uint8BufferAttribute(
+        surface.vertices.flatMap(v=>v.color),3,true))
+      geometry.setAttribute('recent',new T.Float32BufferAttribute(
+        surface.vertices.map(()=>0),1))
+      geometry.setIndex(surface.triangles.flat())
+      const mesh=new T.Mesh(geometry,surfaceMaterial)
+      mesh.name='Estimated historical surface'
+      group.add(mesh)
+      $('live-map-surface').textContent='Estimated surface · '+
+        (surface.provisional?'Provisional':surface.historical?'Historical':'Recent')
+    }
     if(data){
       const {points,patches}=data
       const vertices=new T.BufferGeometry()
@@ -423,7 +450,7 @@ function createSurroundings(){
       // The unlit shader writes the camera's sRGB bytes directly to the display.
       vertices.setAttribute('rgb',new T.Uint8BufferAttribute(points.flatMap(p=>p.color),3,true))
       vertices.setAttribute('recent',new T.Float32BufferAttribute(points.map(p=>Number(p.capture===latest)),1))
-      if(patches.length){
+      if(patches.length && !surface){
         const index=new Map(points.map((point,i)=>[point,i]))
         const triangles=new T.BufferGeometry()
         for(const [key,attribute] of Object.entries(vertices.attributes)) triangles.setAttribute(key,attribute)
@@ -431,15 +458,16 @@ function createSurroundings(){
         group.add(new T.Mesh(triangles,patchMaterial))
       }
       const cloud=new T.Points(vertices,dots)
+      cloud.name='Sparse landmarks'
       cloud.renderOrder=1
       group.add(cloud)
-      for(const child of group.children) child.layers.set(mapLayer)
     }
+    for(const child of group.children) child.layers.set(mapLayer)
     display()
   }
   function labels(shapes,w,h){
     if(!group.visible) return
-    snapshot.objects.forEach((object,i)=>{
+    snapshot?.objects.forEach((object,i)=>{
       const v=object.group[0].xyz.clone().project(camera)
       if(Math.abs(v.z)>1) return
       const x=(v.x+1)*w/2,y=(1-v.y)*h/2
@@ -468,7 +496,7 @@ function createLiveMap(){
   let enabled=false, previous=null, lastFresh=0, lastWork=-Infinity, pending=null
   let cloud=sessionCloud(), sceneData=null, pairs=0, matchTime=0, matchedShift=0
   let remoteStamp=0, clearedThrough=0, remote=[], local=null
-  let remotePatches=[], remoteGroups=[], savedPort=null
+  let remotePatches=[], remoteGroups=[], savedPort=null, savedSurface=null, savedSignature='', savedPreview=false
   const saved=$('live-map-saved')
   let interrupted=true
   function setStatus(message){
@@ -499,9 +527,10 @@ function createLiveMap(){
   function noFeed(message='No fresh paired sample'){
     if((enabled || sceneData) && (lastFresh || status.textContent!==message)) resetPair(message)
   }
-  function clear(){
-    savedPort?.close();savedPort=null
+  function clear(keepPort=false){
+    if(!keepPort){savedPort?.postMessage('close');savedPort?.close();savedPort=null}
     saved.hidden=true
+    savedSurface=null;savedSignature='';savedPreview=false
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
     remote=[];remotePatches=[];remoteGroups=[];local=null
     count.textContent=''
@@ -518,7 +547,7 @@ function createLiveMap(){
     else {
       if(physical && !enabled) start(true)
       if(scene_v1) readScene(epoch)
-      else if(physical && peer && window.opener && location.origin==='https://skydive.northstar-bench.workers.dev'){
+      if(physical && peer && window.opener && location.origin==='https://skydive.northstar-bench.workers.dev'){
         requestHistory(epoch)
       }
     }
@@ -570,12 +599,16 @@ function createLiveMap(){
       patches:base.patches.concat(remotePatches.filter(p=>p.every(v=>kept.has(v)))).slice(0,4096),
       objects:base.objects.concat(remoteGroups.filter(o=>o.group.every(v=>kept.has(v)))).slice(0,12)}
     const {points,patches,objects}=sceneData
-    count.textContent=points.length+(points.length===1?' point':' points')+
+    count.textContent=(savedSurface?savedSurface.triangles.length+' surface '+
+      (savedSurface.triangles.length===1?'triangle':'triangles')+' · ':'')+
+      points.length+(points.length===1?' point':' points')+
       (pairs?' · '+pairs+(pairs===1?' pair':' pairs'):' · Astra')
-    $('live-map-key').hidden=$('live-map-latest').hidden=$('live-map-save').hidden=false
+    $('live-map-key').hidden=$('live-map-latest').hidden=false
+    $('live-map-save').hidden=!points.length
     $('live-map-earlier').hidden=points.every(p=>p.capture===matchTime)
     history.hidden=true
-    $('live-map-details').textContent=patches.length+' estimated patches · '+
+    $('live-map-details').textContent=(savedSurface?'Colored surface · ':
+      patches.length+' estimated patches · ')+
       (objects.length?'Possible groups · '+objects.map((o,i)=>(i+1)+' '+o.kind).join(', '):'Object identities unknown')
     setStatus(message)
     updateAge();paint()
@@ -594,32 +627,102 @@ function createLiveMap(){
   // reply port. No website credentials, photos or telemetry leave this page.
   function requestHistory(token){
     const {port1,port2}=new MessageChannel()
-    savedPort?.close()
+    savedPort?.postMessage('close');savedPort?.close()
     savedPort=port1
     port1.onmessage=({data})=>{
       if(token!==epoch || panel.hidden || savedPort!==port1) return
-      port1.close();savedPort=null
-      if(data?.status==='saved' && data.scene?.points?.length &&
-          applyScene(data.scene,token,true)){
-        saved.textContent='Saved scan · '+new Date(data.scene.capture_ms).toISOString().slice(0,19).replace('T',' ')+' UTC'+
+      if(data?.sync==='busy') return
+      if(data?.status==='saved' && data.scene){
+        const signature=JSON.stringify(data.scene)
+        if(signature!==savedSignature || savedPreview!==!!data.preview){
+          const accepted=scene_v1 ? applySavedSurface(data.scene,token,!!data.preview) :
+            applyScene(data.scene,token,true,true,!!data.preview)
+          if(accepted){savedSignature=signature;savedPreview=!!data.preview}
+          else {saved.textContent='Saved map unavailable';saved.hidden=false;return}
+        }
+        saved.textContent=(data.preview?'Provisional scan':'Saved scan')+' · '+
+          new Date(data.scene.capture_ms).toISOString().slice(0,19).replace('T',' ')+' UTC'+
           (data.sync==='offline'?' · Offline copy':'')
-      }else if(data?.status==='empty') saved.textContent='No saved scan'
-      else if(data?.status==='ambiguous') saved.textContent='Saved environment uncertain'
-      else saved.textContent=data?.sync==='busy'?'Saved map updating':'Saved map unavailable'
+      }else{
+        if(data?.status==='empty' || data?.status==='ambiguous'){
+          savedSignature='';savedPreview=false
+          savedSurface=null
+          if(scene_v1){
+            if(remote.length || local) present(status.textContent)
+            else clear(true)
+          }
+          else if(local) {remote=[];remotePatches=[];remoteGroups=[];remoteStamp=0;present(status.textContent)}
+          else {remoteStamp=0;clear(true)}
+        }
+        saved.textContent=data?.status==='empty'?'No saved scan':
+          data?.status==='ambiguous'?'Saved environment uncertain':'Saved map unavailable'
+      }
       saved.hidden=false
     }
     window.opener.postMessage('skydive.saved-scene.v1','http://127.0.0.1:8781',[port2])
   }
-  function applyScene(data,token,historical=false){
+  // These triangles are visual history. They never enter mapSnapshot, sparse
+  // recognition, hazard checks or control messages.
+  function parseSavedSurface(value,capture,historical=true){
+    if(value==null) return null
+    if(typeof value!=='object' || Array.isArray(value) ||
+      Object.keys(value).sort().join(',')!=='triangles,vertices' ||
+      !Array.isArray(value.vertices) || value.vertices.length<3 || value.vertices.length>8192 ||
+      !Array.isArray(value.triangles) || value.triangles.length<1 || value.triangles.length>14500) return false
+    const vertices=value.vertices
+    if(!vertices.every(v=>Array.isArray(v) && v.length===7 &&
+      v.slice(0,3).every(x=>Number.isInteger(x) && Math.abs(x)<=3000) &&
+      v.slice(3,6).every(x=>Number.isInteger(x) && x>=0 && x<=255) &&
+      Number.isSafeInteger(v[6]) && v[6]>=1_000_000_000_000 && v[6]<=capture)) return false
+    if(!value.triangles.every(face=>Array.isArray(face) && face.length===3 &&
+      face.every(i=>Number.isInteger(i) && i>=0 && i<vertices.length) &&
+      new Set(face).size===3 &&
+      face.every(i=>vertices[i][6]===vertices[face[0]][6]) &&
+      new T.Vector3(...vertices[face[1]].slice(0,3)).sub(new T.Vector3(...vertices[face[0]].slice(0,3)))
+        .cross(new T.Vector3(...vertices[face[2]].slice(0,3))
+          .sub(new T.Vector3(...vertices[face[0]].slice(0,3)))).lengthSq()>0)) return false
+    return {vertices:vertices.map(v=>({xyz:new T.Vector3(...v.slice(0,3)).multiplyScalar(.001),
+      color:v.slice(3,6),capture:v[6]})),triangles:value.triangles,historical}
+  }
+  function applySavedSurface(data,token,preview=false){
+    if(token!==epoch || panel.hidden || data?.device_id!==p.arm_id ||
+      data.frame!=='nominal_arm_base_mm' || !Number.isSafeInteger(data.capture_ms) ||
+      data.capture_ms<=clearedThrough || data.capture_ms>Date.now()) return false
+    const parsed=parseSavedSurface(data.surface,data.capture_ms)
+    if(parsed===false) return false
+    savedSurface=parsed
+    if(savedSurface) savedSurface.provisional=preview
+    if(!savedSurface && !remote.length && !local){
+      clear(true)
+    }else if(!sceneData && savedSurface){
+      matchTime=data.capture_ms;interrupted=true
+      present('Astra map · Historical surface')
+    }else present(status.textContent)
+    return true
+  }
+  function applyScene(data,token,historical=false,allowEqual=false,preview=false){
     if(token!==epoch || panel.hidden || !data || data.device_id!==p.arm_id ||
       data.frame!=='nominal_arm_base_mm' || !Number.isSafeInteger(data.capture_ms) ||
-      data.capture_ms<=Math.max(remoteStamp,clearedThrough) || data.capture_ms>Date.now() ||
+      data.capture_ms<=clearedThrough ||
+      (data.capture_ms<remoteStamp && !(historical && savedPreview && !preview)) ||
+      (!allowEqual && data.capture_ms===remoteStamp) || data.capture_ms>Date.now() ||
       !Array.isArray(data.points) || data.points.length>4096) return
     const rows=data.points
     if(!rows.every(r=>Array.isArray(r) && r.length===7 &&
       r.slice(0,3).every(x=>Number.isFinite(x) && Math.abs(x)<=3000) &&
       r.slice(3,6).every(x=>Number.isInteger(x) && x>=0 && x<=255) &&
       Number.isSafeInteger(r[6]) && r[6]>0 && r[6]<=data.capture_ms)) return
+    const parsed=historical?parseSavedSurface(data.surface,data.capture_ms):null
+    if(parsed===false) return
+    if(historical){
+      savedSurface=parsed
+      if(savedSurface) savedSurface.provisional=preview
+    }
+    else if(data.surface!==undefined){
+      const liveSurface=parseSavedSurface(data.surface,data.capture_ms,false)
+      if(liveSurface===false) return
+      savedSurface=liveSurface
+    }
     remoteStamp=data.capture_ms
     const observed=rows.map(r=>({
       xyz:new T.Vector3(...r.slice(0,3)).multiplyScalar(.001),color:r.slice(3,6),capture:r[6]}))
@@ -633,12 +736,12 @@ function createLiveMap(){
     remoteGroups=Array.isArray(data.objects)?data.objects.slice(0,12)
       .filter(o=>['neutral','dark','mixed','red','green','blue','yellow'].includes(o?.kind) &&
         supported(o.indices,4,160)).map(o=>({kind:o.kind,group:o.indices.map(lookup)})):[]
-    if(!remote.length && !local && sceneData) clear()
+    if(!remote.length && !local && !savedSurface && sceneData) clear(true)
     showRecognition(remoteStamp>clearedThrough ? data.recognition : null)
-    if(!remote.length && !local) return
+    if(!remote.length && !local && !savedSurface) return
     const latest=Math.max(0,...remote.map(p=>p.capture))
     if(!local || latest>matchTime){
-      matchTime=latest;matchedShift=0
+      matchTime=latest || data.capture_ms;matchedShift=0
       interrupted=historical || !lastFresh || latest!==remoteStamp
     }
     if(!enabled && !historical) $('live-map-origin').textContent='Astra task map · Automatic updates'
@@ -676,6 +779,24 @@ function createLiveMap(){
     const down=new T.Vector3(0,-Math.cos(tilt),Math.sin(tilt)).applyQuaternion(q)
     const forward=new T.Vector3(0,-Math.sin(tilt),-Math.cos(tilt)).applyQuaternion(q)
     return {origin,right,down,forward}
+  }
+  $('fit-surface').onclick=()=>{
+    if(!savedSurface || !surroundings.group.visible) return
+    const box=new T.Box3()
+    for(const vertex of savedSurface.vertices) box.expandByPoint(vertex.xyz)
+    const wrist=cameraPose()
+    inspecting=true
+    box.getCenter(controls.target)
+    const distance=box.getSize(new T.Vector3()).length()*.98/Math.min(camera.aspect,1)
+    // Look just above the jaws once. The scan never follows the wrist.
+    camera.up.copy(wrist.down).negate()
+    const direction=wrist.forward.clone().negate().addScaledVector(camera.up,.45).normalize()
+    camera.position.copy(controls.target).addScaledVector(direction,distance)
+    camera.far=Math.max(8,distance*2)
+    pen.uniforms.clip.value.y=camera.far
+    camera.updateProjectionMatrix()
+    controls.update()
+    draw()
   }
   function features(rgba){
     const gray=new Uint8Array(size*120), candidates=[]
@@ -745,7 +866,7 @@ function createLiveMap(){
     return xyz
   }
   function paint(){
-    surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null)
+    surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,savedSurface)
   }
   function offer(sample,image){
     if(panel.hidden || (!enabled && !remote.length)) return
