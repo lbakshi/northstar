@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | [Pacing and socket tested](#skydive-feedback-pacing) | Deploy and retime through public UI |
+| Skydive rotary control | Codex on main | [Physical retest complete](#skydive-speed-retest) | Recheck with other axes and payloads before extrapolating |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1663,3 +1663,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive feedback pacing
 
 2026-12-25 UTC · Codex on main. Replaced per-step six-axis stillness waits with measured tracking checks and a 25 ms deadline schedule. Admission and final settling still require quiet readings. Drive settings, lag, timing, thermal, current, speed and fault checks remain. Ordered WebSocket input carries commands, release and feedback watches, with independent HTTP stop. Isolated Chrome and simulated serial rehearsal passed, including concurrent movement. Unit tests verified 40 steps in one simulated second with continuous moving feedback, thermal pause and tracking stall. Physical results pending.
+
+### Skydive speed retest
+
+2026-12-25 UTC · Codex on main · [Release 9b38bed](https://github.com/lbakshi/northstar/actions/runs/51712259991). Powered restart retained goals and drive settings. Confirmed one serial owner, six powered axes and stationary feedback. All physical test input and observed results came through the public Chrome UI via computer use. Compared with the [baseline](#skydive-speed-baseline), time from initiating the browser click to Holding fell from 6.336 to 3.634 s for J5 −120 with a J6 +10 nudge, 12.414 to 6.651 s for −240/+90 and 16.861 to 9.562 s for +358/−100. First measured wrist change appeared after 0.483, 0.404 and 0.448 s. J6 moved with 88 J5 steps remaining. Three quick off-ring drags measured −6, −12 and +3 counts. A +15 correction restored the exact starting goal for the grouped comparison. Final goals match the initial six. J5 and J6 settled within two counts and all torque remained on. Single trials include computer-use latency. Other joints and loaded moves were not benchmarked.
