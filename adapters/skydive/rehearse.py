@@ -133,10 +133,13 @@ try{
   await page.click('#stop')
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Stopped')
   console.log('Simulated stop confirmed')
+  await page.waitForFunction(()=>document.querySelector('#toasts').textContent.includes('Stopped by operator'))
   await page.click('#resume')
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding',null,{timeout:8000})
   assert.ok(await page.isHidden('#resume'),'Resume MUST hide once the hold is re-verified')
+  await page.waitForFunction(()=>document.querySelector('#toasts').textContent.includes('Hold re-verified'))
   console.log('Resumed after re-verified hold')
+  console.log('Toasts', await page.textContent('#toasts'))
 }finally{await browser.close()}
 """,
                             str(http.server_port),

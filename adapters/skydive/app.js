@@ -545,7 +545,27 @@ async function dispatchMove(delta){
       generation,capture,pose:row[0],goals:row[1],delta})
   }catch(e){ $('receipt').textContent='Check controller · '+e.message }
 }
+const toastSeen=new Set()
+const toastTitles={repair:'Self-correcting',ok:'Recovered',stop:'Stopped',operator:'Needs operator'}
+function toasts(sample){
+  // Each event once. Skip history older than 30 s, e.g. on page load.
+  for(const e of sample?.events || []){
+    const key=e.id+':'+e.ms
+    if(toastSeen.has(key)) continue
+    toastSeen.add(key)
+    if(Date.now()-e.ms>30000) continue
+    const card=document.createElement('div')
+    card.dataset.tone=e.tone
+    const title=document.createElement('b')
+    title.textContent=toastTitles[e.tone] || 'Controller'
+    card.append(title,document.createTextNode(e.text.replaceAll('_',' ')))
+    $('toasts').append(card)
+    while($('toasts').childElementCount>4) $('toasts').firstElementChild.remove()
+    setTimeout(()=>card.remove(),e.tone==='operator'?20000:8000)
+  }
+}
 function pilot(sample){
+  toasts(sample)
   const enabled=!!sample?.pilot
   if(enabled) $('hint').textContent=sample.drag_ms?'Drag straight · Shift for fine control · Release to hold':'Group control only'
   else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'

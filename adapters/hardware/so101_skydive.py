@@ -111,6 +111,16 @@ class Pilot:
         self.move_start = self.first_change = self.last_change = None
         self.stopped_ns = None
         self.recoveries = deque()
+        self.recovering = False
+        self.events = deque(maxlen=8)
+        self.event_id = 0
+
+    def note(self, text, tone="repair"):
+        """Record a self-correction for the operator's display."""
+        self.event_id += 1
+        self.events.append(
+            dict(id=self.event_id, ms=time.time_ns() // 1_000_000, tone=tone, text=text)
+        )
 
     def freeze(self, row, axes):
         # Cancel outstanding goals only on known powered motors. No retries,
@@ -140,6 +150,12 @@ class Pilot:
         self.state = "Stopped"
         if not self.reason:
             self.stopped_ns = clock()
+            self.note(
+                "Stopped by operator · press Resume when ready"
+                if reason == "Pilot stop"
+                else f"Stopped: {reason}",
+                "stop",
+            )
         self.reason = self.reason or str(reason)
         self.generation = ""
 
@@ -165,11 +181,21 @@ class Pilot:
         if len(self.recoveries) >= RECOVERIES:
             if not self.reason.startswith("Needs operator"):
                 self.reason = "Needs operator · repeated stops · " + self.reason
+                self.note(
+                    f"Stopped {RECOVERIES} times in {RECOVER_WINDOW_NS // 1_000_000_000} s."
+                    " Self-repair paused · press Resume after checking the arm",
+                    "operator",
+                )
             return False
         cause = self.reason
         self.recoveries.append(now)
         self.resume()
         self.result = "Self-recovering from: " + cause + " · verifying hold"
+        self.recovering = True
+        self.note(
+            f"Self-recovering ({len(self.recoveries)}/{RECOVERIES}) from: {cause}"
+            " · verifying hold, nothing moves"
+        )
         return True
 
     def resume(self):
@@ -261,12 +287,18 @@ class Pilot:
                         # From here the ordinary hold check applies each sweep.
                         del self.braking[i]
                         steady = False
+                        if gap > LEAD[n]:
+                            self.note(f"{n} holding {gap} counts off under load · accepted as stopped")
                     elif attempts < REBRAKES and v["torque"] == 1 and not v["fault"]:
                         # Self-repair: hold where the joint actually is now
                         # (overshoot, load or slow deceleration) and wait again.
                         self.write(n, v["position_counts"], False)
                         self.goals[i] = v["position_counts"]
                         self.braking[i] = (now, brake_window(v), attempts + 1)
+                        self.note(
+                            f"Re-braking {n} at its measured position · {gap} counts off,"
+                            f" speed {v['speed_raw']} · attempt {attempts + 1}/{REBRAKES}"
+                        )
                         if self.started:
                             # The re-brake window extends the settling budget.
                             self.timeout = max(
@@ -369,6 +401,7 @@ class Pilot:
                     + str(vector(row, "temperature_c"))
                     + " °C"
                 )
+                self.note(self.result + " · resumes when temperatures settle")
             self.state = "Checking"
             return
         if (
@@ -483,6 +516,9 @@ class Pilot:
             self.generation = secrets.token_hex(16)
             self.ready_ms = time.time_ns() // 1_000_000
         self.state = "Holding" if powered else "Passive"
+        if self.recovering:
+            self.recovering = False
+            self.note("Hold re-verified · pilot ready", "ok")
         if self.started:
             self.result = "Settled · measured Δ " + str(
                 [v - b for v, b in zip(pos, self.origin)]
@@ -742,6 +778,7 @@ def serve(port, camera):
                     shared.pop("request", None)
                     shared.pop("drag", None)
                     pilot.resume()
+                    pilot.recovering = True
             if (shared.get("halt") or stop.is_set() or pilot.reason) and pilot.tracking:
                 # Check the new sweep independently after a read failure.
                 pilot.previous = None
@@ -799,6 +836,7 @@ def serve(port, camera):
                     generation=pilot.generation,
                     ready_ms=getattr(pilot, "ready_ms", 0),
                     result=pilot.reason or pilot.result,
+                    events=list(pilot.events),
                 )
             )
         except Exception as exc:

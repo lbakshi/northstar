@@ -167,6 +167,9 @@ retried on another transport. Reconnection never replays a command.
    Pi resumes on its own after 1 s and re-verifies the hold. Nothing moves.
    After three self-recoveries within 60 s it reports `Needs operator`.
    Stop progression and servo faults stay latched.
+   Each self-correction appears as a toast: re-brakes, joints accepted as
+   held under load, thermal cancellations, stops, self-recovery, re-verified
+   holds and requests for the operator. Samples carry the last eight events.
    **Resume after stop** appears while stopped. It clears the latch only when no
    cancellation is pending. The Pi then commands nothing and re-verifies the
    powered hold over 40 quiet sweeps before accepting commands. Each braking

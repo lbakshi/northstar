@@ -205,6 +205,25 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.pilot.state, "Holding")
         self.assertFalse(self.writes)
 
+    def test_self_corrections_are_reported(self):
+        motor = self.roll_brake(0)
+        _set_word(motor, 56, 2081)
+        for _ in range(100):
+            self.tick()
+        motor[66] = 0
+        self.pilot.stop("Tracking stalled")
+        self.pilot.recover(self.stopped_row(), self.now + 1_000_000_000, False)
+        self.now += 1_000_000_000
+        for _ in range(60):
+            self.tick()
+        texts = [e["text"] for e in self.pilot.events]
+        self.assertTrue(texts[0].startswith("Re-braking wrist_roll"))
+        self.assertEqual(texts[1], "Stopped: Tracking stalled")
+        self.assertTrue(texts[2].startswith("Self-recovering (1/3)"))
+        self.assertEqual(texts[3], "Hold re-verified · pilot ready")
+        ids = [e["id"] for e in self.pilot.events]
+        self.assertEqual(ids, sorted(set(ids)))
+
     def test_operator_stop_and_faults_are_not_self_recovered(self):
         self.ready()
         self.pilot.stop("Pilot stop")
