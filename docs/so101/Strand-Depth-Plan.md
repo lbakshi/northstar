@@ -12,7 +12,7 @@ Estimate the visible strand tip's distance from the wrist camera and jaws using 
 - [x] Provide estimates and uncertainty to Astra during framing. Preserve stops, fresh data checks, fixed jaws and the existing movement budget.
 - [x] Exercise known ranges, ambiguity, weak angles, stale or conflicting observations and normal framing in offline unittest checks. Replay the paired historical views privately.
 - [x] Update [Astra-Filming](Astra-Filming.md#reading-a-strand-distance), [spatial memory](Spatial-Memory.md#private-strand-history), the practice playbook and ledger with limitations and results.
-- [ ] Confirm all offline checks, the issue's exact title, eligibility and pickup state before one requested requeue. Confirm waiting without any physical start.
+- [x] Confirm all offline checks, the issue's exact title, eligibility and pickup state before one requested requeue. Confirm waiting without any physical start.
 
 ## Open questions
 - None.
