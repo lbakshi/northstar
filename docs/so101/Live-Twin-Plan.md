@@ -8,7 +8,7 @@ Show the wrist mapper’s measured observations in the Live SO-101 twin so one c
 
 ## Action items
 - [x] Trace paired poses, the outline pass, the [private replay](../../ledger.md#issue-2-wrist-feedback) and the [two-file release](../../adapters/skydive/delivery/README.md).
-- [ ] Coordinate the handoff with 07d8. Consume measured base-frame metres once and leave geometry independent of subsequent joint changes.
+- [x] Coordinate the [handoff with 07d8](../../ledger.md#live-map-interface). Consume measured base-frame metres once and leave geometry independent of subsequent joint changes.
 - [ ] Draw captured colors and supported faces with a confidence key. Keep unknown space empty. Share the twin’s orbit, zoom and fit.
 - [ ] Separate display visibility and opacity from capture and clearing. Preserve stale-feed warnings, pilot controls and mode isolation.
 - [ ] Verify the integrated view with synthetic and private recorded observations before removing the old canvas and its interactions.

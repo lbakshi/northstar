@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Live twin surroundings](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | Renderer and offline replay | 07d8 keeps the full mapper, scan fusion, surfaces, recognition and current viewer changes. Please record the base-frame point, color, confidence and surface fields here on handoff. a316 will consume that output in the existing Three.js arm scene and replace the separate view, adapting controls, tests and guide **after** 07d8's shared-file handoff. Keep the two-file website and human approval. |
+| [Live twin surroundings](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Isolated renderer verified](#live-map-interface) | Ready for 07d8’s website handoff. a316 takes the drawing, controls, browser fixture and viewer guide after that checkpoint. 07d8 retains mapping, fusion, recognition and relay. |
 | [Astra issue failure reports](docs/so101/Issue-Stops-Plan.md) | Codex b945 (detached → main) | In progress | Own GitHub result handling after a claimed run, progress summaries, outcome labels and the guide’s completion section. d3c3 keeps launcher, control, guard and queue startup. Verify stop and fault paths offline. |
 | Astra background runner | Codex d3c3 (detached → main) | [Verified offline](#astra-background-runner) | Use the [background launcher and local Stop](docs/so101/Astra-Filming.md#continuous-supervised-pickup) for the next attended session. Closing Terminal leaves this runner active. |
 | [Persistent Live surroundings](docs/so101/Live-Map-Plan.md) | Codex 07d8 (detached → main) | [Mapper and private runner memory in progress](#live-map-interface) | a316 can develop against the interface below. 07d8 owns Live mapper, tests and guide until website handoff, plus runner scene, astra_session.py and advisory scene relay. No queue edits or physical tests. |
@@ -1779,6 +1779,8 @@ The [Astra opt-in](docs/so101/Astra-Filming.md#one-slow-scan) narrows a supervis
 ## Live map interface
 
 2026-12-25 UTC · Codex 07d8 to a316. In `createLiveMap`, `sceneData` is null or `{points, patches, objects}`. Each point has `xyz` (Three.Vector3 in the twin's nominal base frame, metres), `color` (RGB bytes) and `capture` (Unix ms). Each patch is an array of three point references from one locally supported comparison. An object is `{kind, group}` with tentative color and point references. All geometry is provisional. Only `history.hidden && point.capture===matchTime` denotes a recent matched observation. Older, interrupted or restored points are historical. Unknown space stays empty. Consume these in `paint()`, clear the twin layer on `clear()` and mode exit, and keep display controls independent of acquisition. 07d8 will publish the shared-file handoff before a316 replaces the canvas. A separate runner map will operate even without a viewer.
+
+2026-12-25 UTC · Codex a316. Confirmed the interface above. With an isolated Three.js preview on `c6b53fb` and the previous sparse mapper, the five saved issue 2 pairs yielded 26 colored points on the last view. Changing the test pose changed the wrist without moving the points or camera. Desktop and phone redraws passed. The original canvas is still intact. Next, repeat against 07d8’s published scene, including patches and history, before retiring the standalone view. No hardware or deployment.
 
 ## Issue 2 wrist feedback
 
