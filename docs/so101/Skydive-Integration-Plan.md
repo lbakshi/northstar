@@ -8,11 +8,12 @@ Exercise Skydive Practice through an isolated local browser and check the simula
 
 ## Action items
 - [x] Review the [Practice plan](Skydive-Practice-Plan.md), [portal](../../adapters/skydive/README.md), [arm scenarios](../../sim/so101/planning/README.md) and [camera replay](../../sim/workspace/reconstruction/README.md).
-- [ ] Coordinate the independent arm, surface and viewpoint handoffs on the work board.
-- [ ] Start a fresh Practice server on a private ephemeral port. Block external requests, pilot traffic, live feeds and stored camera data.
-- [ ] Exercise the browser through direct, obstructed, hidden and occluded scenes. Check simulated feedback, decision images and time ordering.
-- [ ] Check reset, delayed results and switching modes with synthetic data. Keep missing depth distinct from clearance.
-- [ ] Run the integration checks against published revisions, document reproduction and record remaining gaps in the ledger.
+- [x] Coordinate the independent arm, surface and viewpoint handoffs on the work board.
+- [x] Start a fresh Practice server on a private ephemeral port. Block external requests, pilot traffic, live feeds and stored camera data.
+- [x] Exercise the browser through direct, obstructed, hidden and occluded scenes. Check simulated feedback, decision images and time ordering.
+- [x] Check reset, delayed results and switching modes with synthetic data. Keep missing depth distinct from clearance.
+- [x] Run the [integration checks](../../tests/integration/skydive/README.md) against the published twin and record remaining gaps in the ledger.
+- [ ] Compare the [integrated perception preview](Skydive-Perception-Plan.md) with independently reconstructed wrist evidence and viewpoint proposals.
 
 ## Open questions
 - None
