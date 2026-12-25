@@ -74,7 +74,7 @@ class Bridge:
         self.updated = threading.Condition(self.lock)
         self.sample = self.process = self.used = None
         self.status = "Connecting to paired Pi"
-        self.owner = None
+        self.owner = self.drag = None
         self.halted = False
         self.observed = {}
 
@@ -160,6 +160,15 @@ class Bridge:
             if not self.enabled:
                 raise ValueError("Observation only")
             action = msg["action"]
+            if action == "release":
+                if (
+                    self.drag
+                    and client == self.owner
+                    and self.drag[0] == msg["generation"]
+                ):
+                    self.send(dict(action="release", generation=self.drag[0]))
+                    self.drag = None
+                return "Released"
             if action == "stop":
                 self.halted = True
                 self.send(dict(action="stop"))
@@ -173,6 +182,45 @@ class Bridge:
                 or msg["capture"] > s["capture"]
             ):
                 raise ValueError("Stale or stopped")
+            if action == "drag":
+                generation, i, target = msg["generation"], msg["joint"], msg["target"]
+                if (
+                    not generation
+                    or not client
+                    or not client[1]
+                    or any(s["faults"])
+                    or not s.get("drag_ms")
+                    or not 0 <= time.time() * 1000 - msg["capture"] < s["drag_ms"]
+                    or type(i) is not int
+                    or not 0 <= i < 6
+                    or type(target) is not int
+                    or self.observed[msg["capture"]][0] != generation
+                ):
+                    raise ValueError("Invalid or stale drag")
+                lo, hi = s["bounds"][i]
+                if not lo <= target - s["row"][1][i] <= hi:
+                    raise ValueError("Outside drag bounds")
+                if self.used == generation:
+                    if (
+                        not self.drag
+                        or self.drag[:2] != (generation, i)
+                        or self.owner != client
+                        or msg["capture"] <= self.drag[2]
+                        or s["state"] not in ("Holding", "Dragging")
+                    ):
+                        raise ValueError("Drag no longer owned")
+                elif (
+                    s["state"] != "Holding"
+                    or self.observed[msg["capture"]][1] != s["row"][:2]
+                    or msg["pose"] != s["row"][0]
+                    or msg["goals"] != s["row"][1]
+                ):
+                    raise ValueError("Reobserve before dragging")
+                self.used, self.owner = generation, client
+                self.drag = (generation, i, msg["capture"])
+                self.send(dict(action="watch", capture=msg["capture"]))
+                self.send(msg)
+                return "Tracking"
             if action == "watch":
                 if self.owner is None or self.owner == client:
                     self.send(dict(action="watch", capture=msg["capture"]))

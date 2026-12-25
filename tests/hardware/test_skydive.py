@@ -74,6 +74,43 @@ class PilotTests(unittest.TestCase):
             goals=[2047] * 6,
         )
 
+    def test_transit_timing(self):
+        self.tick(self.ready())
+        self.tick()
+        self.tick()
+        self.assertFalse(self.writes)
+        self.tick()
+        self.assertTrue(self.writes)
+
+    def test_drag_retarget_release(self):
+        request = dict(self.ready(), action="drag", joint=4, target=2400, capture=1000)
+        with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
+            self.tick(request)
+            for _ in range(3):
+                self.tick()
+            self.assertEqual(self.pilot.goals[4], 2048)
+        with patch.object(sky.time, "time_ns", return_value=1_040_000_000):
+            self.tick(dict(request, capture=1040, target=1800))
+            self.tick()
+            self.tick()
+            self.assertEqual(self.pilot.goals[4], 2047)
+            self.tick(dict(action="release"))
+            for _ in range(55):
+                self.tick()
+            self.assertEqual(self.pilot.state, "Holding")
+            self.assertEqual(len(self.writes), 2)
+            self.assertNotEqual(request["generation"], self.pilot.generation)
+
+    def test_drag_expiry_discards_remaining_travel(self):
+        request = dict(self.ready(), action="drag", joint=4, target=2400, capture=1000)
+        with patch.object(sky.time, "time_ns", return_value=1_000_000_000):
+            self.tick(request)
+        with patch.object(sky.time, "time_ns", return_value=1_350_000_000):
+            for _ in range(60):
+                self.tick()
+        self.assertFalse(self.writes)
+        self.assertEqual(self.pilot.state, "Holding")
+
     def test_coordinated(self):
         request = self.ready()
         self.tick(request)
@@ -182,6 +219,23 @@ class BridgeTests(unittest.TestCase):
             capture=stamp,
             generation="session",
         )
+
+    def test_drag_ownership_and_limits(self):
+        client = ("peer", "one")
+        request = dict(self.cmd, action="drag", joint=4, target=2200)
+        self.link.sample["drag_ms"] = 350
+        with self.assertRaises(ValueError):
+            self.link.command(dict(request, target=2601), client)
+        self.link.command(request, client)
+        stamp = request["capture"] + 0.001
+        self.link.sample.update(capture=stamp, state="Dragging")
+        self.link.observed[stamp] = ("session", self.link.sample["row"])
+        request.update(capture=stamp)
+        with self.assertRaises(ValueError):
+            self.link.command(request, ("peer", "two"))
+        self.link.command(request, client)
+        self.link.command(dict(action="release", generation="session"), client)
+        self.assertIsNone(self.link.drag)
 
     def test_reported_travel(self):
         with self.assertRaises(ValueError):

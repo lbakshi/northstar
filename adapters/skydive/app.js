@@ -247,7 +247,7 @@ const offsets=names.map(name=>{
   label.textContent=name.replace('_',' ')
   const input=document.createElement('input')
   Object.assign(input,{type:'number',value:0,required:true})
-  input.oninput=()=>{ $('clear').checked=false; buttons() }
+  input.oninput=buttons
   const range=document.createElement('small')
   label.append(input,range)
   $('offsets').append(label)
@@ -267,12 +267,12 @@ const pins=names.map((name,i)=>{
   return button
 })
 function selectJoint(i){
-  dragStart=null
+  endDrag()
   selectedJoint=selectedJoint===i?null:i
   draw()
 }
 function hideDial(){
-  dragStart=null
+  endDrag()
   $('rotary').hidden=$('turn').hidden=true
 }
 // Same local XY plane and encoder sense as poseDegrees. Project every point
@@ -322,30 +322,71 @@ function drawDial(){
   if(selectedJoint===null) return
   const input=offsets[selectedJoint]
   const title=names[selectedJoint].replace('_',' ')
-  const count=Number(input.value), degrees=count*360/p.counts_per_turn
-  const valid=input.validity.valid && !input.disabled
-  if(!valid) dragStart=null
+  const d=dragStart
+  const count=d?d.target-d.base:0, degrees=count*360/p.counts_per_turn
+  const valid=!!last?.drag_ms && !!last.bounds?.[selectedJoint] && !last.faults.some(Boolean) &&
+    (last.state==='Holding' || (d && last.state==='Dragging'))
+  if(!valid) endDrag()
 
-  $('turn').textContent=title+' · '+(valid?'Δ '+degrees.toFixed(2)+'°':input.disabled?'Unavailable':'Check offset')
+  $('turn').textContent=title+' · '+(valid?(d?'Target Δ '+degrees.toFixed(2)+'°':'Live drag'):'Unavailable')
   $('sweep').setAttribute('d',valid && count && gizmo?gizmo.arc(0,T.MathUtils.degToRad(degrees)):'')
-  $('raise').disabled=!valid || count>=Number(input.max)
-  $('lower').disabled=!valid || count<=Number(input.min)
-  knob.setAttribute('aria-label',title+' pending offset')
+  $('raise').disabled=!valid || Number(input.max)<=0
+  $('lower').disabled=!valid || Number(input.min)>=0
+  knob.setAttribute('aria-label',title+' live movement')
   knob.setAttribute('aria-disabled',String(!valid))
   knob.setAttribute('aria-valuetext',$('turn').textContent)
   for(const [attr,value] of Object.entries({min:input.min,max:input.max,now:count}))
     knob.setAttribute('aria-value'+attr,value)
 }
-function adjustDial(value){
-  const input=offsets[selectedJoint]
-  if(input.disabled || !input.validity.valid) return
-  input.value=Math.max(Number(input.min),Math.min(Number(input.max),value))
-  input.dispatchEvent(new Event('input'))
+function canStart(){
+  return last?.pilot && last.drag_ms && last.generation && last.state==='Holding' &&
+    last.generation!==sentGeneration && !document.hidden && !last.faults.some(Boolean) &&
+    Date.now()-last.capture<last.drag_ms && last.bounds?.[selectedJoint]
 }
 function nudge(sign){
-  if(selectedJoint===null) return
-  adjustDial(Number(offsets[selectedJoint].value)+sign*10)
+  if(!canStart() || dragStart) return
+  const [low,high]=last.bounds[selectedJoint]
+  const delta=names.map((_,i)=>i===selectedJoint?Math.max(low,Math.min(high,sign*10)):0)
+  if(delta[selectedJoint]*sign>0) dispatchMove(delta)
 }
+function endDrag(){
+  const d=dragStart
+  dragStart=null
+  if(!d?.sent) return
+  // Wait only for initial ownership. Later responses cannot reopen a released drag.
+  if(!d.busy || d.accepted) releaseDrag(d)
+}
+function releaseDrag(d){
+  if(d.released) return
+  d.released=true
+  post({action:'release',generation:d.generation}).catch(()=>{
+    $('receipt').textContent='Release unconfirmed · check feedback'
+  })
+}
+async function followPointer(){
+  const d=dragStart
+  if(!d || d.busy || (!d.sent && d.target===d.base)) return
+  if(document.hidden || last?.generation!==d.generation || !last.pilot ||
+      !['Holding','Dragging'].includes(last.state) || last.faults.some(Boolean) ||
+      Date.now()-last.capture>=last.drag_ms) return endDrag()
+  if(d.sent===last.capture) return
+  d.sent=last.capture
+  d.busy=true
+  sentGeneration=d.generation
+  try{
+    await post({action:'drag',joint:d.joint,target:d.target,generation:d.generation,
+      capture:last.capture,pose:last.row[0],goals:last.row[1]})
+    d.accepted=true
+  }catch(e){
+    $('receipt').textContent='Drag interrupted · '+e.message
+    if(d===dragStart) endDrag()
+  }finally{
+    d.busy=false
+    if(d!==dragStart) releaseDrag(d)
+  }
+}
+window.addEventListener('blur',endDrag)
+window.addEventListener('pagehide',endDrag)
 for(const [button,sign] of [[$('raise'),1],[$('lower'),-1]]){
   button.onclick=e=>{if(!e.detail) nudge(sign)}
   button.onpointerdown=e=>startDrag(e,sign)
@@ -371,12 +412,15 @@ function nearest(point,project,center,span){
 }
 knob.onpointerdown=e=>startDrag(e,0)
 function startDrag(e,sign){
-  if(selectedJoint===null || e.button!==0 || !e.isPrimary || knob.getAttribute('aria-disabled')==='true') return
+  if(!canStart() || dragStart || e.button!==0 || !e.isPrimary || knob.getAttribute('aria-disabled')==='true') return
   knob.setPointerCapture(e.pointerId)
   const start=pointer(e),{project,edge}=gizmo
   const angle=nearest(start,project,0,Math.PI)
   const tangent=project(.01).sub(project(-.01)).multiplyScalar(50)
-  dragStart={id:e.pointerId,sign,start,angle,previous:angle,tangent,edge,project,count:Number(offsets[selectedJoint].value)}
+  const base=last.row[1][selectedJoint]
+  dragStart={id:e.pointerId,sign,start,angle,previous:angle,tangent,edge,project,
+    base,target:base,joint:selectedJoint,generation:last.generation,bounds:last.bounds[selectedJoint]}
+  buttons()
 }
 knob.onpointermove=e=>{
   const d=dragStart
@@ -390,21 +434,25 @@ knob.onpointermove=e=>{
     d.previous=nearest(point,d.project,d.previous,Math.PI/2)
     radians=d.previous-d.angle
   }
-  adjustDial(d.count+Math.round(radians*p.counts_per_turn/(2*Math.PI)))
+  const delta=Math.round(radians*p.counts_per_turn/(2*Math.PI))
+  d.target=d.base+Math.max(d.bounds[0],Math.min(d.bounds[1],delta))
+  drawDial()
+  followPointer()
 }
 knob.onpointerup=e=>{
-  if(dragStart?.id===e.pointerId && dragStart.sign) nudge(dragStart.sign)
-  dragStart=null
+  if(dragStart?.id!==e.pointerId) return
+  const sign=dragStart.sign
+  endDrag()
+  if(sign) nudge(sign)
+  buttons()
 }
-knob.onlostpointercapture=()=>{dragStart=null}
+knob.onlostpointercapture=knob.onpointercancel=endDrag
 function zero(){
-  dragStart=null
+  endDrag()
   offsets.forEach(input=>input.value=0)
-  $('clear').checked=false
   buttons()
 }
 $('zero').onclick=zero
-$('clear').onchange=buttons
 function buttons(){
   const passive=last?.state==='Passive'
   $('send').textContent=passive?'Engage measured hold':'Send group'
@@ -425,10 +473,9 @@ function buttons(){
   })
   drawDial()
   $('send').disabled=!(last?.pilot && last.generation && sentGeneration!==last.generation &&
-    $('clear').checked && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
+    !dragStart && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
     (passive || (last.state==='Holding' && offsets.every(i=>!i.disabled && i.validity.valid) &&
       offsets.some(i=>Number(i.value)))))
-  $('clear').disabled=!last?.pilot || !last.generation || !['Passive','Holding'].includes(last.state)
 }
 const pilotWindow=crypto.randomUUID()
 async function post(body){
@@ -446,9 +493,11 @@ $('stop').onclick=async()=>{
 $('send').onclick=async()=>{
   buttons()
   if($('send').disabled) return
+  dispatchMove(offsets.map(i=>Number(i.value)))
+}
+async function dispatchMove(delta){
   const {generation,capture,row,state}=last
   sentGeneration=generation
-  const delta=offsets.map(i=>Number(i.value))
   zero()
   try{
     $('receipt').textContent=await post({action:state==='Passive'?'engage':'move',
@@ -457,13 +506,13 @@ $('send').onclick=async()=>{
 }
 function pilot(sample){
   const enabled=!!sample?.pilot
-  if(enabled) $('hint').textContent='Select J1–J6 · Drag along ring · Δ pending'
+  if(enabled) $('hint').textContent=sample.drag_ms?'Live · Drag to move · Release to hold':'Group control only'
   else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
   $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':radioBench && (isScout||swarm)?'ASTRA　 /　 DISARMED CHECKS':'ASTRA　 /　 READ ONLY'
   if(!enabled || sample.generation!==pilotSession){
-    selectedJoint=null
+    if(!enabled) selectedJoint=null
     zero()
     pilotSession=enabled?sample.generation:''
   }
@@ -479,6 +528,7 @@ function pilot(sample){
       .catch(()=>{}).finally(()=>watching=false)
   }
   buttons()
+  followPointer()
 }
 function show(sample,message='No fresh paired sample'){
   last=sample
@@ -954,6 +1004,7 @@ $('air-toggle').onclick=()=>{
   airPending=pollAir(++airSession)
 }
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) endDrag()
   if(document.hidden && (isScout||swarm)){
     if(checking) $('stick-stop').click()
     leaveAir()

@@ -8,9 +8,11 @@ try {
   const errors=[]
   page.on('pageerror',e=>errors.push(e))
   let stream=false
+  let session=0
   const commands=[]
   await page.route('**/pilot',async route=>{
     commands.push(route.request().postDataJSON())
+    if(commands.at(-1).action==='release') session++
     await route.fulfill({body:'Test receipt'})
   })
   const sample={
@@ -21,7 +23,7 @@ try {
   }
   await page.route('**/live',route=>route.fulfill({json:stream?
     {...sample,ms:Date.now(),capture:Date.now(),faults:Array(6).fill(false),
-     bounds:Array(6).fill([-700,500]),state:'Holding',generation:'offline-test',pilot:true,result:'Test'}:null}))
+     bounds:Array(6).fill([-700,500]),state:'Holding',drag_ms:350,generation:'offline-test'+session,pilot:true,result:'Test'}:null}))
   await page.route('**/config',async route=>{
     const config=await (await route.fetch()).json()
     config.pi=false
@@ -102,7 +104,9 @@ try {
   await page.mouse.down()
   await page.mouse.move(arrow.x+12+13*Math.sign(arrow.x+12-edge.x-edge.width/2),arrow.y+12,{steps:4})
   await page.mouse.up()
-  assert(Number(await page.locator('#offsets input').first().inputValue())>10)
+  await page.waitForTimeout(350)
+  assert(commands.some(c=>c.action==='drag' && c.joint===0 && c.target>2047))
+  assert(commands.some(c=>c.action==='release'))
   await page.click('#zero')
   await page.locator('.joint-pin').first().click()
   await page.click('#reset')
@@ -139,11 +143,6 @@ try {
   assert(await page.isEnabled('#stick-stop'))
   await page.getByRole('button',{name:'J5 wrist roll',exact:true}).click()
   const roll=page.locator('#offsets input').nth(4)
-  await page.click('#raise')
-  assert.equal(await roll.inputValue(),'10')
-  await page.locator('#knob').press('ArrowDown')
-  assert.equal(await roll.inputValue(),'0')
-  await page.check('#clear')
   await page.locator('#scene').scrollIntoViewIfNeeded()
   const arcPoints=await page.locator('#near-arc').evaluate(path=>{
     const {x,y}=path.ownerSVGElement.getBoundingClientRect()
@@ -156,24 +155,13 @@ try {
   await page.mouse.down()
   for(const point of arcPoints.slice(1)) await page.mouse.move(...point)
   await page.mouse.up()
-  const dragged=Number(await roll.inputValue())
-  assert(dragged>0 && dragged<500)
-  await page.getByRole('button',{name:'J3 elbow flex',exact:true}).click()
-  await page.click('#lower')
-  assert.equal(await page.locator('#offsets input').nth(2).inputValue(),'-10')
-  assert.equal(Number(await roll.inputValue()),dragged)
-  await page.getByRole('button',{name:'J5 wrist roll',exact:true}).click()
-  assert.match(await page.locator('#turn').innerText(),/Wrist roll|wrist roll/i)
-  assert(!await page.isChecked('#clear'))
+  await page.waitForTimeout(350)
+  assert(commands.some(c=>c.action==='drag' && c.joint===4 && c.target>2047 && c.target<=2547))
+  assert.equal(await roll.inputValue(),'0')
   assert(!commands.some(c=>c.action==='move'))
-  await roll.fill('498')
-  await page.click('#raise')
-  assert.equal(await roll.inputValue(),'500')
-  assert(await page.isDisabled('#raise'))
-  await page.click('#zero')
+  assert.equal(await page.locator('#clear').count(),0)
   await page.locator('#offsets input').first().fill('440')
   await page.locator('#offsets input').nth(2).fill('-3')
-  await page.check('#clear')
   await page.click('#send')
   await page.waitForFunction(()=>document.querySelector('#receipt').textContent==='Test receipt')
   assert.deepEqual(commands.find(c=>c.action==='move').delta,[440,0,-3,0,0,0])

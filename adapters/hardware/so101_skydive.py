@@ -22,6 +22,8 @@ NAMES = so101.JOINTS
 KEYS = ("position_counts", "goal_counts", "load_raw", "temperature_c", "current_raw")
 LEADS = (8, 16, 18, 9, 8, 8)
 clock = time.monotonic_ns
+TRANSIT_NS = PACE["transit"][1] * 1_000_000
+DRAG_MS = 350
 
 
 def travel(arm, goals):
@@ -69,9 +71,11 @@ class Pilot:
         self.state = "Checking"
         self.quiet = self.last = self.started = 0
         self.generation = secrets.token_hex(16)
+        self.drag = None
 
     def stop(self, reason):
         self.frames.clear()
+        self.drag = None
         self.state = "Stopped"
         self.reason = self.reason or str(reason)
         self.generation = ""
@@ -135,6 +139,9 @@ class Pilot:
             return
         powered = self.check(row, limits, now)
         pos = vector(row, "position_counts")
+        if self.drag is not None:
+            self.follow(row, now, request, permit)
+            return
         if self.started and now - self.started > self.timeout:
             raise ValueError("Motion or settling timeout")
         if self.hold:
@@ -190,6 +197,14 @@ class Pilot:
             or not permit()
         ):
             raise ValueError("Observation changed")
+        if powered and request["action"] == "drag":
+            self.drag = request["joint"]
+            self.state = "Dragging"
+            self.origin = pos
+            self.started = self.last = now
+            self.drag_capture = -1
+            self.follow(row, now, request, permit)
+            return
         self.generation = secrets.token_hex(16)
         self.started = self.last = now
         self.origin = pos
@@ -207,12 +222,66 @@ class Pilot:
             if len(values) != 6 or any(type(v) is not int for v in values):
                 raise ValueError("Invalid offsets")
             self.frames.extend(group(self.arm, self.goals, values))
-            self.interval = PACE["precision"][1] * 1_000_000
-            self.timeout = 4_000_000_000 + len(self.frames) * self.interval * 2
+            self.interval = TRANSIT_NS
+            self.timeout = (
+                4_000_000_000 + len(self.frames) * PACE["precision"][1] * 2_000_000
+            )
             self.state = "Moving"
         else:
             raise ValueError("Wrong drive state")
         self.result = "Accepted"
+
+    def follow(self, row, now, request, permit):
+        # Latest absolute target only. Never enqueue the untravelled portion.
+        i = self.drag
+        ms = time.time_ns() // 1_000_000
+        expired = self.drag_capture >= 0 and ms - self.drag_capture >= DRAG_MS
+        if not expired and request and request["action"] != "release":
+            if (
+                request["action"] != "drag"
+                or request["generation"] != self.generation
+                or type(i) is not int
+                or not 0 <= i < len(NAMES)
+                or request["joint"] != i
+                or request["capture"] <= self.drag_capture
+            ):
+                raise ValueError("Invalid drag session")
+            target = request["target"]
+            low, high = travel(self.arm, self.goals)[i]
+            if type(target) is not int or not low <= target - self.goals[i] <= high:
+                raise ValueError("Outside drag bounds")
+            self.drag_capture = request["capture"]
+            self.target = target
+        age = ms - self.drag_capture
+        if (
+            (request and request["action"] == "release")
+            or not 0 <= age < DRAG_MS
+            or not permit()
+        ):
+            self.drag = None
+            self.state = "Settling"
+            self.generation = secrets.token_hex(16)
+            self.started = now
+            self.quiet = 0
+            self.timeout = 4_000_000_000
+            self.result = (
+                "Released"
+                if request and request["action"] == "release"
+                else "Drag expired"
+            )
+            return
+        diff = self.target - self.goals[i]
+        if not diff or not self.quiet or now - self.last < TRANSIT_NS:
+            return
+        goal = self.goals[i] + (1 if diff > 0 else -1)
+        if abs(goal - row[NAMES[i]]["position_counts"]) > LEADS[i]:
+            if now - self.last > 400_000_000:
+                raise ValueError("Tracking stalled")
+            return
+        self.send(NAMES[i], goal, row, permit)
+        self.goals[i] = goal
+        self.last = now
+        self.quiet = 0
 
     def send(self, name, value, row, permit):
         if (
@@ -271,6 +340,8 @@ def input_loop(shared, stop):
                 continue
             if msg["action"] == "watch":
                 shared["watch"] = msg["capture"]
+            elif msg["action"] in ("drag", "release"):
+                shared["drag"] = msg
             elif "request" not in shared:
                 shared["request"] = msg
             else:
@@ -366,6 +437,23 @@ def serve(port, camera):
                 or request["capture"] < pilot.ready_ms
             ):
                 raise ValueError("Stale or busy")
+            drag = shared.pop("drag", None)
+            if drag and not request and drag["generation"] == pilot.generation:
+                if pilot.drag is not None:
+                    request = drag
+                elif (
+                    pilot.state == "Holding"
+                    and drag["action"] == "drag"
+                    and (
+                        pilot.ready_ms <= drag["capture"]
+                        and 0 <= ms - drag["capture"] < DRAG_MS
+                    )
+                ):
+                    request = drag
+                elif pilot.state == "Holding":
+                    # Release overtook the first target, or the target expired in transit.
+                    pilot.generation = secrets.token_hex(16)
+                    pilot.ready_ms = ms
             pilot.tick(row, limits, clock(), request, permit)
             shared["history"].append(
                 dict(
@@ -374,6 +462,8 @@ def serve(port, camera):
                     sweep_us=span // 1000,
                     bounds=travel(pilot.arm, vector(row, "goal_counts")),
                     remaining=len(pilot.frames),
+                    drag_ms=DRAG_MS,
+                    drive=pilot.drive,
                     row=[vector(row, k) for k in KEYS],
                     faults=list(map(bool, vector(row, "fault"))),
                     torque=vector(row, "torque"),

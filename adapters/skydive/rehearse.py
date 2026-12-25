@@ -65,8 +65,9 @@ def rehearse():
                             "node",
                             "--input-type=module",
                             "-e",
-                            """
+                            r"""
 import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage()
@@ -76,10 +77,23 @@ try{
   await page.getByText(/WebSocket · Pi/).waitFor()
   await page.getByRole('spinbutton',{name:'wrist roll'}).fill('32')
   await page.getByRole('spinbutton',{name:'gripper'}).fill('-3')
-  await page.check('#clear')
+  assert.equal(await page.locator('#clear').count(),0)
   await page.click('#send')
   await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('[0, 0, 0, 0, 32, -3]'))
   console.log(await page.textContent('#feedback'))
+  await page.getByRole('button',{name:'J5 wrist roll',exact:true}).click()
+  await page.locator('#scene').scrollIntoViewIfNeeded()
+  const arrow=await page.locator('#raise').boundingBox()
+  await page.mouse.move(arrow.x+12,arrow.y+12)
+  await page.mouse.down()
+  await page.mouse.move(arrow.x+30,arrow.y+35,{steps:4})
+  await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Dragging')
+  await page.waitForTimeout(250)
+  await page.mouse.up()
+  await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding')
+  const result=await page.textContent('#feedback')
+  console.log('Released',result)
+  assert.match(result,/measured Δ \[0, 0, 0, 0, -?[1-9]\d*, 0\]/)
   await page.click('#stop')
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Stopped')
   console.log('Simulated stop confirmed')

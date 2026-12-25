@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Skydive rotary control | Codex on main | Implementing direct drag and faster feedback pacing | Validate release and powered takeover |
+| Skydive rotary control | Codex on main | [Direct control tested](#skydive-live-drag) | Approve UI and install controller with powered takeover |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Local checks passed](tests/integration/skydive/README.md) | Bench owner to [restore the original workflow pin](#restore-the-original-skydive-workflow) once before the next release. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -1637,3 +1637,7 @@ Resume only after success if this change created the pause. Keep any pre-existin
 ### Skydive rotation release
 
 2026-12-25 UTC · Codex on main. Owner authorized [fd3832b](https://github.com/lbakshi/northstar/actions/runs/51707468250) after CI passed. Mac activated release 9. Verified revision and wrist video on the public site in Chrome. With pilot requests blocked in the test browser, J5 showed the ring, an arrow staged 0.88° and Zero restored 0.00°. Holding throughout.
+
+### Skydive live drag
+
+2026-12-25 UTC · Codex on main. Owner requested removal of the arm confirmation checkbox, direct ring movement and faster response. Ring input now streams one bounded absolute target with owner and freshness checks. Release or 350 ms observation expiry drops unfinished drag travel. Arrow taps nudge one joint. Numeric group dispatch remains optional. The Pi uses the existing transit interval of 25 ms instead of 60 ms, with unchanged drive settings, feedback and thermal gates. The live controller was already stopped for pilot link expiry with all six torque flags on. Verified 22 tests, isolated Chrome and simulated grouped movement, drag and stop. Actual speed unmeasured. Website approval and separate controller installation pending.

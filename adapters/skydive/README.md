@@ -120,14 +120,16 @@ snapshot readers and `/pilot` for checked commands, watch updates and stop.
 2. A powered arm starts with readback. **Engage measured hold** is for a stable,
    supported passive arm with the expected RAM settings. It sends measured goals
    and can energize the motors. A joining powered session sends no startup goals.
-3. In Holding, fill the signed offsets for the desired joints in a single group.
-   Each increment is relative to the current goal. Verify clearance, select the
-   checkbox and click **Send group** once. The Pi checks the observed start,
-   limits, thermal state and feedback on a shared precision schedule. The Pi reports each joint’s
+3. In Holding, select J1–J6 and drag the ring to move that joint immediately.
+   Hold the pointer at the target to let the servo catch up. Release to stop
+   advancing the goal. An arrow tap or arrow key moves up to ten counts.
+   For coordinated moves, enter signed offsets for the desired joints.
+   Each increment is relative to the current goal. Verify clearance and click **Send group** once. The Pi checks the observed start,
+   limits, thermal state and feedback on a shared transit schedule. The Pi reports each joint’s
    signed travel from its current goal to its calibrated endpoints with
    tracking margins. Skydive applies no fixed group distance. Missing ranges
    disable movement until fresh bounds arrive. The field converts counts to
-   degrees. The longest axis advances one count per 60 ms nominally. Other axes finish on the same schedule.
+   degrees. The longest axis advances one count per 25 ms nominally, subject to tracking and thermal checks. Other axes finish on the same schedule.
    Use short groups near contact. Available travel says nothing about obstacles. Compare the returned measured changes with the new image.
    Settling alone does not establish placement or contact.
 4. **Stop progression** latches further writes off. It does not brake the arm
@@ -139,7 +141,7 @@ snapshot readers and `/pilot` for checked commands, watch updates and stop.
 The display drops pairs older than two seconds or over 250 ms apart. Dispatch
 requires a pair under 750 ms old, a Pi frame under 350 ms old and a browser
 watch update referencing a frame under 900 ms old. These are software windows.
-The serial feedback watchdog is separate. Hardware timing remains unverified.
+A drag expires when its last paired observation reaches 350 ms. Release and expiry discard remaining drag travel. The serial feedback watchdog is separate. Hardware timing remains unverified.
 
 Run `python3 rehearse.py` with Chrome and Pillow installed for an isolated
 browser test using synthetic frames and the six-motor register simulator.
