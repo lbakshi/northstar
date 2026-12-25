@@ -1,0 +1,9 @@
+{
+  "name": "skydive",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {"bindings":[{"name":"ROUTES","class_name":"Route"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Route"]}]
+}
