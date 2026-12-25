@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Astra queue advancement](docs/Implementation-Plan.md) | Codex b945 (detached → main) | In progress | Advance after a confirmed failed or stopped task without waiting for its retry. Own runner selection, outcome handling, instructions and offline queue tests. Preserve explicit shutdown and hardware fault handling. |
 | [Astra retries by label](#astra-retries-by-label) | Codex b945 (detached → main) | Verified offline | With the updated runner, [reapply astra-task once](docs/so101/Astra-Filming.md#requeue-a-stopped-issue-once) after reviewing the bench, title and outcome. No live retry was requested. |
 | [Live twin surroundings](docs/so101/Live-Twin-Plan.md) | Codex a316 (detached → main) | [Verified offline and in CI](#live-twin-surroundings) | Lakshya to review [the website run for a899b76](https://github.com/lbakshi/northstar/actions/runs/51755716943). 07d8 retains runner mapping, recognition and relay. No bench update here. |
 | [Astra issue failure reports](docs/so101/Issue-Stops-Plan.md) | Codex b945 (detached → main) | [Verified offline](#astra-issue-failure-reports) | Use an updated runner. Review the [report and status label](docs/so101/Astra-Filming.md#github-completion-and-stops) before another attempt. |
