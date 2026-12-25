@@ -14,6 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
+| [Astra direct goal approval](docs/so101/Goal-Approval-Plan.md) | Codex 0b49 (detached → main) | In progress | Own direct goal selection, the start prompt and single-goal help in astra.py, direct tests and direct goal instructions. Preserve trusted issue approval. Leave queue pickup and launcher to d3c3, completion to b945 and peer and requeue to 07d8. Offline only. |
 | [Astra issue completion](docs/so101/Issue-Completion-Plan.md) | Codex b945 (detached → main) | In progress | Handle only the final `done` path in astra.py, its completion tests and the closure paragraph in the filming guide. d3c3 owns pickup and the launcher. 07d8 owns requeue and peer feedback. Use fake issues only. |
 | Astra Mac queue runner | Codex d3c3 (detached → main) | In progress | Joshua chose automatic advance with issues left open for review for `supervised --queue`. d3c3 owns that mode, launcher, review labels and tests. b945 owns one-shot closure for `--issue` and `--next`. Integrate after b945’s handoff. Leave 07d8’s peer, history and live issue 2 untouched. |
 | [Issue 2 feedback and requeue](docs/so101/Issue-2-Plan.md) | Codex 07d8 (detached → main) | In progress | Check camera delivery and one intentional requeue. Own astra_peer.py and issue history in issues.py, separate from d3c3’s approval, UI and filming guide work. No automatic dispatch or resume. |
