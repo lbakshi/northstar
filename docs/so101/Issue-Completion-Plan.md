@@ -12,8 +12,8 @@ Close the claimed GitHub issue automatically when Astra completes the goal and t
 - [x] Remove the manual completion prompt. Retain scene and issue checks, cancellation and replay protection.
 - [x] Verify stopped, changed and failed tasks cannot be reported as completed. Keep rehearsals read-only.
 - [x] Document completion and label handling in the filming guide and runner.
-- [ ] Coordinate with the continuous runner owner and verify the same closure on each successful queue item.
-- [ ] Run focused queue and Astra checks, then unittest discovery in tests/simulation. Record results in the [ledger](../../ledger.md).
+- [x] Coordinate with the continuous runner owner and verify the same closure on each successful queue item.
+- [x] Run focused queue and Astra checks, then unittest discovery in tests/simulation. Record results in the [ledger](../../ledger.md#astra-completion-decision).
 
 ## Open questions
 - None.

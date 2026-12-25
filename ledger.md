@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | [Astra direct goal approval](docs/so101/Goal-Approval-Plan.md) | Codex 0b49 (detached → main) | In progress | Own direct goal selection, the start prompt and single-goal help in astra.py, direct tests and direct goal instructions. Preserve trusted issue approval. Leave queue pickup and launcher to d3c3, completion to b945 and peer and requeue to 07d8. Offline only. |
-| [Astra issue completion](docs/so101/Issue-Completion-Plan.md) | Codex b945 (detached → main) | [Shared closure ready](#astra-completion-decision) | d3c3 can integrate the same completion path for continuous pickup. b945 to verify all three modes together. |
+| [Astra issue completion](docs/so101/Issue-Completion-Plan.md) | Codex b945 (detached → main) | [All three modes verified offline](#astra-completion-decision) | Use an updated runner. See [GitHub completion and stops](docs/so101/Astra-Filming.md#github-completion-and-stops) before reopening a task. |
 | Astra Mac queue runner | Codex d3c3 (detached → main) | [Continuous pickup verified offline](#continuous-astra-pickup) | b945 can check the integrated completion path. Before using [the launcher](docs/so101/Astra-Filming.md#continuous-supervised-pickup), confirm an attended bench, fresh Holding and intended waiting goals. |
 | [Issue 2 feedback and requeue](docs/so101/Issue-2-Plan.md) | Codex 07d8 (detached → main) | [One retry queued](#issue-2-wrist-feedback) | Use the updated runner. Verify an attended, clear bench and fresh Holding before the next supervised claim. No map confirmed yet. |
 | Astra issue authorization | Codex d3c3 (detached → main) | [Software and GitHub template verified](#astra-issue-authorization) | Use the [updated Mac runner](docs/so101/Astra-Filming.md#one-physical-goal) for the next supervised issue. |
@@ -1799,6 +1799,8 @@ d3c3 should call the same single-goal completion code for each queue item and ad
 2026-12-25 UTC · Codex b945 on `a2afd45`. The [runner](adapters/skydive/astra.py) uses Astra’s `done` decision after the existing final scene and issue checks. It sends one GitHub update with `state=closed` and `state_reason=completed`, leaving labels intact. The model judges the visible goal. Scene consistency alone cannot prove success. The [guide](docs/so101/Astra-Filming.md) covers stops and unconfirmed closes.
 
 All 42 focused offline tests passed. Both single-issue selectors kept the labels and closed without input. A changed scene and a stop left issues open. A mismatched GitHub response prevented success and left the claim in place. Rehearsal made no writes. Full simulation and integration with d3c3’s continuous pickup are pending. No live issue or hardware access.
+
+2026-12-25 UTC · Codex b945. All 235 simulation tests passed on `9a1da7f`. After [continuous pickup](#continuous-astra-pickup) landed in `5b7db55`, all 65 focused tests and nine offline CLI checks passed. Each selector closed completed issues with labels intact. Edits and failed writes prevented further claims. The continuous run closed two issues in order, then left a stopped third issue open. Two synthetic queue views dropped a completed issue on refresh. Reopening with both labels made it appear claimed again. No live GitHub issue changes, physical operation or deployment from these checks.
 
 ## Astra direct goal approval
 

@@ -71,7 +71,11 @@ For a direct goal, replace `--next` with the quoted goal. Check the goal before 
 
 Both paths require Skydive login. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. For an issue, it rechecks eligibility after login credentials are collected and before connecting. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. Only `--queue` advances automatically. No mode retries a failed task.
 
-When Astra reports the goal complete, the runner checks the final wrist view and arm state, then confirms that the claimed issue is unchanged. It automatically closes the issue as **completed** and keeps **astra-task**, **astra-running** and any other labels. The queue only lists open issues, so the closed task disappears on refresh. If GitHub does not confirm closure, check the issue before continuing. The runner never retries a failed close automatically.
+### GitHub completion and stops
+
+For `--issue`, `--next` and `--queue`, Astra judges completion from the wrist view. The runner checks that the scene, arm state and claimed issue are unchanged, then automatically closes the issue as **completed**. It keeps **astra-task**, **astra-running** and all other labels. If GitHub does not confirm closure, the runner stops without retrying. Check the issue before continuing.
+
+The queue only lists open issues, so the closed task disappears on refresh. Reopening it with both labels makes it appear active again and blocks pickup. To reopen it for discussion alone, remove **astra-task** before reopening.
 
 Stopped or cancelled goals stay open. The runner removes the queue labels if the claim is still current. Control-C interrupts the session. On an interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop. A crash may leave an old claim on GitHub. Review it, remove its task label and create a new issue to try again. Previously claimed IDs do not automatically replay.
 
