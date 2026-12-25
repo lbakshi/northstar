@@ -6,6 +6,10 @@ The server binds to loopback. Use a trusted local machine. Anyone with local
 access to this port can see the camera and private replay. With piloting enabled,
 local processes can command hardware. Keep port 8765 private. Use the separate authenticated gateway below.
 
+## Astra filming
+
+Open [Astra Queue.command](Astra%20Queue.command) on either Mac for the [example queue](http://127.0.0.1:8778/) and the [GitHub monitor](http://127.0.0.1:8779/). These are standalone loopback pages. They have no route to the pilot. See the [filming guide](../../docs/so101/Astra-Filming.md) for issue permissions, rehearsal, the separate physical start and cancellation limits.
+
 ## Swarm bench
 
 Run `python3 -B -m adapters.skydive.bench --swarm` from the repository root

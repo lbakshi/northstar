@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skydive · Astra queue</title><link rel="icon" href="data:,">
+<style>
+:root{--ink:#103e34;--slate:#4e655f;--line:#cddbd2;--paper:#f5f6f0;--fault:#ba1830;--mono:12px ui-monospace,SFMono-Regular,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,.row,footer,strong{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:var(--ink);color:#fffdf5;border-bottom:3px solid #9c233d}
+strong{font-size:21px;letter-spacing:-.8px;gap:9px}
+small,footer{font:var(--mono);color:var(--slate)}
+#access{color:#d6e7db;letter-spacing:.08em}
+.end{margin-left:auto}
+button{font:inherit;font-weight:550;background:#fff;color:var(--ink);border:1px solid #b1c6bb;border-radius:5px;padding:8px 13px;cursor:pointer}
+button:hover:not(:disabled){background:#e4efe8}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #18654f;outline-offset:2px}
+section{background:#fff;border:1px solid var(--line);border-left:3px solid #17765c;border-radius:7px;overflow:hidden;box-shadow:0 2px 3px #27466405}
+section>.row,section footer{padding:13px 17px}
+section>.row{min-height:56px;border-bottom:1px solid var(--line)}
+h2{margin:0;font-size:16px;letter-spacing:-.2px}
+#astra-state{font:var(--mono);padding:5px 9px;border-radius:99px;background:#ecf2ec;color:#52655b}
+#astra-state[data-tone=online]{background:#dcefe4;color:#155e42}
+#astra-state[data-tone=busy]{background:#fff0d6;color:#82510c}
+#astra-state[data-tone=offline]{background:#f3e7e7;color:#873346}
+#astra-content{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;padding:17px}
+#astra-content>div{min-width:0}
+#astra-content h3{font:600 12px ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--slate);margin:0 0 9px}
+#astra-active{min-height:68px;padding:12px 14px;background:#f3f7f2;border:1px solid var(--line);border-radius:5px}
+#astra-active b,#astra-waiting b{display:block;font:600 12px ui-monospace,monospace;color:#17644f;margin-bottom:4px;overflow-wrap:anywhere}
+#astra-active span,#astra-waiting span{display:block;line-height:1.4;overflow-wrap:anywhere}
+#astra-active a,#astra-waiting a{color:#17644f;text-decoration:underline;text-underline-offset:2px}
+#astra-waiting{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+#astra-waiting li{border-bottom:1px solid var(--line);padding:7px 0}
+#astra-waiting li:first-child{padding-top:0}
+section .astra-actions{border-top:1px solid var(--line);gap:8px}
+section .astra-actions button{font-size:12px;padding:8px 11px}
+#astra-cancel{color:var(--fault);border-color:#cd7882}
+#astra-message{font:var(--mono);color:var(--slate);line-height:1.4;flex:1 1 250px}
+@media(max-width:700px){#astra-content{grid-template-columns:1fr}section .astra-actions button{flex:1 1 auto}}
+a{color:#126050;text-underline-offset:3px}#context a{display:inline-block;margin-top:10px;font-weight:600}
+header{padding:18px max(5%,(100vw - 1000px)/2);gap:10px}
+main{max-width:1080px;padding:36px 4%}
+h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.04em;margin:0 0 9px}
+p{font-size:15px;line-height:1.55;color:var(--slate);margin:0 0 22px}
+#examples{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0}
+#examples input{flex:1 1 300px;padding:11px 14px;font:inherit;border:1px solid #a5bbae;border-radius:5px}
+#examples button{padding:10px 15px}
+#examples button[type=submit]{background:var(--ink);color:white}
+#astra-action{display:block;line-height:1.6;margin-top:10px}
+#astra-queue .row small.end{display:none}
+#local-feedback{display:block;margin-top:14px;min-height:18px}
+#directions{margin-top:28px;max-width:680px}
+</style>
+<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong>
+<small id="access" class="end">LOCAL QUEUE　 /　 NO ARM START</small></header>
+<main>
+<h1 id="heading">Astra queue monitor</h1>
+<p id="context">Open issues from Joshua or Lakshya with the <code>astra-task</code> label appear here. GitHub refreshes every 10 seconds. This page cannot start movement.<br>
+<a href="https://github.com/lbakshi/northstar/issues/new?labels=astra-task" target="_blank" rel="noopener noreferrer">New filming issue ↗</a></p>
+<form hidden id="examples"><input aria-label="Example goal" maxlength="140" placeholder="Add a goal, such as Find a spot for the star" required>
+<button type="submit">Add to queue</button><button type="button" id="advance">Complete &amp; advance</button>
+<button type="button" id="reset-examples">Reset examples</button></form>
+<section id="astra-queue" aria-label="Astra task queue">
+<div class="row"><h2>Filming queue</h2><span id="astra-state" data-tone="offline" role="status">Connecting</span><small class="end">Updates about once a second</small></div>
+<div id="astra-content"><div><h3>Active goal</h3><div id="astra-active">No active task</div><small id="astra-action"></small></div>
+<div><h3>Waiting <span id="astra-wait-count">0</span></h3><ol id="astra-waiting"></ol></div></div>
+<footer class="astra-actions"><button id="astra-clear" disabled>Clear waiting</button><button id="astra-cancel" disabled>Cancel active</button><span id="astra-message" role="status">Connecting to local queue</span></footer>
+</section>
+<small id="local-feedback" role="status"></small>
+<p id="directions">Clear waiting removes the <code>astra-task</code> label from the displayed waiting GitHub issues without closing them. Cancel active withdraws the running issue on both Macs. Neither control is an emergency Stop.</p></main>
+<script>
+const $=id=>document.getElementById(id), examplesOnly=/*DEMO*/
+function createAstraQueue(){
+  const panel=$('astra-queue'),state=$('astra-state'),active=$('astra-active')
+  const waiting=$('astra-waiting'),clear=$('astra-clear'),cancel=$('astra-cancel')
+  const message=$('astra-message')
+  let generation=0,timer=null,request=null,snapshot=null,updated=0,intent=null,sending=false
+  const fresh=()=>snapshot && Date.now()-updated<2500
+  const key=(op,data)=>JSON.stringify([op,data.session,
+    op==='clear'?data.waiting.map(x=>x.id):data.active?.id])
+  function valid(data){
+    const task=x=>x && typeof x.id==='string' && x.id.length>0 && typeof x.goal==='string'
+    return data && typeof data==='object' && data.online===true &&
+      typeof data.session==='string' && data.session.length>0 &&
+      (data.active===null || task(data.active)) && Array.isArray(data.waiting) &&
+      data.waiting.length<=8 && data.waiting.every(task) &&
+      new Set([...(data.active?[data.active.id]:[]),...data.waiting.map(x=>x.id)]).size===
+        data.waiting.length+(data.active?1:0) &&
+      typeof data.action==='string' && typeof data.clearing==='boolean' &&
+      typeof data.cancelling==='boolean'
+  }
+  function task(node,id,goal){
+    const title=document.createElement('b'),text=document.createElement('span')
+    const issue=/^issue-([1-9][0-9]*)-[A-Za-z0-9_-]+$/.exec(id)
+    if(issue){
+      const link=document.createElement('a')
+      link.href='https://github.com/lbakshi/northstar/issues/'+issue[1]
+      link.target='_blank';link.rel='noopener noreferrer';link.textContent="#"+issue[1]
+      title.append(link)
+    }else title.textContent=id
+    text.textContent=goal
+    node.append(title,text)
+  }
+  function render(){
+    const data=fresh()?snapshot:null
+    state.dataset.tone=!data?.online?'offline':data.clearing||data.cancelling?'busy':'online'
+    state.textContent=!data?'Unavailable':!data.online?'Offline':
+      data.cancelling?'Cancelling':data.clearing?'Clearing':'Connected'
+    active.replaceChildren()
+    if(data?.active) task(active,data.active.id,data.active.goal)
+    else active.textContent='No active task'
+    waiting.replaceChildren()
+    for(const item of data?.waiting||[]){const li=document.createElement('li');task(li,item.id,item.goal);waiting.append(li)}
+    $('astra-wait-count').textContent=String(data?.waiting?.length||0)
+    $('astra-action').textContent=data?.action||''
+    if(intent && (!data?.online || Date.now()>intent.until || key(intent.op,data)!==intent.key)){
+      intent=null
+      if(data?.online) message.textContent='Queue changed · Review current tasks'
+    }
+    clear.disabled=!data?.online || !data.waiting.length || data.clearing || data.cancelling || sending
+    cancel.disabled=!data?.online || !data.active || data.clearing || data.cancelling || sending
+    clear.textContent=intent?.op==='clear'?'Confirm clear '+data.waiting.length:'Clear waiting'
+    cancel.textContent=intent?.op==='cancel'?'Confirm cancel':'Cancel active'
+  }
+  async function poll(token){
+    if(token!==generation || panel.hidden) return
+    const controller=new AbortController();request=controller
+    try{
+      const response=await fetch('/astra/queue',{cache:'no-store',signal:AbortSignal.any([
+        controller.signal,AbortSignal.timeout(1200)])})
+      if(!response.ok) throw Error('Queue unavailable')
+      const data=await response.json()
+      if(token!==generation || panel.hidden) return
+      if(data?.online===false){
+        snapshot={online:false};updated=Date.now();intent=null;message.textContent='Local Astra queue is offline'
+      }else if(valid(data)){
+        const prior=intent
+        snapshot=data;updated=Date.now()
+        message.textContent=prior?'Click again to confirm this queue':'Queue current'
+      }else throw Error('Invalid queue response')
+      render()
+    }catch{
+      if(token!==generation || panel.hidden) return
+      snapshot=null;updated=0;intent=null;message.textContent='Queue connection unavailable';render()
+    }finally{
+      if(request===controller) request=null
+      if(token===generation && !panel.hidden) timer=setTimeout(()=>poll(token),1000)
+    }
+  }
+  async function command(op){
+    if(panel.hidden || sending || !fresh() || !snapshot.online ||
+        snapshot.clearing || snapshot.cancelling) return
+    const ids=snapshot.waiting.map(x=>x.id),id=snapshot.active?.id
+    if(op==='clear'?!ids.length:!id) return
+    const identity=key(op,snapshot)
+    if(intent?.op!==op || intent.key!==identity || Date.now()>intent.until){
+      intent={op,key:identity,until:Date.now()+8000}
+      message.textContent=op==='clear'?`Click again to clear ${ids.length} waiting issue${ids.length===1?'':'s'}`:
+        (examplesOnly?'Click again to cancel the active example':'Click again to cancel the active issue on both Macs')
+      render();return
+    }
+    // Retire any pending GET before POST. Its late response cannot re-enable controls.
+    generation++;clearTimeout(timer);request?.abort()
+    intent=null;sending=true;render()
+    const token=generation,controller=new AbortController()
+    request=controller
+    const body=op==='clear'?{op,session:snapshot.session,ids}:{op,session:snapshot.session,id}
+    try{
+      const response=await fetch('/astra/queue',{method:'POST',headers:{'X-Skydive':'astra',
+        'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.any([
+        controller.signal,AbortSignal.timeout(3500)])})
+      if(token!==generation || panel.hidden) return
+      if(response.status===409){snapshot=null;updated=0;message.textContent='Queue changed · Refreshing';return}
+      if(!response.ok || (await response.json()).ok!==true) throw Error('Queue request rejected')
+      message.textContent='Request received · Waiting for fresh queue'
+    }catch{
+      if(token===generation && !panel.hidden){
+        snapshot=null;updated=0
+        message.textContent='Request reply lost · Check fresh queue before retrying'
+      }
+    }finally{
+      if(request===controller) request=null
+      if(token===generation && !panel.hidden){
+        sending=false;render()
+        clearTimeout(timer);timer=setTimeout(()=>poll(token),0)
+      }
+    }
+  }
+  clear.onclick=()=>command('clear')
+  cancel.onclick=()=>command('cancel')
+  setInterval(()=>{
+    if(!panel.hidden && snapshot && Date.now()-updated>=2500){
+      snapshot=null;intent=null;message.textContent='Queue data expired · Waiting for a fresh update';render()
+    }else if(!panel.hidden && intent && Date.now()>intent.until) render()
+  },500)
+  function activate(show){
+    generation++;clearTimeout(timer);request?.abort();request=null
+    panel.hidden=!show;snapshot=null;updated=0;intent=null;sending=false
+    message.textContent='Connecting to local queue';render()
+    if(show) poll(generation)
+  }
+  return {activate}
+}
+createAstraQueue().activate(true)
+if(examplesOnly){
+  $('access').textContent='LOCAL DEMO　 /　 NO HARDWARE'
+  const form=$('examples'),input=form.querySelector('input')
+  form.hidden=false
+  $('heading').textContent='Try the filming queue'
+  $('context').textContent='Interactive examples only. No GitHub changes, model calls or physical movements.'
+  $('directions').textContent='Try clearing the waiting list while the active example stays in place. Cancel active ends just that example. Complete & advance finishes it and takes the next goal. Reset examples starts over.'
+  async function example(op,goal){
+    try{
+      const reply=await fetch('/examples',{method:'POST',headers:{'X-Skydive':'astra',
+        'Content-Type':'application/json'},body:JSON.stringify({op,goal})})
+      if(!reply.ok) throw Error()
+      $('local-feedback').textContent=(await reply.json()).message
+      input.value=''
+    }catch{$('local-feedback').textContent='Could not update examples. Check the local server.'}
+  }
+  form.onsubmit=e=>{e.preventDefault();if(input.value.trim()) example('add',input.value.trim())}
+  $('advance').onclick=()=>example('advance')
+  $('reset-examples').onclick=()=>example('reset')
+}
+</script></html>

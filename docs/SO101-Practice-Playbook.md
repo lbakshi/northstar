@@ -34,6 +34,10 @@ A reproduced B and C's observation from a new start. The first attempts on V01 a
 
 **Tentative observations.** In J06 the jaw rotated 28° while the tool site shifted about 0.33 mm. Check the hinge reading directly. In X01 a small elbow adjustment changed height by about 5.1 mm per degree. Neither example establishes a universal conversion. A combined change cannot isolate the effect of one joint.
 
+## Goal-based wrist rehearsal
+
+Use the [Astra filming guide](so101/Astra-Filming.md#rehearse-from-joshuas-mac) to inspect a scene from a goal. Select each next action from the current wrist image and measured joint feedback. Keep outcome memory separate from physical experience. In the two-view cap rehearsal, the model selected different shoulder changes on two runs, each tracked and followed by a fresh view identifying the red cap. Both image pairs still lacked adequate parallax for depth. Never reuse those changes as instructions. When given a tree goal with no visible tree or clear route in the hidden scene, the model stopped. That is evidence of one appropriate refusal, without grasp or placement evidence.
+
 ## Simulated obstacle routes
 
 From public **SO-101 → Practice**, use **Open local simulator** on the computer running the isolated server. Verify **SIMULATION ONLY**, a disabled Live option and the **Check path** control. The public tab retains its own pose sliders. No setting carries over. If the local service is unavailable, the public pose preview still works and supplies no path evidence.

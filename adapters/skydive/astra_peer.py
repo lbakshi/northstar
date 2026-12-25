@@ -1,0 +1,236 @@
+"""Skydive's existing paired stream. Only supervised sessions may submit a move."""
+
+import base64
+from contextlib import contextmanager
+from http.client import HTTPSConnection
+from io import BytesIO
+import json
+import secrets
+import threading
+import time
+
+from PIL import Image, ImageChops, ImageStat
+
+from .server import PROFILE, valid
+
+HOST = "skydive.northstar-bench.workers.dev"
+ORIGIN = "https://" + HOST
+ARM = PROFILE["arm_id"]
+
+
+def validate(sample, now):
+    if (sample.get("id") != ARM or sample.get("pilot") is not True
+            or sample.get("pilot_socket") is not True or not valid(sample.get("row"))
+            or sample.get("torque") != [1] * 6 or sample.get("faults") != [False] * 6
+            or not sample.get("generation") or sample.get("state") not in ("Holding", "Moving", "Settling")
+            or sample.get("dragging") is not None):
+        raise ValueError("Wrong device, missing drive feedback, stop or fault")
+    if (not all(type(sample.get(k)) is int and 0 <= now - sample[k] < 350
+                for k in ("capture", "ms")) or abs(sample["capture"] - sample["ms"]) > 25):
+        raise ValueError("Stale or unpaired wrist observation")
+    if any(t < 5 or t >= 60 for t in sample["row"][3]):
+        raise ValueError("Temperature needs review")
+
+
+def thumbnail(jpeg):
+    with Image.open(BytesIO(jpeg)) as image:
+        if image.format != "JPEG" or image.size != (800, 600):
+            raise ValueError("Unexpected wrist image")
+        return image.convert("RGB").resize((80, 60))
+
+
+def same_scene(before, current):
+    """Veto changed observations. Similar thumbnails never prove clearance."""
+    if (before["generation"] != current["generation"] or before["row"][1] != current["row"][1]
+            or before["bounds"] != current["bounds"]
+            or any(abs(a-b) > 2 for a, b in zip(before["row"][0], current["row"][0]))):
+        raise ValueError("Arm changed during planning")
+    difference = ImageChops.difference(thumbnail(before["jpeg"]), thumbnail(current["jpeg"]))
+    if max(ImageStat.Stat(difference).mean) > 5 or difference.convert("L").getextrema()[1] > 60:
+        raise ValueError("View changed during planning")
+
+
+class Stream:
+    """Consume images separately from the model. No reconnection or motion replay."""
+
+    def __init__(self, socket, stop, *, permitted=False):
+        self.socket, self.stop, self.permitted = socket, stop, permitted
+        self.window = secrets.token_hex(16)
+        self.condition = threading.Condition()
+        self.latest = self.error = None
+        self.receipts = {}
+        self.sequence = 0
+        self.events = None
+        self.armed = False
+        self.closed = threading.Event()
+        self.departure = None
+
+    def __enter__(self):
+        self.reader = threading.Thread(target=self._receive, daemon=True)
+        self.reader.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.closed.set()
+        self.socket.close()
+        self.reader.join(timeout=2)
+
+    def _receive(self):
+        try:
+            while not self.closed.is_set():
+                message = self.socket.recv(timeout=2)
+                if isinstance(message, str):
+                    receipt = json.loads(message)
+                    with self.condition:
+                        if receipt.get("ok") is not True or receipt["seq"] not in self.receipts:
+                            raise ValueError("Skydive command refused or not paired")
+                        self.receipts[receipt["seq"]] = True
+                        self.condition.notify_all()
+                    continue
+                header, jpeg = message.split(b"\n", 1)
+                s = json.loads(header)
+                self.socket.send(str(s["capture"]))
+                if not jpeg.startswith(b"\xff\xd8") or not jpeg.endswith(b"\xff\xd9"):
+                    raise ValueError("Incomplete camera frame")
+                s["jpeg"] = jpeg
+                with self.condition:
+                    if self.latest and s["capture"] <= self.latest["capture"]:
+                        raise ValueError("Out-of-order wrist frame")
+                    if self.armed:
+                        validate(s, time.time() * 1000)
+                        if self.events != s.get("events"):
+                            raise ValueError("Controller intervention during task")
+                    self.latest = s
+                    self.condition.notify_all()
+        except Exception as exc:
+            with self.condition:
+                self.error = exc
+                self.condition.notify_all()
+
+    def frame(self, *, after=-1, timeout=2):
+        with self.condition:
+            self.condition.wait_for(lambda: self.error or
+                                    (self.latest and self.latest["capture"] > after), timeout)
+            if self.error:
+                raise RuntimeError("Interrupted Skydive stream") from self.error
+            if self.latest is None or self.latest["capture"] <= after:
+                raise TimeoutError("No fresh wrist frame")
+            validate(self.latest, time.time() * 1000)
+            return self.latest
+
+    def observe(self):
+        with self.condition:
+            s = self.frame()
+            if s["state"] != "Holding" or s.get("busy") != [] or not isinstance(s.get("events"), list):
+                raise ValueError("Need verified idle hold and event feedback")
+            if not self.armed:
+                self.events = s["events"]
+                self.armed = True
+            return s
+
+    def _send(self, sample, action, **payload):
+        self.sequence += 1
+        message = dict(action=action, capture=sample["capture"], generation=sample["generation"],
+                       window=self.window, seq=self.sequence, **payload)
+        with self.condition:
+            self.receipts[self.sequence] = False
+        self.socket.send(json.dumps(message))
+        return self.sequence
+
+    def move(self, before, delta, cancelled):
+        if not self.permitted or not self.armed:
+            raise PermissionError("No supervised motion grant")
+        current = self.observe()
+        same_scene(before, current)
+        if (len(delta) != 6 or not any(delta) or len(current["bounds"]) != 6 or
+                any(type(d) is not int or abs(d) > 24 or not low <= d <= high
+                    for d, (low, high) in zip(delta, current["bounds"]))):
+            raise ValueError("Invalid or out-of-bounds request")
+        expected = [g+d for g,d in zip(current["row"][1], delta)]
+        if cancelled():
+            raise InterruptedError("Cancelled before send")
+        validate(current, time.time() * 1000)
+        try:
+            self.departure = current
+            self._send(current, "move", pose=current["row"][0], goals=current["row"][1], delta=delta)
+            deadline = time.monotonic() + 8
+            last_watch = current["capture"]
+            stamp = current["capture"]
+            while time.monotonic() < deadline:
+                if cancelled():
+                    raise InterruptedError("Cancelled during travel")
+                s = self.frame(after=stamp, timeout=.35)
+                stamp = s["capture"]
+                with self.condition:
+                    self.receipts = {k:v for k,v in self.receipts.items() if not v}
+                    acknowledged = not self.receipts
+                if s["state"] == "Holding" and s["generation"] != current["generation"]:
+                    if (s["row"][1] != expected or s["busy"] or
+                            not s["result"].startswith("Settled") or
+                            any(abs(v-t) > 8 for v,t in zip(s["row"][0], expected))):
+                        raise ValueError("Unexpected settled target")
+                    if acknowledged and not cancelled():
+                        return s
+                elif s["state"] == "Moving" and stamp - last_watch >= 120:
+                    if cancelled():
+                        raise InterruptedError("Cancelled before watch")
+                    self._send(s, "watch")
+                    last_watch = stamp
+            raise TimeoutError("No confirmed settling")
+        except BaseException:
+            # A send might have succeeded even if the connection then failed.
+            # Never resume, reconnect or resubmit. Stop uses independent HTTP.
+            self.stop(self.window)
+            raise
+
+
+def peer_headers(password):
+    return {"Authorization": "Basic " + base64.b64encode(
+        ("peer:" + password).encode()).decode(), "Origin": ORIGIN}
+
+
+@contextmanager
+def connection(password, *, permitted=False):
+    """Fixed HTTPS origin and no redirects. A session never starts or engages the Pi."""
+    from websockets.sync.client import connect
+
+    headers = peer_headers(password)
+
+    def stop(window):
+        http = HTTPSConnection(HOST, timeout=2)
+        try:
+            http.request("POST", "/pilot", b'{"action":"stop"}', headers={
+                **headers, "Content-Type":"application/json", "X-Skydive":"pilot",
+                "X-Pilot-Window":window})
+            response = http.getresponse()
+            if response.status != 200 or not response.read(128).startswith(b"Stop sent"):
+                raise RuntimeError("Stop refused")
+        except Exception as exc:
+            raise RuntimeError("Stop unconfirmed. Use the independent bench stop now.") from exc
+        finally:
+            http.close()
+        # The HTTP receipt only confirms forwarding. Check the controller itself.
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            check = HTTPSConnection(HOST, timeout=1)
+            try:
+                check.request("GET", "/live", headers=headers)
+                response = check.getresponse()
+                if response.status != 200:
+                    break
+                sample = json.loads(response.read(2_000_000))
+                if (sample and sample.get("id") == ARM and sample.get("state") == "Stopped"
+                        and sample.get("busy") == [] and not sample.get("generation")
+                        and 0 <= time.time()*1000 - sample["ms"] < 350):
+                    return
+            except Exception:
+                break
+            finally:
+                check.close()
+            time.sleep(.1)
+        raise RuntimeError("Stop sent, hold unconfirmed. Check the arm at the bench now.")
+
+    with connect("wss://" + HOST + "/stream", additional_headers=headers,
+                 compression=None, proxy=None, open_timeout=6, close_timeout=1) as socket:
+        with Stream(socket, stop, permitted=permitted) as session:
+            yield session

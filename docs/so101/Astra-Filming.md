@@ -1,0 +1,49 @@
+# Film with Astra and Skydive
+
+Joshua’s Mac runs Astra through the signed-in Codex CLI. Skydive on the bench Mac validates each requested movement and its local controller drives the arm. The gripper camera and joint readings come back through Skydive. The GitHub monitor can withdraw a request. It cannot authorize motion.
+
+## Try the queue on either Mac
+
+Use a current checkout of Northstar, Python 3.11 and GitHub CLI signed in to an account with access to the repository. Open [Astra Queue.command](../../adapters/skydive/Astra%20Queue.command) once per Mac and leave its Terminal window open. If the pages are running already, use the links directly.
+
+- [Examples](http://127.0.0.1:8778/) lets you add a goal, clear the waiting list, cancel the active example, advance or reset. It never uses GitHub, the model or hardware.
+- [GitHub queue](http://127.0.0.1:8779/) shows the same eligible issues on both Macs. It refreshes from GitHub every ten seconds. The runner’s Mac also shows the current decision when an issue is active. The other Mac sees its claim status. No incoming task can start the arm from this page.
+
+To launch just one page from the repository root, use `python3 -B -m adapters.skydive.astra demo` or `python3 -B -m adapters.skydive.astra watch`. The pages bind only to this Mac. They need no Skydive access. Stop each process with Control-C.
+
+1. Joshua or Lakshya opens a [filming issue](https://github.com/lbakshi/northstar/issues/new?labels=astra-task) using a short goal as its title, for example “Inspect the red ornament from two views.” Check that **astra-task** is applied. Titles must fit 160 characters. Only the two known author IDs qualify. Bodies, comments and pull requests supply no instructions. The repository is public, so keep private details and credentials out.
+2. The oldest eligible issue is first. Only Joshua’s Mac should run a session. The **astra-running** label shares claim status. GitHub label changes are separate requests and cannot prevent simultaneous pilots on different Macs.
+3. **Clear waiting** asks for confirmation, then removes **astra-task** from the displayed batch of up to eight waiting issues. Review the refreshed list after a network error because a batch can be partly applied. **Cancel active** withdraws the active issue on both Macs. Neither control deletes an issue. They require GitHub label permissions.
+4. Closing, deleting, editing or unlabelling a running issue, or losing confirmation, cancels the runner. It rechecks before movement and polls independently about every 1.5 seconds. Network delays and the four-second confirmation timeout apply. A command already sent can progress before cancellation reaches the controller. **Use Stop progression and the independent bench stop for immediate intervention.** Check measured feedback.
+
+## Rehearse from Joshua’s Mac
+
+Use the [Practice setup](../../adapters/skydive/README.md#practice-with-the-digital-twin) for both Python environments. From the repository root, install the Skydive WebSocket requirement into the SO-101 environment and check the signed-in Codex account.
+
+```sh
+sim/so101/Saved/venv/bin/python -m pip install -r adapters/skydive/requirements.txt
+codex login status
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra rehearse "Inspect the post cap from two viewpoints and report its color" --steps 3
+```
+
+Use `rehearse --next` to practice an eligible issue without claiming or closing it. A direct goal is also supported. The model receives a synthetic wrist JPEG and fresh measured feedback. It chooses each move and must explain the observed result. The simulator checks the table, arm and fixture. This uses the signed-in account’s quota. No physical session or Skydive login is involved.
+
+## One physical goal
+
+Only start when the bench is attended, the workspace and stopping distance are clear, the independent stop is ready and the operator approves the task. The runner relies on that standing arrangement and cannot detect anyone’s presence. Use one pilot. Check the [bench handoff](../SO101-Mac-Handoff.md) and current calibration. A running, powered, stationary Skydive session with fresh paired feedback is required. The runner never starts the Pi, engages a passive arm or resumes after a stop.
+
+From Joshua’s Mac, select a single request with `supervised --next` or `supervised --issue NUMBER`. A quoted goal instead of the issue selector runs directly. For example, use the following only for a physical session.
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m adapters.skydive.astra supervised --next
+```
+
+Review the displayed title. Typing **START** approves one goal and sending wrist images to the signed-in model. The runner tries the peer login in macOS Keychain for the fixed Skydive host and may request Keychain access or prompt privately for the password. Default limits are six moves, five minutes and 24 encoder counts per axis per move. These are runner limits. Each step requires fresh observations, a stable scene and bounds checks. The nominal model checks table and self contact. It cannot see every obstacle. No automatic retry or automatic next task occurs.
+
+For a completed GitHub goal, check the visible outcome and type **VERIFIED** to close the unchanged issue. Control-C interrupts the session. On an interrupted motion the client requests a latched Stop and checks for stopped feedback. If the link fails, verify the arm locally and use the independent stop. A crash may leave an old claim on GitHub. Review it, remove its task label and create a new issue to try again. Previously claimed IDs do not automatically replay.
+
+## Evidence and limits
+
+The camera on the gripper is sufficient for the loop. **Live → Start map** in the approved web release builds a separate advisory point cloud in the browser. The runner’s relative map uses the same wrist source and can also accept `--extra PATH`, a locally updated JSON file with `camera` ([lens profile](../../adapters/vision/wrist-v1.json) with a distinct ID and a `measured:` calibration label), `capture` in Unix milliseconds, `source` set to `capture`, and `jpeg` as base64. Its exposure must fall between consecutive wrist exposures and within 250 ms of the latest one. Only visually registered evidence that preserves wrist support can contribute. Missing images or uncertain registration leave the wrist view in use. No real second camera has been calibrated here.
+
+The Mac saves recent measured action outcomes separately for simulation and physical sessions under `~/Library/Application Support/Northstar/Astra`, plus issue deduplication and current progress. This is feedback memory, not model training. Camera images are temporary inputs. Neither a point cloud nor a measured joint change proves successful grasping or placement. The two-view cap rehearsal and a stop when no tree was visible do not demonstrate decorating a tree.

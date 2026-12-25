@@ -1,0 +1,121 @@
+"""Offline GitHub label mirror checks; fake REST only."""
+
+import unittest
+
+from adapters.skydive.filming_issues import FilmingIssues
+
+
+def issue(number, *, running=False, author=42747310, updated="u1", created="c1",
+          labels=None, title="Film wrist", pr=False):
+    names = ["astra-task", "other"] if labels is None else labels
+    if running:
+        names.append("astra-running")
+    row = {"number": number, "id": 1000 + number, "user": {"id": author},
+           "title": title, "state": "open", "updated_at": updated,
+           "created_at": created, "labels": [{"name": name} for name in names]}
+    if pr:
+        row["pull_request"] = {}
+    return row
+
+
+class Fake(FilmingIssues):
+    def __init__(self, *rows):
+        self.rows = {row["number"]: row for row in rows}
+        self.calls = []
+        self.fail = False
+
+    def list(self):
+        if self.fail:
+            raise OSError("offline")
+        return list(self.rows.values())
+
+    def get(self, number):
+        if self.fail:
+            raise OSError("offline")
+        return self.rows[number]
+
+    def _call(self, endpoint, *, method="GET", fields=()):
+        self.calls.append((endpoint, method, tuple(fields)))
+        number = int(endpoint.split("/")[1])
+        row = self.rows[number]
+        if method == "POST":
+            names = [label["name"] for label in row["labels"]]
+            names.append("astra-running")
+        else:
+            name = endpoint.rsplit("/", 1)[-1]
+            names = [label["name"] for label in row["labels"] if label["name"] != name]
+        self.rows[number] = dict(row, labels=[{"name": name} for name in names],
+                                 updated_at="u2")
+        return self.rows[number]["labels"]
+
+
+class FilmingIssuesTests(unittest.TestCase):
+    def test_sorted_trusted_snapshots_and_one_active(self):
+        api = Fake(issue(1, created="c2"), issue(2, created="c1", running=True),
+                   issue(3, author=999), issue(4, labels=[]), issue(5, pr=True))
+        active, waiting = api.snapshots()
+        self.assertEqual(active["number"], 2)
+        self.assertTrue(active["running"])
+        self.assertEqual([row["number"] for row in waiting], [1])
+        api.rows[1] = issue(1, running=True)
+        with self.assertRaisesRegex(RuntimeError, "Multiple"):
+            api.snapshots()
+
+    def test_reserve_adds_only_running_label_and_confirms_changed_timestamp(self):
+        api = Fake(issue(1))
+        item = api.snapshots()[1][0]
+        reserved = api.reserve({key: value for key, value in item.items()
+                                if key != "running"})
+        self.assertEqual(reserved["updated_at"], "u2")
+        self.assertTrue(reserved["running"])
+        self.assertEqual(api.calls, [("issues/1/labels", "POST", ("labels[]=astra-running",))])
+        self.assertEqual([row["name"] for row in api.rows[1]["labels"]],
+                         ["astra-task", "other", "astra-running"])
+        with self.assertRaises(RuntimeError):
+            api.reserve(item)
+        self.assertEqual(len(api.calls), 1)
+
+    def test_reserve_refuses_stale_or_existing_active(self):
+        api = Fake(issue(1), issue(2, running=True))
+        item = dict(api.snapshots()[1][0])
+        with self.assertRaises(RuntimeError):
+            api.reserve(item)
+        self.assertEqual(api.calls, [])
+        api.rows[2] = issue(2)
+        api.rows[1] = issue(1, updated="u3")
+        with self.assertRaises(RuntimeError):
+            api.reserve(item)
+        self.assertEqual(api.calls, [])
+        with self.assertRaises(RuntimeError):
+            api.reserve({key: value for key, value in item.items() if key != "running"})
+
+    def test_withdraw_and_release_remove_only_the_named_label(self):
+        api = Fake(issue(1), issue(2, running=True))
+        waiting = api.snapshots()[1][0]
+        active = api.snapshots()[0]
+        api.withdraw(waiting)
+        api.release(active)
+        self.assertEqual(api.calls, [("issues/1/labels/astra-task", "DELETE", ()),
+                                     ("issues/2/labels/astra-running", "DELETE", ())])
+        self.assertEqual([label["name"] for label in api.rows[1]["labels"]], ["other"])
+        self.assertEqual([label["name"] for label in api.rows[2]["labels"]],
+                         ["astra-task", "other"])
+        with self.assertRaises(RuntimeError):
+            api.release(active)
+        self.assertEqual(len(api.calls), 2)
+
+    def test_write_failure_and_changed_issue_do_not_retry(self):
+        api = Fake(issue(1))
+        item = api.snapshots()[1][0]
+        api.rows[1] = issue(1, title="Different")
+        with self.assertRaises(RuntimeError):
+            api.withdraw(item)
+        self.assertEqual(api.calls, [])
+        api.fail = True
+        with self.assertRaises(OSError):
+            api.reserve(item)
+        self.assertEqual(api.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -63,8 +63,11 @@ def _identity(issue):
             or any(ord(char) < 32 or ord(char) == 127 for char in title)
             or not isinstance(updated, str) or not updated):
         return None
-    return {"number": number, "id": issue_id, "author_id": author["id"],
+    item = {"number": number, "id": issue_id, "author_id": author["id"],
             "goal": title, "updated_at": updated}
+    if any(isinstance(label, dict) and label.get("name") == "astra-running" for label in labels):
+        item["running"] = True
+    return item
 
 
 class IssueQueue:
@@ -135,13 +138,16 @@ class IssueQueue:
             pending = []
             for issue in issues:
                 item = _identity(issue)
-                if item is not None and item["id"] not in seen:
+                if item is not None and not item.get("running") and item["id"] not in seen:
                     created = issue.get("created_at")
                     if not isinstance(created, str) or not created:
                         raise RuntimeError("Issue intake unavailable: missing creation time")
                     pending.append((created, item["number"], item))
                     seen.add(item["id"])
             return [item for _, _, item in sorted(pending)]
+
+    def seen(self, item):
+        return item["id"] in self._state["seen"]
 
     def claim(self, item: dict) -> None:
         with self._lock:
@@ -181,15 +187,15 @@ class IssueQueue:
         with self._lock:
             return self._check(item)
 
-    def finish(self, item: dict, outcome: str, *, publish=False) -> None:
+    def finish(self, item: dict, outcome: str, *, publish=False) -> bool:
         if outcome not in ("done", "cancelled", "stopped"):
             raise ValueError("Unknown outcome")
         with self._lock:
             if self._state["active"] != item:
-                return
+                return False
             if outcome != "done" or not self._check(item):
                 self._latch()
-                return
+                return False
             # No publish on a stale issue. A failed write never retries automatically.
             if publish:
                 try:
@@ -200,3 +206,4 @@ class IssueQueue:
                     self._latch()
                     raise RuntimeError("Issue close was not confirmed") from None
             self._latch()
+            return publish
