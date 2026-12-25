@@ -457,13 +457,12 @@ const surroundings=createSurroundings()
 // The B0033 V3 transform and 53.5° lens are nominal. Neither local points
 // nor the optional runner snapshot enter pilot requests.
 function createLiveMap(){
-  const panel=$('live-map')
+  const panel=$('live-map-display')
   const work=document.createElement('canvas'), size=160
   work.width=size;work.height=120
   const pixels=work.getContext('2d',{willReadFrequently:true})
   const button=$('live-map-toggle')
-  const reference=$('live-map-reference'), thumbnail=reference.getContext('2d')
-  const progress=$('live-map-progress'), history=$('live-map-history')
+  const history=$('live-map-history')
   const status=$('live-map-status'), count=$('live-map-count')
   const waiting='Waiting for fresh paired wrist views'
   let enabled=false, previous=null, lastFresh=0, lastWork=-Infinity, pending=null
@@ -491,10 +490,7 @@ function createLiveMap(){
   function resetPair(message){
     clearTimeout(pending);pending=null
     previous=null;lastFresh=0;lastWork=-Infinity;interrupted=true
-    thumbnail.clearRect(0,0,160,120)
-    reference.hidden=progress.hidden=true
-    $('live-map-origin').textContent=enabled?'No reference image yet':'Mapping stopped'
-    $('live-map-reference-row').hidden=!enabled && !sceneData
+    $('live-map-origin').textContent=''
     setStatus(message)
     updateAge()
     paint()
@@ -509,11 +505,12 @@ function createLiveMap(){
     history.hidden=$('live-map-key').hidden=true
     $('live-map-age').textContent=''
     showRecognition(null)
-    $('live-map-details').hidden=$('live-map-save').disabled=true
+    $('live-map-details').textContent=''
+    $('live-map-save').hidden=true
     resetPair(enabled?waiting:'Off')
   }
   function activate(show){
-    panel.hidden=$('live-map-display').hidden=!show
+    panel.hidden=!show
     if(!show){stopScan();enabled=false;button.setAttribute('aria-pressed','false');button.textContent='Start map';clear();remoteStamp=0}
     else {
       if(physical && !enabled) start(true)
@@ -544,12 +541,9 @@ function createLiveMap(){
   }
   function setReference(current){
     previous=current
-    thumbnail.drawImage(work,0,0)
-    reference.hidden=progress.hidden=false
     shift(0)
   }
   function shift(mm){
-    progress.value=Math.min(mm,12)
     const time=new Date(previous.capture).toISOString().slice(11,23)
     $('live-map-origin').textContent='Reference '+time+' UTC · '+(Math.floor(mm*10)/10).toFixed(1)+' / 12 mm'
   }
@@ -572,9 +566,7 @@ function createLiveMap(){
     const {points,patches,objects}=sceneData
     count.textContent=points.length+(points.length===1?' point':' points')+
       (pairs?' · '+pairs+(pairs===1?' pair':' pairs'):' · Astra')
-    $('live-map-reference-row').hidden=false
-    $('live-map-key').hidden=$('live-map-latest').hidden=false
-    $('live-map-details').hidden=$('live-map-save').disabled=false
+    $('live-map-key').hidden=$('live-map-latest').hidden=$('live-map-save').hidden=false
     $('live-map-earlier').hidden=points.every(p=>p.capture===matchTime)
     history.hidden=true
     $('live-map-details').textContent=patches.length+' estimated patches · '+
@@ -761,7 +753,7 @@ function createLiveMap(){
         if(baseline<.012){
           // Avoid losing the start of a small movement to a reference refresh.
           if(baseline<.00001 && elapsed>3000) setReference(current)
-          setStatus('Waiting for another angle · '+(Math.floor(baseline*10000)/10).toFixed(1)+' of 12 mm')
+          setStatus('Waiting for another angle')
           return
         }
         const estimates=[]
@@ -813,6 +805,7 @@ function updateScan(){
       !Number.isInteger(target) || target<p.saved[names[0]].range_min ||
       target>p.saved[names[0]].range_max || fromGoal<low || fromGoal>high
   }
+  $('scan-controls').hidden=$('live-map-display').hidden || (!support && !scanning())
   $('scan-stop').hidden=!scanning()
   const status=!liveMap.active()?'Start map to check slow scan availability':
     !support?'Slow scan unavailable on this controller':scanStopRequested?'Stop requested · verify hold':scanning()?'Slow scan in progress · '+(last.remaining ?? '…')+' counts left':

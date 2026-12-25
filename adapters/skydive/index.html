@@ -137,39 +137,24 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #map-warning{color:var(--warning)}
 #scene canvas:focus-visible{outline-offset:-3px}
 #live-map-display{border-top:1px solid var(--line);background:#f6faf7;padding:10px 16px}
-.map-tools,#live-map-key{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+.map-tools,#live-map-key,.map-readout{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
 .map-tools label{color:var(--ink);gap:7px;cursor:pointer}
 .map-tools input{margin:0;cursor:pointer}
-.map-tools button,#live-map-save{font-size:12px;padding:6px 9px}
+.map-tools button{font-size:12px;padding:6px 9px}
 #live-map-toggle[aria-pressed=true]{background:var(--ink);color:white}
 #live-map-opacity{width:88px}
 #live-map-percent{width:4ch;text-align:right}
-#live-map-key{font:var(--mono);color:var(--slate);margin-top:10px}
-#live-map-count{color:var(--ink)}
+#live-map-key,.map-readout{font:var(--mono);color:var(--slate);margin-top:8px;line-height:1.5}
+#live-map-count,#live-map-status{color:var(--ink)}
+#live-map-origin:empty,#live-map-age:empty{display:none}
 #live-map-key .dot:before{content:"";display:inline-block;width:7px;height:7px;border:2px solid #054f45;border-radius:50%;margin-right:6px;vertical-align:-1px}
 #live-map-key .earlier:before{border-color:#ad5203;border-radius:0;transform:rotate(45deg)}
 #live-map-history{background:#ffe3b1;color:#543507;border-radius:4px;padding:3px 6px}
-#arm-grid #live-map{grid-column:1/-1;display:grid;grid-template-columns:1.25fr 1fr}
-#live-map-info{padding:13px 17px}
-#live-map-info .row{gap:8px 14px}
-#live-map-reference-row{margin-top:10px}
-#live-map-progress{display:block;width:100%;height:6px;accent-color:#197158;margin-top:6px}
-#live-map-reference{position:static;width:80px;height:60px;border-radius:4px}
-#live-map-reference-row>div{flex:1 1 150px;line-height:1.5}
-#live-map-details,#live-map-recognition,#live-map-note{display:block;line-height:1.5;margin-top:6px}
-#live-map-status{color:var(--ink)}
-#live-map #scan-controls{border-left:1px solid var(--line);border-bottom:none;align-content:center}
-@media(max-width:1050px){
- #arm-grid #live-map{grid-template-columns:1fr}
- #live-map #scan-controls{border-left:0;border-top:1px solid var(--line)}
-}
-.swarm #arm-grid #live-map{grid-template-columns:1fr}
 @media(max-width:650px){
  #live-map-display{padding:10px 12px}
  #live-map-display .end{margin:0}
 }
-#scan-controls{gap:8px}
-#scan-controls small{flex:1 1 100%;line-height:1.4}
+#scan-controls{gap:8px 12px;line-height:1.4}
 #scan-stop{background:#a62237;color:white;border-color:#a62237}
 #reconstruction footer{gap:4px 12px}
 #evidence{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:17px}
@@ -370,37 +355,31 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <label><input type="checkbox" id="live-map-visibility" checked>Surroundings</label>
 <label>Opacity <input type="range" id="live-map-opacity" min="10" max="100" step="5" value="100"><output id="live-map-percent" for="live-map-opacity">100%</output></label>
 <div class="end"><button id="live-map-toggle" aria-pressed="false">Start map</button>
-<button id="live-map-clear" title="Clear this tab’s map. Astra’s saved map is unchanged." disabled>Clear map</button></div>
+<button id="live-map-clear" title="Clear this tab’s map. Astra’s saved map is unchanged." disabled>Clear map</button>
+<button id="live-map-save" hidden title="Download a local JSON snapshot without images or commands">Save for Astra</button></div>
+</div>
+<div class="map-readout">
+<span id="live-map-status" role="status">Off</span><span id="live-map-origin"></span>
+<span id="live-map-recognition" hidden></span>
 </div>
 <div id="live-map-key" hidden>
-<b id="live-map-count"></b><b id="live-map-history" hidden>History only</b>
+<b id="live-map-count"></b><b id="live-map-history" hidden>History only</b><span id="live-map-age"></span>
 <span class="dot" id="live-map-latest">Latest observations</span><span class="dot earlier" id="live-map-earlier">Earlier · uncertain</span>
 <span>Blank · unknown</span>
+<span id="live-map-details"></span><span>Estimates only · Never use for clearance</span>
 </div>
 </div>
 <footer><span id="turn" hidden></span><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
 <div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
-<footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer></section>
-<section id="live-map" hidden>
-<div id="live-map-info">
-<div class="row"><h2 data-id="03">Wrist mapping</h2><small id="live-map-status" role="status">Off</small><small id="live-map-age" class="end"></small></div>
-<div class="row" id="live-map-reference-row" hidden>
-<canvas id="live-map-reference" width="160" height="120" hidden aria-label="Reference wrist image for the next comparison"></canvas>
-<div><small id="live-map-origin"></small><progress id="live-map-progress" hidden value="0" max="12" aria-label="Camera shift toward 12 mm"></progress></div>
-<button id="live-map-save" disabled title="Download a local JSON snapshot without images or commands">Save for Astra</button>
-</div>
-<small id="live-map-details" hidden></small>
-<small id="live-map-recognition" hidden></small>
-<small id="live-map-note">Nominal alignment · Shaded patches are estimates · Never use for clearance</small>
-</div>
-<div class="row" id="scan-controls">
-<small><b>Slow scan</b> · Base only · 5.6° per turn · Target rate 1.4°/s</small>
+<footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer>
+<footer id="scan-controls" hidden>
+<span><b>Slow scan</b> · Base only · 5.6° per turn · Target rate 1.4°/s</span>
 <button id="scan-left" disabled>Turn base −64</button>
 <button id="scan-right" disabled>Turn base +64</button>
 <button id="scan-stop" hidden>Stop progression</button>
-<small id="scan-status" role="status">Start map to check slow scan availability</small>
-</div>
+<span id="scan-status" role="status">Start map to check slow scan availability</span>
+</footer>
 </section>
 <section id="reconstruction" hidden>
 <div class="row"><h2 data-id="03">Relative map</h2><button id="map-fit" hidden>Fit map</button><small id="map-time" class="end"></small></div>

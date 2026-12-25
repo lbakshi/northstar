@@ -227,7 +227,7 @@ unknown. This diagram gives no evidence of current clearance.
 
 ## Live surroundings
 
-**SO-101 → Live** on the physical portal starts passive mapping automatically. The reference thumbnail shows the wrist image used for the next comparison. Wait for a reference before expecting depth. The counter measures nominal camera shift from that image. At least 12 mm and enough distributed image matches are needed. A missed starting view can leave the counter below threshold. The next pair starts at zero while the point count and last match stay visible.
+**SO-101 → Live** on the physical portal starts passive mapping automatically. Below the **Digital twin**, **Reference** shows the time of the wrist image used for comparison and the estimated camera shift since then. Depth requires at least 12 mm of shift and enough distributed image matches. A missed starting view can leave the counter below threshold. The next pair starts at zero while the point count and last match stay visible.
 
 The **Digital twin** shows the arm and map together. Each comparison uses the measured encoder positions paired with its wrist images and the nominal B0033 V3 camera geometry. The twin draws the resulting points in metres from the fixed arm base, with Z up. Turning the wrist leaves earlier observations in place. Drag or use Shift + arrow keys on the focused twin to orbit, scroll or pinch to zoom, and use **Fit view** to frame the arm and visible map.
 
@@ -239,7 +239,7 @@ With the updated bench runtime the authenticated site also shows the latest Astr
 
 ### Slow scan
 
-Use only in an approved, attended physical session with an unloaded arm, clear sweep and cables, and an independent bench stop. Verify current pose, torque, wrist alignment, motion limits and the full travel path locally. The first bench trial must check actual speed, stopping distance and image alignment. A simulated result cannot establish these.
+On supported controllers, the slow scan buttons appear beneath the **Wrist camera**. **03 Joint pilot** retains the group controls and **Stop progression**. Use slow scan only in an approved, attended physical session with an unloaded arm, clear sweep and cables, and an independent bench stop. Verify current pose, torque, wrist alignment, motion limits and the full travel path locally. The first bench trial must check actual speed, stopping distance and image alignment. A simulated result cannot establish these.
 
 With the map running and a fresh **Holding** pilot, **Turn base −64** or **Turn base +64** starts one physical turn of about 5.6° from the measured position. Signs follow encoder counts. The Pi moves J1 only. No automatic return, jaw adjustment or second turn follows. Other motion controls lock during the scan. Regular pilot commands retain their usual speed outside the scan. **Stop progression** requests a measured hold. Closing the operator's map or hiding that tab also requests Stop during its own scan. Confirm stopped feedback and use the independent stop if uncertain. Resume rechecks the hold without continuing the scan.
 

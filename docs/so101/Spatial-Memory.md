@@ -1,6 +1,6 @@
 # Watching Astra build a map
 
-Open **SO-101 → Live → Digital twin**. Toggle **Surroundings** or adjust **Opacity** to inspect the scene. Drag to orbit and use **Fit view** after zooming. The wrist reference thumbnail and displacement counter show whether this tab captured the starting view. The counter resets after a successful comparison. The [viewer guide](../../adapters/skydive/README.md#live-surroundings) explains the symbols.
+Open **SO-101 → Live → Digital twin**. Toggle **Surroundings** or adjust **Opacity** to inspect the scene. Drag to orbit and use **Fit view** after zooming. The reference timestamp and camera shift beneath the twin show which wrist view this tab is comparing against. The counter resets after a successful comparison. The [viewer guide](../../adapters/skydive/README.md#live-surroundings) explains the symbols.
 
 The physical portal starts passive comparisons on entry. In addition, every direct and queued Astra goal takes its own paired wrist image and measured pose before a first movement. It processes the checked departure and settled feedback outside the motor control loop. No browser, **Start map** click or special scanning prompt is required. Closing a tab or hiding surroundings leaves Astra's task mapping running. Practice is isolated and cannot load, publish or synchronize a physical map.
 

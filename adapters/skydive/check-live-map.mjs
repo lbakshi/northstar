@@ -89,7 +89,10 @@ try{
   })
   await page.goto(origin)
   await page.waitForSelector('#identity:has-text("so101-bench-01")')
-  assert.equal(await page.isVisible('#live-map'),false)
+  assert.equal(await page.locator('#live-map').count(),0,'the separate Wrist mapping section is removed')
+  assert.equal(await page.locator('#live-map-reference, #live-map-progress').count(),0,
+    'the duplicate reference thumbnail and travel widget are removed')
+  assert.equal(await page.isVisible('#live-map-display'),false,'Live controls stay hidden outside Live')
   // Points lie on a synthetic textured plane in front of two nominal camera
   // poses. Their pixel coordinates come only from pinhole projection.
   const frames=await page.evaluate(()=>{
@@ -161,6 +164,16 @@ try{
       colors:cloud?Array.from(cloud.geometry.attributes.rgb.array):[]}
   })
   await page.selectOption('#mode','Live')
+  assert(await page.isVisible('#live-map-display'),'mapping controls appear with the twin')
+  assert.deepEqual(await page.locator('#arm-grid > section:visible > .row > h2')
+    .evaluateAll(nodes=>nodes.map(node=>node.dataset.id)),['01','02'],
+    'Live has only the twin and wrist camera panels')
+  assert.equal(await page.getByRole('heading',{name:'Wrist mapping'}).count(),0)
+  for(const id of ['live-map-status','live-map-origin','live-map-save']){
+    assert.equal(await page.locator(`section:has(#scene) #live-map-display #${id}`).count(),1,
+      `${id} stays with the integrated twin`)
+  }
+  assert.equal(await page.isVisible('#live-map-save'),false,'no export before a match')
   await page.click('#live-map-toggle')
   assert.equal(await page.textContent('#live-map-count'),'','no matched points have an empty count')
   live=sample(frames[0],0)
@@ -181,6 +194,7 @@ try{
   }
   assert.equal(await page.locator('#scene canvas').count(),1)
   assert.equal(await page.locator('#live-map-canvas').count(),0,'no second surroundings viewer')
+  assert(await page.isVisible('#live-map-save'),'matched geometry can be exported')
   const firstCount=await mapCount(),firstPairs=await pairCount()
   assert(firstCount>=8,'first synthetic pair reconstructs at least eight points')
   assert.equal(firstPairs,1,'first accepted comparison is one pair')
@@ -231,6 +245,7 @@ try{
   live=pilotSample({slow_scan:undefined})
   await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('unavailable'))
   assert.equal(await page.isEnabled('#scan-right'),false,'older controller cannot scan')
+  assert.equal(await page.isVisible('#scan-controls'),false,'no turn controls for an unsupported controller')
   live=pilotSample({state:'Moving'})
   await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('Holding pilot'))
   assert.equal(await page.isEnabled('#scan-right'),false,'moving pilot cannot scan')
@@ -246,6 +261,14 @@ try{
   assert.equal(await page.isEnabled('#scan-right'),false,'fault blocks scan')
   live=pilotSample()
   await page.waitForFunction(()=>!document.querySelector('#scan-right').disabled)
+  assert(await page.isVisible('#pilot'),'the powered Live pilot remains visible')
+  assert(await page.isVisible('section:has(#monitor) #scan-controls'),'supported scans stay by the wrist feed')
+  assert.equal(await page.locator('#pilot h2').getAttribute('data-id'),'03')
+  assert.match(await page.locator('#pilot h2').textContent(),/Joint pilot/)
+  for(const id of ['stop','offsets','send']){
+    assert.equal(await page.locator(`#pilot #${id}`).count(),1,
+      `Joint pilot keeps ${id}`)
+  }
   assert.equal(commands.filter(x=>x.action==='scan').length,0,'Start map remains passive')
   await page.click('#scan-right')
   await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('progress'))
@@ -332,6 +355,7 @@ try{
   await page.click('#live-map-clear')
   assert.equal(await page.getAttribute('#live-map-toggle','aria-pressed'),'true','Clear map leaves capture enabled')
   assert.equal(await page.textContent('#live-map-count'),'','Clear map removes all points and pair counts')
+  assert.equal(await page.isVisible('#live-map-save'),false,'cleared geometry cannot be exported')
   assert.deepEqual((await mapVisual()).world,[],'Clear map releases all geometry')
   assert(await page.isVisible('#scene canvas'),'the arm is still visible')
   assert.equal(await page.isVisible('#live-map-history'),false,'Clear map removes the history label')
@@ -346,7 +370,7 @@ try{
   assert((await mapCount())>=8,'map can rebuild after Clear map')
   assert.equal(commands.filter(x=>x.action==='scan').length,2,'map controls never send pilot scan commands')
   await page.selectOption('#mode','Practice')
-  assert.equal(await page.isVisible('#live-map'),false)
+  assert.equal(await page.isVisible('#live-map-display'),false)
   await page.selectOption('#mode','Live')
   assert.equal(await page.getAttribute('#live-map-toggle','aria-pressed'),'false','mode switch resets the map')
   assert.equal((await mapVisual()).visible,false)
