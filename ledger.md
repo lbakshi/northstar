@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex verified compensated lift and parallax then lost striped ball during loaded roll. Pick with wrist already oriented. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Silver transported to hanger and returned to counter. Inspect cap and orientation before retry. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2278,3 +2278,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Vertical transfer and loaded roll
 
 2026-12-26 03:56 UTC · Codex via Skydive. Coordinated elbow and wrist flex raised the tool 29 mm for about 6 mm horizontal drift at the outer pickup. Stripe stayed fixed against fingers through 16 mm lateral check and lift to 92 mm tool height. Lost ball during wrist roll despite gripper load around 24. Landing uncertain. Silver and loose hook visible, empty gripper holding. Orient before pickup and check mount sweep.
+
+### Silver carry and eyelet loss of view
+
+2026-12-26 04:02 UTC · Codex via Skydive UI. First pickup at 1505 counts failed lateral check. At tool height 4 mm and ball center near 286/303 in 535×406 wrist view, closure recovered then 3 counts of preload gave 1519 measured, raw load 48. Loop stayed fixed through 23 mm proof lift, 18 mm lateral and carry to 120 mm with roll fixed. Fresh hanger pin 335/-21/103 mm, third sightline residual 1.4 mm. Loop vanished during descent from 114 to 105 mm as gripper shifted two counts. No proof of threading. Returned ball to counter, opened jaws. Check cap. Elbow undertravel about 13–17 counts on lifts, automatic hold recovery respected.
