@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex fitted provisional manual pin optics and will validate on fresh landmarks before pickup. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex verified the hanger pin from three views. Recheck grip and camera clearance before delivery. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2241,3 +2241,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Bench pin optics
 
 2026-12-26 03:19 UTC · Codex. Provisional manual-pin fit only on so101-bench-01. Using measured positions and stationary references, least squares gave focal length 433 px per 535 px width and effective tilt 32.85°. The held-out translated view placed the speck within about 5 px and a low view placed the loose wire tip within about 8 px versus ~29 px nominal. Hand-picked measurements and no independent absolute height, so depth remains approximate. Historical geometry, automatic stereo and physical controls unchanged. Passed check-live-map.mjs with paired observation regression and synthetic browser plus rehearse.py. Verify live pins next.
+
+### Live pin and red pickup verification
+
+2026-12-26 03:29 UTC · Codex. Release 42 c4ecada active locally after CI and production approval. Skydive only. Loose wire and cap third sightlines missed by 2.6 and 0.7 mm. Red ball survived lift and half roll but slipped on descent with gripper still reading 1511 and load 24. Verify visually after each move. After retreat the striped hanger free tip measured about 337/-27/83 mm with third sightline 0.6 mm away. This checks consistency only. Camera mount clearance estimate increased from 34 to 43 mm backing away. Map gaps and moving cable remain unknown. Recheck tip after any tree motion.
