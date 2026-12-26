@@ -780,10 +780,10 @@ function createLiveMap(){
       counts.length===names.length && counts.every((v,i)=>Number.isInteger(v) &&
         v>=p.saved[names[i]].range_min && v<=p.saved[names[i]].range_max)
   }
-  function cameraPose(){
+  function cameraPose(tiltDegrees=25){
     gripper.updateWorldMatrix(true,false)
     const origin=gripper.localToWorld(new T.Vector3(.0025,.065745,-.003732))
-    const q=gripper.getWorldQuaternion(new T.Quaternion()), tilt=25*Math.PI/180
+    const q=gripper.getWorldQuaternion(new T.Quaternion()), tilt=tiltDegrees*Math.PI/180
     const right=new T.Vector3(1,0,0).applyQuaternion(q)
     const down=new T.Vector3(0,-Math.cos(tilt),Math.sin(tilt)).applyQuaternion(q)
     const forward=new T.Vector3(0,-Math.sin(tilt),-Math.cos(tilt)).applyQuaternion(q)
@@ -852,8 +852,9 @@ function createLiveMap(){
   }
   const focal=size/(2*Math.tan(53.5*Math.PI/360))
   function ray(cam,feature){
-    return cam.right.clone().multiplyScalar((feature.x-(size-1)/2)/focal)
-      .addScaledVector(cam.down,(feature.y-59.5)/focal).add(cam.forward).normalize()
+    const scale=cam.pinFocal ?? focal
+    return cam.right.clone().multiplyScalar((feature.x-(size-1)/2)/scale)
+      .addScaledVector(cam.down,(feature.y-59.5)/scale).add(cam.forward).normalize()
   }
   function triangulate(a,b,one,two){
     const u=ray(a,one),v=ray(b,two),baseline=b.origin.clone().sub(a.origin)
@@ -869,8 +870,9 @@ function createLiveMap(){
     for(const [cam,pixel] of [[a,one],[b,two]]){
       const delta=xyz.clone().sub(cam.origin),depth=delta.dot(cam.forward)
       if(depth<=0) return null
-      const x=(size-1)/2+focal*delta.dot(cam.right)/depth
-      const y=59.5+focal*delta.dot(cam.down)/depth
+      const scale=cam.pinFocal ?? focal
+      const x=(size-1)/2+scale*delta.dot(cam.right)/depth
+      const y=59.5+scale*delta.dot(cam.down)/depth
       if(Math.hypot(x-pixel.x,y-pixel.y)>2.5) return null
     }
     return xyz
@@ -1019,9 +1021,18 @@ function createLiveMap(){
     const width=Math.min(image.clientWidth,image.clientHeight*4/3)
     return {width,left:(image.clientWidth-width)/2,top:(image.clientHeight-width*.75)/2}
   }
+  // Provisional bench fit from paired wrist views (ledger, 2026-12-26).
+  // Keep imported scans and automatic matching on their original projection.
+  function pinCamera(){
+    if(p.arm_id!=='so101-bench-01') return cameraPose()
+    const cam=cameraPose(32.85)
+    cam.pinFocal=size*433/535
+    return cam
+  }
   function projectPin(cam,image){
+    const scale=cam.pinFocal ?? focal
     const v=estimate.clone().sub(cam.origin), z=v.dot(cam.forward)
-    const u=.5+focal*v.dot(cam.right)/(size*z), y=.375+focal*v.dot(cam.down)/(size*z)
+    const u=.5+scale*v.dot(cam.right)/(size*z), y=.375+scale*v.dot(cam.down)/(size*z)
     dot.hidden=!(z>0 && u>=0 && u<=1 && y>=0 && y<=.75)
     if(!dot.hidden){
       const box=imageBox(image)
@@ -1061,7 +1072,7 @@ function createLiveMap(){
       return
     }
     if(!estimate){note.textContent='Views disagree · Recheck point or clear pin';return}
-    note.textContent='Base XYZ ≈ '+estimate.toArray().map(x=>Math.round(x*1000)).join(' / ')+' mm · Tap to check'
+    note.textContent=(cam.pinFocal?'Bench fit · XYZ ≈ ':'Base XYZ ≈ ')+estimate.toArray().map(x=>Math.round(x*1000)).join(' / ')+' mm · Tap to check'
     projectPin(cam,image)
   })
   function offer(sample,image){
@@ -1072,7 +1083,7 @@ function createLiveMap(){
     if(lastFresh && sample.capture-lastFresh>=2000) resetPair(waiting)
     if(sample.capture<lastFresh) return
     if(enabled && physical){
-      pinFrame={sample,image:$('photo'),cam:cameraPose()}
+      pinFrame={sample,image:$('photo'),cam:pinCamera()}
       if(estimate) projectPin(pinFrame.cam,image)
       else if(!anchor) note.textContent='Tap a stationary landmark to pin'
     }

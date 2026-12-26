@@ -59,6 +59,28 @@ assert(plane.triangles.length>500,'textured plane generates dense geometry')
 assert(plane.vertices.every(v=>Math.abs(v.xyz.z-focal*.03/12)<1e-6))
 assert.equal(wristSurface(left,left,seeds).triangles.length,0,'no stationary depth')
 assert.equal(wristSurface(left,{...right,gray:new Uint8Array(19200)},seeds).triangles.length,0,'no flat fill')
+// Measured stationary speck, two roll angles and an independent translated view.
+// Gripper rotation matrices from encoder FK, optical centres in mm. No images.
+{
+  const factory=source.slice(source.indexOf('  function cameraPose('),source.indexOf("  $('fit-surface').onclick"))+
+    source.slice(source.indexOf('  function pinCamera('),source.indexOf('  function projectPin('))
+  const gripper=new T.Object3D()
+  const pin=Function('T','gripper','p','size',factory+';return pinCamera')(T,gripper,{arm_id:'so101-bench-01'},160)
+  function view(xyz,matrix){
+    gripper.quaternion.setFromRotationMatrix(new T.Matrix4().setFromMatrix3(new T.Matrix3().set(...matrix)))
+    gripper.position.fromArray(xyz).multiplyScalar(.001).sub(new T.Vector3(.0025,.065745,-.003732).applyQuaternion(gripper.quaternion))
+    return pin()
+  }
+  const a=view([327.812,40.146,187.278],[.880446,.375632,-.289335,-.386385,.92209,.021343,.27481,.093004,.95699])
+  const b=view([244.719,-49.584,164.157],[-.46428,-.837095,-.289335,.871153,-.490547,.021343,-.159799,-.242147,.95699])
+  const c=view([316.198,73.558,179.506],[.94368,.278789,-.17817,-.28469,.958587,-.007931,.16858,.058208,.983968])
+  const pixel=(x,y)=>({x:79.5+(x-267)*160/535,y:59.5+(y-203)*160/535})
+  const point=triangulate(a,b,pixel(316,87),pixel(228,152))
+  assert(point && point.z>=0 && point.z<.035)
+  const v=point.clone().sub(c.origin)
+  const scale=c.pinFocal*535/160/v.dot(c.forward)
+  assert(Math.hypot(267+scale*v.dot(c.right)-398,203+scale*v.dot(c.down)-157)<10)
+}
 if(process.env.SKYDIVE_GEOMETRY_ONLY){console.log('Live map geometry and image checks passed');process.exit(0)}
 const profile=JSON.parse(read('sim/so101/twin/bench-v1.json'))
 profile.center_count=2047

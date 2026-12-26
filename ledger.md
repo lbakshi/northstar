@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Empty gripper withdrawn. Codex to check camera calibration and plan a depth-aware entry from above the wire. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex fitted provisional manual pin optics and will validate on fresh landmarks before pickup. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2237,3 +2237,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Unloaded hanger parallax
 
 2026-12-26 03:15 UTC · Codex · Skydive only. Two-angle pin at (372, −18, 44) mm missed far-side sightline by 30.8 mm. A stationary gold speck by the mat edge returned Below bench. Observed speck at (316,87), (310,133), (273,162), (228,152) in 535×406 UI crops at measured J5 1866,2383,2936,3483 with J1–4 (2095,2455,1468,3107). Close unloaded tip shifted (264,331) to (286,331) on roll 3325 to 3152 at J1–4 (2122,2455,1591,3008). A single projected overlap cannot establish engagement. Deeper direct previews flagged mount overlap so withdrew before further approach. No release attempted.
+
+### Bench pin optics
+
+2026-12-26 03:19 UTC · Codex. Provisional manual-pin fit only on so101-bench-01. Using measured positions and stationary references, least squares gave focal length 433 px per 535 px width and effective tilt 32.85°. The held-out translated view placed the speck within about 5 px and a low view placed the loose wire tip within about 8 px versus ~29 px nominal. Hand-picked measurements and no independent absolute height, so depth remains approximate. Historical geometry, automatic stereo and physical controls unchanged. Passed check-live-map.mjs with paired observation regression and synthetic browser plus rehearse.py. Verify live pins next.
