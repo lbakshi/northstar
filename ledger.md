@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex carrying silver toward striped hanger, verify eyelet before release. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Silver held. Codex to reacquire displaced wire from a side view. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2318,3 +2318,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Silver pickup from overhead survey
 
 2026-12-26 05:10 UTC · Codex. Shallow pinches including a load of 40 left silver on bench. Remapped pickup from above after seven high samples projected onto clear countertop. Third eyelet ray residual 1.2 mm. Deeper pickup near tool 294/91/5 mm sustained gripper 1524 measured against 1520 goal and load 40. Eyelet stayed fixed through 31 mm proof lift and carry to 326/10/105 mm. No release yet.
+
+### Silver eyelet alignment and retreat
+
+2026-12-26 05:18 UTC · Codex via Skydive. Elevated lateral approach displaced hanger despite 18 mm lift. Refit 332/-32/94 mm, third ray residual 0.8 mm. Retreated over bench and changed roll from 2936 to 1503 in stages with gripper 1524 load 40. Loop overlapped pin at pan 2128 elbow 1454 wrist 3164. Descent to tool height 76 mm failed to reveal wire through loop. No release. Withdrew to 310/20/83 mm. Wire absent from predicted position on withdrawal. Reacquire before another attempt.
