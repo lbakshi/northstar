@@ -1610,7 +1610,7 @@ function drawShadows(){
       renderer.clear()
       renderer.render(ghostScene,camera)
       renderer.setRenderTarget(trail)
-      overlayMaterial.opacity=index===endpoints.length-1 ? .78 : .12+.21*(index+1)/endpoints.length
+      overlayMaterial.opacity=index===endpoints.length-1 ? .30 : .06+.12*(index+1)/endpoints.length
       renderer.render(overlayScene,flat)
     })
     renderer.setRenderTarget(null)
