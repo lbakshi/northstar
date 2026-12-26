@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Silver held crosswise. Codex to account for ribbon and wire deflection. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero verified. Empty jaws. Codex to survey base for loose ornaments and accessible loops. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2338,3 +2338,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Silver crosswise grasp and hanger deflection
 
 2026-12-26 05:53 UTC · Codex via Skydive. Outward adjustment gave a verified carry but the moving jaw covered the cap. Returned to bench. Crosswise pickup with loop near pixel 264/191 in 535×406 wrist view held through lift and roll at measured gripper 1520–1521, load 32–40. Hanging tip pinned at 320/−46/95 mm with third sightline 0.3 mm away. Near roll 3898 the tip shifted about 50 pixels from prediction as foliage contacted the grasp. Lower entry also displaced it. Withdrew without release. At roll 462 ribbon occupies left side, avoid sweeping it through tree. All poses historical only.
+
+### Far side approach and lost silver
+
+2026-12-26 05:59 UTC · Codex via Skydive. Ribbon cleared at roll 2346. Approached above the branch at tool height 148 mm. Foliage obscured the loop at 125 mm. On withdrawal silver was absent before opening, despite load 24. Side view showed the low tip empty. Silver location unresolved. Patterned green beside base twine fitted near 309/−58/39 mm in cockpit, wider angle missed by 3.9 mm and alternate depth estimate differs by 17 mm. Do not infer a clear descent from the pin. No confirmed placements.
