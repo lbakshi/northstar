@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex lifted silver to 70 mm. Recheck pilot link before surveying tree. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex remapped lower hook and approached with silver. Check neighbor clearance before threading. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2406,3 +2406,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Tucked lift with silver
 
 2026-12-26 08:42 UTC · Codex via Skydive. At tool X 359, 286 and 263 mm J3 relative -40 gave +1, -12 and -31 counts. All tracking stops. After wrist flexion, longer lift moved J3 1629 to 1492 and tool Z 44 to 70 mm before pilot link expiry. Grip 40 and silver visible, torque hold to recheck. Keep pitch compensation separate until lift verified. No new release.
+
+### Lower hook from above
+
+2026-12-26 08:48 UTC · Codex via Skydive. Two-step survey and overhead roll isolated a red-white free end left of the twine. Skydive fit 371/-20/80 mm. Three-ray estimate 371/-19/82 mm predicted pixel 297,221 versus observed about 294,221 in a fourth 535×406 view. Neighbor center roughly 383/-43/116 mm from partially clipped views, uncertain. Tracking stop after pan +18 and pitch -42 measured, tool 366/2/90 mm. Grip load 40, torque on, no release. Recheck camera and payload clearance before descent.
