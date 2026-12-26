@@ -67,8 +67,8 @@ const pen=new T.ShaderMaterial({
         vec2 dir=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);
         vec2 q=at+pixel*dir;
         vec4 adj=texture2D(faces,q);
-        if(adj.a<.1 || distanceAt(q)-z>z*pixel.y*4.) ink=1.;
-        else if(i%2==0 && distance(center.rgb,adj.rgb)>.47) ink=max(ink,.78);
+        if(adj.a<.1 || distanceAt(q)-z>z*pixel.y*7.) ink=1.;
+        else if(i%2==0 && distance(center.rgb,adj.rgb)>.66) ink=max(ink,.53);
       }
       if(ink==0.) discard;
       vec3 color=center.a>.85?vec3(.78,.05,.14):
@@ -95,6 +95,7 @@ function renderOutlines(){
     camera.layers.set(0)
   }
   if(routeScene.visible){
+    drawShadows()
     renderer.clearDepth()
     renderer.render(routeScene,camera)
   }
@@ -1546,63 +1547,87 @@ function buttons(){
 // Sequence editor. Keep only one outstanding move on the existing pilot channel.
 let plan=null
 const moveList=$('move-list'), playRoute=$('preview-steps')
-// Each shadow shares the STL buffers. Only transforms and shading are local.
-function routeShadow(color, strength, order, target=false){
-  const body=arm.clone()
-  const axes=joints.map(([joint])=>body.getObjectByName(joint.name))
-  const material=new T.ShaderMaterial({
-    transparent:true,depthWrite:target,
-    defines:target?{FINAL_POSE:1}:{},
-    uniforms:{tint:{value:new T.Color(color)},strength:{value:strength}},
-    vertexShader:`
-      varying vec3 viewNormal;
-      void main(){
-        viewNormal=normalMatrix*normal;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      varying vec3 viewNormal;
-      uniform vec3 tint;
-      uniform float strength;
-      void main(){
-        float rim=1.-abs(normalize(viewNormal).z);
-        #ifdef FINAL_POSE
-          float light=.5+.5*dot(normalize(viewNormal),normalize(vec3(.3,.8,.45)));
-          gl_FragColor=vec4(tint*(.32+.92*light),.62+.34*rim);
-        #else
-          gl_FragColor=vec4(tint,strength*(.20+.80*rim*rim));
-        #endif
-        #include <colorspace_fragment>
-      }`
-  })
-  // Omit the stationary base. Preserve the moving jaw and wrist camera.
-  body.traverse(node=>{if(node.isMesh){
-    node.visible=false
-    node.renderOrder=order
-    node.material=material
-  }})
-  axes[0].traverse(node=>{if(node.isMesh) node.visible=true})
-  body.visible=false
-  routeScene.add(body)
-  return {body,set(counts){
-    body.visible=true
-    degreesFromCounts(counts).forEach((angle,i)=>{
-      axes[i].quaternion.copy(joints[i][1])
-      axes[i].rotateZ(T.MathUtils.degToRad(angle))
+// Render each endpoint once into a depth-tested silhouette. Composite the
+// silhouettes at uniform opacity so overlapping internal parts stay invisible.
+const ghostScene=new T.Scene(), ghostArm=arm.clone()
+const ghostAxes=joints.map(([joint])=>ghostArm.getObjectByName(joint.name))
+ghostArm.visible=true
+ghostArm.traverse(node=>{if(node.isMesh) node.visible=false})
+ghostAxes[0].traverse(node=>{if(node.isMesh) node.visible=node.name!=='Fasteners'})
+ghostScene.add(ghostArm)
+ghostScene.overrideMaterial=new T.ShaderMaterial({
+  vertexShader:`
+    varying vec3 n;
+    void main(){
+      n=normalMatrix*normal;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader:`
+    varying vec3 n;
+    void main(){
+      float light=.5+.5*dot(normalize(n),normalize(vec3(.3,.8,.45)));
+      gl_FragColor=vec4(vec3(.006,.13,.67)*(.65+.55*light),1.);
+    }`
+})
+const silhouette=new T.WebGLRenderTarget(1,1)
+const trail=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+// The cached layer stores premultiplied RGB. Undo that before sRGB output.
+const trailScene=new T.Scene()
+trailScene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  uniforms:{layer:{value:trail.texture}},
+  transparent:true,depthWrite:false,depthTest:false,
+  vertexShader:`
+    varying vec2 at;
+    void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`
+    uniform sampler2D layer;
+    varying vec2 at;
+    void main(){
+      vec4 c=texture2D(layer,at);
+      if(c.a<.001) discard;
+      gl_FragColor=vec4(c.rgb/c.a,c.a);
+      #include <colorspace_fragment>
+    }`
+})))
+const overlayScene=new T.Scene()
+const overlayMaterial=new T.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false})
+overlayScene.add(new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial))
+let endpoints=[],viewKey=''
+function drawShadows(){
+  const key=[faces.width,faces.height,...camera.matrixWorld.elements,...camera.projectionMatrix.elements].join()
+  if(key!==viewKey){
+    silhouette.setSize(faces.width,faces.height)
+    trail.setSize(faces.width,faces.height)
+    renderer.setRenderTarget(trail)
+    renderer.clear()
+    overlayMaterial.map=silhouette.texture
+    endpoints.forEach((angles,index)=>{
+      angles.forEach((angle,i)=>{
+        ghostAxes[i].quaternion.copy(joints[i][1])
+        ghostAxes[i].rotateZ(T.MathUtils.degToRad(angle))
+      })
+      renderer.setRenderTarget(silhouette)
+      renderer.clear()
+      renderer.render(ghostScene,camera)
+      renderer.setRenderTarget(trail)
+      overlayMaterial.opacity=index===endpoints.length-1 ? .78 : .12+.21*(index+1)/endpoints.length
+      renderer.render(overlayScene,flat)
     })
-  }}
+    renderer.setRenderTarget(null)
+    viewKey=key
+  }
+  renderer.render(trailScene,flat)
 }
-const destination=routeShadow(0x1264d5,1,8,true)
-const cursor=routeShadow(0x008c97,.72,7)
-const shadows=[0x9035de,0x6651ea,0x159fdb,0x00b798].map((color,i)=>routeShadow(color,.13+.045*i,i+1))
 const routeLine=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x0069bf,depthTest:false,transparent:true}))
 routeLine.renderOrder=9
-routeScene.add(routeLine)
+const routeMarker=new T.Mesh(new T.SphereGeometry(.004,12,8),new T.MeshBasicMaterial({color:0x094aaf,depthTest:false}))
+routeScene.add(routeLine,routeMarker)
 let animation=0, previewGeneration, pasteError
 function clearRoute(){
   if(!routeScene.visible) return
   cancelAnimationFrame(animation)
   routeScene.visible=false
+  endpoints=[]
   $('route-label').hidden=true
   playRoute.textContent='Preview'
   for(const row of moveList.children) row.classList.remove('current')
@@ -1629,13 +1654,10 @@ playRoute.onclick=()=>{
   routeScene.visible=true
   playRoute.textContent='Clear'
   $('route-label').hidden=false
-  const end=poses.at(-1)
-  destination.set(end)
+  endpoints=poses.slice(1).map(degreesFromCounts)
+  viewKey=''
+  $('route-label').dataset.poses=String(endpoints.length)
   const xyz=points.at(-1).toArray().map(v=>Math.round(v*1000)).join(' / ')
-  const sampleAt=t=>{
-    const i=Math.min(Math.floor(t),steps.length-1)
-    return poses[i].map((v,j)=>v+(poses[i+1][j]-v)*(t-i))
-  }
   const start=performance.now()
   function tick(now){
     if(!routeScene.visible) return
@@ -1643,9 +1665,9 @@ playRoute.onclick=()=>{
     const t=Math.min(steps.length,(now-start)/1100)
     const i=Math.min(Math.floor(t),steps.length-1)
     const done=t===steps.length
-    if(done) cursor.body.visible=false
-    else cursor.set(sampleAt(t))
-    shadows.forEach((shadow,k)=>shadow.set(sampleAt(t*(k+1)/(shadows.length+1))))
+    const segment=(t-i)*24
+    const k=Math.min(23,Math.floor(segment))
+    routeMarker.position.lerpVectors(points[i*25+k],points[i*25+k+1],segment-k)
     $('route-label').textContent=(done?'Final pose':'Move '+(i+1)+' / '+steps.length+' · Illustrative timing')+
       ' · Blue target ≈ '+xyz+' mm'
     if(!moveList.children[i].classList.contains('current')){

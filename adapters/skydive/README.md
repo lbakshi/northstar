@@ -146,9 +146,9 @@ retried on another transport. Reconnection never replays a command.
    leaving zero for unchanged axes. Choose **+ Add move** for another row.
    Each row adds to the prior goals. Use **×** to remove a move. Pasting
    one or more six-count rows into any field replaces the list.
-   **Preview** shows the blue final pose immediately over the measured
-   outline. A teal arm moves along the route, leaving four fading shadows
-   and a tool trace. The target and trail remain after playback. The target
+   **Preview** shows one blue arm per move over the measured outline.
+   Earlier endpoints are fainter than the final pose. A dot follows the
+   tool trace. All poses remain visible after playback. The target
    coordinates are nominal tool XYZ in millimetres. Timing is illustrative.
    **Clear** removes the preview.
    Preview does not issue commands or check for collisions.
