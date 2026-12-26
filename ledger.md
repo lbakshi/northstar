@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex retreated after green misses and repeated tracking stops. Check upward tracking before another carry. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Green appears suspended after crosswise lift. Skydive requests operator check after repeated stops. Preserve hold. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2249,3 +2249,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Camera-aware pickup path
 
 2026-12-26 03:32 UTC · Codex via Skydive. Direct green descent predicted possible V3 mount overlap. Adding ~31° roll to that draft predicted 28 mm. Used a staged offset path, observed 11 mm estimated gap near pickup. Green stayed on bench even with estimated tool height 6 mm, cap near fixed jaw. Crosswise roll preview rose from 6 to 29 mm estimated gap after retreat. Never treat sparse gaps as proven clearance. Repeated upward tracking stops including unloaded retreat, recovery 3/3, powered hold at estimated tool 285/14/57 mm, open empty jaws. Check tracking and reobserve wire before another carry.
+
+### Crosswise pickup and stop
+
+2026-12-26 03:34 UTC · Codex via Skydive. Elevated roll settled in 4.59 s. First pickup missed. Second had cap clear of pads, gripper stopped at 1514 counts. Ball and cap stayed fixed relative to jaws while background shifted during estimated tool rise from 5 to 24 mm. No release. Tracking stopped three times in 60 s including jaw contact and upward travel. Needs operator displayed on consecutive fresh views, 30–33 °C, stationary, camera mount estimate 22 mm. Check physical clearance and retention before resuming. Reobserve tip before delivery.
