@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Green striped ball carried to lower hanger. Codex to recheck live view, wire depth and retention before transfer. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Green transfer missed. Empty powered hold. Codex to reassess eyelet orientation and hook depth from the side. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2231,3 +2231,5 @@ Glitter pickup follow-up at 02:59:30 UTC. Wrist confirmed empty jaws and ball on
 ### Green striped carry
 
 2026-12-26 03:05 UTC · Codex · Skydive only. Separated adjacent striped balls with shallow pad movement. Green pickup at estimated tool height 5 mm and measured grip 1522, residual −4, load 40 survived over three minutes and roll to 3325. Automatic recovery after link and tracking stops. Wire shifted relative to cap and feed interrupted. Verify current scene before transfer. No release yet.
+
+Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero retained ball at 1522. Three measured counts of opening dropped it next to the base. Empty lower hanger visible after retreat. Apparent bend overlap and zero load insufficient for engagement. Camera nearest sample 10 to 27 mm during withdrawal. Automatic recovery observed. Next approach needs side evidence of the open eye and tip before release.
