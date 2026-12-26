@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second striped globe lifted. Codex to survey free hanger before approach. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe set down on bench. Base pull inconclusive. Codex to map alternate attachment. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2422,3 +2422,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Second striped pickup
 
 2026-12-26 09:23 UTC · Skydive via Chrome. Same-roll tip fits disagreed by about 16 mm across wrist orientations despite small within-view residuals. Silver slipped during 31-count pan without a jaw command. Grip load fell 40 to 24 to 0 and image confirmed empty. Landing unverified. Loose striped pin 253/63/28 mm with 3.7 mm check residual. Closed on body at measured [1876,2480,1837,3072,3098,1525]. Verified retention from tool height 5 through 13, 41 and 83 mm at load 48. Tracking stops interrupted lifts, verified powered holds before resuming. Last measured [1876,2480,1444,3173,3098,1525]. No second placement yet.
+
+### Lower hanger and fabric test
+
+2026-12-26 09:52 UTC · Codex via Skydive. The lower wire deflected against the second striped globe. The new tip pin near 415/-39/91 mm left negligible modeled camera clearance at the attempted approach. Set the globe down and verified separation in multiple views. The plaid seam pin changed from 341/-64/56 to 344/-63/53 mm after a short pinch and inward pull. No verified inward translation. Jaw load 24 fell to zero on opening. Tracking stalled during the pull and also during empty upward travel. Recovered powered holds through the cockpit. Check visual displacement independently of stalls and avoid pulling the free twine.
