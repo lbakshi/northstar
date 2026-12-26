@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Silver held near striped hanger. Verify support before release. Codex to reassess depth and eyelet visibility. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Silver on counter. Codex checking camera clearance before deeper grasp. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2290,3 +2290,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Supported silver reorientation
 
 2026-12-26 04:20 UTC · Codex via Skydive. Oblique grip at measured roll 2936, ball near pixel 300/272 in 535×406, closed to 1520. Five counts of preload after automatic recovery gave load 48. Verified lift 24 mm and 40 mm lateral carry. On clear counter at 5 mm tool height, easing to 1524 then drawing the tool inward about 25 mm exposed the cap. Regripped at 1520 load 48, carried through 147 mm tool height. Two-view branch estimate 379/-23/133 mm, approximate. Passed inside and below it. Wire moved relative to cap during lateral check. Crossing occluded by moving finger, support unproven. No release.
+
+### Silver loop and Sequence field check
+
+2026-12-26 04:29 UTC · Codex via Skydive. Wire passed the cap at elbow/wrist readings 1498/3186 and 1524/3150. Returned silver to the counter before opening. Saved and reloaded 2448 history points. After Preview, first survey stopped short at elbow and skipped step two. Replanned from verified hold. Both pan and wrist steps completed, final wrist moved 90 of 95 counts and settled in 1596 ms. At tool height 17 mm closure to 1511 gave zero load. Reopened. Camera fastener proximity estimate 9 mm needs checking before descent.
