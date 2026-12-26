@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex verified mount preview and backed off after repeated tracking stops. Recheck jaw depth and low-pose tracking before retry. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex isolated shoulder stall. Red and green loops exposed. Check an alternate pickup direction and transport path. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2209,3 +2209,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Physical camera sweep verification
 
 2026-12-26 UTC · Codex verified release 41 (46b012f) in local Skydive with 568 prior points. Rejected a predicted 2 mm mount pass and rolled first. Estimated nearest sample gap at pickup was 22 mm. Sparse points cannot establish physical clearance or identify the cause of stalls. Striped ball stayed on mat on test lift. Outward correction gave no grip load. Inward adjustment and withdrawal produced three tracking stops around 02:25:48–02:26:14 UTC. UI verified powered hold after recovery 3/3 at estimated tool height 18 mm, open jaws and 31–34 °C. Re-observe ball and check wrist tracking off mat before another descent. No verified placement.
+
+### Tucked pickup and isolated lift
+
+2026-12-26 UTC · Codex, Skydive UI only. At about 195 mm reach a shoulder-only -44 count lift left J2 at 2450, then 2454 after recovery. Do not assume shoulder travel. Red cap moved sideways under closure, gripper load 32 at 1526 counts persisted even after ball visibly separated. Verify lift by image against a stationary reference. On withdrawal at 02:35:20 UTC both loops faced the same way on the mat. Empty recovered powered hold, tool estimate 210/9/16 mm, nearest mount sample about 40 mm, 30–34 °C. No verified hang.
