@@ -443,9 +443,11 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <label id="live-map-landmarks-control" hidden><input type="checkbox" id="live-map-landmarks">Show landmarks</label>
 <div class="end"><button id="live-map-toggle" aria-pressed="false">Start map</button>
 <button id="live-map-clear" title="Clear this tab’s map. Astra’s saved map is unchanged." disabled>Clear map</button>
+<button id="load-history" title="Load saved Skydive landmarks locally for camera proximity only">Load history</button><input type="file" id="history-file" accept=".json" hidden>
 <button id="live-map-save" hidden title="Download sparse landmarks for Astra. The display surface stays separate.">Save for Astra</button></div>
 </div>
 <div class="map-readout">
+<b id="camera-path" hidden></b><span id="history-result"></span>
 <span id="live-map-status" role="status">Off</span><span id="live-map-origin"></span>
 <span id="live-map-saved" hidden></span><span id="live-map-surface" hidden></span><span id="live-map-recognition" hidden></span>
 </div>

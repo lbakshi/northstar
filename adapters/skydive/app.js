@@ -86,7 +86,7 @@ function renderOutlines(){
   renderer.setRenderTarget(null)
   renderer.render(paper,camera)
   renderer.autoClear=false
-  if(surroundings.group.visible){
+  if(surroundings.group.visible || contact.visible || trace.visible){
     // Render the same scene in color, excluding the normal-encoded arm.
     // The grid is a scale reference and must never hide evidence.
     renderer.clearDepth()
@@ -503,7 +503,7 @@ function createLiveMap(){
   let interrupted=true
   function setStatus(message){
     if(status.textContent!==message) status.textContent=message
-    $('live-map-clear').disabled=!sceneData && !previous
+    $('live-map-clear').disabled=!sceneData && !previous && !imported.length
   }
   function updateAge(){
     if(!sceneData) return
@@ -535,6 +535,9 @@ function createLiveMap(){
     if(!keepPort){savedPort?.postMessage('close');savedPort?.close();savedPort=null}
     saved.hidden=true
     savedSurface=null;savedSignature='';savedPreview=false
+    imported=[];$('history-result').textContent=''
+    contact.visible=trace.visible=false
+    previousCloud=null
     scans=[];liveMesh=null;survey.checked=false;lastComparison=0
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
     remote=[];remotePatches=[];remoteGroups=[];local=null
@@ -935,7 +938,30 @@ function createLiveMap(){
   }
   // A rolling display cache only. Keep the sparse export and saved maps independent.
   const survey=$('survey')
-  let scans=[], liveMesh=null, lastComparison=0
+  let obstacles=[],imported=[],scans=[], liveMesh=null, lastComparison=0
+  const file=$('history-file')
+  $('load-history').onclick=()=>file.click()
+  file.onchange=async()=>{
+    const item=file.files[0], token=epoch
+    file.value=''
+    if(!item) return
+    try{
+      if(item.size>2000000) throw Error()
+      const data=JSON.parse(await item.text())
+      if(token!==epoch || panel.hidden) return
+      if(data.schema!=='skydive-map-v1' || data.device_id!==p.arm_id ||
+        data.frame!=='nominal_arm_base_mm' || data.motion_permitted!==false ||
+        !Number.isSafeInteger(data.capture_ms) || data.capture_ms>Date.now() ||
+        !Array.isArray(data.points) || !data.points.length || data.points.length>4096 ||
+        !data.points.every(r=>Array.isArray(r) && r.length===4 &&
+          r.slice(0,3).every(x=>Number.isFinite(x) && Math.abs(x)<=3000) &&
+          Number.isSafeInteger(r[3]) && r[3]>0 && r[3]<=data.capture_ms)) throw Error()
+      imported=data.points.map(r=>new T.Vector3(...r.slice(0,3)).multiplyScalar(.001))
+      $('history-result').textContent=imported.length+' prior points · path only'
+      paint()
+      buttons()
+    }catch{$('history-result').textContent='History rejected'}
+  }
   function refreshSurface(batch){
     if(batch.capture<lastComparison) scans=[]
     lastComparison=batch.capture
@@ -964,6 +990,16 @@ function createLiveMap(){
     paint()
   }
   function paint(){
+    const cells=new Map()
+    function include(xyz){
+      cells.set(xyz.toArray().map(v=>Math.round(v*200)).join(','),xyz)
+    }
+    imported.forEach(include)
+    for(const pt of sceneData?.points || []) include(pt.xyz)
+    for(const scan of scans) for(const vertex of scan.vertices) include(vertex.xyz)
+    for(const vertex of savedSurface?.vertices || []) include(vertex.xyz)
+    obstacles=[...cells.values()]
+    if(imported.length) $('live-map-clear').disabled=false
     $('survey-control').hidden=!scans.length
     $('map-archive-control').hidden=!(scans.length && savedSurface)
     if(!savedSurface) archive.checked=false
@@ -1093,10 +1129,99 @@ function createLiveMap(){
       }catch{noFeed('Image comparison unavailable')}
     },0)
   }
-  return {offer,activate,noFeed,active:()=>enabled && !panel.hidden,paired:measured,
+  return {offer,activate,noFeed,obstacles:()=>obstacles,active:()=>enabled && !panel.hidden,paired:measured,
     stale(){if(lastFresh && Date.now()-lastFresh>=2000) noFeed();else updateAge()}}
 }
 const liveMap=createLiveMap()
+// Sweep conservative, wrist-local part bounds without disturbing measured joints.
+function cameraSweep(start,end,frameAt,boxes,points){
+  const travel=start.reduce((n,x,i)=>n+Math.abs(x-end[i]),0)
+  const steps=Math.ceil(travel/1.5)
+  const path=[],inverse=new T.Matrix4(),local=new T.Vector3(),nearest=new T.Vector3()
+  let hit=null,best=.10
+  for(let i=0;i<=steps;i++){
+    const t=steps?i/steps:0
+    const frame=frameAt(start.map((x,j)=>x+(end[j]-x)*t))
+    const eye=new T.Vector3(.0025,.065745,-.003732).applyMatrix4(frame)
+    path.push(eye)
+    inverse.copy(frame).invert()
+    for(const point of points){
+      if(point.distanceToSquared(eye)>.25**2) continue
+      local.copy(point).applyMatrix4(inverse)
+      for(const {box,name} of boxes){
+        box.clampPoint(local,nearest)
+        const gap=nearest.distanceTo(local)
+        if(gap<best){
+          best=gap
+          hit={gap,name,t,point,near:nearest.clone().applyMatrix4(frame)}
+        }
+      }
+    }
+  }
+  return {path,hit}
+}
+const kitBoxes=wristKit.children.map(({geometry,name})=>{
+  geometry.computeBoundingBox()
+  return {box:geometry.boundingBox.clone(),name}
+})
+function kitFrame(angles){
+  const frame=new T.Matrix4(),rotation=new T.Matrix4()
+  joints[0][0].parent.updateWorldMatrix(true,false)
+  frame.copy(joints[0][0].parent.matrixWorld)
+  angles.forEach((angle,i)=>{
+    const [joint,neutral]=joints[i]
+    frame.multiply(rotation.makeRotationFromQuaternion(neutral).setPosition(joint.position))
+    frame.multiply(rotation.makeRotationZ(T.MathUtils.degToRad(angle)))
+  })
+  return frame
+}
+const trace=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({depthTest:false}))
+const contact=new T.Mesh(new T.SphereGeometry(.006,12,8),new T.MeshBasicMaterial({depthTest:false}))
+for(const part of [trace,contact]){
+  part.visible=false
+  part.layers.set(mapLayer)
+  part.renderOrder=10
+  scene.add(part)
+}
+let previousPath='',previousCloud=null
+function previewKit(){
+  const output=$('camera-path'),points=liveMap.obstacles()
+  const valid=last?.pilot && fresh(last) && liveMap.paired(last) && last.row?.[0]?.length===6 && last.row?.[1]?.length===6
+  const delta=offsets.map(input=>Number(input.value))
+  const staged=delta.some(Boolean)
+  const key=valid && offsets.every(i=>i.disabled || i.validity.valid)?
+    [last.row[0],last.row[1],delta,last.state].join('|'):''
+  if(previousPath===key && previousCloud===points) return
+  previousPath=key;previousCloud=points
+  trace.visible=contact.visible=false
+  output.style.color=''
+  output.hidden=!last?.pilot
+  if(!key){
+    output.textContent='Arducam · Path unavailable'
+    return
+  }
+  const from=last.row[0], to=last.row[1].map((v,i)=>delta[i]?v+delta[i]:from[i])
+  const {path,hit}=cameraSweep(degreesFromCounts(from).slice(0,5),
+    degreesFromCounts(to).slice(0,5),kitFrame,kitBoxes,points)
+  const color=hit?.gap<=.02?0xb52727:0xa76919
+  if(staged && path.length>1){
+    trace.geometry.dispose()
+    trace.geometry=new T.BufferGeometry().setFromPoints(path)
+    trace.material.color.setHex(color)
+    trace.visible=true
+  }
+  if(hit){
+    contact.position.copy(hit.point)
+    contact.material.color.setHex(color)
+    contact.visible=true
+    if(hit.gap<=.02) output.style.color='#b52727'
+  }
+  const position=path.at(-1).toArray().map(x=>Math.round(x*1000)).join('/')
+  output.textContent='Arducam '+(staged?'plan':'now')+' '+position+' mm'+' · '+(hit?
+    hit.name+' '+(hit.gap===0?'possible overlap':'≈ '+Math.round(hit.gap*1000)+' mm')+
+    (staged?' at '+Math.round(hit.t*100)+'%':''):points.length?'No nearby samples':'Unmapped')+' · Gaps unknown'
+}
+
 let sentGeneration='', pilotSession='', watching=false
 let scanGeneration='', scanStopRequested=false
 function scanning(){return !!scanGeneration || !!last?.slow_scan?.active}
@@ -1394,6 +1519,7 @@ function buttons(){
     input.nextElementSibling.textContent=last?.pilot?
       (input.validity.valid?degrees.toFixed(2)+'°':'Out of range')+' · '+min+'…+'+max:'—'
   })
+  previewKit()
   drawDial()
   $('send').disabled=scanning() || !(last?.pilot && last.generation && (overlapping() || sentGeneration!==last.generation) &&
     (!dragStart || overlapping()) && Date.now()-last.capture<700 && !last.faults.some(Boolean) &&
