@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex holding silver at reversed approach. Verify insertion depth before release. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex holding silver after diagonal approach. Need unloaded view of free end. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2414,3 +2414,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Silver wire compliance
 
 2026-12-26 08:57 UTC · Skydive via Chrome. Wire moved away during globe-first approach. Tucked and reversed roll. Ribbon occluded loop at 3640, clear at 3294. New visible free end 391/-17/91 mm, third ray 0.3 mm, closer view 3.6 mm. Supersedes earlier target for this attempt. Removed pin overlay. Lowered to Z 85 mm. Pan 2063 to 2071 to 2059 showed bend movement without convincing sustained capture. Grip 40, no release. Recheck depth and wire direction.
+
+### Diagonal silver insertion test
+
+2026-12-26 09:02 UTC · Codex via Skydive. Fit tip to bend direction approximately (-13,-8,-9) mm. Diagonal sweep, transverse test and return. Bend moved about 11 pixels in frame for pan 2071 to 2083. Local projection experiment gave stationary residual 11–18 px for depth 90–140 mm versus carried residual 11 px. Ambiguous flex or sliding. Grip goal 1520 to 1523 reduced load 40 to 24 without visible slip, restored 1520 and load 48. Not proof of support. Last hold [2075,2480,1604,2743,3380,1525]. No release.
