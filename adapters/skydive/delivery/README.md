@@ -10,6 +10,13 @@ with Chrome, Pillow and the requirements installed. Open a pull request.
 and Chrome rehearsal on GitHub-hosted runners. No bench credentials or
 self-hosted runner are involved. A pull request cannot publish.
 
+**Pillow 13 handoff.** Before the next website pickup, the bench operator
+should [pause the updater](#freeze-and-recover) and compare the reviewed
+main workflow with the installed `trusted.yml`. Expect only the change from
+`pillow==12.1.1` to `pillow==13.0.0`. Keep the old pin for rollback and
+replace it with the exact reviewed workflow while the updater is idle.
+Preserve any existing pause. Website approval remains separate.
+
 After the website change reaches main, open the [workflow run](https://github.com/lbakshi/northstar/actions/workflows/skydive.yml).
 The production reviewer should compare **both files** at the run SHA against
 the live revision, including any earlier unpublished changes. Check for automatic
