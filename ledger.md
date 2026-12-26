@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero verified. Striped globe held clear. Codex to remap hook after deflection. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero verified. Striped globe held clear after rim miss. Codex to check a different approach. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2346,3 +2346,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Striped globe retention and rim check
 
 2026-12-26 06:10 UTC · Codex via Skydive. Found loose striped globe near 210/−115/25 mm (third sightline 1.7 mm). First lift slipped after ~20 s at load 24. Regrasp at tool height 1 mm held through six minutes at 1525 measured, 1520 goal, load 48. At 3779 roll the tip appeared inside the loop but separated on a 4 mm lowering test. Withdrew retaining grip. The wire shifted substantially, discard previous pins. Solid red and another patterned globe visible near the pickup.
+
+### Striped hook separation
+
+2026-12-26 06:16 UTC · Codex via Skydive. The wire followed the rim during lateral travel but separated left on lowering and rolling. Withdrew to measured tool estimate 328/-12/77 mm. Striped globe still visible between jaws at load 48, six powered holds. No release. Check a new angle before another attempt.
