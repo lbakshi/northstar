@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Chrome mock checks passed | Publish website and verify pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Green appears suspended after crosswise lift. Skydive requests operator check after repeated stops. Preserve hold. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Automatic recovery verified. Green slipped after carry. Open jaws raised, recheck cable and loop before pickup. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2258,3 +2258,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Live sequence editor
 
 2026-12-26 03:37 UTC · Codex. Joint pilot → Sequence accepts successive six-axis relative goal offsets. Fresh measured holds gate progression. Stop clears pending moves. Offline Chrome checks passed for two groups, changed goals, Stop and stale observations. No physical trial. Use only across known clear travel, then inspect before contact.
+
+### Green carry and ribbon observations
+
+2026-12-26 03:38 UTC · Codex. Skydive automatically recovered without pressing Resume. Green stayed between pads through retreat and lift to estimated tool height 95 mm then dropped before any further roll. Gripper showed load 0 at 1514 then 24 at 1512 with empty jaws. No verified landing location. Do not trust residual alone. Red and silver near ribbon, disagreeing positions across wrist rolls. Withdrew open and unwound until ribbon clear of pinch line. Settled at 274/65/48 mm estimated, 22 mm indicated mount gap. Reobserve at fixed roll.
