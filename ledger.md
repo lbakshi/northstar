@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Automatic recovery verified. Green slipped after carry. Open jaws raised, recheck cable and loop before pickup. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Ribbon repeatedly crosses open jaws after withdrawal. Await physical cable clearance and hands clear before motion. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2266,3 +2266,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Sequence release
 
 2026-12-26 UTC · Codex. CI caught a receipt overlapping Send group at 1120 px. Tightened the action row and passed narrow Chrome sequence checks and [production run 44](https://github.com/lbakshi/northstar/actions/runs/51891521664). Authenticated public page and module returned af8792e. No controller restart or physical trial.
+
+### Ribbon across pickup path
+
+2026-12-26 03:40 UTC · Codex. Fixed-roll lateral silver loop rays agreed within 0.3 mm but the loose white ribbon crossed the opening again. Open withdrawal and 724-count unwind left ribbon spanning both finger projections at rest, tool approximately 237/79/29 mm. No closure. Static mount estimate 17 mm does not clear flexible cable. Check cable routing physically before further operation.
