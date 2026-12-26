@@ -907,7 +907,7 @@ function createLiveMap(){
     resetPin.hidden=false
     if(!anchor){
       anchor={cam,pixel}
-      note.textContent='Pinned · Move camera 12+ mm and tap same point'
+      note.textContent='Pinned '+Math.round(u*100)+'%, '+Math.round(v*100/.75)+'% · Move 12+ mm and tap same point'
       return
     }
     if(estimate){
@@ -921,6 +921,11 @@ function createLiveMap(){
       return
     }
     estimate=triangulate(anchor.cam,cam,anchor.pixel,pixel)
+    if(estimate && p.arm_id==='so101-bench-01' && estimate.z<0){
+      estimate=null
+      note.textContent='Below bench · Clear pin and recheck for movement'
+      return
+    }
     if(!estimate){note.textContent='Views disagree · Recheck point or clear pin';return}
     note.textContent='Base XYZ ≈ '+estimate.toArray().map(x=>Math.round(x*1000)).join(' / ')+' mm · Tap to check'
     projectPin(cam,image)

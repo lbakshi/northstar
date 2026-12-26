@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Mapping from wrist only | Verify Live pin release and reproject the hanger from additional poses. Zero confirmed. |
+| Physical ornament hanging | Codex on main | Mapping from wrist only | Use off-center taps and check moving wire against independent poses. Zero confirmed. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2153,3 +2153,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Wrist landmark pin
 
 2026-12-26 UTC · Codex on main. Operator specified wrist only. Tap a fixed point while Holding, move the camera at least 12 mm, then tap the same point. Dashed projection is an estimate. A third tap checks distance to the sightline. Discard when the branch moves. Chrome synthetic Live map fixture passed including stationary rejection, reset and no additional pilot requests in passive mode. Installed trusted workflow matched except Pillow 13.0.0. Preserved old copy and updated the pin while updater idle. Deployment and physical landmark check pending.
+
+### Live pin verification
+
+2026-12-26 UTC · Codex on main. Approved and activated 4a5db00 via verified GitHub run 51874174647. The physical Chrome tab retained the powered grip after refresh. Initial locator taps landed at center. Direct screen taps placed the marker on the wire, but a third view missed by 10.5 mm. Another pair projected below the bench. Cleared both. Report first tap coordinates, reject negative bench heights on this device and override the generic output width. Synthetic Live map check passed. No release of the ball.
