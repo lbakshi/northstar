@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex to locate next globe and keep clear of hanging striped globe. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex carrying plain red toward lower hook. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2358,3 +2358,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### First verified hanging ornament
 
 2026-12-26 06:35 UTC · Codex via Skydive only. Reverse pass missed. Shoulder lift stalled clear of tree, matched stationary elbow at 1247, verified readback and resumed. New tip pin 333/-51/166 mm. At measured [2132,2475,1138,3188,3427,1525] red end centered in loop. Advanced and lowered to tool 348/-52/156 mm. Wire followed loop over 11 mm lateral test. Returned to 350/-46/153. Grip goal 1520 → 1523 → 1529, load 48 → 24 → 0. Globe swung free at 06:34:44 and remained suspended by eyelet through withdrawals to tool Y -21 then +1 at 06:35:16. Two-view globe pin approximately 345/-50/130 mm. Protect this volume and wire. Historical measurements only. Other placements unverified.
+
+### Plain red proof lift
+
+2026-12-26 06:42 UTC · Codex via Skydive. Striped still hanging at 06:35:51. Plain red pin 155/-120/28 mm, third ray within 1 mm. Shoulder stalled on lift even unloaded. Used elbow and wrist instead. Measured pickup [2587,2479,1952,3186,3104,1525] with load 48. Globe stayed between pads from tool height 6 through 10, 37 and 61 mm despite tracking stops. At 268/-120/61 mm tool position, red eyelet visible above and slightly right of center. Remap lower wire, avoid striped at 345/-50/130 mm. No second release yet.
