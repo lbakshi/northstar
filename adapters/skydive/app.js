@@ -2068,7 +2068,7 @@ function show(sample,message='No fresh paired sample'){
   if(!sample || stats.childElementCount!==names.length || !stats.firstElementChild?.matches('article')) stats.replaceChildren()
   $('alerts').textContent=''
   $('status').textContent=sample?.torque?'Torque · '+sample.torque.map(x=>x?'ON':'OFF').join(' / ')+
-    (sample.state==='Stopped' && sample.drive?.length===6?' · Drive '+sample.drive.join('/'):''):
+    (sample.drive?.length===6?' · Drive '+sample.drive.join('/'):''):
     sample?'Raw observations':missing?'6 / 6 joint readings missing':'Geometry only'
   motors.forEach(m=>{
     m.userData.signal=''

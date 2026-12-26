@@ -23,7 +23,7 @@ try {
   }
   await page.route('**/live',route=>route.fulfill({json:stream?
     {...sample,ms:Date.now(),capture:Date.now(),faults:Array(6).fill(false),
-     bounds:Array(6).fill([-700,500]),state:moving?'Moving':'Holding',busy:moving?[0]:[],drag_ms:350,generation:'offline-test'+session,pilot:true,result:'Test'}:null}))
+     torque:Array(6).fill(1),drive:[80,140,150,80,80,80],bounds:Array(6).fill([-700,500]),state:moving?'Moving':'Holding',busy:moving?[0]:[],drag_ms:350,generation:'offline-test'+session,pilot:true,result:'Test'}:null}))
   await page.route('**/config',async route=>{
     const config=await (await route.fetch()).json()
     config.pi=false
@@ -84,6 +84,7 @@ try {
   await page.selectOption('#mode','Live')
   assert.equal(await workspace.isVisible(),false)
   await page.waitForSelector('#photo')
+  assert.match(await page.textContent('#status'),/Drive 80\/140\/150\/80\/80\/80/)
   assert.equal(await page.locator('#practice').isVisible(),false)
   // MuJoCo's gripperframe at the measured counts above, rounded to millimetres.
   assert.equal(await page.textContent('#tool'),'Tool XYZ ≈ 158 / 60 / -4 mm')
