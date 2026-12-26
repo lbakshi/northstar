@@ -18,7 +18,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe set down on bench. Base pull inconclusive. Codex to map alternate attachment. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe reacquired. Upper wire moved with the rim in only one direction. Codex to check the intermediate depth. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2431,3 +2431,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Local project preference recall
 
 2026-12-26 · Codex side conversation on main. Five project hooks enabled and individually trusted on the setup Mac. Local history index covers 384 user messages in ten project conversations including archived chats. Reviewed 54 supporting messages for 16 topics. No raw history, private references or approvals published. Four offline tests passed including modified-file rejection. Replayed the handlers on a disposable copy of the index and verified trust via Codex. Future preference changes require review. Browser piloting skips the two tool hooks. No hardware commands or live pilot session changes tested here.
+
+### Upper wire depth and engagement checks
+
+2026-12-26 10:39 UTC · Codex via Skydive. Second striped globe reacquired and held at gripper load 48. Three views at roll 3126 put the visible wire near 393/-31/193 mm in the cockpit with 2 mm third-ray residual. Offline fit near 386/-30/192 mm. At pitch 2860 wire passed left during lateral check. At pitch 2813 and elbow 1274, pan 2130 to 2109 moved tool about 11 mm and wire followed partway. Return to 2129 then 2142 showed wire clearly right of ring. No release. Apparent motion in one direction can reflect branch deflection. Recheck live clearance and try between depths.
