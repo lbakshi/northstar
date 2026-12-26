@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Silver held. Codex to plan around overhanging branch using fresh side views. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Silver held. Codex to change depth approach after failed rim test. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2326,3 +2326,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Hanger springback and occlusion
 
 2026-12-26 05:25 UTC · Codex via Skydive. Side views confirmed striped hanger still attached. Pin 316/-48/99 mm, third ray 1.2 mm away. Brief reconnect cleared draft and pin, all six powered holds unchanged. Refit 321/-48/93 mm with 0.5 mm third ray residual. At roll 3756 the tip moved about 30 pixels off prediction on descent to tool height 110 mm and returned on withdrawal. Roll 1010 placed foliage between camera and tip. Roll 1797 showed overhanging twig across the approach. Withdrew to tool 327/26/120 mm with silver held at 1524 load 40, no release. Avoid treating pin agreement as clearance.
+
+### Silver loop rim check
+
+2026-12-26 05:31 UTC · Codex via Skydive. Twig attachment 326/-45/125 mm, 0.5 mm third ray residual. Approximately 32 mm above the last free end estimate. Lower side entry kept both visible. Roll 3904 at tool 347/-36/85 mm brought red end over eyelet silhouette. Short descent to 82 mm and 39 measured counts reverse roll separated them. No secure engagement, no release. Two automatic recoveries during withdrawal. All torque on, silver held 1524 load 40 at tool 339/-6/107 mm. Need independent depth change before crossing the rim.
