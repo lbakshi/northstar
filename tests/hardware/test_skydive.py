@@ -192,6 +192,58 @@ class PilotTests(unittest.TestCase):
     def stopped_row(self):
         return {n: dict(fault=0) for n in sky.NAMES}
 
+    def elbow_probe(self, gap=15, sweeps=45):
+        self.ready()
+        self.pilot.stop("elbow_flex feedback or setup outside bench profile")
+        limits = {n: sky.so101_limits.configured(i)
+                  for n, i in zip(sky.NAMES, self.bus.images.values())}
+        for _ in range(sweeps):
+            self.now += 10_000_000
+            row = {n: dict(v, received_ns=self.now) for n, v in self.pilot.previous.items()}
+            row["elbow_flex"]["position_counts"] += gap
+            self.pilot.probe_elbow(row, limits, self.now)
+        return row, limits
+
+    def test_match_is_one_hold_then_separate_readmission(self):
+        row, _ = self.elbow_probe()
+        ticket = self.pilot.hold_ticket
+        self.assertTrue(ticket)
+        self.assertFalse(self.writes)
+        self.pilot.match_elbow(row, ticket, lambda: False)
+        self.pilot.match_elbow(row, "expired", lambda: True)
+        self.assertFalse(self.writes)
+        for _ in range(2):
+            self.pilot.match_elbow(row, ticket, lambda: True)
+        self.assertEqual(self.writes, [("elbow_flex", 2062)])
+        self.assertEqual(self.pilot.state, "Stopped")
+        self.assertFalse(self.pilot.recover(row, self.now + 2_000_000_000, False))
+        self.pilot.resume()
+        self.tick()
+        self.assertEqual(self.pilot.state, "Checking")
+        for _ in range(45):
+            self.tick()
+        self.assertEqual(self.pilot.state, "Holding")
+        self.assertEqual(len(self.writes), 1)
+
+    def test_probe_rejects_changed_joint_or_fault(self):
+        row, limits = self.elbow_probe()
+        for key, value in [("position_counts", 2050), ("fault", 1), ("goal_counts", 2048),
+                           ("speed_raw", 5), ("torque", 0), ("voltage_decivolts", 20)]:
+            self.now += 10_000_000
+            current = {n: dict(v, received_ns=self.now) for n, v in row.items()}
+            current["gripper"][key] = value
+            self.pilot.probe_elbow(current, limits, self.now)
+            self.assertIsNone(self.pilot.hold_ticket)
+        self.assertFalse(self.writes)
+
+    def test_probe_rejects_large_gap(self):
+        self.elbow_probe(17)
+        self.assertIsNone(self.pilot.hold_ticket)
+
+    def test_probe_needs_full_window(self):
+        self.elbow_probe(sweeps=39)
+        self.assertIsNone(self.pilot.hold_ticket)
+
     def test_automatic_stop_self_recovers(self):
         self.ready()
         self.pilot.stop("Tracking stalled")
@@ -515,6 +567,16 @@ class BridgeTests(unittest.TestCase):
             capture=stamp,
             generation="session",
         )
+
+    def test_hold_correction_local_only(self):
+        self.link.sample.update(state="Stopped", hold_ticket="once")
+        msg = dict(action="match_elbow", ticket="once", capture=self.cmd["capture"])
+        with self.assertRaises(ValueError):
+            self.link.command(msg, ("peer", "other"))
+        with self.assertRaises(ValueError):
+            self.link.command(dict(msg, ticket="old"), ("local", "here"))
+        self.link.command(msg, ("local", "here"))
+        self.assertIn(b"match_elbow", self.link.process.stdin.getvalue())
 
     def test_socket_rechecks_auth_and_window(self):
         from adapters.skydive.stream import pilot_reply

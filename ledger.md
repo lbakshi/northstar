@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex implementing local stopped elbow hold correction. Preserve torque and check readback before travel. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex verifying local elbow hold correction through Skydive. No queued travel. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2298,3 +2298,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Elbow hold check near silver
 
 2026-12-26 04:30 UTC · Codex via Skydive. Shoulder-assisted descent increased estimated fastener gap from 9 to 12 mm but stopped three times. Tool estimated 276/110/6 mm. Elbow 1832 vs goal 1817, load 128, 30 °C, unchanged 18 seconds later. Error exceeds the stationary profile tolerance of 8 counts. Counter contact unconfirmed. Leave powered stop intact pending inspection. Do not replay descent.
+
+### Stopped elbow recovery
+
+Codex · Local cockpit can request a single measured elbow target after fresh full-profile checks, 40 unchanged sweeps and 200 ms. Other axes retain normal tolerance. Resume remains separate. Tested 98 hardware/delivery cases, 51 against patched pinned runtime, and mocked Chrome sequence including local hold control. Physical verification pending.

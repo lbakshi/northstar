@@ -1878,7 +1878,7 @@ function socketCommand(ws,body){
 }
 async function post(body){
   // Never replay a motion through a second transport on failure.
-  if(last?.pilot_socket && !['stop','resume'].includes(body.action)) return socketCommand(socket,body)
+  if(last?.pilot_socket && !['stop','resume','match_elbow'].includes(body.action)) return socketCommand(socket,body)
   const response=await fetch('/pilot',{method:'POST',headers:{'Content-Type':'application/json',
     'X-Skydive':'pilot','X-Pilot-Window':pilotWindow},body:JSON.stringify(body),signal:AbortSignal.timeout(1000)})
   const message=await response.text()
@@ -1892,6 +1892,16 @@ $('stop').onclick=async()=>{
   zero()
   try{ $('receipt').textContent=await post({action:'stop'}) }
   catch{ $('receipt').textContent='Stop unconfirmed · check local controller' }
+}
+$('match-elbow').onclick=async()=>{
+  if($('match-elbow').disabled || !last?.hold_ticket || !fresh(last)) return
+  const {capture,hold_ticket:ticket}=last
+  $('match-elbow').disabled=true
+  clearRoute()
+  finishSteps('Sequence stopped')
+  zero()
+  try{ $('receipt').textContent=await post({action:'match_elbow',capture,ticket}) }
+  catch(e){ $('receipt').textContent='Hold not confirmed · '+e.message }
 }
 $('resume').onclick=async()=>{
   // Re-admission only. The Pi re-verifies the powered hold and commands nothing.
@@ -1966,6 +1976,11 @@ function pilot(sample){
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
   const halted=enabled && (sample.state==='Stopped' || sample.state==='Stop requested')
+  const match=halted && sample.state==='Stopped' && sample.hold_ticket &&
+    ['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+  $('match-elbow').hidden=!match
+  $('match-elbow').disabled=!match || !fresh(sample) || !!sample.faults?.some(Boolean)
+  if(match) $('match-elbow').textContent='Hold elbow here · '+sample.row[1][2]+' → '+sample.row[0][2]
   $('resume').hidden=!halted
   $('resume').disabled=!halted || !!sample.faults?.some(Boolean)
   $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':radioBench && (isScout||swarm)?'ASTRA　 /　 DISARMED CHECKS':'ASTRA　 /　 READ ONLY'
@@ -2018,7 +2033,8 @@ function show(sample,message='No fresh paired sample'){
   const stats=$('stats')
   if(!sample || stats.childElementCount!==names.length || !stats.firstElementChild?.matches('article')) stats.replaceChildren()
   $('alerts').textContent=''
-  $('status').textContent=sample?.torque?'Torque · '+sample.torque.map(x=>x?'ON':'OFF').join(' / '):
+  $('status').textContent=sample?.torque?'Torque · '+sample.torque.map(x=>x?'ON':'OFF').join(' / ')+
+    (sample.state==='Stopped' && sample.drive?.length===6?' · Drive '+sample.drive.join('/'):''):
     sample?'Raw observations':missing?'6 / 6 joint readings missing':'Geometry only'
   motors.forEach(m=>{
     m.userData.signal=''

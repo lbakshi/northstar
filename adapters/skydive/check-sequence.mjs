@@ -131,6 +131,17 @@ try{
   delay=1000
   await page.waitForTimeout(1100)
   assert.deepEqual(commands.slice(-4).map(c=>c.action),['move','stop','move','stop'])
+  delay=0
+  s.state='Stopped'
+  s.hold_ticket='local-only'
+  s.row[1]=[...s.row[0]]
+  s.row[1][2]-=15
+  await page.click('#match-elbow')
+  await page.waitForFunction(()=>document.getElementById('receipt').textContent==='ok')
+  assert.equal(commands.at(-1).action,'match_elbow')
+  assert.equal(commands.at(-1).ticket,'local-only')
+  delete s.hold_ticket
+  await page.waitForSelector('#match-elbow',{state:'hidden'})
   assert.deepEqual(errors,[])
   console.log('Sequence checks passed')
 }finally{await browser.close()}

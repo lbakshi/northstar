@@ -196,6 +196,15 @@ class Bridge:
                 self.halted = True
                 self.send(dict(action="stop"))
                 return "Stop sent · check telemetry"
+            if action == "match_elbow":
+                if (not client or client[0] != "local" or self.halted or not recent(s)
+                        or s["state"] != "Stopped" or any(s["faults"])
+                        or not s.get("hold_ticket") or msg.get("ticket") != s["hold_ticket"]
+                        or not 0 <= time.time() * 1000 - msg["capture"] < 750
+                        or self.observed.get(msg["capture"]) != (s["generation"], s["row"][:2])):
+                    raise ValueError("Need a fresh local stopped elbow observation")
+                self.send(dict(action=action, capture=msg["capture"], ticket=s["hold_ticket"]))
+                return "Hold requested · check elbow target before Resume"
             if action == "resume":
                 # Explicit operator re-admission. The Pi re-verifies the hold
                 # before it accepts any command; nothing moves on resume.

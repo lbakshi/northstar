@@ -123,6 +123,9 @@ class Pilot:
         self.recovering = False
         self.events = deque(maxlen=8)
         self.event_id = 0
+        self.hold_ticket = None
+        self.hold_probe = None
+        self.hold_attempted = False
 
     def note(self, text, tone="repair"):
         """Record a self-correction for the operator's display."""
@@ -188,6 +191,7 @@ class Pilot:
         scan.hold_unconfirmed = False
 
     def stop(self, reason):
+        self.hold_ticket = self.hold_probe = None
         self.groups.clear()
         self.drag = None
         self.state = "Stopped"
@@ -215,6 +219,11 @@ class Pilot:
             or self.scan is not None
             or self.tracking
             or operator_stop
+            or self.hold_attempted
+            or str(self.reason).startswith("Needs operator")
+            or (str(self.reason).endswith("elbow_flex feedback or setup outside bench profile")
+                and abs(row["elbow_flex"]["position_counts"] - row["elbow_flex"]["goal_counts"])
+                > LEAD["elbow_flex"] + 2)
             or self.stopped_ns is None
             or now - self.stopped_ns < RECOVER_DELAY_NS
             or any(v["fault"] for v in row.values())
@@ -257,13 +266,57 @@ class Pilot:
         self.groups.clear()
         self.drag = None
         self.braking.clear()
+        self.hold_ticket = self.hold_probe = None
         self.previous = self.hold = self.move_start = None
         self.started = self.quiet = 0
         self.state = "Checking"
         self.result = "Resumed · verifying hold"
         self.generation = secrets.token_hex(16)
 
-    def check(self, row, limits, now):
+    def probe_elbow(self, row, limits, now):
+        """Read-only verification on a separate checker, never on the active pilot."""
+        if (not str(self.reason).endswith("elbow_flex feedback or setup outside bench profile")
+                or self.hold_attempted or self.tracking or self.braking
+                or getattr(self, "scan", None) or self.goals is None):
+            self.hold_ticket = self.hold_probe = None
+            return
+        if self.hold_probe is None:
+            probe = self.hold_probe = Pilot(None)
+            probe.goals, probe.drive = self.goals.copy(), self.drive.copy()
+            probe.speeds, probe.accels = self.speeds.copy(), self.accels.copy()
+            probe.thermal = self.thermal
+        probe = self.hold_probe
+        try:
+            probe.check(row, limits, now, probe_elbow=True)
+        except (ValueError, RuntimeError):
+            self.hold_ticket = self.hold_probe = None
+            return
+        elbow = row["elbow_flex"]
+        gap = abs(elbow["position_counts"] - self.goals[2])
+        tolerance = LEAD["elbow_flex"] + 2
+        if (not tolerance < gap <= 2 * tolerance or probe.thermal_pause
+                or probe.quiet < 40 or now - probe.quiet_since < QUIET):
+            self.hold_ticket = None
+        elif not self.hold_ticket:
+            self.hold_ticket = secrets.token_hex(16)
+
+    def match_elbow(self, row, ticket, permit):
+        """Consume one local request. Never retry a write, even on a lost ACK."""
+        if (not ticket or ticket != self.hold_ticket or not self.reason
+                or self.hold_probe is None or self.hold_probe.previous is not row
+                or not 0 <= clock() - min(vector(row, "received_ns")) <= FRESH
+                or not permit()):
+            return
+        self.hold_ticket = self.hold_probe = None
+        self.hold_attempted = True
+        pos = row["elbow_flex"]["position_counts"]
+        self.reason = "Elbow hold unconfirmed · inspect before resuming"
+        self.write("elbow_flex", pos, False)
+        self.goals[2] = pos
+        self.reason = "Elbow target updated · verify readback then Resume"
+        self.note(self.reason)
+
+    def check(self, row, limits, now, *, probe_elbow=False):
         if tuple(row) != tuple(NAMES):
             raise ValueError("Incomplete sweep")
         pending = so101_limits.pending(limits, row, self.thermal, lambda _: None)
@@ -315,6 +368,7 @@ class Pilot:
                 or powered
                 and i not in self.tracking
                 and i not in self.braking
+                and not (probe_elbow and n == "elbow_flex")
                 and abs(v["position_counts"] - goals[i]) > LEAD[n] + 2
             ):
                 raise ValueError(f"{n} feedback or setup outside bench profile")
@@ -600,6 +654,7 @@ class Pilot:
             self.generation = secrets.token_hex(16)
             self.ready_ms = time.time_ns() // 1_000_000
         self.state = "Holding" if powered else "Passive"
+        self.hold_attempted = False
         if self.recovering:
             self.recovering = False
             self.note("Hold re-verified · pilot ready", "ok")
@@ -789,6 +844,9 @@ def input_loop(shared, stop):
             if msg["action"] == "stop":
                 shared["halt"] = True
                 continue
+            if msg["action"] == "match_elbow":
+                shared["match_elbow"] = msg
+                continue
             if msg["action"] == "resume":
                 shared["resume"] = True
                 continue
@@ -942,6 +1000,14 @@ def serve(port, camera):
                     pilot.generation = secrets.token_hex(16)
                     pilot.ready_ms = ms
             pilot.tick(row, limits, clock(), request, permit)
+            match = shared.pop("match_elbow", None)
+            if pilot.reason and not shared.get("halt") and not stop.is_set():
+                pilot.probe_elbow(row, limits, clock())
+                if match and 0 <= ms - match["capture"] < 750:
+                    pilot.match_elbow(row, match["ticket"], lambda: (
+                        not stop.is_set() and not shared.get("halt")
+                        and 0 <= ms - shared.get("frame", (0,))[0] < 350
+                    ))
             shared["history"].append(
                 dict(
                     id=pilot.arm["arm_id"],
@@ -965,6 +1031,7 @@ def serve(port, camera):
                     result=("Pan hold unconfirmed · check independent stop"
                             if pilot.scan and pilot.scan.hold_unconfirmed
                             else pilot.reason or pilot.result),
+                    hold_ticket=pilot.hold_ticket,
                     events=list(pilot.events),
                 )
             )

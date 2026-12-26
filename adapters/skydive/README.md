@@ -187,10 +187,19 @@ retried on another transport. Reconnection never replays a command.
    session. No automatic command retry or automatic release.
    Automatic stops self-repair. A brake that has not settled by its deadline
    is re-targeted to the joint's measured position, up to three times.
-   After any stop the operator did not request and with no servo fault, the
+   For ordinary automatic stops with no servo fault, the
    Pi resumes on its own after 1 s and re-verifies the hold. Nothing moves.
    After three self-recoveries within 60 s it reports `Needs operator`.
-   Stop progression and servo faults stay latched.
+   Stop progression, repeated stops requiring an operator, and servo faults stay latched.
+   A stationary elbow outside hold tolerance also waits for inspection.
+   On localhost, **Hold elbow here** shows the old and measured targets when
+   the elbow alone is 9–16 counts off and all six encoders are quiet for
+   at least 40 sweeps and 200 ms. The range bounds this correction to twice
+   the normal hold tolerance. Check support and clearance first. Changing
+   the target can unload the joint and the arm can settle under gravity.
+   This writes only the measured elbow position once. It keeps torque on,
+   leaves movement stopped and discards the previous trajectory. Verify the
+   target and actual pose before choosing Resume. Never repeat an unconfirmed write.
    Each self-correction appears as a toast: re-brakes, joints accepted as
    held under load, stops, self-recovery, re-verified
    holds and requests for the operator. Samples carry the last eight events.
