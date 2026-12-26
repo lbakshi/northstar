@@ -355,6 +355,101 @@ function mapSnapshot(device_id,capture_ms,{points,patches,objects}){
 }
 // The mapper already registered every observation in Z-up base metres at
 // exposure time. This group is a sibling of the arm, never a wrist child.
+// Render short, image-aligned Gaussian footprints in base metres. The texture
+// atlas is local to this view and never contributes to the clearance cloud.
+function wristSplats(scans,alpha){
+  const cols=Math.ceil(Math.sqrt(scans.length)),width=160*cols,height=240*Math.ceil(scans.length/cols)
+  const pixels=new Uint8Array(width*height*4)
+  const positions=[],uv=[],corners=[],centers=[],other=[],tiles=[]
+  const f=160/(2*Math.tan(53.5*Math.PI/360))
+  scans.forEach(({rgb,cam,samples,prior},slot)=>{
+    const x0=slot%cols*160,y0=Math.floor(slot/cols)*120
+    for(let y=0;y<120;y++){
+      pixels.set(rgb.subarray(y*640,(y+1)*640),4*((y0+y)*width+x0))
+      pixels.set(prior.rgb.subarray(y*640,(y+1)*640),4*((height/2+y0+y)*width+x0))
+    }
+    for(const {xyz,u,v,depth} of samples){
+      // Bound the patch by the source frame and by a 20 mm physical radius.
+      const scale=depth/f
+      const r=Math.min(9, .020/scale,u,v,159-u,119-v)
+      if(!(r>0)) continue
+      centers.push(xyz)
+      for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        const point=xyz.clone().addScaledVector(cam.right,i*r*scale).addScaledVector(cam.down,j*r*scale)
+        positions.push(point.x,point.y,point.z)
+        // Interpolate in homogeneous coordinates so the second projection
+        // stays perspective correct when the viewer orbits the surface.
+        point.sub(prior.cam.origin)
+        other.push(f*point.dot(prior.cam.right),f*point.dot(prior.cam.down),point.dot(prior.cam.forward))
+        tiles.push(x0,y0+height/2)
+        corners.push(i,j)
+        uv.push((x0+u+.5+i*r)/width,(y0+v+.5+j*r)/height)
+      }
+    }
+  })
+  const atlas=new T.DataTexture(pixels,width,height)
+  atlas.magFilter=atlas.minFilter=T.LinearFilter
+  atlas.needsUpdate=true
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geometry.setAttribute('corner',new T.Float32BufferAttribute(corners,2))
+  geometry.setAttribute('otherView',new T.Float32BufferAttribute(other,3))
+  geometry.setAttribute('tileOrigin',new T.Float32BufferAttribute(tiles,2))
+  const indices=new Uint32Array(centers.length*6)
+  geometry.setIndex(new T.BufferAttribute(indices,1))
+  const shader=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+    uniforms:{alpha,atlas:{value:atlas},armDepth:{value:faces.depthTexture}},
+    vertexShader:`attribute vec2 corner,tileOrigin;
+      attribute vec3 otherView;
+      varying vec2 local,tex,tile;
+      varying vec3 projected;
+      void main(){
+        local=corner;tex=uv;projected=otherView;tile=tileOrigin;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`uniform sampler2D atlas,armDepth;
+      uniform float alpha;
+      varying vec2 local,tex,tile;
+      varying vec3 projected;
+      void main(){
+        float r2=dot(local,local);
+        if(r2>1. || gl_FragCoord.z>texelFetch(armDepth,ivec2(gl_FragCoord.xy),0).r) discard;
+        if(projected.z<=0.) discard;
+        vec2 pixel=vec2(80.,60.)+projected.xy/projected.z;
+        if(any(lessThan(pixel,vec2(.5))) || any(greaterThan(pixel,vec2(159.5,119.5)))) discard;
+        vec3 color=texture2D(atlas,tex).rgb;
+        vec3 reference=texture2D(atlas,(tile+pixel)/vec2(textureSize(atlas,0))).rgb;
+        float error=length(color-reference);
+        float support=1.-smoothstep(.10,.32,error);
+        float weight=exp(-2.35*r2)*(1.-smoothstep(.72,1.,r2));
+        gl_FragColor=vec4(color,alpha*weight*support);
+      }`
+  })
+  const mesh=new T.Mesh(geometry,shader)
+  mesh.name='Wrist image splats'
+  const order=centers.map((_,i)=>i),depths=new Float32Array(order.length)
+  const last=new T.Vector3(),axis=new T.Vector3()
+  mesh.onBeforeRender=(_renderer,_scene,view)=>{
+    view.getWorldDirection(axis)
+    if(axis.distanceToSquared(last)<1e-8) return
+    last.copy(axis)
+    centers.forEach((c,i)=>depths[i]=axis.dot(c))
+    order.sort((a,b)=>depths[b]-depths[a])
+    order.forEach((id,k)=>{
+      const i=id*4
+      const offset=k*6
+      indices[offset]=indices[offset+3]=i
+      indices[offset+1]=i+1
+      indices[offset+2]=indices[offset+4]=i+2
+      indices[offset+5]=i+3
+    })
+    geometry.index.needsUpdate=true
+  }
+  geometry.addEventListener('dispose',()=>{atlas.dispose();shader.dispose()})
+  return mesh
+}
 function createSurroundings(){
   const group=new T.Group()
   group.name='Live surroundings'
@@ -362,6 +457,7 @@ function createSurroundings(){
   group.visible=false
   const show=$('live-map-visibility'), opacity=$('live-map-opacity')
   const landmarks=$('live-map-landmarks'), landmarksControl=$('live-map-landmarks-control')
+  const splats=$('splats')
   const alpha={value:1}
   function material(markers,surface=false){
     return new T.ShaderMaterial({
@@ -414,8 +510,19 @@ function createSurroundings(){
     opacity.disabled=!show.checked
     alpha.value=Number(opacity.value)/100
     $('live-map-percent').value=opacity.value+'%'
+    const images=!!dense?.images?.length && splats.checked
+    if(dense?.images){
+      const name=dense.survey?'Survey history':recentTime===dense.capture?'Wrist':'Earlier wrist'
+      const count=dense.images.reduce((n,scan)=>n+scan.samples.length,0)
+      $('live-map-surface').textContent=images?name+' · '+count+' image splats':
+        (dense.survey?name:name+' mesh')+' · '+dense.triangles.length+' triangles'
+    }
+    for(const child of group.children){
+      if(child.name==='Wrist image splats') child.visible=images
+      else if(child.isMesh && dense?.images) child.visible=!images
+    }
     for(const child of group.children) if(child.name==='Sparse landmarks')
-      child.visible=!dense || landmarks.checked
+      child.visible=!dense || landmarks.checked || (!images && !dense.triangles.length)
     // Frame the first visible batch once. Feedback must not pull the camera
     // away from a manual inspection or change the projection during a drag.
     if(firstView && group.visible && !inspecting && !dragStart) fit()
@@ -424,7 +531,7 @@ function createSurroundings(){
   }
   show.onchange=display
   opacity.oninput=display
-  landmarks.onchange=display
+  landmarks.onchange=splats.onchange=display
   function replace(data,latest=null,surface=null){
     if(snapshot===data && recentTime===latest && dense===surface) return
     if(!snapshot && !dense) firstView=true
@@ -433,6 +540,7 @@ function createSurroundings(){
     snapshot=data
     dense=surface
     recentTime=latest
+    $('splat-control').hidden=!surface?.images?.length
     landmarksControl.hidden=!surface
     $('live-map-surface').hidden=!surface
     if(surface){
@@ -447,8 +555,8 @@ function createSurroundings(){
       const mesh=new T.Mesh(geometry,surfaceMaterial)
       mesh.name=surface.survey?'Survey history':surface.wrist?'Live wrist surface':'Estimated historical surface'
       group.add(mesh)
-      $('live-map-surface').textContent=surface.survey?'Survey history · '+surface.triangles.length+' triangles':surface.wrist?
-        (latest===surface.capture?'Wrist mesh':'Earlier wrist mesh')+' · '+surface.triangles.length+' triangles':'Estimated surface · '+
+      if(surface.images?.length) group.add(wristSplats(surface.images,alpha))
+      if(!surface.wrist) $('live-map-surface').textContent='Estimated surface · '+
         (surface.provisional?'Provisional':surface.historical?'Historical':'Recent')
     }
     if(data){
@@ -545,7 +653,7 @@ function createLiveMap(){
     imported=[];$('history-result').textContent=''
     contact.visible=trace.visible=false
     previousCloud=null
-    scans=[];liveMesh=null;survey.checked=false;lastComparison=0
+    scans=[];imageScans=[];liveMesh=null;survey.checked=false;lastComparison=0
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
     remote=[];remotePatches=[];remoteGroups=[];local=null
     count.textContent=''
@@ -800,7 +908,10 @@ function createLiveMap(){
     const surface=visibleSurface()
     if(!surface || !surroundings.group.visible) return
     const box=new T.Box3()
-    for(const vertex of surface.vertices) box.expandByPoint(vertex.xyz)
+    if(surface.images){
+      for(const scan of surface.images) for(const sample of scan.samples) box.expandByPoint(sample.xyz)
+    }else for(const vertex of surface.vertices) box.expandByPoint(vertex.xyz)
+    if(box.isEmpty()) return
     const wrist=cameraPose()
     inspecting=true
     box.getCenter(controls.target)
@@ -927,7 +1038,7 @@ function createLiveMap(){
           if(z<=0 || Math.hypot(79.5+focal*delta.dot(a.cam.right)/z-first.x,
             59.5+focal*delta.dot(a.cam.down)/z-first.y)>1.35) continue
           grid.set(key,vertices.length)
-          vertices.push({xyz,depth,color:Array.from(b.rgb.subarray(4*key,4*key+3)),capture:b.capture})
+          vertices.push({xyz,depth,u:x,v:y,color:Array.from(b.rgb.subarray(4*key,4*key+3)),capture:b.capture})
         }
     }
     function face(i,j,k){
@@ -947,7 +1058,7 @@ function createLiveMap(){
   }
   // A rolling display cache only. Keep the sparse export and saved maps independent.
   const survey=$('survey')
-  let obstacles=[],imported=[],scans=[], liveMesh=null, lastComparison=0
+  let obstacles=[],imported=[],scans=[],imageScans=[], liveMesh=null, lastComparison=0
   const file=$('history-file')
   $('load-history').onclick=()=>file.click()
   file.onchange=async()=>{
@@ -972,22 +1083,34 @@ function createLiveMap(){
     }catch{$('history-result').textContent='History rejected'}
   }
   function refreshSurface(batch){
-    if(batch.capture<lastComparison) scans=[]
+    if(batch.capture<lastComparison){scans=[];imageScans=[]}
     lastComparison=batch.capture
-    if(batch.triangles.length) scans.push(batch)
+    // Independent retention: image-only observations must never evict
+    // triangle batches used in the existing mount clearance estimate.
+    if(batch.triangles.length) scans.push({vertices:batch.vertices,triangles:batch.triangles,capture:batch.capture})
+    imageScans.push(batch)
+    if(imageScans.length>64) imageScans.shift()
     let faces=scans.reduce((n,s)=>n+s.triangles.length,0)
     while(scans.length>1 && (scans.length>64 || faces>12000)) faces-=scans.shift().triangles.length
     buildSurface()
   }
   function buildSurface(){
-    const selected=survey.checked?scans:scans.slice(-8).filter(s=>lastComparison-s.capture<15000)
+    const recent=list=>survey.checked?list:list.slice(-8).filter(s=>lastComparison-s.capture<15000)
+    const selected=recent(scans)
     const vertices=[],triangles=[]
     for(const scan of selected){
       const offset=vertices.length
       for(const face of scan.triangles) triangles.push(face.map(i=>offset+i))
       vertices.push(...scan.vertices)
     }
-    liveMesh=triangles.length?{vertices,triangles,wrist:true,survey:survey.checked,capture:selected.at(-1).capture}:null
+    let budget=24000
+    const images=[]
+    for(const scan of recent(imageScans).slice().reverse()){
+      if(scan.samples.length>budget) break
+      budget-=scan.samples.length
+      images.unshift(scan)
+    }
+    liveMesh=images.length?{vertices,triangles,images,wrist:true,survey:survey.checked,capture:images.at(-1).capture}:null
   }
   const archive=$('map-archive')
   function visibleSurface(){
@@ -1009,8 +1132,8 @@ function createLiveMap(){
     for(const vertex of savedSurface?.vertices || []) include(vertex.xyz)
     obstacles=[...cells.values()]
     if(imported.length) $('live-map-clear').disabled=false
-    $('survey-control').hidden=!scans.length
-    $('map-archive-control').hidden=!(scans.length && savedSurface)
+    $('survey-control').hidden=!imageScans.length
+    $('map-archive-control').hidden=!(imageScans.length && savedSurface)
     if(!savedSurface) archive.checked=false
     surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,visibleSurface())
   }
@@ -1142,7 +1265,9 @@ function createLiveMap(){
         if(cells.size<3){setStatus('Detail too concentrated');return}
         const mesh=wristSurface(previous,current,estimates)
         for(const point of estimates) delete point.one
-        refreshSurface({...mesh,capture:current.capture})
+        // Sparse matches retain texture even if no triangle survives.
+        const samples=mesh.vertices.concat(estimates)
+        refreshSurface({...mesh,samples,rgb,cam,prior:{cam:previous.cam,rgb:previous.rgb},capture:current.capture})
         accept(estimates,current,baseline*1000)
       }catch{noFeed('Image comparison unavailable')}
     },0)

@@ -247,7 +247,31 @@ try{
   assert.equal(firstPairs,1,'first accepted comparison is one pair')
   const initialMesh=await mapVisual()
   assert(initialMesh.faces>0 && !initialMesh.teal,'live triangles render before optional landmarks')
+  assert.match(await page.textContent('#live-map-surface'),/^Wrist · [1-9]\d* image splats$/)
+  const splatPixels=()=>page.evaluate(()=>{
+    const {scene,renderer,draw}=window.twin
+    const mesh=scene.getObjectByName('Wrist image splats')
+    const gl=renderer.getContext()
+    function read(){
+      draw()
+      const bytes=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+      gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+      return bytes
+    }
+    const on=read()
+    mesh.visible=false
+    const off=read()
+    mesh.visible=true
+    draw()
+    return on.reduce((n,x,i)=>n+Number(i%4===0 && Math.abs(x-off[i])>8),0)
+  })
+  const coverage=await splatPixels()
+  assert(coverage>100,'image splats contribute actual WebGL pixels')
+  console.log('Changed red-channel pixels from live splats:',coverage)
+  await page.uncheck('#splats')
   assert.equal(await page.textContent('#live-map-surface'),'Wrist mesh · '+initialMesh.faces+' triangles')
+  assert.deepEqual((await mapVisual()).world,initialMesh.world,'switching renderers preserves geometry')
+  await page.check('#splats')
   assert(await page.isVisible('#fit-surface'))
   await page.check('#live-map-landmarks')
   const visual=await mapVisual()
@@ -277,7 +301,7 @@ try{
   assert.match(await page.textContent('#live-map-surface'),/^Survey history · /)
   assert((await mapVisual()).faces>=initialMesh.faces)
   await page.uncheck('#survey')
-  assert.match(await page.textContent('#live-map-surface'),/^Wrist mesh · /)
+  assert.match(await page.textContent('#live-map-surface'),/^Wrist · .*image splats/)
   assert(secondCount>=firstCount,'a second accepted pair retains the first point set')
   await page.click('#live-map-toggle')
   assert.equal(await page.textContent('#live-map-toggle'),'Start map')
