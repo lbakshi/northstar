@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero confirmed. Red between pads. Hold recovered twice. Inspect shoulder tracking before further lifts. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Red lifted, zero hung. Operator inspection needed for repeated tracking stops, then Codex resumes. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2181,3 +2181,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Wrist mesh release 39
 
 2026-12-26 UTC · Codex activated de161fe following successful run 51880168626. Local Chrome received fresh paired images and telemetry. Two lift attempts stopped on tracking stalls and recovered powered hold. Camera displacement stayed below 12 mm, so live physical mesh remains unverified. Inspect shoulder tracking before moving again.
+
+### Red lift and tracking stop
+
+2026-12-26 01:55 UTC · Codex via Chrome Skydive. Shoulder alone moved 5 counts downward on a 38-count lift request. Elbow lift moved from 1940 to 1894, estimated tool height 4 to 18 mm with red fixed between pads as background shifted. Needs operator after repeated stalls. All six powered and stationary, 30–34 °C. Check shoulder, elbow and cable clearance outside wrist field before resuming. No placement verified.
