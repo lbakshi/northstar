@@ -438,9 +438,9 @@ function createSurroundings(){
         surface.vertices.map(()=>0),1))
       geometry.setIndex(surface.triangles.flat())
       const mesh=new T.Mesh(geometry,surfaceMaterial)
-      mesh.name=surface.wrist?'Live wrist surface':'Estimated historical surface'
+      mesh.name=surface.survey?'Survey history':surface.wrist?'Live wrist surface':'Estimated historical surface'
       group.add(mesh)
-      $('live-map-surface').textContent=surface.wrist?
+      $('live-map-surface').textContent=surface.survey?'Survey history · '+surface.triangles.length+' triangles':surface.wrist?
         (latest===surface.capture?'Wrist mesh':'Earlier wrist mesh')+' · '+surface.triangles.length+' triangles':'Estimated surface · '+
         (surface.provisional?'Provisional':surface.historical?'Historical':'Recent')
     }
@@ -535,7 +535,7 @@ function createLiveMap(){
     if(!keepPort){savedPort?.postMessage('close');savedPort?.close();savedPort=null}
     saved.hidden=true
     savedSurface=null;savedSignature='';savedPreview=false
-    scans=[];liveMesh=null
+    scans=[];liveMesh=null;survey.checked=false;lastComparison=0
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
     remote=[];remotePatches=[];remoteGroups=[];local=null
     count.textContent=''
@@ -934,26 +934,38 @@ function createLiveMap(){
     return {vertices,triangles}
   }
   // A rolling display cache only. Keep the sparse export and saved maps independent.
-  let scans=[], liveMesh=null
+  const survey=$('survey')
+  let scans=[], liveMesh=null, lastComparison=0
   function refreshSurface(batch){
-    scans=scans.filter(s=>batch.capture-s.capture<15000)
+    if(batch.capture<lastComparison) scans=[]
+    lastComparison=batch.capture
     if(batch.triangles.length) scans.push(batch)
-    scans=scans.slice(-8)
+    let faces=scans.reduce((n,s)=>n+s.triangles.length,0)
+    while(scans.length>1 && (scans.length>64 || faces>12000)) faces-=scans.shift().triangles.length
+    buildSurface()
+  }
+  function buildSurface(){
+    const selected=survey.checked?scans:scans.slice(-8).filter(s=>lastComparison-s.capture<15000)
     const vertices=[],triangles=[]
-    for(const scan of scans){
+    for(const scan of selected){
       const offset=vertices.length
       for(const face of scan.triangles) triangles.push(face.map(i=>offset+i))
       vertices.push(...scan.vertices)
     }
-    liveMesh=triangles.length?{vertices,triangles,wrist:true,capture:scans.at(-1).capture}:null
+    liveMesh=triangles.length?{vertices,triangles,wrist:true,survey:survey.checked,capture:selected.at(-1).capture}:null
   }
   const archive=$('map-archive')
   function visibleSurface(){
     return liveMesh && !archive.checked ? liveMesh : savedSurface || liveMesh
   }
-  archive.onchange=paint
+  survey.onchange=()=>{archive.checked=false;buildSurface();paint()}
+  archive.onchange=()=>{
+    if(archive.checked){survey.checked=false;buildSurface()}
+    paint()
+  }
   function paint(){
-    $('map-archive-control').hidden=!(liveMesh && savedSurface)
+    $('survey-control').hidden=!scans.length
+    $('map-archive-control').hidden=!(scans.length && savedSurface)
     if(!savedSurface) archive.checked=false
     surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,visibleSurface())
   }

@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Red left jaws during withdrawal. Zero hung. Codex building persistent survey view before reapproach. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Red left jaws during withdrawal. Zero hung. Codex verifying survey history and remapping before approach. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2193,3 +2193,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Upright ornament approach
 
 2026-12-26 02:07 UTC · Codex in local Chrome. Second hanger depth varied by 174 mm along X between pairs. Rotated red loop above jaws away from tree. Tree shifted during approach. After withdrawal a loose S-hook was visible on mat and the plaid base moved independently while all encoders remained stationary. Branch obscured wrist. Cleared unsent pan. Six powered holds, 31–35 °C. Reacquire scene after operator clears area, old pins invalid.
+
+### Back away and build a survey
+
+2026-12-26 UTC · Codex on main. Operator reset tree and requested a survey first. Cleared stale tab map. Empty jaws visible after branch passed, red location unknown. Backed away and scanned from above, 200 landmarks over 11 pairs. Plaid corner estimated below bench so reject that depth. New Survey history checkbox retains colored geometry past the rolling window. Live and saved map Chrome checks and isolated portal checks passed. Display only.
