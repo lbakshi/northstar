@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree appears tipped | Restore upright base clear of bench edge before approaching. Striped ornament held over mat. Zero confirmed. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero confirmed. Empty gripper above mat. Codex to reassess intermittent thermal cancellations before transport. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2161,3 +2161,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Tree displacement during reverse approach
 
 2026-12-26 UTC · Codex on main. Verified 104cab7 in Chrome after approved run 51874724570. Corrected tap percentages and below-bench rejection appeared. The flexible wire moved with the approach. During a reverse-side pass near 01:06:38 UTC the wrapped base shifted sharply and trunk appeared sideways toward the bench edge. Withdrew without releasing. At 01:07:37 UTC all torque on, 30–34 °C, striped ball held above mat, gripper 1525 and load 40. No hanging placement. Restore stable upright tree before another approach. Live Digital twin visibly rendered 436 points from 29 pairs, 17 patches, historical after 15 s. Re-observe after any scene change.
+
+### Post-reset hanger check
+
+2026-12-26 UTC · Codex on main. Operator restored tree and cleared hands. Skydive wrist-only triangulation estimated a hanger tip near (314, 20, 127) mm in base coordinates with about 8 mm third-view disagreement. Projected overlap with the striped ornament loop did not establish engagement. Ornament fell free on release. Red ornament picked up and set down to expose its cap. Four temperature cancellations interrupted empty wrist turns despite normal readings between moves. Last observed holding all six powered at 30–34 °C. No sustained alarm observed. Exact spike duration unavailable from UI. Verify depth before releasing.
