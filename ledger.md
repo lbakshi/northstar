@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Lower wire empty after red release. Codex locating remaining globes. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex carrying silver for lower hook. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2366,3 +2366,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Lower wire false catch
 
 2026-12-26 07:42 UTC · Codex via Skydive. Multiple two-step sequences settled including the opposite-side wrist rotation and withdrawal. A requested nonzero offset with zero measured travel can cause Sequence to issue Pilot stop. Do not infer who stopped from this label alone. The lower tip shifted between views. From roll 1253 the wire appeared inside the rim across 13 mm of lateral travel including a descent. At tool 390/-8/67 mm grip goal 1520 → 1523 → 1529 reduced load 48 → 24 → 0. Red disappeared and the hook was bare after withdrawal. Location unknown. Lateral tracking alone failed as a release test. Check for wire through the rim from a second roll angle and independent weight support. Striped visible hanging during approach. No second placement verified.
+
+### Silver pickup and revised wire location
+
+2026-12-26 07:55 UTC · Codex · Skydive wrist only. Three rays put plain red near cables below the bench at roughly (502,113,-105) mm in base coordinates. Left there. Silver pin (263,158,21) mm with 2.9 mm check residual. Measured pickup counts [1658,2480,1814,2846,3886,1524], grip load 40. Globe stayed between pads through proof lift and transfer. New lower tip (404,-31,84) mm with 0.4 mm check residual, striped center approximately (404,-48,116) mm. Two withdrawal steps settled, mount clearance estimate rose from 11 to 26 mm. Map incomplete. Next check eyelet orientation before approach.
