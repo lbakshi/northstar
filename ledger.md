@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex holding silver. Release 50 verified. Replan around the mapped mount warning. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex holding with foliage covering lens. Tree and hanger positions need rechecking. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2378,3 +2378,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Release 50 on the bench
 
 2026-12-26 · Codex · bbf1b85 passed CI and approval. Local and authenticated Cloudflare HTML and module revision matched, JavaScript identical to source. Saved and restored 1,825 wrist samples for path checking. Preview of two additional +50 pan moves flagged possible V3 mount overlap on move 2 at 33%. Cleared draft without sending. Holding at measured [1778,2480,1669,2482,3686,1524] with silver visible. Imported history is path-only. This warning is an estimate, not verified contact.
+
+### Upper foliage near camera
+
+2026-12-26 08:14 UTC · Codex · High crossing and wrist descent brought silver beside the lower wire. During a two-step parallax withdrawal, foliage and red-white wire obscured the lens at estimated camera (367,-38,168) mm despite an 8 mm map gap. Reversing each step returned to within 4 counts of the earlier clear pose but foliage remained across the lens. Tree or wire may have shifted. Treat prior pins as invalid. Powered stationary hold [2047,2480,1669,2592,573,1524], grip load 40, no release, draft zeroed. Verify tree stability and unobstructed mount before travel. Recheck striped placement.
