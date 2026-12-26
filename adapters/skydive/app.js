@@ -1823,6 +1823,16 @@ function advanceSteps(){
   const q=plan,s=last
   if(!q) return
   if(!sequenceFeed(s)) return abortSteps('Live feedback or interlock check failed')
+  if(q.checkingSince!=null && performance.now()-q.checkingSince>=1000) return abortSteps('Hold recheck timed out')
+  // A settled endpoint may briefly recheck encoder quietness. Never
+  // advance through Checking or accept a resume, thermal pause or reset.
+  if(s.state==='Checking' && q.goal && s.generation!==q.generation &&
+     s.result?.startsWith('Settled · measured Δ') && !s.result.includes('No measured change') &&
+     s.busy?.length===0 && q.goal.every((v,i)=>v===s.row[1][i])){
+    q.checkingSince??=performance.now()
+    $('step-status').textContent='Move '+(q.index+1)+' · Waiting for verified hold'
+    return
+  }
   if(!['Holding','Moving','Settling'].includes(s.state)) return abortSteps('Controller state '+s.state)
   if(q.goal){
     if(s.generation===q.generation){
@@ -1843,6 +1853,7 @@ function advanceSteps(){
   q.generation=sentGeneration=s.generation
   q.pose=s.row[0].slice()
   q.goal=s.row[1].map((v,i)=>v+delta[i])
+  q.checkingSince=null
   q.start=Date.now()
   q.accepted=false
   $('step-status').textContent='Moving '+(q.index+1)+' / '+q.steps.length+' · Stop cancels all'

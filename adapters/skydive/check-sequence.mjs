@@ -127,7 +127,13 @@ try{
     s.generation=generation
     s.row[0]=s.row[1]=s.row[1].map((v,i)=>v+delta[i])
   }
-  settle('c',commands[0].delta)
+  settle('checked',commands[0].delta)
+  s.state='Checking'
+  await page.waitForSelector('#step-status:text("Waiting for verified hold")')
+  await page.waitForTimeout(200)
+  assert.equal(commands.length,1)
+  s.generation='c'
+  s.state='Holding'
   await page.waitForSelector('#step-status:text("Moving 2")')
   await page.waitForTimeout(100)
   assert.deepEqual(commands[1].pose,s.row[0])
@@ -151,6 +157,24 @@ try{
   assert.deepEqual(commands.slice(-4).map(c=>c.action),['move','stop','move','stop'])
   assert.match(await page.innerText('#sequence-stop'),/Live feedback or interlock/)
   delay=0
+  s.state='Holding'
+  s.generation='timeout-test'
+  await run.click()
+  await page.waitForTimeout(150)
+  settle('timeout',commands.at(-1).delta)
+  s.state='Checking'
+  await page.waitForSelector('#sequence-stop:text("Hold recheck timed out")')
+  await page.waitForTimeout(150)
+  assert.deepEqual(commands.slice(-2).map(c=>c.action),['move','stop'])
+  s.state='Holding'
+  s.generation='thermal-test'
+  await run.click()
+  s.generation='thermal'
+  s.state='Checking'
+  s.result='Motion cancelled · thermal pause · test'
+  await page.waitForSelector('#sequence-stop:text("Controller state Checking")')
+  await page.waitForTimeout(200)
+  assert.deepEqual(commands.slice(-2).map(c=>c.action),['move','stop'])
   s.state='Stopped'
   const joints=['shoulder_pan','shoulder_lift','elbow_flex','wrist_flex','wrist_roll','gripper']
   for(const [i,joint] of joints.entries()){
