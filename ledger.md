@@ -15,6 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
+| Skydive sequences | Codex side conversation on main | Chrome mock checks passed | Publish website and verify pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
 | Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Green appears suspended after crosswise lift. Skydive requests operator check after repeated stops. Preserve hold. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
@@ -2253,3 +2254,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Crosswise pickup and stop
 
 2026-12-26 03:34 UTC · Codex via Skydive. Elevated roll settled in 4.59 s. First pickup missed. Second had cap clear of pads, gripper stopped at 1514 counts. Ball and cap stayed fixed relative to jaws while background shifted during estimated tool rise from 5 to 24 mm. No release. Tracking stopped three times in 60 s including jaw contact and upward travel. Needs operator displayed on consecutive fresh views, 30–33 °C, stationary, camera mount estimate 22 mm. Check physical clearance and retention before resuming. Reobserve tip before delivery.
+
+### Live sequence editor
+
+2026-12-26 03:37 UTC · Codex. Joint pilot → Sequence accepts successive six-axis relative goal offsets. Fresh measured holds gate progression. Stop clears pending moves. Offline Chrome checks passed for two groups, changed goals, Stop and stale observations. No physical trial. Use only across known clear travel, then inspect before contact.

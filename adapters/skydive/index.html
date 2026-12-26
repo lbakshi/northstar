@@ -346,6 +346,9 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #pin-dot{position:absolute;border:2px dashed #ffbd4a;border-radius:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 1px #2239;z-index:2}
 #pin-note{width:auto;max-width:calc(100% - 8px);position:absolute;left:4px;bottom:4px;background:#162833e8;color:white;padding:4px 6px;font:12px monospace;pointer-events:none;z-index:2}
 #pin-note:empty{display:none}
+#steps{grid-row:2;overflow:auto;padding:10px;font-size:13px;line-height:1.4}
+#moves{display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:6px;font:13px monospace}
+#step-status{display:block;margin:8px 0}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
@@ -490,7 +493,16 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <button id="stop" class="end">Stop progression</button>
 <button id="resume" hidden>Resume after stop</button></div>
 <div id="offsets"></div>
+<div id="steps" hidden>
+<b>Move sequence</b>
+<p>For clear travel, paste one coordinated move per line. Each row adds counts to the previous goals. End before contact and inspect the wrist view.</p>
+<label for="moves" id="joint-order"></label>
+<textarea id="moves" rows="5" spellcheck="false" placeholder="0 0 0 0 0 0"></textarea>
+<span id="step-status" role="status"></span>
+<button id="run-steps" disabled>Run sequence</button>
+</div>
 <div class="row"><small>Optional group offsets · 4096 counts / turn</small>
+<button id="sequence" aria-controls="steps" aria-expanded="false">Sequence</button>
 <button id="zero">Zero offsets</button>
 <button id="send" class="end" disabled>Send group</button></div>
 <footer id="receipt">Stop preserves torque. Verify actual motion and the wrist view after each group.</footer>

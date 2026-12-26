@@ -142,6 +142,17 @@ retried on another transport. Reconnection never replays a command.
    use **Add joints** to start additional axes. Busy joints keep their
    targets. Releasing a drag leaves other scheduled joints moving.
    **Stop progression** stops all axes. Only one ring drag is active at once.
+   For computer use, choose **Sequence** when several successive moves have
+   a known clear path. Paste one row per move in the displayed joint order,
+   with six signed count offsets separated by spaces or commas. Use zero for
+   unchanged joints. Each row adds to the previous goals. Choose **Run sequence**
+   once and keep Live visible. Skydive checks cumulative travel before starting
+   and waits for fresh paired feedback, matching goals and measured settling
+   before advancing. **Stop progression** discards pending moves. The editor
+   retains the text for review. Running it again starts from the new goals.
+   The queue does not evaluate obstacles or interpret camera images. End the
+   sequence before contact or uncertain clearance and inspect the wrist view.
+
    For coordinated moves, enter signed offsets for the desired joints.
    Each increment is relative to the current goal. Verify clearance and click **Send group** once. The Pi checks the observed start,
    limits, thermal state and feedback on each fresh sweep. The Pi reports each joint’s

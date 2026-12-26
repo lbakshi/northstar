@@ -1249,7 +1249,7 @@ function updateScan(){
     Date.now()-Math.min(last.capture,last.ms)<350
   const powered=last?.torque?.length===6 && last.torque.every(v=>v===1) &&
     last.faults?.length===6 && last.faults.every(v=>v===false)
-  const ready=liveMap.active() && support && last?.pilot && last?.state==='Holding' &&
+  const ready=!plan && liveMap.active() && support && last?.pilot && last?.state==='Holding' &&
     last.generation && Array.isArray(last.bounds?.[0]) &&
     powered && last.busy?.length===0 && last.dragging==null && !dragStart && sentGeneration!==last.generation &&
     paired && !document.hidden && !scanning()
@@ -1394,7 +1394,7 @@ function drawDial(){
     knob.setAttribute('aria-value'+attr,value)
 }
 function canStart(){
-  return !scanning() && last?.pilot && last.drag_ms && last.generation && available(selectedJoint) &&
+  return !plan && !scanning() && last?.pilot && last.drag_ms && last.generation && available(selectedJoint) &&
     (overlapping() || last.generation!==sentGeneration) && !document.hidden && !last.faults.some(Boolean) &&
     Date.now()-last.capture<last.drag_ms && last.bounds?.[selectedJoint]
 }
@@ -1537,6 +1537,110 @@ function buttons(){
     (passive || ((last.state==='Holding' || overlapping()) && offsets.every(i=>i.disabled || i.validity.valid) &&
       offsets.some(i=>Number(i.value)))))
 }
+// Sequence editor. Keep only one outstanding move on the existing pilot channel.
+let plan=null
+const editor=$('moves')
+$('joint-order').textContent=names.map(n=>n.replaceAll('_',' ')).join(' · ')
+function readSteps(text,bounds){
+  const total=names.map(()=>0)
+  if(!text.trim()) throw Error('Enter six signed counts per row.')
+  return text.trim().split(/\r?\n/).map((line,k)=>{
+    const fields=line.trim().split(/\s*,\s*|\s+/)
+    const delta=fields.map(Number)
+    if(fields.length!==names.length || fields.some(v=>!/^[-+]?\d+$/.test(v)) ||
+       !delta.every(Number.isSafeInteger) || !delta.some(Boolean))
+      throw Error('Row '+(k+1)+' needs six integers and some travel.')
+    delta.forEach((d,i)=>{
+      total[i]+=d
+      const [lo,hi]=bounds?.[i] || []
+      if(d && !(lo<=total[i] && total[i]<=hi))
+        throw Error('Row '+(k+1)+' exceeds '+names[i]+' travel.')
+    })
+    return delta
+  })
+}
+function sequenceFeed(s){
+  return !document.hidden && $('mode').value==='Live' && s?.pilot && s.generation &&
+    s.id===p.arm_id && liveMap.paired(s) && Math.abs(s.ms-s.capture)<=25 &&
+    Date.now()-Math.min(s.ms,s.capture)<700 && !scanning() && !dragStart &&
+    s.torque?.length===6 && s.torque.every(t=>t===1) &&
+    s.faults?.length===6 && !s.faults.some(Boolean) && s.row[1]?.length===6
+}
+function reviewSteps(){
+  if($('steps').hidden || plan) return
+  $('run-steps').disabled=true
+  try{
+    if(!sequenceFeed(last) || last.state!=='Holding' || last.busy?.length!==0 ||
+       last.generation===sentGeneration) throw Error('Waiting for fresh powered hold')
+    const steps=readSteps(editor.value,last.bounds)
+    $('step-status').textContent=steps.length+' moves · waits for each measured hold'
+    $('run-steps').disabled=false
+    return steps
+  }catch(e){$('step-status').textContent=e.message}
+}
+function finishSteps(message){
+  if(!plan) return
+  clearInterval(plan.timer)
+  plan=null
+  editor.readOnly=false
+  $('sequence').disabled=false
+  $('receipt').textContent=message
+  reviewSteps()
+}
+function abortSteps(){
+  if(!plan) return
+  finishSteps('Sequence cancelled')
+  $('stop').click()
+}
+function advanceSteps(){
+  const q=plan,s=last
+  if(!q) return
+  if(!sequenceFeed(s) || !['Holding','Moving','Settling'].includes(s.state)) return abortSteps()
+  if(q.goal){
+    if(s.generation===q.generation){
+      if(Date.now()-q.start>2000) abortSteps()
+      return
+    }
+    if(s.state!=='Holding' || !q.accepted) return
+    if(!s.result?.startsWith('Settled · measured Δ') || s.result.includes('No measured change') ||
+       s.busy?.length!==0 || !q.goal.every((v,i)=>v===s.row[1][i]) ||
+       q.steps[q.index].some((d,i)=>d && (s.row[0][i]-q.pose[i])*d<=0)) return abortSteps()
+    if(++q.index===q.steps.length) return finishSteps('Sequence settled · inspect wrist view')
+  }
+  const delta=q.steps[q.index]
+  try{readSteps(delta.join(' '),s.bounds)}catch{return abortSteps()}
+  q.generation=sentGeneration=s.generation
+  q.pose=s.row[0].slice()
+  q.goal=s.row[1].map((v,i)=>v+delta[i])
+  q.start=Date.now()
+  q.accepted=false
+  $('step-status').textContent='Moving '+(q.index+1)+' / '+q.steps.length+' · Stop cancels all'
+  post({action:'move',generation:s.generation,capture:s.capture,pose:q.pose,goals:s.row[1],delta})
+    .then(()=>{q.accepted=true}).catch(()=>{if(plan===q) abortSteps()})
+}
+$('sequence').onclick=()=>{
+  const open=$('steps').hidden
+  $('steps').hidden=!open
+  for(const id of ['offsets','send','zero']) $(id).hidden=open
+  $('sequence').textContent=open?'Single group':'Sequence'
+  $('sequence').setAttribute('aria-expanded',String(open))
+  reviewSteps()
+  if(open) editor.focus()
+}
+editor.oninput=reviewSteps
+$('run-steps').onclick=()=>{
+  const steps=reviewSteps()
+  if(!steps) return
+  plan={steps,index:0,timer:setInterval(()=>{
+    if(plan && !sequenceFeed(last)) abortSteps()
+  },100)}
+  editor.readOnly=$('sequence').disabled=$('run-steps').disabled=true
+  zero()
+  advanceSteps()
+}
+window.addEventListener('pagehide',abortSteps)
+document.addEventListener('visibilitychange',()=>{if(document.hidden) abortSteps()})
+// End sequence editor
 const pilotWindow=crypto.randomUUID()
 const receipts=new Map()
 let sequence=0
@@ -1566,6 +1670,7 @@ async function post(body){
   return message
 }
 $('stop').onclick=async()=>{
+  finishSteps('Sequence stopped')
   if(scanGeneration) scanStopRequested=true
   zero()
   try{ $('receipt').textContent=await post({action:'stop'}) }
@@ -1584,7 +1689,7 @@ $('send').onclick=async()=>{
   dispatchMove(offsets.map(i=>Number(i.value)))
 }
 async function dispatchMove(delta){
-  if(scanning()) return
+  if(plan || scanning()) return
   const {generation,capture,row,state}=last
   sentGeneration=generation
   const add=overlapping()
@@ -1639,7 +1744,7 @@ function pilot(sample){
       sample.slow_scan?.version!==1 || sample.faults?.some(Boolean))) stopScan()
   toasts(sample)
   const enabled=!!sample?.pilot
-  if(enabled) $('hint').textContent=sample.drag_ms?'Drag straight · Shift for fine control · Release to hold':'Group control only'
+  if(enabled) $('hint').textContent=sample.drag_ms?'Drag to move · Shift for fine control · Sequence for successive moves':'Group control only'
   else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
@@ -1657,7 +1762,7 @@ function pilot(sample){
     ? 'Motion cancelled · controller temperature check' : sample?.result
   $('feedback').textContent=enabled?result:'Command link unavailable'
   if(enabled && sample.state==='Moving') $('feedback').textContent=sample.remaining+' counts to target · measured'
-  if(enabled && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
+  if(enabled && !plan && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
     $('receipt').textContent=sample.state+' · '+result
   }
   if(enabled && sample.generation && !watching && !document.hidden && !scanStopRequested &&
@@ -1675,6 +1780,8 @@ function show(sample,message='No fresh paired sample'){
   last=sample
   temperatureHistory(sample)
   pilot(sample)
+  if(plan) advanceSteps()
+  else reviewSteps()
   $('tool').hidden=!sample || !tool
   const missing=!sample && !isScout && $('mode').value==='Live'
   document.body.classList.toggle('missing',missing)
@@ -2174,6 +2281,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 function select(scoutMode,combined=false){
+  abortSteps()
   if(checking && !combined && !scoutMode) $('stick-stop').click()
   swarm=combined
   $('fleet').hidden=!swarm
