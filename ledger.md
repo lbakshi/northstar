@@ -14,10 +14,14 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| [Offline framing CI](docs/Implementation-Plan.md) | Codex on `codex/offline-framing-ci` | [Local checks complete](#offline-framing-ci) | Confirm the expanded triggers on [PR #5](https://github.com/lbakshi/northstar/pull/5). Website pickup requires separate operator review. |
-| [Fixed wrist framing](docs/so101/Fixed-Wrist-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
+| [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
+| Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
+| Physical ornament hanging | Codex on main | Shoulder inspection needed | Verify shoulder clearance and cable slack from outside the wrist view before further travel. |
+| Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
+| [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
+| [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
 | [Strand depth](docs/so101/Strand-Depth-Plan.md) | Codex 07d8, inherited detached checkout → main | [Attended check stopped](#attended-strand-depth-result) | Issue #4 is open and out of the queue. Check camera alignment and obtain an independent view of the gap at the jaws before another attempt. |
-| [Framing coverage](docs/so101/Framing-Coverage-Plan.md) | Codex 07d8, detached → main | [Verified offline](#partial-view-comparison) | Check real outlines and relative gains on fresh paired views when the bench reconnects. No retry pending. |
+| [Framing coverage](docs/so101/Framing-Coverage-Plan.md) | Codex 07d8, detached → main | [Verified offline](#partial-view-comparison) | The [named connector is live](#named-connector-cutover). Real outlines and relative gains still need fresh paired views. |
 | [Dense Live surroundings](docs/so101/Dense-Surroundings-Plan.md) | Codex a316 with isolated storage and viewer worktrees (detached → main) | [Run 28 served and verified](#dense-live-reconstruction) | Reopen the [private Firefox launcher](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Physical alignment and completeness remain unverified. |
 | [Camera obstacle recovery](docs/so101/Astra-Filming.md#backing-away-from-a-loose-strand) | Codex 07d8 (detached → main) | [Held without motion](#attended-strand-check) | Shadow recheck and stop cleanup verified offline. Improve lighting at the jaws before another separately approved attended attempt. Pickup off. |
 | [Astra camera path assessment](docs/so101/Astra-Filming.md#framing-a-camera-view) | Codex 07d8 (detached → main) | [Partial physical result](#attended-camera-framing-result) | Check the possible obstruction at the bench before any further attempt. Background pickup off. |
@@ -34,11 +38,11 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Astra direct goal approval](docs/so101/Goal-Approval-Plan.md) | Codex 0b49 (detached → main) | [Software verified](#astra-direct-goal-approval) | Use the updated supervised runner for direct and labelled tasks, including [continuous pickup](#continuous-astra-pickup). |
 | [Astra issue completion](docs/so101/Issue-Completion-Plan.md) | Codex b945 (detached → main) | [All three modes verified offline](#astra-completion-decision) | Use an updated runner. See [GitHub completion and stops](docs/so101/Astra-Filming.md#github-completion-and-stops) before reopening a task. |
 | Astra Mac queue runner | Codex d3c3 (detached → main) | [Continuous pickup verified offline](#continuous-astra-pickup) | Before using [the launcher](docs/so101/Astra-Filming.md#continuous-supervised-pickup), confirm an attended bench, fresh Holding and intended waiting goals. |
-| [Issue 2 feedback and requeue](docs/so101/Issue-2-Plan.md) | Codex 07d8 (detached → main) | [Open, out of queue](#issue-2-wrist-feedback) | The operator saw no points on Live. Skydive reproduced 26 offline. Check the viewer’s reference and comparison history before another trial. No retry pending. |
+| [Issue 2 mapping](https://github.com/lbakshi/northstar/issues/2) | Codex 07d8 (detached → main) | Closed · [Original feedback](#issue-2-wrist-feedback) | [Replay results](#saved-scan-in-firefox) explain the 26 browser points and 25 saved Astra points. Live coverage remains unverified. |
 | Astra issue authorization | Codex d3c3 (detached → main) | [Software and GitHub template verified](#astra-issue-authorization) | Use the [updated Mac runner](docs/so101/Astra-Filming.md#one-physical-goal) for the next supervised issue. |
 | Skydive slow scan | Codex 07d8 (detached → main) | [Software verified](#skydive-slow-scan) · [Website approved](https://github.com/lbakshi/northstar/actions/runs/51745246321) | Bench owner to verify website pickup and [install the runtime](adapters/skydive/README.md#release-and-bench-handoff) before any separately approved test. |
 | Astra filming session | Codex 07d8 (detached → main) | [Local checks passed](#astra-filming-mac-handoff) · [Guide](docs/so101/Astra-Filming.md) | [Live map deployed](https://github.com/lbakshi/northstar/actions/runs/51740323002). Physical calibration and operation await a separately authorized bench trial. |
-| Skydive rotary control | Codex on main | [Lower feedback latency verified](#skydive-feedback-latency) | Compare other networks and payloads before generalizing |
+| Skydive rotary control | Codex on main | [Connector replacement verified](#skydive-connector-trial) | Verify named Worker connection before any cutover |
 | SO-101 Practice viewpoints | Codex (7968, detached → main) | [Observation selector verified](#so-101-viewpoint-results) | f950 and 07d8 can check paired display and task stops. Astra to compare residual coverage near edges. |
 | Skydive Practice end-to-end checks | Codex (07d8, detached → main) | [Website verification passed](https://github.com/lbakshi/northstar/actions/runs/51721676557) | [Either reviewer](#skydive-reviewers) can approve the Practice link. Verify the served revision after pickup. |
 | Skydive Practice wrist surfaces | Codex (db19, detached → main) | [Snapshot contract](#practice-surface-handoff) · [Plan](sim/workspace/reconstruction/Practice-Plan.md) | [Full movement verified](#full-wrist-tracking-results). For continuous Practice, test intermediate delivery and keep the response size within budget. Decision playback unchanged. |
@@ -2043,22 +2047,6 @@ A later read-only comparison found a 26.5-pixel median downward image shift over
 
 The Live scene relay was unavailable. A headless local Skydive replay loaded 4,422 historical triangles and 25 points twice, hid and restored the mesh and excluded it from Practice. This stationary attempt provided no new baseline. The map does not establish full tree coverage or clearance. Images and the inspection replay remain private.
 
-### Offline framing CI
-
-2026-12-25 · Codex on `codex/offline-framing-ci`. The website push filter
-did not cover framing and scene storage. A separate read-only workflow now
-exercises those paths. With Pillow 13.0.0, 35 synthetic framing, image and
-storage tests and five delivery policy tests passed locally. Website CI
-uses the same Pillow release. Its approval job is unchanged. The [synthetic
-website rehearsal](https://github.com/lbakshi/northstar/actions/runs/51856469570/job/160321188458)
-passed on `bb38e87`. After integrating `09b8723`, all 53 offline cases passed
-locally and [in CI](https://github.com/lbakshi/northstar/actions/runs/51857568006/job/160324747556).
-Review found that camera recovery alone could change without triggering a run.
-The shared filter now includes the imported modules and the synthetic peer’s
-profile. Before the next website pickup, the operator
-must [review the changed workflow pin](adapters/skydive/delivery/README.md#contribute-a-change).
-No controller, deployment or physical checks were performed.
-
 ## Partial view comparison
 
 2026-12-25 UTC · Codex 07d8 on `ca96545` plus the accompanying implementation. The [framing runner](docs/so101/Astra-Filming.md#framing-a-camera-view) now estimates change relative to the previous visible subject and compares directly with its best reference in the task. Same-edge losses and smaller accumulated losses can discourage a direction. This does not penalize backing away from a strand. No old pose is commanded.
@@ -2068,3 +2056,80 @@ With known outlines, 41 synthetic positions of the same textured tree gave 19 im
 Local replay of the five earlier paired views with hand-marked tree regions matched 19–43 details on adjacent pairs. A later image shift at unchanged joint readings earned no gain. This checks matching only. The real inspector, tree extent, strand separation and physical framing still need fresh evidence. The public route returned 503. No hardware, issue, deployment or pipeline changes. Private captures stayed local.
 
 All 497 simulation tests and 91 Skydive adapter tests passed. The 59 focused framing tests are included in the simulation total. The [replay procedure](docs/SO101-Practice-Playbook.md#fixed-wrist-framing-replay) describes the contrary examples.
+
+### Practice framing from a larger crop
+
+2026-12-25 UTC · Codex 07d8, starting from `09b8723`. The signed-in model stopped on the 77% simulated view, citing disabled physical movement and unknown clearance. A separate planner given exact crops framed it in six moves. Practice’s image-only reconstruction found no depth. Rehearse with simulated sweep evidence scoped to the current observation and depth from paired images and poses. Keep scoring independent of decisions. Physical clearance remains unknown.
+
+#### Practice stereo check
+
+Codex 07d8 on `86af533` plus the fixture and stereo implementation. The deterministic tree renderer reproduced the same starting JPEG, 77.002% visible. The simulation-only estimator uses measured wrist poses and full-resolution JPEG details. The initial patch matcher accepted repeated print even after denser searches. A separate whole-image check for repeated edges now rejects that case at three tested depths. Six focused tests passed, including variable depth, stale and ambiguous pairs, the fixture and independent scoring. The nominal camera model and physical clearance remain unverified.
+
+#### Autonomous Practice tree result
+
+2026-12-25 UTC · Codex 07d8. Two independent signed-in Astra rehearsals started at the [same crop](#practice-framing-from-a-larger-crop) and ended with the whole simulated tree in view after three model-selected moves. The first used a local browser harness with each move. The second used `a6d43f0` plus the accompanying runner and opt-in test, including the repeated-pattern fix. Both scored 77.002%, 92.468%, 98.790% and 100% visibility, with zero final occlusion. All three endpoints agreed with local Practice Direct in each check. No scripted move or exact coverage was given to Astra.
+
+Each choice used the current wrist JPEG, measured feedback and per-option simulated sweeps. After two moves the task map had 81 points from 86 fresh stereo matches. The last measured pair gave 87 matches, 0.97 mm median absolute error to the target plane and 110 accumulated points. Those are synthetic, sparse results. The plane contains no branches or loose strands. Estimated points never certify free space.
+
+The [opt-in check](tests/integration/skydive/README.md#test-autonomous-tree-framing) also passed all seven existing browser scenes. The separate [rehearsal command](docs/so101/Astra-Filming.md#rehearse-from-joshuas-mac) runs without a browser. No live request, queue action, deployment or controller change. Retain the [physical hold evidence](#fixed-wrist-physical-check).
+
+The full simulation pass ran 506 tests. All passed. Four focused rehearsal checks also passed, including a CLI isolation case added after discovery. All 91 Skydive adapter tests passed on simulated buses and mocks. No image, generated map or model response was checked in.
+
+### Skydive tunnel recovery
+
+2026-12-25 UTC · Codex on main. Public 503 while local telemetry remained live. Cloudflare discarded the Quick Tunnel and its connector repeatedly reported Unauthorized: Tunnel not found without exiting. Installed replacement on that error or exit with backoff and login reuse. Restarted the Mac portal once for installation. Twenty stationary samples on each side confirmed unchanged goals and drive, six powered joints, no faults and a single Pi bus owner after handoff. No movements commanded. Public HTML 200, unauthenticated config 401, authenticated live feed and two sets of 30 decoded WebSocket images at 800 × 600, median ages 30 and 27 ms, pairing skew at most 5 ms. Scheduled route renewal succeeded. All 93 Skydive tests passed including simulated replacement and revocation. Fixed a future-dated scene test fixture. Next real Cloudflare expiry remains unobserved.
+
+### Skydive connector trial
+
+2026-12-25 UTC · Codex on main. Ran the installed peer supervisor on a separate loopback-only test handler and temporary credentials. The default resolver failed for a fresh hostname. With the same two-resolver check used by the installed renewal job, the first Quick Tunnel responded in 5.9 seconds. Terminated only its cloudflared process. A different hostname returned an unauthenticated 401 and authenticated 200 with unchanged test credentials after 7.8 seconds. This excludes the 45-second Worker renewal cycle and does not measure Cloudflare revocation. Production connector and arm remained up. Thirty public frames decoded, median age 33 ms, max skew 5 ms, six powered and Holding. Dashboard still shows no DNS zones. Mac Wrangler login expired. A named tunnel via a Worker VPC service needs separate HTTP and WebSocket checks before switching.
+
+### Named connector cutover
+
+2026-12-25 UTC · Codex on main. Deployed Worker 0e5232f4 and [Mac connector](adapters/skydive/delivery/edge/README.md). Retired the temporary lease heartbeat. Forced connector exit, launchd restored four connections. Public curl challenge 401, foreign origin 403. Timed Python challenge probe inconclusive. Verified 30 authenticated 800×600 wrist frames after recovery, 38 ms median age, maximum 5 ms telemetry skew. Six powered holds and goals unchanged, no motion requested. 93 Skydive tests passed. Connector restart does not start a stopped portal or wake the Mac.
+
+## Skydive handoff for Lakshya
+
+2026-12-25 23:26 UTC · Codex 07d8. GitHub showed [#4](https://github.com/lbakshi/northstar/issues/4) open with only `astra-stopped` and [#2](https://github.com/lbakshi/northstar/issues/2) closed. The goal is to frame as much of the mini tree as possible with the fixed wrist camera, jaws fixed and no contact. No retry was requested in this handoff. Applying `astra-task` can start physical motion when a runner is active.
+
+**Bench checks for Lakshya, at rest**
+
+1. Keep the bench Mac awake and the portal running. The [named tunnel](#named-connector-cutover) restored [Skydive](https://skydive.northstar-bench.workers.dev/). Check for advancing wrist frames paired with measured joints.
+2. Confirm the camera stays fixed. The [last physical framing check](#fixed-wrist-physical-check) stopped before sending a move. The image later shifted 26.5 pixels with unchanged encoder readings. Record any drift here. Never turn the old image offset into a motion correction.
+3. Use side lighting or an independent view to check the gap between the strand and both jaws. [Two earlier moves](#attended-camera-framing-result) changed the view but left the tree cropped. If the gap remains unclear, keep the arm stationary.
+
+**Check the map separately.** The [Live viewer](#dense-live-reconstruction) replayed 4,422 triangles and 25 historical points through the [Firefox companion](adapters/skydive/README.md#restore-a-saved-scan-in-firefox). Check authenticated Live configuration for `scene_v1` and whether a late viewer receives the latest scene. The [task relay](docs/so101/Spatial-Memory.md#release-boundaries) was missing at the last map check. Tunnel recovery verified wrist streaming only. Keep [map keys and captures private](docs/so101/Spatial-Memory.md#one-repository-with-encrypted-maps).
+
+**Repeat Practice without the arm.** From a clean main checkout, run `git pull --ff-only`. The [Practice plan](https://github.com/lbakshi/northstar/blob/492154e5a2b37671ad308f4a93746d18b8d0d18e/docs/Implementation-Plan.md) is complete. The [depth estimator](sim/so101/planning/paired_depth.py) landed in `a6d43f0` and the [checked simulator paths](sim/so101/planning/tree_rehearsal.py) in `492154e`. After [setup](tests/integration/skydive/README.md#test-autonomous-tree-framing), the first command uses no model credits. The second uses signed-in Codex quota on synthetic images.
+
+```sh
+sim/so101/Saved/venv/bin/python -B -m unittest tests.simulation.test_tree_target tests.simulation.test_paired_depth tests.simulation.test_tree_rehearsal
+adapters/vision/Saved/venv/bin/python -B tests/integration/skydive/run.py --tree
+```
+
+[Both runs](#autonomous-practice-tree-result) went from 77% to 100% in three Astra-selected moves. Practice Direct verified each endpoint. The printed tree, simulated collision checks and 0.97 mm median depth error do not establish real clearance. Before a [supervised physical task](docs/so101/Astra-Filming.md#framing-a-camera-view), coordinate one runner with Joshua, check both Macs’ pickup status and use fresh feedback. Record observed framing, map updates and any stop reason separately. No live session or issue change was made for this handoff.
+
+On `69613f5`, all ten no-credit checks above passed. The signed-in results are from the earlier rehearsals at the linked revisions.
+
+### First ornament approach
+
+2026-12-25 UTC · Codex on main, local Skydive Live UI. Silver ornament shifted during two attempts, no verified lift. Tracking stalls recovered to powered holds. J6 reported 76 °C while opening, triggering cancellation. Subsequent display read 33 °C. Cause unknown. Keep interlocks active and recheck live state. No placements yet.
+
+### Skydive temperature display
+
+2026-12-25 UTC · Codex on main. After a momentary J6 reading of 76 °C, the operator requested sustained warnings. Chose one second at ≥60 °C per motor, resetting across missing samples and live gaps above 500 ms. Keep raw samples, direct fault and low temperature warnings, cancellation receipts and controller gates. No Pi changes. Browser replay verified isolated 76 °C and sustained 61 °C, simultaneous load and fault flags. 47 unit tests and synthetic pilot rehearsal passed. Deployment pending.
+
+### Silver ornament lift and shoulder interruption
+
+2026-12-25 UTC · Codex on main. Approved run 51865080765. Used authenticated GitHub reads with installed verification because anonymous run listing lagged. Confirmed public HTML and JS at 4c8954c. Existing cockpit tab retained the previous display. Silver stayed fixed relative to pads while the background moved on two partial elbow lifts. No placement. Shoulder feedback warning followed by isolated −88 request with +2 measured, repeated tracking stop and Needs operator. Automatic recovery returned to Holding. All torque on, 29–33 °C. Inspect shoulder and cable path externally before continuing. No automatic replay.
+
+### Ornament transport update
+
+2026-12-25 UTC · Operator reported no obstruction and requested continuation. Skydive elbow and wrist carried the silver ball above the mat to a striped hanger. No verified engagement. Base remained at 1922 on two small positive moves. Wrist roll tracked −98. Last verified powered hold near wire with no offsets staged. Operator requested one-screen controls. Chrome measured 1368 px of content at 1512 × 805.
+
+### Compact Live cockpit
+
+2026-12-25 UTC · Codex on main. Desktop physical Live uses adjacent twin, wrist, pilot and servo columns at ≥1051 × 640. Joint inputs share rows with readings. Recovery notices moved off the camera. Focus on the sixth input kept the viewport at zero scroll at 1512 × 805, 1280 × 720 and 1100 × 660. Isolated Chrome checks including edge-on joint controls, Live mapping and simulated pilot passed. 93 Skydive unit tests passed. Production verification pending.
+
+### Live layout verified
+
+2026-12-25 UTC · Codex on main. Approved CI run 51867024030, retrieved the exact run through GitHub because the run list lagged, and verified the public revision a6fe8d2. On Lakshya’s local Live tab at 1512 × 805, document height fell from 1368 to 805 px. Focusing J6 kept scroll at zero and the camera, twin, Stop, send and paired diagnostics visible. No physical commands during UI deployment. Silver still held near the hanger, no confirmed placement.

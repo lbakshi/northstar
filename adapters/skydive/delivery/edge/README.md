@@ -1,30 +1,25 @@
 # Skydive public address
 
-The public entry point is [Skydive](https://skydive.northstar-bench.workers.dev/).
-Use the password in the installed Mac’s private peer-access.txt. Its first
-line is the temporary origin, which the Mac reads automatically. Share only
-the stable address. The Worker forwards to the authenticated gateway.
-The local cockpit remains private. Cloudflare terminates HTTPS.
+[Skydive](https://skydive.northstar-bench.workers.dev/) uses the skydive-bench
+named tunnel. The Worker sends HTTP and WebSockets through the BENCH VPC
+service to the authenticated gateway at 127.0.0.1 port 18769. Keep the
+private cockpit on port 8765 separate. Cloudflare terminates HTTPS.
 
-The Mac LaunchAgent com.northstar.skydive.edge runs renew.py every 45 seconds.
-It checks the installed portal and gateway challenge before renewing the
-route for three minutes. After a portal restart allow one interval and sign
-in again. If the Mac sleeps or the gateway stops, the Worker returns 503.
-Camera frames and pilot messages pass through without being stored by the
-route object. There is no automatic hardware startup or command replay.
+## Restore the Mac connector
 
-The Worker and Mac registration secret are separate from website releases.
-The Mac reads owner-only worker.json from the installation directory with
-fields url and secret. The matching REGISTRATION Worker secret authorizes
-routing changes. Keep both outside Git and Actions. Never publish the secret.
-Deploy reviewed changes with Wrangler from this directory, preserving the
-existing secret. For a fresh install provision matching secrets first and run
-install_agent.py once. Disable registration with
-`launchctl bootout "gui/$(id -u)/com.northstar.skydive.edge"`.
-Removing the peer login file revokes the underlying peer gateway as well.
-A custom-domain named tunnel is an alternative to this Worker deployment.
+On the designated bench Mac, install cloudflared. Keep bench.token (the
+named tunnel connector token) and peer-access.txt (public URL, peer username
+and existing password on separate lines) in ~/Library/Application Support/Skydive
+with mode 0600. Never commit either file. Disable the old com.northstar.skydive.edge
+heartbeat before switching. The Worker no longer accepts temporary route leases.
 
-If the Mac cannot resolve the temporary tunnel, the challenge probe asks
-Cloudflare and Google DNS for its public address. Both must return a common
-public IPv4 address. The probe keeps the original TLS hostname, sends no
-credentials and requires the same Skydive authentication challenge.
+Run python3 install_agent.py once from this directory. The per-user
+com.northstar.skydive.connector agent reconnects at login and after process
+exit. Check connector.log in the installation directory for registered connections.
+The connector does not start the physical portal. Start the reviewed serve.py
+separately with the token file present. The gateway uses the existing password.
+
+Deploy Worker changes from this directory with Wrangler. Verify /config returns
+401 without credentials and 403 with a foreign Origin. Verify authenticated
+/stream delivers advancing frames and fresh telemetry. Never replay commands
+after disconnect. A sleeping Mac or stopped portal still makes the site unavailable.

@@ -1,5 +1,6 @@
 // Only run against the fresh loopback instance created by run.py.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(new URL('../../../adapters/skydive/package.json', import.meta.url))
@@ -47,13 +48,19 @@ try {
   assert.equal(await el('mode').inputValue(), 'Practice')
   assert.deepEqual(await page.locator('#mode option:enabled').allTextContents(), ['Practice'])
 
-  async function checkScene(scene, reason, legs, verdict) {
+  async function checkScene(scene, reason, legs, verdict, target) {
     await el('scenario').selectOption(scene)
+    if (target) {
+      const controls = page.locator('#axes input')
+      assert.equal(await controls.count(), 6)
+      for (const [i, value] of target.entries()) await controls.nth(i).fill(String(value))
+    }
     assert.equal(await el('transport').isVisible(), false)
     assert.equal(await el('photo').getAttribute('src'), null)
     const response = page.waitForResponse(origin + '/practice/preview')
     await el('plan').click()
     const result = await response
+    if (target) assert.deepEqual(result.request().postDataJSON(), {scene, goal_counts: target})
     assert.equal(result.status(), 200, scene)
     const report = await result.json()
     assert.equal(report.scene, scene)
@@ -154,6 +161,21 @@ try {
   }
 
   const direct = await checkScene('direct', 'reached', 1, 'Direct path verified')
+  if (process.argv[3] === '--tree') {
+    // Practice Direct starts afresh each time. Match each endpoint to the
+    // independent, continuous simulated trajectory chosen by the model.
+    const poses = JSON.parse(readFileSync(0, 'utf8'))
+    assert(poses.length > 0 && poses.length <= 6)
+    for (const {target, measured} of poses) {
+      const report = await checkScene('direct', 'reached', 1, 'Direct path verified', target)
+      const last = report.samples.at(-1)
+      const shown = (await page.locator('.reading b').allTextContents()).map(parseFloat)
+      assert.equal(shown.length, 6)
+      assert(shown.every((v, i) => Math.abs(v - last.measured_deg[i]) < 0.051))
+      assert(last.measured_deg.every((v, i) => Math.abs(v - measured[i]) <= 0.25))
+    }
+    console.error('Practice verified all', poses.length, 'tree framing endpoints.')
+  }
   await checkScene('crossing', 'reached', 2, 'Detour verified')
   await checkScene('blocked', 'blocked_goal', 0, 'Goal blocked')
   await checkWrist('wrist', 'reached', 2, 'Detour verified')

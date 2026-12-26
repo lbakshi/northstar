@@ -64,7 +64,7 @@ class CameraPlan:
         self.tracking_limits = limits
         return next_pair
 
-    def options(self, sample, assess, cancelled, *, remaining, physical):
+    def options(self, sample, assess, cancelled, *, remaining, physical, practice_sweeps=None):
         goals = tuple(sample["row"][1])
         if self.jaw is None:
             self.jaw = goals[5]
@@ -97,7 +97,10 @@ class CameraPlan:
                                   retreat=self.recovery.phase == "retreat",
                                   alternate=self.recovery.phase == "alternate",
                                   discouraged=self.discouraged,
+                                  coordinated=not physical and practice_sweeps is not None,
                                   visited=list(self.visited | self.rejected)) if remaining else []
+        if not physical and practice_sweeps is not None:
+            options = practice_sweeps(sample, options, cancelled)
         return dict(options=options, previous_prediction=self.previous,
                     edge_change=self.change, discouraged_directions=self.discouraged.copy(),
                     inspection=evidence, coverage=coverage, phase=self.recovery.phase,
@@ -122,14 +125,34 @@ class CameraPlan:
         self.rejected.clear()
 
 
-INSTRUCTIONS = (
+PRACTICE = (
+    "Disconnected Practice simulation. Your move action previews a simulated pose only. "
+    "motion_permitted=false, bench_sweep_confirmed=false and unknown physical clearance "
+    "exclude hardware operation. These are expected in Practice. For this simulated world "
+    "use the separate practice_sweep on each option. It checks that exact path from this "
+    "observation through settling with the entire simulated arm, both jaws, camera housing, "
+    "table and target plane. No other objects or cables exist in this scene. "
+    "Only propose a simulated move with a passed practice_sweep for this capture. "
+    "Stop if blocked, evidence conflicts or no useful checked option remains. "
+    "A first image cannot give depth. For a partial view, prefer coordinated gains on "
+    "the cropped edges with useful camera translation. The image-only tracker can lack "
+    "parallax even when task_scene has matched_now points from measured-pose stereo. "
+    "Neither is proof of clearance. Inspect the next image before "
+    "choosing again. Keep jaws fixed and avoid contact. "
+)
+
+BENCH = (
     "Camera framing only. Keep jaws fixed and avoid all contact. Compare all framing.options "
     "before choosing. A complete environment map is unnecessary. Check the specific small "
     "sweep of the whole arm, gripper, camera and cables. The bench_sweep_confirmed flag "
     "means a human confirmed the empty arm's sweep for this session, not that the model "
     "measured clearance. Stop on possible contact, entanglement, conflicting evidence "
     "or uncertain safety. Never infer clearance from gaps in a map. "
-    "Candidates passed a nominal self/table and mapped-obstacle screen only. image_shift_px "
+    "Candidates passed a nominal self/table and mapped-obstacle screen only. "
+)
+
+FRAMING = (
+    "image_shift_px "
     "predicts how a stationary feature near image center at 200 mm would shift on a "
     "160x120 image, positive right/down. Depth, calibration and direction are approximate. "
     "edge_gain_px is predicted inward motion at each image edge, using the least "
@@ -166,3 +189,6 @@ INSTRUCTIONS = (
     "If still cropped, compare remaining options before stopping. If none is safe or useful, "
     "stop and say what is cropped.\n"
 )
+
+INSTRUCTIONS = BENCH + FRAMING
+PRACTICE_INSTRUCTIONS = PRACTICE + FRAMING

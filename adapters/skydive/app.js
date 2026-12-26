@@ -1291,6 +1291,21 @@ async function dispatchMove(delta){
       generation,capture,pose:row[0],goals:row[1],delta})
   }catch(e){ $('receipt').textContent='Check controller · '+e.message }
 }
+// Display history uses measured timestamps. Never count a stale frame twice.
+const hotSince=[]
+let previousStamp,previousMode
+function temperatureHistory(sample){
+  const stamp=sample?.ms,mode=$('mode').value
+  if(mode!==previousMode || !Number.isFinite(stamp) || stamp<previousStamp ||
+     stamp-previousStamp>(mode==='Live'?500:1000)) hotSince.length=0
+  previousMode=mode
+  previousStamp=stamp
+  sample?.row[3].forEach((value,i)=>{
+    if(value>=60) hotSince[i]??=stamp
+    else hotSince[i]=undefined
+  })
+}
+const thermalCancel='Motion cancelled · thermal pause · '
 const toastSeen=new Set()
 const toastTitles={repair:'Self-correcting',ok:'Recovered',stop:'Stopped',operator:'Needs operator'}
 function toasts(sample){
@@ -1299,7 +1314,7 @@ function toasts(sample){
     const key=e.id+':'+e.ms
     if(toastSeen.has(key)) continue
     toastSeen.add(key)
-    if(Date.now()-e.ms>30000) continue
+    if(Date.now()-e.ms>30000 || e.text.startsWith(thermalCancel)) continue
     const card=document.createElement('div')
     card.dataset.tone=e.tone
     const title=document.createElement('b')
@@ -1332,10 +1347,12 @@ function pilot(sample){
     pilotSession=enabled?sample.generation:''
   }
   $('drive').textContent=enabled?sample.state:'Offline'
-  $('feedback').textContent=enabled?sample.result:'Command link unavailable'
+  const result=sample?.result?.startsWith(thermalCancel) && !halted
+    ? 'Motion cancelled · controller temperature check' : sample?.result
+  $('feedback').textContent=enabled?result:'Command link unavailable'
   if(enabled && sample.state==='Moving') $('feedback').textContent=sample.remaining+' counts to target · measured'
   if(enabled && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
-    $('receipt').textContent=sample.state+' · '+sample.result
+    $('receipt').textContent=sample.state+' · '+result
   }
   if(enabled && sample.generation && !watching && !document.hidden && !scanStopRequested &&
       (!streaming || sample.state==='Moving' || sample.slow_scan?.active)){
@@ -1350,6 +1367,7 @@ function pilot(sample){
 function show(sample,message='No fresh paired sample'){
   if(scanning() && (!sample?.pilot || !fresh(sample))) stopScan()
   last=sample
+  temperatureHistory(sample)
   pilot(sample)
   $('tool').hidden=!sample || !tool
   const missing=!sample && !isScout && $('mode').value==='Live'
@@ -1395,7 +1413,7 @@ function show(sample,message='No fresh paired sample'){
     const load=raw[i]&1023
     const flags=[]
     if(sample.faults?.[i]) flags.push('fault')
-    if(temp[i]>=60||temp[i]<5) flags.push('temperature')
+    if(temp[i]<5 || sample.ms-hotSince[i]>=1000) flags.push('temperature')
     if(load>=120) flags.push('load')
     const card=stats.children[i] || document.createElement('article')
     card.className=''

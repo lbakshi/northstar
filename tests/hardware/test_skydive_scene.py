@@ -13,7 +13,8 @@ from adapters.skydive import peer, server
 
 class SceneRelayTests(unittest.TestCase):
     def setUp(self):
-        self.stamp = int(time.time() * 1000)
+        # The clearing frame is one millisecond newer and must never be future-dated.
+        self.stamp = int(time.time() * 1000) - 1
         self.scene = {
             "device_id": server.PROFILE["arm_id"],
             "frame": "nominal_arm_base_mm",

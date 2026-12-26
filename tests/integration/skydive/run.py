@@ -1,5 +1,6 @@
 """Run the local Practice site, then check the exact images seen in the browser."""
 
+import argparse
 import base64
 from http.server import ThreadingHTTPServer
 import json
@@ -63,10 +64,17 @@ class PracticeServer(ThreadingHTTPServer):
         thread = Thread(target=super().serve_forever, daemon=True)
         thread.start()
         try:
-            check = subprocess.run(
-                ["node", str(HERE / "browser.mjs"), str(self.server_port)],
-                cwd=ROOT, stdout=subprocess.PIPE, text=True, timeout=240, check=True,
-            )
+            args = ["node", str(HERE / "browser.mjs"), str(self.server_port)]
+            preview = None
+            if self.tree:
+                simulator = ROOT / "sim/so101/Saved/venv/bin/python"
+                preview = subprocess.run(
+                    [str(simulator), "-B", str(HERE / "check_tree.py")],
+                    cwd=ROOT, stdout=subprocess.PIPE, text=True, timeout=330, check=True,
+                ).stdout
+                args.append("--tree")
+            check = subprocess.run(args, input=preview, cwd=ROOT, stdout=subprocess.PIPE,
+                                   text=True, timeout=240, check=True)
         finally:
             self.shutdown()
             thread.join()
@@ -92,6 +100,10 @@ if __name__ == "__main__":
         raise SystemExit("Run with Python assertions enabled")
     if not (SITE / "practice.js").is_file():
         raise SystemExit("This checkout does not yet include Skydive Practice")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tree", action="store_true",
+                        help="Also use signed-in Codex decisions on synthetic tree images")
+    PracticeServer.tree = parser.parse_args().tree
     script = str(SITE / "server.py")
     sys.path.insert(0, str(SITE))
     with patch("http.server.ThreadingHTTPServer", PracticeServer), patch.object(

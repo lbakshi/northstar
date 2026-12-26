@@ -174,7 +174,7 @@ retried on another transport. Reconnection never replays a command.
    After three self-recoveries within 60 s it reports `Needs operator`.
    Stop progression and servo faults stay latched.
    Each self-correction appears as a toast: re-brakes, joints accepted as
-   held under load, thermal cancellations, stops, self-recovery, re-verified
+   held under load, stops, self-recovery, re-verified
    holds and requests for the operator. Samples carry the last eight events.
    **Resume after stop** appears while stopped. It clears the latch only when no
    cancellation is pending. The Pi then commands nothing and re-verifies the
@@ -189,20 +189,6 @@ A drag expires when its last paired observation reaches 350 ms. Release and expi
 
 Run `python3 rehearse.py` with Chrome and Pillow installed for an isolated
 browser test using synthetic frames and the six-motor register simulator.
-
-### Offline framing and scene checks
-
-From the repository root, use a clean Python environment with Pillow 13.0.0,
-NumPy 2.4.6 and websockets 16.0. Run the same six modules as [framing CI](../../.github/workflows/framing.yml).
-
-```sh
-python -B -m unittest -v tests.simulation.test_framing tests.simulation.test_framing_evidence \
-    tests.simulation.test_framing_coverage tests.simulation.test_framing_match \
-    tests.simulation.test_strand_store tests.simulation.test_scene_store
-```
-
-The tests use generated images, mocked model responses and temporary scene
-directories. They need no hardware or account. This workflow has no release job.
 
 ## Publishing the live website
 
@@ -322,6 +308,10 @@ SO-101 uses [upstream visuals](../../sim/skyarm/upstream) in metres and
 The optical mount, cables and bench are omitted. Warning highlights map to
 the driving motor on the parent link. Load uses the lower ten bits.
 120 is a display threshold chosen for this replay, and bars saturate at 150.
-Load is a proxy for effort, not calibrated contact force. Temperature flags
-show individual samples. Only the controller evaluates sustained thermal alarms.
+Load is a proxy for effort, not calibrated contact force. Raw temperatures stay visible.
+A high flag needs 1 s at or above 60°C per motor. A live gap over 500 ms
+resets the timer. Low temperature and servo faults display immediately.
+The controller still checks each sample. A thermal cancellation stays in
+the command receipt without a transient popup. Only the controller evaluates
+sustained thermal alarms.
 Whoosh uses the USB v2 identity and an illustrative quad layout.

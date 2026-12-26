@@ -1,17 +1,18 @@
 # Plan
 
-Keep PR #5 limited to the Pillow security fix in the existing website rehearsal and its operator handoff.
+Rehearse autonomous wrist framing from 77% visible in local Practice using measured stereo and checked simulator paths while keeping the target silhouette private to the scorer.
 
 ## Scope
-- In: Update the website dependency and record the exact local pin change.
-- Out: New CI, branch protection, application changes, production approval, deployment and hardware access.
+- In: The same fixed printed tree, six-move budget, local Practice preview, simulated path evidence, depth and signed-in Astra verification.
+- Out: Physical motion, controller changes, queue activity, deployment and sharing captures.
 
 ## Action items
-- [x] Compare the shared branch with current main and confirm that the bench trusts the previous workflow.
-- [ ] Reconcile the shared ledger, keep main’s current Practice plan and remove the proposed framing job and its instructions.
-- [ ] Confirm that the existing website workflow changes only Pillow from 12.1.1 to 13.0.0.
-- [ ] Run existing pilot and delivery tests and the hosted synthetic browser rehearsal. No new behavior needs test code.
-- [ ] Record the separate bench pin review and preserve the deployed website.
+- [x] Trace the previous simulator refusal and compare the paired camera poses with the mapping thresholds.
+- [x] Build a repeatable fixture and a measured-pose depth estimator in separate files in this checkout. Test against unseen depth, low parallax and ambiguous matches.
+- [x] Check each candidate in the simulator and separate that evidence from physical authority. Preserve cancellation and stale, blocked or mismatched observations.
+- [x] Run Astra from the same 77% starting view through local Practice. Verify fresh inspection, actual coverage, settled poses, depth and contact independently. Record failed runs.
+- [x] Run focused and broad simulation tests, Skydive checks and the seven browser scenarios. Update the Practice playbook and integration guide with evidence and limits.
+- [x] Publish the checked changes and handoff to main using the shared ledger.
 
 ## Open questions
 - None.

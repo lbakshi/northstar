@@ -226,6 +226,9 @@ def run_selected(args, root, api, goal, item, queue, *, password=None, control=N
                     if controller_fault:
                         raise RuntimeError("Interrupted Skydive stream") from arm.error
                     progress.stage = "disconnecting from Skydive"
+            elif args.scene == "tree":
+                from sim.so101.planning.tree_rehearsal import TreeRehearsal
+                result = work(TreeRehearsal(), guard)
             else:
                 from sim.so101.planning.filming import Rehearsal
                 result = work(Rehearsal(args.scene), guard)
@@ -292,7 +295,7 @@ def main(argv=None):
         run.add_argument("--extra", type=Path, help="Optional local camera snapshot JSON")
         if mode == "rehearse":
             run.add_argument("--scene", default="wrist", choices=(
-                "wrist", "wrist-clear", "wrist-hidden", "wrist-occluded"))
+                "wrist", "wrist-clear", "wrist-hidden", "wrist-occluded", "tree"))
         else:
             source.add_argument("--queue", action="store_true",
                                 help="Pick up the next eligible issue after each confirmed task outcome")

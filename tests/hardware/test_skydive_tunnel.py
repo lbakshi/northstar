@@ -1,4 +1,7 @@
 import json
+import io
+from unittest.mock import patch, Mock
+from adapters.skydive import peer
 from pathlib import Path
 import tempfile
 import unittest
@@ -63,4 +66,48 @@ class TunnelTest(unittest.TestCase):
         self.access.unlink()
         with self.assertRaises(FileNotFoundError):
             prepare(self.home, 30001)
+        self.assertFalse(self.access.exists())
+
+    def test_discarded_tunnel_replaced_without_rotating_login(self):
+        def connector(name):
+            process = Mock()
+            process.stderr = io.StringIO(
+                f"https://{name}.trycloudflare.com\n"
+                "ERR Unauthorized: Tunnel not found\n"
+                "must not wait for EOF\n"
+            )
+            return process
+
+        old, new = connector("first"), connector("second")
+        with (
+            patch.object(peer, "ACCESS", self.access),
+            patch.object(peer.subprocess, "Popen", side_effect=[old, new]) as spawn,
+            patch.object(peer.time, "sleep", side_effect=[None, InterruptedError]),
+            patch.object(peer, "ThreadingHTTPServer") as server,
+            patch.object(peer, "gateway_handler") as handler,
+            patch.object(peer.threading, "Thread"),
+            self.assertRaises(InterruptedError),
+        ):
+            peer.launch(object, reuse=True)
+        self.assertEqual(spawn.call_count, 2)
+        self.assertEqual(
+            server.return_value.__enter__.return_value.shutdown.call_count, 2
+        )
+        self.assertEqual(handler.call_count, 2)
+        for process in old, new:
+            process.terminate.assert_called_once()
+            process.wait.assert_called_once()
+        self.assertEqual(peer_password(self.access), "x" * 32)
+        self.assertEqual(
+            self.access.read_text().splitlines()[0], "https://second.trycloudflare.com"
+        )
+
+    def test_revocation_during_backoff_stops_replacement(self):
+        with (
+            patch.object(peer, "ACCESS", self.access),
+            patch.object(peer, "run_tunnel") as run,
+            patch.object(peer.time, "sleep", side_effect=lambda _: self.access.unlink()),
+        ):
+            peer.launch(object, reuse=True)
+        run.assert_called_once()
         self.assertFalse(self.access.exists())
