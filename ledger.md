@@ -18,7 +18,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe regripped from opposite side. Codex verified powered hold on reconnect. Check stripe retention and light before travel. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe regripped from opposite side. Codex verified a new pickup through 34 mm of lift. Check lighting and locate free wire before transport. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2447,3 +2447,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Restored local ornament cockpit
 
 2026-12-26 18:17 UTC · Codex on main. Correction to [connection recheck](#ornament-pilot-connection-recheck). The 8765 listener was an unrelated IPv6 static server. Started the local IPv4 Skydive pilot once the paired Pi returned. Live targets match the last observed goals. All six torque flags on, gripper 1517 counts at load 32, wrist view shows globe between fingers in low light. No inference about continuity during the outage. Exposed the existing drive readout during holds to verify 80/140/150/80/80/80 without inducing a stop. Isolated Chrome rehearsal passed and local live cockpit confirmed those values. Next check retention before transport.
+
+### Stripe retention after reconnection
+
+2026-12-26 18:24 UTC · Codex via local Skydive. Despite load 32 the globe was on stone. A 62-count pan shifted it roughly 76 pixels and a third angle checked the pin within 1.4 mm. Two proof lifts moved the cap 37 and 34 pixels in the image, consistent with a stationary globe. A deeper grasp at estimated tip 209/192/5 mm, roll 3498, kept the cap steady at tip heights 14 and 39 mm with load 40. Tracking stops recovered with torque on. Low-light enhancement resolved the reflective cap but wire clearance remains unverified. No new placement.
