@@ -15,7 +15,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
-| Skydive sequences | Codex side conversation on main | Chrome mock checks passed | Publish website and verify pickup. |
+| Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
 | Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Automatic recovery verified. Green slipped after carry. Open jaws raised, recheck cable and loop before pickup. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
@@ -2262,3 +2262,7 @@ Green transfer follow-up 2026-12-26 03:09 UTC. Reducing grip preload to zero ret
 ### Green carry and ribbon observations
 
 2026-12-26 03:38 UTC · Codex. Skydive automatically recovered without pressing Resume. Green stayed between pads through retreat and lift to estimated tool height 95 mm then dropped before any further roll. Gripper showed load 0 at 1514 then 24 at 1512 with empty jaws. No verified landing location. Do not trust residual alone. Red and silver near ribbon, disagreeing positions across wrist rolls. Withdrew open and unwound until ribbon clear of pinch line. Settled at 274/65/48 mm estimated, 22 mm indicated mount gap. Reobserve at fixed roll.
+
+### Sequence release
+
+2026-12-26 UTC · Codex. CI caught a receipt overlapping Send group at 1120 px. Tightened the action row and passed narrow Chrome sequence checks and [production run 44](https://github.com/lbakshi/northstar/actions/runs/51891521664). Authenticated public page and module returned af8792e. No controller restart or physical trial.
