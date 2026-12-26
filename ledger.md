@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Release 49 verified. Codex to reposition for deeper silver pickup after zero load. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex carrying silver toward striped hanger, verify eyelet before release. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2314,3 +2314,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Release 49 physical handoff
 
 2026-12-26 04:52 UTC · Codex. Approved 1592b7b after CI. Activated website and patched pinned runtime. Chrome verified all six identical positions and goals across restart. Normal operator stop exposed no hold correction. Drive 80/140/150/80/80/80 with all torque on. Resume verified. No intentional motor faults. Only elbow correction has physical evidence on release 48. Silver at 281/113/9 mm estimated tool pose rolled left on closure to 1499, no sustained load, no lift.
+
+### Silver pickup from overhead survey
+
+2026-12-26 05:10 UTC · Codex. Shallow pinches including a load of 40 left silver on bench. Remapped pickup from above after seven high samples projected onto clear countertop. Third eyelet ray residual 1.2 mm. Deeper pickup near tool 294/91/5 mm sustained gripper 1524 measured against 1520 goal and load 40. Eyelet stayed fixed through 31 mm proof lift and carry to 326/10/105 mm. No release yet.
