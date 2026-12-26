@@ -310,6 +310,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#history-result').textContent.includes('rejected'))
   await restore(prior)
   await page.waitForFunction(()=>document.querySelector('#history-result').textContent.includes('1 prior'))
+  await page.click('#sequence')
   await page.locator('#offsets input').nth(4).fill('120')
   assert.match(await page.textContent('#camera-path'),/Arducam plan .*Gaps unknown/)
   assert(commands.every(c=>c.action==='watch'),'preview sends no motion')

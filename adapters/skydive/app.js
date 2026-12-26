@@ -94,9 +94,15 @@ function renderOutlines(){
     renderer.render(scene,camera)
     camera.layers.set(0)
   }
+  if(routeScene.visible){
+    renderer.clearDepth()
+    renderer.render(routeScene,camera)
+  }
   renderer.render(sheet,flat)
   renderer.autoClear=true
 }
+const routeScene=new T.Scene()
+routeScene.visible=false
 const arm = new T.Group()
 scene.add(arm)
 const loader = new STLLoader(), assets = new Map(), joints = [], motors = []
@@ -1394,7 +1400,7 @@ function drawDial(){
     knob.setAttribute('aria-value'+attr,value)
 }
 function canStart(){
-  return !plan && !scanning() && last?.pilot && last.drag_ms && last.generation && available(selectedJoint) &&
+  return !routeScene.visible && !plan && !scanning() && last?.pilot && last.drag_ms && last.generation && available(selectedJoint) &&
     (overlapping() || last.generation!==sentGeneration) && !document.hidden && !last.faults.some(Boolean) &&
     Date.now()-last.capture<last.drag_ms && last.bounds?.[selectedJoint]
 }
@@ -1539,8 +1545,183 @@ function buttons(){
 }
 // Sequence editor. Keep only one outstanding move on the existing pilot channel.
 let plan=null
-const editor=$('moves')
-$('joint-order').textContent=names.map(n=>n.replaceAll('_',' ')).join(' · ')
+const moveList=$('move-list'), playRoute=$('preview-steps')
+// Each shadow shares the STL buffers. Only transforms and shading are local.
+function routeShadow(color, strength, order, target=false){
+  const body=arm.clone()
+  const axes=joints.map(([joint])=>body.getObjectByName(joint.name))
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:target,
+    defines:target?{FINAL_POSE:1}:{},
+    uniforms:{tint:{value:new T.Color(color)},strength:{value:strength}},
+    vertexShader:`
+      varying vec3 viewNormal;
+      void main(){
+        viewNormal=normalMatrix*normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 viewNormal;
+      uniform vec3 tint;
+      uniform float strength;
+      void main(){
+        float rim=1.-abs(normalize(viewNormal).z);
+        #ifdef FINAL_POSE
+          float light=.5+.5*dot(normalize(viewNormal),normalize(vec3(.3,.8,.45)));
+          gl_FragColor=vec4(tint*(.32+.92*light),.62+.34*rim);
+        #else
+          gl_FragColor=vec4(tint,strength*(.20+.80*rim*rim));
+        #endif
+        #include <colorspace_fragment>
+      }`
+  })
+  // Omit the stationary base. Preserve the moving jaw and wrist camera.
+  body.traverse(node=>{if(node.isMesh){
+    node.visible=false
+    node.renderOrder=order
+    node.material=material
+  }})
+  axes[0].traverse(node=>{if(node.isMesh) node.visible=true})
+  body.visible=false
+  routeScene.add(body)
+  return {body,set(counts){
+    body.visible=true
+    degreesFromCounts(counts).forEach((angle,i)=>{
+      axes[i].quaternion.copy(joints[i][1])
+      axes[i].rotateZ(T.MathUtils.degToRad(angle))
+    })
+  }}
+}
+const destination=routeShadow(0x1264d5,1,8,true)
+const cursor=routeShadow(0x008c97,.72,7)
+const shadows=[0x9035de,0x6651ea,0x159fdb,0x00b798].map((color,i)=>routeShadow(color,.13+.045*i,i+1))
+const routeLine=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x0069bf,depthTest:false,transparent:true}))
+routeLine.renderOrder=9
+routeScene.add(routeLine)
+let animation=0, previewGeneration, pasteError
+function clearRoute(){
+  if(!routeScene.visible) return
+  cancelAnimationFrame(animation)
+  routeScene.visible=false
+  $('route-label').hidden=true
+  playRoute.textContent='Preview'
+  for(const row of moveList.children) row.classList.remove('current')
+  draw()
+}
+playRoute.onclick=()=>{
+  if(routeScene.visible) return clearRoute()
+  const steps=reviewSteps()
+  if(!steps) return
+  const generation=last.generation, poses=[last.row[0].slice()], points=[]
+  const goals=last.row[1].slice()
+  for(const delta of steps){
+    const from=poses.at(-1)
+    const to=delta.map((d,i)=>d?(goals[i]+=d):from[i])
+    poses.push(to)
+    for(let k=0;k<=24;k++){
+      const angles=degreesFromCounts(to.map((v,i)=>from[i]+(v-from[i])*k/24))
+      points.push(new T.Vector3(...(tool||[0,0,0])).applyMatrix4(kitFrame(angles.slice(0,5))))
+    }
+  }
+  routeLine.geometry.dispose()
+  routeLine.geometry=new T.BufferGeometry().setFromPoints(points)
+  previewGeneration=generation
+  routeScene.visible=true
+  playRoute.textContent='Clear'
+  $('route-label').hidden=false
+  const end=poses.at(-1)
+  destination.set(end)
+  const xyz=points.at(-1).toArray().map(v=>Math.round(v*1000)).join(' / ')
+  const sampleAt=t=>{
+    const i=Math.min(Math.floor(t),steps.length-1)
+    return poses[i].map((v,j)=>v+(poses[i+1][j]-v)*(t-i))
+  }
+  const start=performance.now()
+  function tick(now){
+    if(!routeScene.visible) return
+    if(!sequenceFeed(last)||last.state!=='Holding'||last.generation!==generation) return clearRoute()
+    const t=Math.min(steps.length,(now-start)/1100)
+    const i=Math.min(Math.floor(t),steps.length-1)
+    const done=t===steps.length
+    if(done) cursor.body.visible=false
+    else cursor.set(sampleAt(t))
+    shadows.forEach((shadow,k)=>shadow.set(sampleAt(t*(k+1)/(shadows.length+1))))
+    $('route-label').textContent=(done?'Final pose':'Move '+(i+1)+' / '+steps.length+' · Illustrative timing')+
+      ' · Blue target ≈ '+xyz+' mm'
+    if(!moveList.children[i].classList.contains('current')){
+      moveList.querySelector('.current')?.classList.remove('current')
+      moveList.children[i].classList.add('current')
+    }
+    draw()
+    if(t<steps.length) animation=requestAnimationFrame(tick)
+  }
+  tick(start)
+}
+const labels=['Pan','Lift','Elbow','Wrist flex','Roll','Grip']
+function numberRows(){
+  Array.from(moveList.children).forEach((row,i)=>{
+    const title='Move '+(i+1)
+    row.setAttribute('aria-label',title)
+    row.querySelector('b').textContent=title+' · counts'
+    row.querySelector('button').setAttribute('aria-label','Remove '+title)
+  })
+}
+function addMove(values=names.map(()=>0)){
+  const row=document.createElement('fieldset')
+  const head=document.createElement('div'), title=document.createElement('b'), remove=document.createElement('button')
+  head.className='move-head'
+  remove.textContent='×'
+  remove.onclick=()=>{
+    pasteError=null
+    clearRoute()
+    row.remove()
+    if(!moveList.children.length) addMove()
+    numberRows()
+    reviewSteps()
+  }
+  head.append(title,remove)
+  row.append(head)
+  names.forEach((name,i)=>{
+    const label=document.createElement('label'),input=document.createElement('input')
+    label.textContent=labels[i]
+    input.type='number'
+    input.required=true
+    input.value=values[i]
+    input.setAttribute('aria-label',name.replaceAll('_',' '))
+    input.onfocus=()=>input.select()
+    label.append(input)
+    row.append(label)
+  })
+  moveList.append(row)
+  numberRows()
+  return row
+}
+addMove()
+$('add-move').onclick=()=>{
+  clearRoute()
+  addMove().querySelector('input').focus({preventScroll:true})
+  moveList.scrollTop=moveList.scrollHeight
+  reviewSteps()
+}
+moveList.oninput=()=>{pasteError=null;clearRoute();reviewSteps()}
+moveList.onpaste=e=>{
+  const text=e.clipboardData.getData('text').trim()
+  if(!/[\s,]/.test(text)) return
+  e.preventDefault()
+  if(plan) return
+  try{
+    const rows=readSteps(text,last?.bounds)
+    pasteError=null
+    clearRoute()
+    moveList.replaceChildren()
+    rows.forEach(addMove)
+    reviewSteps()
+  }catch(err){pasteError=err;reviewSteps()}
+}
+function lockSteps(lock){
+  for(const row of moveList.children) row.disabled=lock
+  $('add-move').disabled=$('sequence').disabled=lock
+}
 function readSteps(text,bounds){
   const total=names.map(()=>0)
   if(!text.trim()) throw Error('Enter six signed counts per row.')
@@ -1568,22 +1749,30 @@ function sequenceFeed(s){
 }
 function reviewSteps(){
   if($('steps').hidden || plan) return
-  $('run-steps').disabled=true
+  if(routeScene.visible && previewGeneration!==last?.generation) clearRoute()
+  $('step-status').removeAttribute('aria-invalid')
+  $('run-steps').disabled=playRoute.disabled=true
   try{
     if(!sequenceFeed(last) || last.state!=='Holding' || last.busy?.length!==0 ||
        last.generation===sentGeneration) throw Error('Waiting for fresh powered hold')
-    const steps=readSteps(editor.value,last.bounds)
-    $('step-status').textContent=steps.length+' moves · waits for each measured hold'
-    $('run-steps').disabled=false
+    if(pasteError){
+      $('step-status').setAttribute('aria-invalid','true')
+      throw pasteError
+    }
+    const text=Array.from(moveList.children,row=>Array.from(row.querySelectorAll('input'),input=>
+      input.validity.valid?input.value:'?').join(' ')).join('\n')
+    if(text==='0 0 0 0 0 0') throw Error('Enter relative counts for each move.')
+    const steps=readSteps(text,last.bounds)
+    $('step-status').textContent=steps.length+(steps.length===1?' move':' moves')+' · Relative to prior goals'
+    $('run-steps').disabled=playRoute.disabled=false
     return steps
-  }catch(e){$('step-status').textContent=e.message}
+  }catch(e){clearRoute();$('step-status').textContent=e.message}
 }
 function finishSteps(message){
   if(!plan) return
   clearInterval(plan.timer)
   plan=null
-  editor.readOnly=false
-  $('sequence').disabled=false
+  lockSteps(false)
   $('receipt').textContent=message
   reviewSteps()
 }
@@ -1620,21 +1809,26 @@ function advanceSteps(){
 }
 $('sequence').onclick=()=>{
   const open=$('steps').hidden
+  clearRoute()
+  zero()
   $('steps').hidden=!open
+  for(const id of ['add-move','preview-steps','run-steps']) $(id).hidden=!open
+  if(open) $('sequence-heading').append($('sequence'))
+  else $('group-mode').prepend($('sequence'))
   for(const id of ['offsets','send','zero']) $(id).hidden=open
   $('sequence').textContent=open?'Single group':'Sequence'
   $('sequence').setAttribute('aria-expanded',String(open))
   reviewSteps()
-  if(open) editor.focus()
 }
-editor.oninput=reviewSteps
 $('run-steps').onclick=()=>{
   const steps=reviewSteps()
   if(!steps) return
   plan={steps,index:0,timer:setInterval(()=>{
     if(plan && !sequenceFeed(last)) abortSteps()
   },100)}
-  editor.readOnly=$('sequence').disabled=$('run-steps').disabled=true
+  clearRoute()
+  lockSteps(true)
+  playRoute.disabled=$('run-steps').disabled=true
   zero()
   advanceSteps()
 }
@@ -1670,6 +1864,7 @@ async function post(body){
   return message
 }
 $('stop').onclick=async()=>{
+  clearRoute()
   finishSteps('Sequence stopped')
   if(scanGeneration) scanStopRequested=true
   zero()
@@ -1744,7 +1939,7 @@ function pilot(sample){
       sample.slow_scan?.version!==1 || sample.faults?.some(Boolean))) stopScan()
   toasts(sample)
   const enabled=!!sample?.pilot
-  if(enabled) $('hint').textContent=sample.drag_ms?'Drag to move · Shift for fine control · Sequence for successive moves':'Group control only'
+  if(enabled) $('hint').textContent=sample.drag_ms?'Drag to move · Shift for fine control':'Use the joint pilot'
   else if(!demo?.active) $('hint').textContent='Drag to orbit · Scroll to zoom · Grid 50 mm'
   $('pilot').hidden=!enabled && !(physical && !isScout && $('mode').value==='Live')
   $('stop').disabled=!enabled && !physical
@@ -2281,6 +2476,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 function select(scoutMode,combined=false){
+  clearRoute()
   abortSteps()
   if(checking && !combined && !scoutMode) $('stick-stop').click()
   swarm=combined

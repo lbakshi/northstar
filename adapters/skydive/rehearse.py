@@ -155,6 +155,7 @@ try{
   await page.goto('http://127.0.0.1:'+process.argv[1])
   await page.waitForFunction(()=>document.querySelector('#drive').textContent==='Holding')
   await page.getByText(/WebSocket · Pi/).waitFor()
+  await page.click('#sequence')
   await page.getByRole('spinbutton',{name:'wrist roll'}).fill('32')
   await page.getByRole('spinbutton',{name:'gripper'}).fill('-3')
   assert.equal(await page.locator('#clear').count(),0)

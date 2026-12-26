@@ -6,13 +6,25 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:900},serviceWorkers:'block'})
   page.setDefaultTimeout(5000)
   const errors=[],commands=[]
-  page.on('pageerror',e=>errors.push(e))
+  page.on('pageerror',e=>{console.error(e);errors.push(e)})
   let id,delay=0
   const pose=[1778,1971,2609,2735,978,2090]
   const s={state:'Holding',generation:'a',busy:[],pilot:true,result:'Ready',
     bounds:pose.map(()=>[-100,100]),torque:pose.map(()=>1),faults:pose.map(()=>false),
     row:[pose,pose,pose.map(()=>0),pose.map(()=>30),pose.map(()=>0)],
-    image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}
+    image:await page.evaluate(()=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=800
+      canvas.height=600
+      const ctx=canvas.getContext('2d')
+      ctx.fillStyle='#243c44'
+      ctx.fillRect(0,0,800,600)
+      ctx.fillStyle='#ffffff'
+      ctx.font='24px system-ui'
+      ctx.textAlign='center'
+      ctx.fillText('Simulated camera · Hardware disconnected',400,300)
+      return canvas.toDataURL()
+    })}
   await page.route('**/config',async r=>{
     const config=await (await r.fetch()).json()
     id=config.profile.arm_id
@@ -25,15 +37,65 @@ try{
     return r.fulfill({body:'ok'})
   })
   await page.goto('http://127.0.0.1:'+(process.env.SKYDIVE_TEST_PORT||8765))
+  await page.waitForFunction(()=>document.getElementById('mode').onchange!==null)
   await page.selectOption('#mode','Live')
-  await page.click('#sequence')
-  const run=page.locator('#run-steps')
-  await page.fill('#moves','60 0 0 0 0 0\n50 0 0 0 0 0')
+  const run=page.locator('#run-steps'), fields=page.locator('#move-list input')
+  await page.waitForSelector('#steps')
+  assert.equal(await fields.count(),6)
   assert.ok(await run.isDisabled())
-  await page.fill('#moves','10 -10 0 0 0 0\n0 0 10 0 0 0')
+  await fields.first().fill('60')
+  await page.click('#add-move')
+  assert.equal(await fields.count(),12)
+  await fields.nth(6).fill('50')
+  assert.ok(await run.isDisabled())
+  await fields.first().fill('10')
+  await fields.nth(1).fill('-10')
+  await fields.nth(6).fill('0')
+  await fields.nth(8).fill('10')
+  const paste=text=>fields.first().evaluate((field,text)=>{
+    const data=new DataTransfer()
+    data.setData('text/plain',text)
+    field.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
+  },text)
+  await paste('60 0 0 0 0 0\n50 0 0 0 0 0')
+  assert.ok(await run.isDisabled())
+  s.bounds=pose.map(()=>[-600,600])
+  s.generation='wide'
+  await page.waitForFunction(()=>document.querySelector('#offsets input').max==='600')
+  await paste('410 -380 0 0 0 0\n0 0 215 -90 80 80')
+  assert.equal(await fields.nth(11).inputValue(),'80')
+  for(const [width,height] of [[1100,660],[1280,720],[1280,900]]){
+    await page.setViewportSize({width,height})
+    for(const selector of ['#stop','#run-steps','#add-move','#preview-steps','#monitor','#scene']){
+      const r=await page.locator(selector).boundingBox()
+      assert.ok(r && r.y>=0 && r.y+r.height<=height && r.x+r.width<=width,selector+' outside cockpit')
+    }
+  }
+  const measured=await page.textContent('#tool')
+  const before=await page.locator('#scene canvas').screenshot()
+  await page.click('#preview-steps')
+  await page.waitForSelector('#route-label:text("Move 2")')
+  assert.equal(await page.textContent('#tool'),measured)
+  assert.equal(commands.length,0)
+  assert.ok(!before.equals(await page.locator('#scene canvas').screenshot()))
+  await page.waitForSelector('#route-label:text("Final pose")')
+  const destination=await page.textContent('#route-label')
+  assert.match(destination,/Blue target ≈ -?\d+ \/ -?\d+ \/ -?\d+ mm/)
+  await page.waitForTimeout(400)
+  assert.equal(await page.textContent('#route-label'),destination)
+  assert.equal(await page.textContent('#tool'),measured)
+  assert.equal(commands.length,0)
+  if(process.env.PREVIEW_SHOT) await page.screenshot({path:process.env.PREVIEW_SHOT})
+  await page.click('#add-move')
+  assert.ok(await page.isHidden('#route-label'))
+  await page.getByRole('button',{name:'Remove Move 3'}).click()
+  assert.equal(await fields.count(),12)
+  await paste('10 -10 0 0 0 0\n0 0 10 0 0 0')
   await run.click()
   await page.waitForTimeout(300)
   assert.equal(commands.length,1)
+  assert.deepEqual(commands[0].delta,[10,-10,0,0,0,0])
+  assert.ok(await fields.first().isDisabled())
   s.generation='b'
   s.state='Moving'
   await page.waitForSelector('#drive:text("Moving")')

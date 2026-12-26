@@ -346,9 +346,23 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #pin-dot{position:absolute;border:2px dashed #ffbd4a;border-radius:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 1px #2239;z-index:2}
 #pin-note{width:auto;max-width:calc(100% - 8px);position:absolute;left:4px;bottom:4px;background:#162833e8;color:white;padding:4px 6px;font:12px monospace;pointer-events:none;z-index:2}
 #pin-note:empty{display:none}
-#steps{grid-row:2;overflow:auto;padding:10px;font-size:13px;line-height:1.4}
-#moves{display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:6px;font:13px monospace}
-#step-status{display:block;margin:8px 0}
+#steps{grid-row:2;min-height:0;display:flex;flex-direction:column;font-size:12px;border-top:1px solid var(--line)}
+#move-list{overflow:auto;min-height:0;max-height:60vh;flex:1 1 auto}
+#move-list fieldset{border:0;margin:0;min-width:0;padding:8px;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));border-bottom:1px solid var(--line)}
+#move-list fieldset:focus-within{background:#eff7f3}
+#move-list fieldset.current{box-shadow:inset 3px 0 #1972ae;background:#eef7ff}
+#move-list label{min-width:0;font:550 11px system-ui;gap:3px;display:grid}
+#move-list input{width:100%;min-width:0;font:13px monospace;padding:5px 3px;cursor:text}
+#move-list .move-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:3px}
+#pilot #move-list button,#pilot #sequence{padding:3px 5px;font-size:11px}
+#sequence-heading{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;background:#f1f6f3}
+#step-status{display:block;padding:6px 8px;line-height:1.3;color:var(--slate)}
+#pilot #run-steps:not(:disabled){background:var(--ink);color:white}
+#route-label{max-width:calc(100% - 16px);pointer-events:none;position:absolute;bottom:8px;left:8px;background:#e6f4ff;color:#104d76;border:1px solid #9ec7de;padding:5px 8px;z-index:3;border-radius:4px;font:600 11px system-ui}
+#move-list button{min-width:28px}
+#step-status[aria-invalid=true]{color:var(--fault)}
+#pilot #group-mode{grid-row:3}
+@media(min-width:1051px){#move-list{max-height:none}}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
@@ -425,7 +439,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <div id="arm-body"><div class="body-tag">SO-101<small>FOLLOWER · 6 AXES</small></div>
 <div class="grid" id="arm-grid">
 <section><div class="row"><h2 data-id="01" id="model">Joint model</h2><small id="quality"></small><button class="end" id="wrist-detail" title="Focus on the wrist camera and V3 mount">Arducam V3</button><button id="fit-surface" title="Inspect estimated surfaces from the wrist side" hidden>Fit scan</button><button id="reset">Fit view</button></div>
-<div class="view" id="scene"><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg>
+<div class="view" id="scene"><span id="route-label" hidden></span><span id="legend">Joint frame</span><svg id="leaders" aria-hidden="true"></svg>
 <div id="rotary" hidden>
 <svg fill="none" stroke="currentColor" stroke-width="1.6">
 <path id="far-arc" stroke-dasharray="4 4" opacity=".52"/>
@@ -492,20 +506,19 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <div class="row"><h2 data-id="03" >Joint pilot</h2><b id="drive"></b><span id="feedback" role="status"></span>
 <button id="stop" class="end">Stop progression</button>
 <button id="resume" hidden>Resume after stop</button></div>
-<div id="offsets"></div>
-<div id="steps" hidden>
-<b>Move sequence</b>
-<p>For clear travel, paste one coordinated move per line. Each row adds counts to the previous goals. End before contact and inspect the wrist view.</p>
-<label for="moves" id="joint-order"></label>
-<textarea id="moves" rows="5" spellcheck="false" placeholder="0 0 0 0 0 0"></textarea>
+<div id="offsets" hidden></div>
+<div id="steps">
+<div id="sequence-heading"><b>Sequence</b><button id="sequence" aria-controls="steps" aria-expanded="true">Single group</button></div>
+<div id="move-list" aria-label="Move sequence"></div>
 <span id="step-status" role="status"></span>
-<button id="run-steps" disabled>Run sequence</button>
 </div>
-<div class="row"><small>Optional group offsets · 4096 counts / turn</small>
-<button id="sequence" aria-controls="steps" aria-expanded="false">Sequence</button>
-<button id="zero" aria-label="Zero offsets">Zero</button>
-<button id="send" class="end" disabled>Send group</button></div>
-<footer id="receipt">Stop preserves torque. Verify actual motion and the wrist view after each group.</footer>
+<div class="row" id="group-mode">
+<button id="add-move">+ Add move</button>
+<button id="preview-steps" disabled>Preview</button>
+<button id="run-steps" disabled>Send</button>
+<button id="zero" aria-label="Zero offsets" hidden>Zero</button>
+<button id="send" class="end" disabled hidden>Send group</button></div>
+<footer id="receipt">Stop preserves torque. Inspect the path before sending. Preview does not check collisions.</footer>
 </section>
 <section id="servos"><div class="row"><h2 data-id="04" id="servo-title">Servo diagnostics</h2><span id="alerts" role="status"></span><small id="status" class="end"></small></div>
 <div id="stats"></div><div id="axes" hidden></div>

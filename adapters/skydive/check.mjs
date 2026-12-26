@@ -88,6 +88,7 @@ try {
   // MuJoCo's gripperframe at the measured counts above, rounded to millimetres.
   assert.equal(await page.textContent('#tool'),'Tool XYZ ≈ 158 / 60 / -4 mm')
   assert.equal(await page.locator('#tool').isVisible(),true)
+  await page.click('#sequence')
   // Changing joints must not scroll either view or Stop out of the cockpit.
   const initialSize=page.viewportSize()
   for(const [width,height] of [[1512,805],[1280,720],[1100,660]]){

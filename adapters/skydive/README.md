@@ -142,18 +142,25 @@ retried on another transport. Reconnection never replays a command.
    use **Add joints** to start additional axes. Busy joints keep their
    targets. Releasing a drag leaves other scheduled joints moving.
    **Stop progression** stops all axes. Only one ring drag is active at once.
-   For computer use, choose **Sequence** when several successive moves have
-   a known clear path. Paste one row per move in the displayed joint order,
-   with six signed count offsets separated by spaces or commas. Use zero for
-   unchanged joints. Each row adds to the previous goals. Choose **Run sequence**
-   once and keep Live visible. Skydive checks cumulative travel before starting
-   and waits for fresh paired feedback, matching goals and measured settling
-   before advancing. **Stop progression** discards pending moves. The editor
-   retains the text for review. Running it again starts from the new goals.
-   The queue does not evaluate obstacles or interpret camera images. End the
-   sequence before contact or uncertain clearance and inspect the wrist view.
+   **Sequence** opens by default. Enter signed counts for the six joints,
+   leaving zero for unchanged axes. Choose **+ Add move** for another row.
+   Each row adds to the prior goals. Use **×** to remove a move. Pasting
+   one or more six-count rows into any field replaces the list.
+   **Preview** shows the blue final pose immediately over the measured
+   outline. A teal arm moves along the route, leaving four fading shadows
+   and a tool trace. The target and trail remain after playback. The target
+   coordinates are nominal tool XYZ in millimetres. Timing is illustrative.
+   **Clear** removes the preview.
+   Preview does not issue commands or check for collisions.
 
-   For coordinated moves, enter signed offsets for the desired joints.
+   Choose **Send** once and keep Live visible. Skydive checks cumulative
+   travel before starting and waits for fresh paired feedback, matching
+   goals and measured settling before advancing. **Stop progression**
+   discards pending moves. The editor retains the rows for review. Sending
+   again starts from the new goals. End before contact or uncertain clearance
+   and inspect the wrist view.
+
+   For direct adjustments choose **Single group** and enter signed offsets.
    Each increment is relative to the current goal. Verify clearance and click **Send group** once. The Pi checks the observed start,
    limits, thermal state and feedback on each fresh sweep. The Pi reports each joint’s
    signed travel from its current goal to its calibrated endpoints with
