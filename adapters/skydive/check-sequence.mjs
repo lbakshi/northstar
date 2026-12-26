@@ -133,15 +133,24 @@ try{
   assert.deepEqual(commands.slice(-4).map(c=>c.action),['move','stop','move','stop'])
   delay=0
   s.state='Stopped'
-  s.hold_ticket='local-only'
-  s.row[1]=[...s.row[0]]
-  s.row[1][2]-=15
-  await page.click('#match-elbow')
-  await page.waitForFunction(()=>document.getElementById('receipt').textContent==='ok')
-  assert.equal(commands.at(-1).action,'match_elbow')
-  assert.equal(commands.at(-1).ticket,'local-only')
-  delete s.hold_ticket
-  await page.waitForSelector('#match-elbow',{state:'hidden'})
+  const joints=['shoulder_pan','shoulder_lift','elbow_flex','wrist_flex','wrist_roll','gripper']
+  for(const [i,joint] of joints.entries()){
+    s.hold_ticket='local-'+i
+    s.hold_joint=joint
+    s.row[1]=[...s.row[0]]
+    s.row[1][i]-=12
+    const hold=page.locator('#match-hold')
+    await hold.waitFor({state:'visible'})
+    assert.equal(await hold.textContent(),'Hold '+joint.replaceAll('_',' ')+
+      ' here · '+s.row[1][i]+' → '+s.row[0][i])
+    const sent=page.waitForRequest(r=>r.url().endsWith('/pilot') && r.postDataJSON().action==='match_hold')
+    await hold.click()
+    const body=(await sent).postDataJSON()
+    assert.equal(body.joint,joint)
+    assert.equal(body.ticket,'local-'+i)
+    delete s.hold_ticket
+    await hold.waitFor({state:'hidden'})
+  }
   assert.deepEqual(errors,[])
   console.log('Sequence checks passed')
 }finally{await browser.close()}

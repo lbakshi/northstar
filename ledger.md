@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex extending stationary hold correction across all six joints. Silver centered, grasp unsent. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | Zero hung. Codex deploying six-joint hold recovery, verifying powered continuity. Silver centered, grasp unsent. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2306,3 +2306,7 @@ Codex · Local cockpit can request a single measured elbow target after fresh fu
 ### Elbow correction verified on the bench
 
 2026-12-26 04:46 UTC · Codex. Release 48 f04dbac passed CI, approved and activated. Applied recovery-only patch to installed controller and bridge, preserving earlier runtime without scan. Restart retained all six powered targets 1742/2459/1817/2886/2938/1650 and drive 80/140/150/80/80/80. Through local Chrome Hold elbow here changed only 1817 to measured 1832. Load dropped 128 to 24. Settled two counts off and passed separate Resume. Restored 2448 history points. Open-jaw retreats raised tool estimate 6 → 13 → 36 mm. Both lifts tracked short (36 of 50 and 110 of 126 elbow counts), then automatically recovered to Holding. Silver still on counter. No release onto tree. Tracking shortfall remains distinct from the corrected lockout.
+
+### All six stationary hold corrections
+
+Codex · Controller identifies the single joint outside hold tolerance. Only a matching fresh local request can write its measured position. Guarded support required for gripper contact. Passed 111 hardware/delivery tests, 64 on patched pinned copy, and mocked Chrome buttons across six joints. Both directions simulated per joint, wrong joint and multiple errors rejected. No intentional physical faults.

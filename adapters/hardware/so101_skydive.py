@@ -221,9 +221,7 @@ class Pilot:
             or operator_stop
             or self.hold_attempted
             or str(self.reason).startswith("Needs operator")
-            or (str(self.reason).endswith("elbow_flex feedback or setup outside bench profile")
-                and abs(row["elbow_flex"]["position_counts"] - row["elbow_flex"]["goal_counts"])
-                > LEAD["elbow_flex"] + 2)
+            or self.hold_candidate(row) is not None
             or self.stopped_ns is None
             or now - self.stopped_ns < RECOVER_DELAY_NS
             or any(v["fault"] for v in row.values())
@@ -273,9 +271,19 @@ class Pilot:
         self.result = "Resumed · verifying hold"
         self.generation = secrets.token_hex(16)
 
-    def probe_elbow(self, row, limits, now):
+    def hold_candidate(self, row):
+        """Select the stopped joint from controller feedback, never browser input."""
+        for name in NAMES:
+            if str(self.reason).endswith(f"{name} feedback or setup outside bench profile"):
+                v = row[name]
+                if abs(v["position_counts"] - v["goal_counts"]) > LEAD[name] + 2:
+                    return name
+        return None
+
+    def probe_hold(self, row, limits, now):
         """Read-only verification on a separate checker, never on the active pilot."""
-        if (not str(self.reason).endswith("elbow_flex feedback or setup outside bench profile")
+        name = self.hold_candidate(row)
+        if (name is None
                 or self.hold_attempted or self.tracking or self.braking
                 or getattr(self, "scan", None) or self.goals is None):
             self.hold_ticket = self.hold_probe = None
@@ -287,36 +295,39 @@ class Pilot:
             probe.thermal = self.thermal
         probe = self.hold_probe
         try:
-            probe.check(row, limits, now, probe_elbow=True)
+            probe.check(row, limits, now, probe_joint=name)
         except (ValueError, RuntimeError):
             self.hold_ticket = self.hold_probe = None
             return
-        elbow = row["elbow_flex"]
-        gap = abs(elbow["position_counts"] - self.goals[2])
-        tolerance = LEAD["elbow_flex"] + 2
-        if (not tolerance < gap <= 2 * tolerance or probe.thermal_pause
+        pos = row[name]["position_counts"]
+        gap = abs(pos - row[name]["goal_counts"])
+        tolerance = LEAD[name] + 2
+        joint = self.arm["joints"][name]
+        if (gap > 2 * tolerance or probe.thermal_pause
+                or not joint["range_min"] + 5 <= pos <= joint["range_max"] - 5
                 or probe.quiet < 40 or now - probe.quiet_since < QUIET):
             self.hold_ticket = None
         elif not self.hold_ticket:
             self.hold_ticket = secrets.token_hex(16)
 
-    def match_elbow(self, row, ticket, permit):
+    def match_hold(self, row, ticket, name, permit):
         """Consume one local request. Never retry a write, even on a lost ACK."""
-        if (not ticket or ticket != self.hold_ticket or not self.reason
+        if (not ticket or ticket != self.hold_ticket or not name
+                or name != self.hold_candidate(row)
                 or self.hold_probe is None or self.hold_probe.previous is not row
                 or not 0 <= clock() - min(vector(row, "received_ns")) <= FRESH
                 or not permit()):
             return
         self.hold_ticket = self.hold_probe = None
         self.hold_attempted = True
-        pos = row["elbow_flex"]["position_counts"]
-        self.reason = "Elbow hold unconfirmed · inspect before resuming"
-        self.write("elbow_flex", pos, False)
-        self.goals[2] = pos
-        self.reason = "Elbow target updated · verify readback then Resume"
+        pos = row[name]["position_counts"]
+        self.reason = f"{name} hold unconfirmed · inspect before resuming"
+        self.write(name, pos, False)
+        self.goals[NAMES.index(name)] = pos
+        self.reason = f"{name} target updated · verify readback then Resume"
         self.note(self.reason)
 
-    def check(self, row, limits, now, *, probe_elbow=False):
+    def check(self, row, limits, now, *, probe_joint=None):
         if tuple(row) != tuple(NAMES):
             raise ValueError("Incomplete sweep")
         pending = so101_limits.pending(limits, row, self.thermal, lambda _: None)
@@ -368,7 +379,7 @@ class Pilot:
                 or powered
                 and i not in self.tracking
                 and i not in self.braking
-                and not (probe_elbow and n == "elbow_flex")
+                and n != probe_joint
                 and abs(v["position_counts"] - goals[i]) > LEAD[n] + 2
             ):
                 raise ValueError(f"{n} feedback or setup outside bench profile")
@@ -844,8 +855,8 @@ def input_loop(shared, stop):
             if msg["action"] == "stop":
                 shared["halt"] = True
                 continue
-            if msg["action"] == "match_elbow":
-                shared["match_elbow"] = msg
+            if msg["action"] == "match_hold":
+                shared["match_hold"] = msg
                 continue
             if msg["action"] == "resume":
                 shared["resume"] = True
@@ -1000,11 +1011,11 @@ def serve(port, camera):
                     pilot.generation = secrets.token_hex(16)
                     pilot.ready_ms = ms
             pilot.tick(row, limits, clock(), request, permit)
-            match = shared.pop("match_elbow", None)
+            match = shared.pop("match_hold", None)
             if pilot.reason and not shared.get("halt") and not stop.is_set():
-                pilot.probe_elbow(row, limits, clock())
+                pilot.probe_hold(row, limits, clock())
                 if match and 0 <= ms - match["capture"] < 750:
-                    pilot.match_elbow(row, match["ticket"], lambda: (
+                    pilot.match_hold(row, match["ticket"], match["joint"], lambda: (
                         not stop.is_set() and not shared.get("halt")
                         and 0 <= ms - shared.get("frame", (0,))[0] < 350
                     ))
@@ -1032,6 +1043,7 @@ def serve(port, camera):
                             if pilot.scan and pilot.scan.hold_unconfirmed
                             else pilot.reason or pilot.result),
                     hold_ticket=pilot.hold_ticket,
+                    hold_joint=pilot.hold_candidate(row) if pilot.hold_ticket else None,
                     events=list(pilot.events),
                 )
             )
