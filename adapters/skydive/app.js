@@ -1811,28 +1811,35 @@ function finishSteps(message){
   $('receipt').textContent=message
   reviewSteps()
 }
-function abortSteps(){
+function abortSteps(reason='Live view changed'){
   if(!plan) return
+  const why=typeof reason==='string'?reason:'Live view changed'
+  $('sequence-stop').textContent='Sequence requested stop · Move '+(plan.index+1)+' · '+why
+  $('sequence-stop').hidden=false
   finishSteps('Sequence cancelled')
   $('stop').click()
 }
 function advanceSteps(){
   const q=plan,s=last
   if(!q) return
-  if(!sequenceFeed(s) || !['Holding','Moving','Settling'].includes(s.state)) return abortSteps()
+  if(!sequenceFeed(s)) return abortSteps('Live feedback or interlock check failed')
+  if(!['Holding','Moving','Settling'].includes(s.state)) return abortSteps('Controller state '+s.state)
   if(q.goal){
     if(s.generation===q.generation){
-      if(Date.now()-q.start>2000) abortSteps()
+      if(Date.now()-q.start>2000) abortSteps('No new controller generation in 2 s')
       return
     }
     if(s.state!=='Holding' || !q.accepted) return
-    if(!s.result?.startsWith('Settled · measured Δ') || s.result.includes('No measured change') ||
-       s.busy?.length!==0 || !q.goal.every((v,i)=>v===s.row[1][i]) ||
-       q.steps[q.index].some((d,i)=>d && (s.row[0][i]-q.pose[i])*d<=0)) return abortSteps()
+    if(!s.result?.startsWith('Settled · measured Δ') || s.result.includes('No measured change'))
+      return abortSteps('Settling not confirmed')
+    if(s.busy?.length!==0) return abortSteps('Joint still busy')
+    if(!q.goal.every((v,i)=>v===s.row[1][i])) return abortSteps('Unexpected goal')
+    const missed=q.steps[q.index].findIndex((d,i)=>d && (s.row[0][i]-q.pose[i])*d<=0)
+    if(missed>=0) return abortSteps(labels[missed]+' did not progress in the requested direction')
     if(++q.index===q.steps.length) return finishSteps('Sequence settled · inspect wrist view')
   }
   const delta=q.steps[q.index]
-  try{readSteps(delta.join(' '),s.bounds)}catch{return abortSteps()}
+  try{readSteps(delta.join(' '),s.bounds)}catch{return abortSteps('Travel check failed')}
   q.generation=sentGeneration=s.generation
   q.pose=s.row[0].slice()
   q.goal=s.row[1].map((v,i)=>v+delta[i])
@@ -1840,7 +1847,7 @@ function advanceSteps(){
   q.accepted=false
   $('step-status').textContent='Moving '+(q.index+1)+' / '+q.steps.length+' · Stop cancels all'
   post({action:'move',generation:s.generation,capture:s.capture,pose:q.pose,goals:s.row[1],delta})
-    .then(()=>{q.accepted=true}).catch(()=>{if(plan===q) abortSteps()})
+    .then(()=>{q.accepted=true}).catch(()=>{if(plan===q) abortSteps('Command rejected or unconfirmed')})
 }
 $('sequence').onclick=()=>{
   const open=$('steps').hidden
@@ -1858,8 +1865,9 @@ $('sequence').onclick=()=>{
 $('run-steps').onclick=()=>{
   const steps=reviewSteps()
   if(!steps) return
+  $('sequence-stop').hidden=true
   plan={steps,index:0,timer:setInterval(()=>{
-    if(plan && !sequenceFeed(last)) abortSteps()
+    if(plan && !sequenceFeed(last)) abortSteps('Live feedback or interlock check failed')
   },100)}
   clearRoute()
   lockSteps(true)

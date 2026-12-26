@@ -136,6 +136,7 @@ try{
   await page.waitForSelector('#receipt:text("Sequence settled")')
   await run.click()
   await page.click('#stop')
+  assert.ok(await page.isHidden('#sequence-stop'))
   settle('e',commands[0].delta)
   await page.waitForTimeout(400)
   assert.deepEqual(commands.map(c=>c.action),['move','move','move','stop'])
@@ -143,10 +144,12 @@ try{
   settle('f',[5,0,0,0,0,0])
   await page.waitForTimeout(500)
   assert.equal(commands.at(-1).action,'stop')
+  assert.match(await page.innerText('#sequence-stop'),/Move 1 · Unexpected goal/)
   await run.click()
   delay=1000
   await page.waitForTimeout(1100)
   assert.deepEqual(commands.slice(-4).map(c=>c.action),['move','stop','move','stop'])
+  assert.match(await page.innerText('#sequence-stop'),/Live feedback or interlock/)
   delay=0
   s.state='Stopped'
   const joints=['shoulder_pan','shoulder_lift','elbow_flex','wrist_flex','wrist_roll','gripper']

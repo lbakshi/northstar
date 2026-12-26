@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex testing hanger viewpoints and distinguishing automatic Sequence stops from manual stops. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex testing outside viewpoints. Sequence stop diagnostics in CI. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2390,3 +2390,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Hanger viewpoint trial
 
 2026-12-26 · Codex · Compared sampled clearance and last occluded viewpoint against saved wrist history. Local hanger-view experiment predicted the earlier wire tip near crop pixel 390/260 at 535×406. Two-step test ended within four counts but the tip was not identifiable there. Reject old pin. Pilot stop shown without a distinguishable origin. Preserve stop handling and surface local cancellation reasons.
+
+### Local Sequence stop diagnostics
+
+2026-12-26 · Codex · User confirmed no manual stop. Recovered stable hold before a new two-step withdrawal. Browser now retains move number and local reason for requesting stop independently of controller text. No automatic resume. Offline Chrome tests distinguish manual, mismatched goal and stale feedback cases. All 65 Skydive tests and rehearsal passed.

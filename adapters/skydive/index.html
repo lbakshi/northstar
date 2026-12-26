@@ -511,6 +511,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <div id="steps">
 <div id="sequence-heading"><b>Sequence</b><button id="sequence" aria-controls="steps" aria-expanded="true">Single group</button></div>
 <div id="move-list" aria-label="Move sequence"></div>
+<small id="sequence-stop" role="status" hidden></small>
 <span id="step-status" role="status"></span>
 </div>
 <div class="row" id="group-mode">
@@ -519,7 +520,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <button id="run-steps" disabled>Send</button>
 <button id="zero" aria-label="Zero offsets" hidden>Zero</button>
 <button id="send" class="end" disabled hidden>Send group</button></div>
-<footer id="receipt">Stop preserves torque. Inspect the path before sending. Preview does not check collisions.</footer>
+<footer id="receipt">Stop preserves torque. Inspect the path before sending. Preview estimates camera clearance only.</footer>
 </section>
 <section id="servos"><div class="row"><h2 data-id="04" id="servo-title">Servo diagnostics</h2><span id="alerts" role="status"></span><small id="status" class="end"></small></div>
 <div id="stats"></div><div id="axes" hidden></div>
