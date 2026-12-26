@@ -438,9 +438,10 @@ function createSurroundings(){
         surface.vertices.map(()=>0),1))
       geometry.setIndex(surface.triangles.flat())
       const mesh=new T.Mesh(geometry,surfaceMaterial)
-      mesh.name='Estimated historical surface'
+      mesh.name=surface.wrist?'Live wrist surface':'Estimated historical surface'
       group.add(mesh)
-      $('live-map-surface').textContent='Estimated surface · '+
+      $('live-map-surface').textContent=surface.wrist?
+        (latest===surface.capture?'Wrist mesh':'Earlier wrist mesh')+' · '+surface.triangles.length+' triangles':'Estimated surface · '+
         (surface.provisional?'Provisional':surface.historical?'Historical':'Recent')
     }
     if(data){
@@ -467,6 +468,7 @@ function createSurroundings(){
   }
   function labels(shapes,w,h){
     if(!group.visible) return
+    if(dense && !landmarks.checked) return
     snapshot?.objects.forEach((object,i)=>{
       const v=object.group[0].xyz.clone().project(camera)
       if(Math.abs(v.z)>1) return
@@ -533,6 +535,7 @@ function createLiveMap(){
     if(!keepPort){savedPort?.postMessage('close');savedPort?.close();savedPort=null}
     saved.hidden=true
     savedSurface=null;savedSignature='';savedPreview=false
+    scans=[];liveMesh=null
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
     remote=[];remotePatches=[];remoteGroups=[];local=null
     count.textContent=''
@@ -610,7 +613,7 @@ function createLiveMap(){
     $('live-map-save').hidden=!points.length
     $('live-map-earlier').hidden=points.every(p=>p.capture===matchTime)
     history.hidden=true
-    $('live-map-details').textContent=(savedSurface?'Colored surface · ':
+    $('live-map-details').textContent=(savedSurface || liveMesh?'Colored surface · ':
       patches.length+' estimated patches · ')+
       (objects.length?'Possible groups · '+objects.map((o,i)=>(i+1)+' '+o.kind).join(', '):'Object identities unknown')
     setStatus(message)
@@ -784,9 +787,10 @@ function createLiveMap(){
     return {origin,right,down,forward}
   }
   $('fit-surface').onclick=()=>{
-    if(!savedSurface || !surroundings.group.visible) return
+    const surface=visibleSurface()
+    if(!surface || !surroundings.group.visible) return
     const box=new T.Box3()
-    for(const vertex of savedSurface.vertices) box.expandByPoint(vertex.xyz)
+    for(const vertex of surface.vertices) box.expandByPoint(vertex.xyz)
     const wrist=cameraPose()
     inspecting=true
     box.getCenter(controls.target)
@@ -801,8 +805,8 @@ function createLiveMap(){
     controls.update()
     draw()
   }
-  function features(rgba){
-    const gray=new Uint8Array(size*120), candidates=[]
+  function features(rgba,gray=new Uint8Array(size*120)){
+    const candidates=[]
     for(let i=0;i<gray.length;i++) gray[i]=Math.round((rgba[4*i]*3+rgba[4*i+1]*6+rgba[4*i+2])/10)
     // A sparse corner score favors texture that can be identified in both
     // frames; flat and one-directional edges provide no reliable match.
@@ -812,7 +816,7 @@ function createLiveMap(){
       const i=y*size+x, dx=Math.abs(gray[i-2]-gray[i+2]),dy=Math.abs(gray[i-2*size]-gray[i+2*size])
       const cross=Math.abs(gray[i-2*size-2]-gray[i+2*size+2])
       const score=Math.min(dx+cross,dy+cross)
-      if(score>35) candidates.push({x,y,score})
+      if(score>20) candidates.push({x,y,score})
     }
     candidates.sort((a,b)=>b.score-a.score)
     const chosen=[]
@@ -868,8 +872,90 @@ function createLiveMap(){
     }
     return xyz
   }
+  // Seed local stereo from verified matches. Sample both images independently
+  // and require a unique, reversible match before projecting around a triangulated seed.
+  // No depth or edge is borrowed from another frame pair.
+  function wristSurface(a,b,seeds){
+    const grid=new Map(), tried=new Set(), vertices=[], triangles=[]
+    const step=3, inside=(x,y)=>x>=2 && x<size-2 && y>=2 && y<118
+    function find(src,dst,x,y,tx,ty){
+      let best=Infinity,next=Infinity,hit
+      for(let j=ty-2;j<=ty+2;j++) for(let i=tx-2;i<=tx+2;i++){
+        if(!inside(i,j)) continue
+        let sum=0,sq=0
+        for(let v=-2;v<=2;v++) for(let u=-2;u<=2;u++){
+          const d=src[(y+v)*size+x+u]-dst[(j+v)*size+i+u]
+          sum+=d;sq+=d*d
+        }
+        const cost=sq-sum*sum/25
+        if(cost<best){next=best;best=cost;hit={x:i,y:j}}
+        else if(cost<next) next=cost
+      }
+      return best<25*225 && best<next*.72 ? hit : null
+    }
+    if(a.cam.origin.distanceToSquared(b.cam.origin)<.012**2) return {vertices,triangles}
+    for(const seed of seeds){
+      const {u,v,one}=seed
+      for(let y=Math.ceil((v-9)/step)*step;y<=v+9;y+=step)
+        for(let x=Math.ceil((u-9)/step)*step;x<=u+9;x+=step){
+          const key=y*size+x
+          if(!inside(x,y) || tried.has(key) || tried.size>=1800) continue
+          tried.add(key)
+          const first=find(b.gray,a.gray,x,y,one.x+x-u,one.y+y-v)
+          if(!first || Math.hypot(first.x-x,first.y-y)<2) continue
+          const back=find(a.gray,b.gray,first.x,first.y,x,y)
+          if(!back || back.x!==x || back.y!==y) continue
+          // At a short baseline a single pixel of disparity can mean several
+          // centimetres of depth noise. Fit a small front-facing patch at the
+          // seed depth only where the other view supports that projection.
+          const direction=ray(b.cam,back),depth=seed.depth
+          const xyz=b.cam.origin.clone().addScaledVector(direction,depth/direction.dot(b.cam.forward))
+          if(xyz.distanceToSquared(seed.xyz)>.032**2) continue
+          const delta=xyz.clone().sub(a.cam.origin),z=delta.dot(a.cam.forward)
+          if(z<=0 || Math.hypot(79.5+focal*delta.dot(a.cam.right)/z-first.x,
+            59.5+focal*delta.dot(a.cam.down)/z-first.y)>1.35) continue
+          grid.set(key,vertices.length)
+          vertices.push({xyz,depth,color:Array.from(b.rgb.subarray(4*key,4*key+3)),capture:b.capture})
+        }
+    }
+    function face(i,j,k){
+      if(i==null || j==null || k==null) return
+      const p=vertices[i],q=vertices[j],r=vertices[k]
+      if(Math.max(p.depth,q.depth,r.depth)-Math.min(p.depth,q.depth,r.depth)>.012) return
+      if(Math.max(p.xyz.distanceToSquared(q.xyz),p.xyz.distanceToSquared(r.xyz),
+          q.xyz.distanceToSquared(r.xyz))>.021**2) return
+      triangles.push([i,j,k])
+    }
+    for(const [key,i] of grid){
+      const j=grid.get(key+step),k=grid.get(key+step*size),l=grid.get(key+step*size+step)
+      if(j!=null && k!=null){face(i,j,k);face(j,l,k)}
+      else {face(i,j,l);face(i,l,k)}
+    }
+    return {vertices,triangles}
+  }
+  // A rolling display cache only. Keep the sparse export and saved maps independent.
+  let scans=[], liveMesh=null
+  function refreshSurface(batch){
+    scans=scans.filter(s=>batch.capture-s.capture<15000)
+    if(batch.triangles.length) scans.push(batch)
+    scans=scans.slice(-8)
+    const vertices=[],triangles=[]
+    for(const scan of scans){
+      const offset=vertices.length
+      for(const face of scan.triangles) triangles.push(face.map(i=>offset+i))
+      vertices.push(...scan.vertices)
+    }
+    liveMesh=triangles.length?{vertices,triangles,wrist:true,capture:scans.at(-1).capture}:null
+  }
+  const archive=$('map-archive')
+  function visibleSurface(){
+    return liveMesh && !archive.checked ? liveMesh : savedSurface || liveMesh
+  }
+  archive.onchange=paint
   function paint(){
-    surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,savedSurface)
+    $('map-archive-control').hidden=!(liveMesh && savedSurface)
+    if(!savedSurface) archive.checked=false
+    surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,visibleSurface())
   }
   // A hand-picked landmark uses the same paired poses and ray checks as the cloud.
   // Keep it local and separate from automatic matches and pilot commands.
@@ -944,7 +1030,7 @@ function createLiveMap(){
     }
     lastFresh=sample.capture
     updateAge()
-    if(!enabled || pending!==null || performance.now()-lastWork<300) return
+    if(!enabled || pending!==null || performance.now()-lastWork<160) return
     if(previous && sample.capture<=previous.capture) return
     // Keep the measured transform paired to this image across the async turn.
     lastWork=performance.now()
@@ -954,7 +1040,8 @@ function createLiveMap(){
       if(!fresh(sample)){noFeed();return}
       try{
         pixels.drawImage(image,0,0,size,120)
-        const current={capture:sample.capture,cam,features:features(pixels.getImageData(0,0,size,120).data)}
+        const rgb=pixels.getImageData(0,0,size,120).data, gray=new Uint8Array(size*120)
+        const current={capture:sample.capture,cam,rgb,gray,features:features(rgb,gray)}
         if(!previous){
           setReference(current)
           setStatus('Reference captured · Waiting for another angle')
@@ -978,7 +1065,7 @@ function createLiveMap(){
         for(const match of matches(previous.features,current.features)){
           if(Math.hypot(match.one.x-match.two.x,match.one.y-match.two.y)<2) continue
           const xyz=triangulate(previous.cam,current.cam,match.one,match.two)
-          if(xyz) estimates.push({xyz,color:match.two.color,capture:sample.capture,
+          if(xyz) estimates.push({xyz,one:match.one,color:match.two.color,capture:sample.capture,
             u:match.two.x,v:match.two.y,depth:xyz.clone().sub(cam.origin).dot(cam.forward)})
         }
         if(estimates.length<8){setStatus('Insufficient matched 3D detail');return}
@@ -987,6 +1074,9 @@ function createLiveMap(){
           return Math.floor(v.dot(current.cam.right)*10)+','+Math.floor(v.dot(current.cam.down)*10)
         }))
         if(cells.size<3){setStatus('Detail too concentrated');return}
+        const mesh=wristSurface(previous,current,estimates)
+        for(const point of estimates) delete point.one
+        refreshSurface({...mesh,capture:current.capture})
         accept(estimates,current,baseline*1000)
       }catch{noFeed('Image comparison unavailable')}
     },0)

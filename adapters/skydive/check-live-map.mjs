@@ -12,9 +12,9 @@ const read=name=>readFileSync(resolve(root,name))
 // Exercise the actual image matching and ray intersection functions without a
 // browser or hardware. The browser fixture below covers their Live wiring.
 const source=read('adapters/skydive/app.js').toString()
-const geometry=source.slice(source.indexOf('  function features(rgba){'),source.indexOf('  function paint(){'))
+const geometry=source.slice(source.indexOf('  function features(rgba,'),source.indexOf('  // A rolling display cache'))
 assert(geometry.includes('function triangulate'))
-const {features,matches,triangulate}=Function('T',`const size=160;${geometry};return {features,matches,triangulate}`)(T)
+const {features,matches,triangulate,wristSurface}=Function('T',`const size=160;${geometry};return {features,matches,triangulate,wristSurface}`)(T)
 const a={origin:new T.Vector3(),right:new T.Vector3(1,0,0),down:new T.Vector3(0,1,0),forward:new T.Vector3(0,0,1)}
 const b={...a,origin:new T.Vector3(.03,0,0)}
 const focal=160/(2*Math.tan(53.5*Math.PI/360))
@@ -34,6 +34,22 @@ const image=offset=>{
 assert(matches(features(image(0)),features(image(3))).length>=8,'translated texture produces sparse matches')
 assert.equal(matches(features(new Uint8ClampedArray(160*120*4)),features(image(0))).length,0,
   'flat image has no supported matches')
+const stereo=(cam,offset)=>{
+  const rgb=image(offset), gray=new Uint8Array(19200)
+  features(rgb,gray)
+  return {cam,rgb,gray,capture:123}
+}
+const left=stereo(a,0),right=stereo(b,12)
+const seeds=[]
+for(let v=15;v<110;v+=15) for(let u=15;u<135;u+=15){
+  const one={x:u+12,y:v},xyz=triangulate(a,b,one,{x:u,y:v})
+  seeds.push({u,v,one,xyz,depth:xyz.z})
+}
+const plane=wristSurface(left,right,seeds)
+assert(plane.triangles.length>500,'textured plane generates dense geometry')
+assert(plane.vertices.every(v=>Math.abs(v.xyz.z-focal*.03/12)<1e-6))
+assert.equal(wristSurface(left,left,seeds).triangles.length,0,'no stationary depth')
+assert.equal(wristSurface(left,{...right,gray:new Uint8Array(19200)},seeds).triangles.length,0,'no flat fill')
 if(process.env.SKYDIVE_GEOMETRY_ONLY){console.log('Live map geometry and image checks passed');process.exit(0)}
 const profile=JSON.parse(read('sim/so101/twin/bench-v1.json'))
 profile.center_count=2047
@@ -198,11 +214,16 @@ try{
   const firstCount=await mapCount(),firstPairs=await pairCount()
   assert(firstCount>=8,'first synthetic pair reconstructs at least eight points')
   assert.equal(firstPairs,1,'first accepted comparison is one pair')
+  const initialMesh=await mapVisual()
+  assert(initialMesh.faces>0 && !initialMesh.teal,'live triangles render before optional landmarks')
+  assert.equal(await page.textContent('#live-map-surface'),'Wrist mesh · '+initialMesh.faces+' triangles')
+  assert(await page.isVisible('#fit-surface'))
+  await page.check('#live-map-landmarks')
   const visual=await mapVisual()
   assert(visual.width>=600 && visual.height>=230,'map has a useful desktop canvas size')
   assert(visual.visible && visual.teal>0,'the twin shows recent matches with contrasting rims')
   assert.equal(visual.world.length,firstCount)
-  assert.equal(visual.faces,Number((await page.textContent('#live-map-details')).match(/\d+/)[0]))
+  assert.equal(visual.faces,initialMesh.faces,'landmarks preserve the same surface')
   assert(visual.colors.some((c,i)=>i%3===0 && c!==visual.colors[i+1]),'captured color survives')
   live=sample(frames[1],16)
   live.row[1]=counts(0)
