@@ -525,9 +525,11 @@ function createLiveMap(){
     paint()
   }
   function noFeed(message='No fresh paired sample'){
+    if(pinFrame) clearPin()
     if((enabled || sceneData) && (lastFresh || status.textContent!==message)) resetPair(message)
   }
   function clear(keepPort=false){
+    clearPin()
     if(!keepPort){savedPort?.postMessage('close');savedPort?.close();savedPort=null}
     saved.hidden=true
     savedSurface=null;savedSignature='';savedPreview=false
@@ -556,6 +558,7 @@ function createLiveMap(){
   function start(active){
     if(!active) stopScan()
     enabled=active
+    if(!enabled) clearPin()
     button.setAttribute('aria-pressed',String(enabled))
     button.textContent=enabled?'Stop map':'Start map'
     resetPair(enabled?waiting:sceneData?'Mapping stopped · Previous estimates retained':'Off')
@@ -868,6 +871,60 @@ function createLiveMap(){
   function paint(){
     surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,savedSurface)
   }
+  // A hand-picked landmark uses the same paired poses and ray checks as the cloud.
+  // Keep it local and separate from automatic matches and pilot commands.
+  const dot=$('pin-dot'), note=$('pin-note'), resetPin=$('pin-reset')
+  let pinFrame=null, anchor=null, estimate=null
+  function clearPin(){
+    pinFrame=anchor=estimate=null
+    dot.hidden=resetPin.hidden=true
+    note.textContent=''
+  }
+  resetPin.onclick=clearPin
+  function imageBox(image){
+    const width=Math.min(image.clientWidth,image.clientHeight*4/3)
+    return {width,left:(image.clientWidth-width)/2,top:(image.clientHeight-width*.75)/2}
+  }
+  function projectPin(cam,image){
+    const v=estimate.clone().sub(cam.origin), z=v.dot(cam.forward)
+    const u=.5+focal*v.dot(cam.right)/(size*z), y=.375+focal*v.dot(cam.down)/(size*z)
+    dot.hidden=!(z>0 && u>=0 && u<=1 && y>=0 && y<=.75)
+    if(!dot.hidden){
+      const box=imageBox(image)
+      dot.style.left=box.left+box.width*u+'px'
+      dot.style.top=box.top+box.width*y+'px'
+    }
+  }
+  $('monitor').addEventListener('pointerdown',event=>{
+    if(event.button!==0 || !enabled || panel.hidden || !pinFrame) return
+    const {sample,cam,image}=pinFrame
+    if(image!==$('photo') || !measured(sample) || sample.state!=='Holding') return
+    const rect=image.getBoundingClientRect(), box=imageBox(image)
+    const u=(event.clientX-rect.left-box.left)/box.width
+    const v=(event.clientY-rect.top-box.top)/box.width
+    if(!(u>=0 && u<=1 && v>=0 && v<=.75)) return
+    const pixel={x:u*size-.5,y:v*size-.5}
+    resetPin.hidden=false
+    if(!anchor){
+      anchor={cam,pixel}
+      note.textContent='Pinned · Move camera 12+ mm and tap same point'
+      return
+    }
+    if(estimate){
+      const offset=estimate.clone().sub(cam.origin)
+      const error=offset.cross(ray(cam,pixel)).length()*1000
+      note.textContent='Pin · '+error.toFixed(1)+' mm from sightline · Clear if shifted'
+      return
+    }
+    if(cam.origin.distanceTo(anchor.cam.origin)<.012){
+      note.textContent='Too close · Move camera 12+ mm'
+      return
+    }
+    estimate=triangulate(anchor.cam,cam,anchor.pixel,pixel)
+    if(!estimate){note.textContent='Views disagree · Recheck point or clear pin';return}
+    note.textContent='Base XYZ ≈ '+estimate.toArray().map(x=>Math.round(x*1000)).join(' / ')+' mm · Tap to check'
+    projectPin(cam,image)
+  })
   function offer(sample,image){
     if(panel.hidden || (!enabled && !remote.length)) return
     if(!measured(sample) || !image?.naturalWidth || image.naturalWidth*3!==image.naturalHeight*4){
@@ -875,6 +932,11 @@ function createLiveMap(){
     }
     if(lastFresh && sample.capture-lastFresh>=2000) resetPair(waiting)
     if(sample.capture<lastFresh) return
+    if(enabled && physical){
+      pinFrame={sample,image:$('photo'),cam:cameraPose()}
+      if(estimate) projectPin(pinFrame.cam,image)
+      else if(!anchor) note.textContent='Tap a stationary landmark to pin'
+    }
     lastFresh=sample.capture
     updateAge()
     if(!enabled || pending!==null || performance.now()-lastWork<300) return

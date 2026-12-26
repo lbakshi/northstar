@@ -343,6 +343,9 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
   }
  }
 }
+#pin-dot{position:absolute;border:2px dashed #ffbd4a;border-radius:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 1px #2239;z-index:2}
+#pin-note{position:absolute;left:4px;bottom:4px;background:#162833e8;color:white;padding:4px 6px;font:12px monospace;pointer-events:none;z-index:2}
+#pin-note:empty{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
@@ -452,8 +455,8 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 </div>
 </div>
 <footer><span id="turn" hidden></span><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
-<section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><small class="end" id="stamp"></small></div>
-<div class="view" id="monitor"><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
+<section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><button hidden id="pin-reset" title="Clear wrist landmark">Clear pin</button><small class="end" id="stamp"></small></div>
+<div class="view" id="monitor"><span id="pin-dot" hidden></span><output id="pin-note"></output><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
 <footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer>
 <footer id="scan-controls" hidden>
 <span><b>Slow scan</b> · Base only · 5.6° per turn · Target rate 1.4°/s</span>

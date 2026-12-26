@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Mapping from wrist only | Add manual landmark triangulation to Live. Check hanger from additional poses. Zero confirmed. |
+| Physical ornament hanging | Codex on main | Mapping from wrist only | Verify Live pin release and reproject the hanger from additional poses. Zero confirmed. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2149,3 +2149,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Second striped ornament pickup
 
 2026-12-26 UTC · Codex on main. Operator saw no obstruction and identified the white strip as the camera ribbon. Wrist test settled with 35 counts of travel. The second striped ball moved with the jaws through lift and rotation, gripper load 40. Pan tracked to 2131 at the higher approach, so 1950 was not a fixed limit. The branch shifted on approach and the ribbon crossed the loop in projection. Withdrew without releasing. At 00:53:16 UTC Skydive showed settled powered hold over the mat, estimated height 62 mm, temperatures 30–34 °C. Need independent view of hanger clearance before another attempt.
+
+### Wrist landmark pin
+
+2026-12-26 UTC · Codex on main. Operator specified wrist only. Tap a fixed point while Holding, move the camera at least 12 mm, then tap the same point. Dashed projection is an estimate. A third tap checks distance to the sightline. Discard when the branch moves. Chrome synthetic Live map fixture passed including stationary rejection, reset and no additional pilot requests in passive mode. Installed trusted workflow matched except Pillow 13.0.0. Preserved old copy and updated the pin while updater idle. Deployment and physical landmark check pending.
