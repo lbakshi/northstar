@@ -16,7 +16,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | --- | --- | --- | --- |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Shoulder inspection needed | Verify shoulder clearance and cable slack from outside the wrist view before further travel. |
+| Physical ornament hanging | Codex on main | Striped ball held | Check shoulder and cable slack externally after new directional stops near 1950 counts. No verified placement. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2133,3 +2133,7 @@ On `69613f5`, all ten no-credit checks above passed. The signed-in results are f
 ### Live layout verified
 
 2026-12-25 UTC · Codex on main. Approved CI run 51867024030, retrieved the exact run through GitHub because the run list lagged, and verified the public revision a6fe8d2. On Lakshya’s local Live tab at 1512 × 805, document height fell from 1368 to 805 px. Focusing J6 kept scroll at zero and the camera, twin, Stop, send and paired diagnostics visible. No physical commands during UI deployment. Silver still held near the hanger, no confirmed placement.
+
+### Striped ornament hold and directional shoulder stops
+
+2026-12-26 UTC · Codex on main, Skydive Live via computer use. Silver landed on the mat after release despite apparent overlap with the wire. A deeper grip on the red striped ornament held through a lift and turn. Needles obscured engagement. After the earlier operator clearance, new positive pan attempts stopped repeatedly near 1950 counts even away from branches. At shorter reach +62 measured +4, then −39 measured −36. Cause unknown. At 00:24:06 UTC the wrist view still showed the striped ball between the fingers over the mat, estimated tool height 35 mm, all torque on, 30–34 °C. The wrist view excludes the shoulder. Requested an external check before further travel. No ornaments confirmed hanging.
