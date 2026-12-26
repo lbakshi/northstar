@@ -65,7 +65,23 @@ try{
   s.bounds=pose.map(()=>[-600,600])
   s.generation='wide'
   await page.waitForFunction(()=>document.querySelector('#offsets input').max==='600')
+  // Place a synthetic obstacle on the lens path halfway through move two.
+  const camera=page.locator('#camera-path')
+  await paste('50 0 0 0 0 0\n250 0 0 0 0 0')
+  await page.click('#preview-steps')
+  const xyz=(await camera.textContent()).match(/sequence \(2\) ([-\d/]+) mm/)[1].split('/').map(Number)
+  await page.click('#preview-steps')
+  assert.match(await camera.textContent(),/Arducam now/)
+  await page.setInputFiles('#history-file',{name:'sample.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({schema:'skydive-map-v1',device_id:id,frame:'nominal_arm_base_mm',
+      motion_permitted:false,capture_ms:1,points:[[...xyz,1]]}))})
+  await page.waitForSelector('#history-result:text("1 prior points")')
+  await paste('50 0 0 0 0 0\n500 0 0 0 0 0\n0 0 0 0 0 20')
+  await page.click('#preview-steps')
+  assert.match(await camera.textContent(),/possible overlap · Move 2 at [1-9]\d?%/)
+  assert.equal(commands.length,0)
   await paste('230 -160 0 0 0 0\n180 -220 215 -90 80 80\n130 0 -230 0 0 0')
+  assert.match(await camera.textContent(),/Arducam now/)
   assert.equal(await fields.nth(11).inputValue(),'80')
   for(const [width,height] of [[1100,660],[1280,720],[1280,900]]){
     await page.setViewportSize({width,height})

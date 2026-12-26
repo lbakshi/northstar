@@ -1201,13 +1201,13 @@ for(const part of [trace,contact]){
   part.renderOrder=10
   scene.add(part)
 }
-let previousPath='',previousCloud=null
+let previousPath='',previousCloud=null,routePoses=null
 function previewKit(){
   const output=$('camera-path'),points=liveMap.obstacles()
   const valid=last?.pilot && fresh(last) && liveMap.paired(last) && last.row?.[0]?.length===6 && last.row?.[1]?.length===6
   const delta=offsets.map(input=>Number(input.value))
-  const staged=delta.some(Boolean)
-  const key=valid && offsets.every(i=>i.disabled || i.validity.valid)?
+  const staged=!!routePoses || delta.some(Boolean)
+  const key=valid && routePoses ? routePoses : valid && offsets.every(i=>i.disabled || i.validity.valid)?
     [last.row[0],last.row[1],delta,last.state].join('|'):''
   if(previousPath===key && previousCloud===points) return
   previousPath=key;previousCloud=points
@@ -1219,8 +1219,15 @@ function previewKit(){
     return
   }
   const from=last.row[0], to=last.row[1].map((v,i)=>delta[i]?v+delta[i]:from[i])
-  const {path,hit}=cameraSweep(degreesFromCounts(from).slice(0,5),
-    degreesFromCounts(to).slice(0,5),kitFrame,kitBoxes,points)
+  const poses=routePoses || [from,to]
+  const path=[]
+  let hit=null
+  for(let i=1;i<poses.length;i++){
+    const sweep=cameraSweep(degreesFromCounts(poses[i-1]).slice(0,5),
+      degreesFromCounts(poses[i]).slice(0,5),kitFrame,kitBoxes,points)
+    for(const point of sweep.path) path.push(point)
+    if(sweep.hit && (!hit || sweep.hit.gap<hit.gap)) hit={...sweep.hit,move:i}
+  }
   const color=hit?.gap<=.02?0xb52727:0xa76919
   if(staged && path.length>1){
     trace.geometry.dispose()
@@ -1235,8 +1242,10 @@ function previewKit(){
     if(hit.gap<=.02) output.style.color='#b52727'
   }
   const position=path.at(-1).toArray().map(x=>Math.round(x*1000)).join('/')
-  output.textContent='Arducam '+(staged?'plan':'now')+' '+position+' mm'+' · '+(hit?
+  const label=routePoses?'sequence ('+(poses.length-1)+')':staged?'plan':'now'
+  output.textContent='Arducam '+label+' '+position+' mm'+' · '+(hit?
     hit.name+' '+(hit.gap===0?'possible overlap':'≈ '+Math.round(hit.gap*1000)+' mm')+
+    (routePoses?' · Move '+hit.move:'')+
     (staged?' at '+Math.round(hit.t*100)+'%':''):points.length?'No nearby samples':'Unmapped')+' · Gaps unknown'
 }
 
@@ -1628,6 +1637,8 @@ function clearRoute(){
   cancelAnimationFrame(animation)
   routeScene.visible=false
   endpoints=[]
+  routePoses=null
+  previewKit()
   $('route-label').hidden=true
   playRoute.textContent='Preview'
   for(const row of moveList.children) row.classList.remove('current')
@@ -1650,6 +1661,8 @@ playRoute.onclick=()=>{
   }
   routeLine.geometry.dispose()
   routeLine.geometry=new T.BufferGeometry().setFromPoints(points)
+  routePoses=poses
+  previewKit()
   previewGeneration=generation
   routeScene.visible=true
   playRoute.textContent='Clear'

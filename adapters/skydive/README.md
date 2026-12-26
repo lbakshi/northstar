@@ -151,7 +151,11 @@ retried on another transport. Reconnection never replays a command.
    tool trace. All poses remain visible after playback. The target
    coordinates are nominal tool XYZ in millimetres. Timing is illustrative.
    **Clear** removes the preview.
-   Preview does not issue commands or check for collisions.
+   Preview also traces the Arducam across all moves. The closest mapped
+   sample within 100 mm is marked with its move number and percentage
+   through that move. Red means estimated clearance of 20 mm or less.
+   Preview sends no commands. These estimates cannot rule out collisions
+   with unmapped objects or check the whole arm or payload.
 
    Choose **Send** once and keep Live visible. Skydive checks cumulative
    travel before starting and waits for fresh paired feedback, matching
