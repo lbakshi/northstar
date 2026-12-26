@@ -217,21 +217,12 @@ Precision, approach and transit allow 20, 54 and 90 counts per axis with minimum
 
 For the Pi cutlery bench log, pipe the original JSON lines to
 `python3 -m adapters.hardware.so101_temperature`. Keep the original log.
-The powered cutlery bench pauses target progression on a raw reading of
-60 °C or higher. Each motor alarms when its full ten-second time-weighted
-mean exceeds 70 °C. Each sample contributes until the next receipt, clipped
-to the window. A cool sample alone cannot clear a hot average. The live
-process logs mean_c with motor IDs. Replay from sparse event logs may differ
-from the live gate, which uses every checked sweep. Non-increasing timestamps
-or gaps over one second reset the window and report lost coverage during
-an active episode. A cold start needs ten seconds to form a mean.
-
-The private cutlery bench loop uses TemperatureGate.pending on measured sweeps.
-It keeps targets unchanged while high, logs thermal samples, and requires a
-fresh steady check before further steps. Only the alarm raises a high-temperature
-exception. Low readings, hardware faults, missing coverage and motion deadlines
-remain independent. Other controllers and initial engagement retain their own
-checks. Replacing files does not reload a running bench session.
+The shared Skydive temperature gate records readings above 70 °C per motor.
+Five continuous seconds above 70 °C trigger the stop. A sample at or below
+70 °C resets that motor’s timer. Missing coverage during an excursion remains
+a separate fault for non-increasing timestamps or gaps over one second.
+Sparse replay may differ from the live sweeps. Hardware faults, low readings,
+takeover checks and device thermal shutdowns remain independent.
 
 ### C018 hardware limits
 

@@ -1,11 +1,11 @@
 """SO-101 bench temperature gate and event replay. Emit alarm transitions as JSON lines."""
-from collections import deque
 import ast
 import json
 import sys
 
 SECOND = 1_000_000_000
-WINDOW = 10 * SECOND
+WINDOW = 5 * SECOND
+HIGH_C = 70
 
 
 def readings(event):
@@ -31,48 +31,33 @@ class TemperatureGate:
 
     def __init__(self):
         self.active = {}
-        self.samples = {}
-        self.area = {}
-        self.average = {}
+        self.last_sample = {}
 
     def update(self, now, motor, value):
-        """Weight each reading by time until its successor, clipping the oldest interval."""
-        q = self.samples.setdefault(motor, deque())
+        previous = self.last_sample.get(motor)
+        self.last_sample[motor] = now
         episode = self.active.get(motor)
-        if q and not 0 < now - q[-1][0] <= SECOND:
-            last = q[-1][0]
-            q.clear()
-            self.average.pop(motor, None)
+        if episode and not 0 < now - previous <= SECOND:
+            start, last, _ = self.active.pop(motor)
+            yield last, motor, "coverage_lost", last - start
+            episode = None
+        if value <= HIGH_C:
             if episode:
-                self.active.pop(motor)
-                yield last, motor, "coverage_lost", last - episode[0]
-                episode = None
-        area = self.area[motor] + (now - q[-1][0]) * q[-1][1] if q else 0
-        q.append((now, value))
-        cutoff = now - WINDOW
-        while len(q) > 1 and q[1][0] <= cutoff:
-            t, v = q.popleft()
-            area -= (q[0][0] - t) * v
-        self.area[motor] = area
-        if q[0][0] <= cutoff:
-            self.average[motor] = (area - (cutoff - q[0][0]) * q[0][1]) / WINDOW
-        hot = self.average.get(motor, 0) > 70
-        if episode is None and (value >= 60 or hot):
-            episode = (now, now, False)
-            yield now, motor, "pending", 0
-        if episode:
-            start, last, alarm = episode
-            if hot and not alarm:
-                yield now, motor, "alarm", now - start
-            if not hot and value < 60:
-                self.active.pop(motor, None)
+                start, last, alarm = self.active.pop(motor)
                 yield now, motor, "cleared" if alarm else "transient", last - start
-            else:
-                self.active[motor] = start, now, alarm or hot
+            return
+        if episode is None:
+            episode = now, now, False
+            yield now, motor, "pending", 0
+        start, _, alarm = episode
+        if not alarm and now - start >= WINDOW:
+            alarm = True
+            yield now, motor, "alarm", now - start
+        self.active[motor] = start, now, alarm
 
     def pending(self, row, record):
-        """Freeze target progression while high. Never mask an independent fault."""
-        if self.active or any(v["temperature_c"] >= 60 for v in row.values()):
+        """Record excursions without pausing. Sustained heat raises a latched stop."""
+        if self.active or any(v["temperature_c"] > HIGH_C for v in row.values()):
             record(row)
         for v in row.values():
             if v["fault"] or v["temperature_c"] < 5:
@@ -83,7 +68,7 @@ class TemperatureGate:
         for motor, (_, _, alarm) in self.active.items():
             if alarm:
                 raise RuntimeError(("sustained high temperature", motor))
-        return bool(self.active)
+        return False
 
 
 def transitions(events):

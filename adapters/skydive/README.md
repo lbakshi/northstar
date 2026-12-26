@@ -309,9 +309,8 @@ The optical mount, cables and bench are omitted. Warning highlights map to
 the driving motor on the parent link. Load uses the lower ten bits.
 120 is a display threshold chosen for this replay, and bars saturate at 150.
 Load is a proxy for effort, not calibrated contact force. Raw temperatures stay visible.
-A high flag needs 1 s at or above 60°C per motor. A live gap over 500 ms
-resets the timer. Low temperature and servo faults display immediately.
-The controller still checks each sample. A thermal cancellation stays in
-the command receipt without a transient popup. Only the controller evaluates
-sustained thermal alarms.
+High-temperature warnings and the Skydive controller stop require more than
+70°C on the same motor for five continuous seconds. A reading of 70°C or less
+resets that motor’s timer. The display resets after a live gap over 500 ms.
+Low readings, stale telemetry, hardware faults and device shutdowns remain independent.
 Whoosh uses the USB v2 identity and an illustrative quad layout.

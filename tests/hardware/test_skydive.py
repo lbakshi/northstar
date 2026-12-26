@@ -426,32 +426,28 @@ class PilotTests(unittest.TestCase):
         self.assertFalse(self.writes)
 
     def test_heat(self):
-        self.tick(self.ready())
-        self.bus.images[2][63] = 61
-        for _ in range(20):
+        self.ready()
+        self.bus.images[2][63] = 71
+        for _ in range(500):
+            self.tick()
+        with self.assertRaisesRegex(RuntimeError, "sustained"):
             self.tick()
         self.assertFalse(self.writes)
 
-    def test_transient_heat_cancels_without_restarting_travel(self):
+    def test_transient_heat_preserves_travel(self):
         self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 120, 0]))
         self.tick()
         motor = self.bus.images[5]
         _set_word(motor, 56, 2070)
-        motor[63] = 61
+        motor[63] = 76
         self.tick()
-        self.assertEqual(self.writes[-1], ("wrist_roll", 2070))
-        self.assertEqual(self.pilot.state, "Checking")
+        self.assertEqual(self.writes, [("wrist_roll", 2167)])
         motor[63] = 32
-        _set_word(motor, 56, 2092)
-        motor[66] = 1
-        self.tick()
-        motor[66] = 0
-        _set_word(motor, 56, 2071)
+        _set_word(motor, 56, 2167)
         for _ in range(50):
             self.tick()
         self.assertEqual(self.pilot.state, "Holding")
-        self.assertIn("cancelled", self.pilot.result)
-        self.assertEqual(len(self.writes), 2)
+        self.assertEqual(len(self.writes), 1)
 
     def test_stop(self):
         self.tick(self.ready())

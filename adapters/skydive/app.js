@@ -1368,7 +1368,7 @@ function temperatureHistory(sample){
   previousMode=mode
   previousStamp=stamp
   sample?.row[3].forEach((value,i)=>{
-    if(value>=60) hotSince[i]??=stamp
+    if(Number.isFinite(value) && value>70) hotSince[i]??=stamp
     else hotSince[i]=undefined
   })
 }
@@ -1480,7 +1480,7 @@ function show(sample,message='No fresh paired sample'){
     const load=raw[i]&1023
     const flags=[]
     if(sample.faults?.[i]) flags.push('fault')
-    if(temp[i]<5 || sample.ms-hotSince[i]>=1000) flags.push('temperature')
+    if(temp[i]<5 || sample.ms-hotSince[i]>=5000) flags.push('temperature')
     if(load>=120) flags.push('load')
     const card=stats.children[i] || document.createElement('article')
     card.className=''

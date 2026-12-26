@@ -18,7 +18,7 @@ try {
   const sample={
     image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     row:[[1778,1971,2609,2735,978,2090],Array(6).fill(2047),
-      [1024,0,1174,0,0,0],[30,61,30,30,30,30],Array(6).fill(1)],
+      [1024,0,1174,0,0,0],[30,71,30,30,30,30],Array(6).fill(1)],
     faults:[false,false,false,true,false,false]
   }
   await page.route('**/live',route=>route.fulfill({json:stream?
@@ -32,14 +32,17 @@ try {
     config.practice_only=false
     const spike=structuredClone(sample)
     spike.row[3][5]=76
-    config.frames=[{...spike,ms:1000},{...sample,ms:2000}]
+    config.frames=Array.from({length:6},(_,i)=>({...i?sample:spike,ms:1000+i*1000}))
     await route.fulfill({json:config})
   })
   await page.goto('http://127.0.0.1:'+(process.env.SKYDIVE_TEST_PORT || '8765'))
   await page.waitForSelector('article')
   assert.equal(await page.locator('#stats article b').last().textContent(),'76°C')
   assert.equal(await page.textContent('#alerts'),'J3 load · J4 fault')
-  await page.locator('#seek').fill('1')
+  for(let i=1;i<=5;i++){
+    await page.locator('#seek').fill(String(i))
+    if(i<5) assert.equal(await page.textContent('#alerts'),'J3 load · J4 fault')
+  }
   assert.equal(await page.locator('.fault').count(),1)
   assert.equal(await page.locator('#leaders circle').count(),6)
   assert.equal(await page.textContent('#alerts'),'J2 temperature · J3 load · J4 fault')

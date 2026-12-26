@@ -48,9 +48,9 @@ class C018(unittest.TestCase):
             row = dict(so101.decode(raw), received_ns=t, temperature_c=temperature, fault=fault)
             return so101_limits.pending(limits, {"elbow": row}, gate, lambda _: None)
 
-        self.assertTrue(sample(0, 100))
+        self.assertFalse(sample(0, 100))
         self.assertFalse(sample(10000000, 38))
         self.assertRaises(ValueError, sample, 20000000, 99, 4)
-        for second in range(1, 10):
-            self.assertTrue(sample(second * 1000000000, 99))
-        self.assertRaises(RuntimeError, sample, 10000000000, 99)
+        for second in range(1, 6):
+            self.assertFalse(sample(second * 1000000000, 99))
+        self.assertRaises(RuntimeError, sample, 6000000000, 99)

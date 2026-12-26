@@ -11,13 +11,13 @@ class TemperatureReport(unittest.TestCase):
     def test_persistence(self):
         events = [hold(t, 71) for t in range(13)] + [hold(13, 59), hold(14, 30)]
         self.assertEqual(list(transitions(events)), [
-            (0, 3, "pending", 0), (10 * SECOND, 3, "alarm", 10 * SECOND),
-            (14 * SECOND, 3, "cleared", 13 * SECOND)])
+            (0, 3, "pending", 0), (5 * SECOND, 3, "alarm", 5 * SECOND),
+            (13 * SECOND, 3, "cleared", 12 * SECOND)])
 
     def test_missing_and_reset(self):
-        events = [hold(t, 65) for t in range(13) if t != 6] + [hold(13, 30)]
+        events = [hold(t, 75) for t in range(13) if t != 6] + [hold(13, 30)]
         self.assertEqual([r[2] for r in transitions(events)],
-                         ["pending", "coverage_lost", "pending", "transient"])
+                         ["pending", "alarm", "coverage_lost", "pending", "alarm", "cleared"])
 
     def test_stop_and_motion(self):
         events = [[0, "stop", "('elbow_flex', {'id': 3, 'temperature_c': 73})"],
@@ -37,37 +37,31 @@ class LiveGate(unittest.TestCase):
                               received_ns=t))
         return self.gate.pending(row, self.log.append)
 
-    def test_spike_holds_then_resumes(self):
-        self.assertTrue(self.sample(0, 73))
+    def test_spike_does_not_pause(self):
+        self.assertFalse(self.sample(0, 73))
         self.assertFalse(self.sample(500_000_000, 33))
         self.assertEqual([r["elbow"]["temperature_c"] for r in self.log], [73, 33])
 
     def test_exact_boundary(self):
-        for t in range(11):
-            self.assertTrue(self.sample(t * SECOND, 70 if t < 10 else 71))
+        for t in range(6):
+            self.assertFalse(self.sample(t * SECOND, 70))
+        for t in range(6, 11):
+            self.assertFalse(self.sample(t * SECOND, 71))
+        self.assertFalse(self.sample(11 * SECOND - 1, 71))
         with self.assertRaisesRegex(RuntimeError, "sustained"):
-            self.sample(10 * SECOND + 1, 71)
+            self.sample(11 * SECOND, 71)
 
     def test_hardware_fault_immediate(self):
         with self.assertRaises(ValueError):
             self.sample(0, 72, fault=4)
 
     def test_gap_and_low(self):
-        self.assertTrue(self.sample(0, 60))
+        self.assertFalse(self.sample(0, 71))
         with self.assertRaisesRegex(RuntimeError, "coverage"):
             self.sample(SECOND + 1, 31)
         with self.assertRaises(ValueError):
             self.sample(SECOND + 2, 4)
 
-    def test_bursts_weighted_by_time(self):
-        for t in range(12):
-            self.sample(t * SECOND, 140)
-            self.sample(t * SECOND + 10000000, 39)
-        self.assertAlmostEqual(self.gate.average[3], 40.01)
-
-    def test_lower_sample_does_not_reset_average(self):
-        for t in range(10):
-            self.sample(t * SECOND, 40 if t == 5 else 80)
-        with self.assertRaisesRegex(RuntimeError, "sustained"):
-            self.sample(10 * SECOND, 39)
-        self.assertEqual(self.gate.average[3], 76)
+    def test_threshold_resets_timer(self):
+        for t in range(16):
+            self.assertFalse(self.sample(t * SECOND, 70 if t % 5 == 4 else 76))
