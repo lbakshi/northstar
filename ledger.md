@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Project preference hooks | Codex side conversation on main | Local implementation | Verify private history backfill and project hook behavior. |
+| Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
@@ -2427,3 +2427,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Lower hanger and fabric test
 
 2026-12-26 09:52 UTC · Codex via Skydive. The lower wire deflected against the second striped globe. The new tip pin near 415/-39/91 mm left negligible modeled camera clearance at the attempted approach. Set the globe down and verified separation in multiple views. The plaid seam pin changed from 341/-64/56 to 344/-63/53 mm after a short pinch and inward pull. No verified inward translation. Jaw load 24 fell to zero on opening. Tracking stalled during the pull and also during empty upward travel. Recovered powered holds through the cockpit. Check visual displacement independently of stalls and avoid pulling the free twine.
+
+### Local project preference recall
+
+2026-12-26 · Codex side conversation on main. Five project hooks enabled and individually trusted on the setup Mac. Local history index covers 384 user messages in ten project conversations including archived chats. Reviewed 54 supporting messages for 16 topics. No raw history, private references or approvals published. Four offline tests passed including modified-file rejection. Replayed the handlers on a disposable copy of the index and verified trust via Codex. Future preference changes require review. Browser piloting skips the two tool hooks. No hardware commands or live pilot session changes tested here.

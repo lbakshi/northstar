@@ -1,0 +1,98 @@
+[
+  {
+    "scope": "project",
+    "id": "change",
+    "pattern": "remove|delete|replace|fix|safeguard",
+    "guide": "Implement requested changes at their source and check the result on the intended target. Trace inherited restrictions before treating them as requirements."
+  },
+  {
+    "scope": "project",
+    "id": "autonomy",
+    "pattern": "autonom|on your own|keep trying|keep going|continue working",
+    "guide": "Continue authorized work independently. When an attempt fails, test another approach and record what changed."
+  },
+  {
+    "scope": "project",
+    "id": "evidence",
+    "pattern": "verify|actual|deploy|timing|benchmark|test",
+    "guide": "Separate local checks, deployment and observed physical results. Compare before and after under equivalent conditions."
+  },
+  {
+    "scope": "project",
+    "id": "ledger",
+    "pattern": "ledger|handoff|lessons|learning",
+    "guide": "Record measured outcomes, misses and the next check in the shared ledger. Keep private material local."
+  },
+  {
+    "scope": "arm",
+    "id": "hold",
+    "pattern": "torque|restart|reboot|powered hold",
+    "guide": "When restarting an SO-101 controller, preserve powered targets when feasible. Verify stationary telemetry and interlocks before resuming."
+  },
+  {
+    "scope": "arm",
+    "id": "limits",
+    "pattern": "limit|caps?\\b|restriction|manufacturer|servo",
+    "guide": "Distinguish hardware ratings and real faults from software defaults. Verify the actual device and preserve interlocks."
+  },
+  {
+    "scope": "arm",
+    "id": "thermal",
+    "pattern": "thermal|temperature|spike|overheat",
+    "guide": "Keep temperature samples visible. Check sustained-duration behavior consistently across alerts and motion handling against the current controller policy."
+  },
+  {
+    "scope": "arm",
+    "id": "coordination",
+    "pattern": "coordinat|multiple joints|articulat|concurrent|speed",
+    "guide": "Coordinate useful joints from measured starts. Track elapsed time, residual error and settling, including partial moves."
+  },
+  {
+    "scope": "skydive",
+    "id": "sequence",
+    "pattern": "sequence|preview|multi.step",
+    "guide": "Preview known-clear travel in Sequence. Stop the queue before contact, release or a decision requiring fresh feedback."
+  },
+  {
+    "scope": "skydive",
+    "id": "mapping",
+    "pattern": "3d|map|colli|pathing|reassess|tree|hanger",
+    "guide": "Use scene history and the whole camera mount in path planning. Back away and reobserve after a miss or scene change."
+  },
+  {
+    "scope": "skydive",
+    "id": "cockpit",
+    "pattern": "layout|columns|scroll|interface|cockpit|schematic",
+    "guide": "Keep camera and controls visible together. Prefer compact columns, clear edges and distinct telemetry warnings."
+  },
+  {
+    "scope": "skydive",
+    "id": "latency",
+    "pattern": "latency|real.time|lag|websocket|drag|teleop",
+    "guide": "Synchronize the model and live view to measured device state. Measure input delay separately from time to target."
+  },
+  {
+    "scope": "skydive",
+    "id": "pilot",
+    "pattern": "pilot|computer use|pi commands",
+    "guide": "For UI-only trials, use the requested Skydive interface and verify with fresh paired feedback. Respect the requested control channel."
+  },
+  {
+    "scope": "simulation",
+    "id": "realism",
+    "pattern": "physics|simulation|canopy|simulator|unreal",
+    "guide": "Model real sensor visibility, contact, lighting and material behavior. Evaluate from the pilot view without hidden scene answers."
+  },
+  {
+    "scope": "fpv",
+    "id": "airframe",
+    "pattern": "air65|drone|fpv|ranger|swarm",
+    "guide": "Use the actual airframe geometry. Verify control and video links independently. Keep disarmed tests disarmed."
+  },
+  {
+    "scope": "vector",
+    "id": "pairing",
+    "pattern": "vector|pairing",
+    "guide": "Investigate screenless pairing and distinguish discovery, authentication and working control."
+  }
+]

@@ -1,0 +1,61 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -c 'import hashlib,pathlib,sys; p=pathlib.Path(sys.argv.pop()); c=(p/\"preferences.py\").read_bytes(); d=(p/\"preferences.json\").read_bytes(); hashlib.sha256(c+b\"\\x00\"+d).hexdigest()==\"ec063180354c160feccfda2f12a696dfb2c0c42238cd3405c9ec45d859ef8f16\" or sys.exit(\"Review Northstar hook changes\"); exec(c,dict(__name__=\"__main__\",PINNED_CATALOG=d))' \"$(git rev-parse --show-toplevel)/.codex\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -c 'import hashlib,pathlib,sys; p=pathlib.Path(sys.argv.pop()); c=(p/\"preferences.py\").read_bytes(); d=(p/\"preferences.json\").read_bytes(); hashlib.sha256(c+b\"\\x00\"+d).hexdigest()==\"ec063180354c160feccfda2f12a696dfb2c0c42238cd3405c9ec45d859ef8f16\" or sys.exit(\"Review Northstar hook changes\"); exec(c,dict(__name__=\"__main__\",PINNED_CATALOG=d))' \"$(git rev-parse --show-toplevel)/.codex\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -c 'import hashlib,pathlib,sys; p=pathlib.Path(sys.argv.pop()); c=(p/\"preferences.py\").read_bytes(); d=(p/\"preferences.json\").read_bytes(); hashlib.sha256(c+b\"\\x00\"+d).hexdigest()==\"ec063180354c160feccfda2f12a696dfb2c0c42238cd3405c9ec45d859ef8f16\" or sys.exit(\"Review Northstar hook changes\"); exec(c,dict(__name__=\"__main__\",PINNED_CATALOG=d))' \"$(git rev-parse --show-toplevel)/.codex\"",
+            "timeout": 3
+          }
+        ],
+        "matcher": "^(Bash|apply_patch)$"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -c 'import hashlib,pathlib,sys; p=pathlib.Path(sys.argv.pop()); c=(p/\"preferences.py\").read_bytes(); d=(p/\"preferences.json\").read_bytes(); hashlib.sha256(c+b\"\\x00\"+d).hexdigest()==\"ec063180354c160feccfda2f12a696dfb2c0c42238cd3405c9ec45d859ef8f16\" or sys.exit(\"Review Northstar hook changes\"); exec(c,dict(__name__=\"__main__\",PINNED_CATALOG=d))' \"$(git rev-parse --show-toplevel)/.codex\"",
+            "timeout": 3
+          }
+        ],
+        "matcher": "^(Bash|apply_patch)$"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -c 'import hashlib,pathlib,sys; p=pathlib.Path(sys.argv.pop()); c=(p/\"preferences.py\").read_bytes(); d=(p/\"preferences.json\").read_bytes(); hashlib.sha256(c+b\"\\x00\"+d).hexdigest()==\"ec063180354c160feccfda2f12a696dfb2c0c42238cd3405c9ec45d859ef8f16\" or sys.exit(\"Review Northstar hook changes\"); exec(c,dict(__name__=\"__main__\",PINNED_CATALOG=d))' \"$(git rev-parse --show-toplevel)/.codex\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
