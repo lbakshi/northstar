@@ -18,7 +18,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe reacquired. Upper wire moved with the rim in only one direction. Codex to check the intermediate depth. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe regripped from opposite side. Codex to verify grip on reconnection and locate a free hanger. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2435,3 +2435,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Upper wire depth and engagement checks
 
 2026-12-26 10:39 UTC · Codex via Skydive. Second striped globe reacquired and held at gripper load 48. Three views at roll 3126 put the visible wire near 393/-31/193 mm in the cockpit with 2 mm third-ray residual. Offline fit near 386/-30/192 mm. At pitch 2860 wire passed left during lateral check. At pitch 2813 and elbow 1274, pan 2130 to 2109 moved tool about 11 mm and wire followed partway. Return to 2129 then 2142 showed wire clearly right of ring. No release. Apparent motion in one direction can reflect branch deflection. Recheck live clearance and try between depths.
+
+### Opposite-side grip on the second striped globe
+
+2026-12-26 11:06 UTC · Codex via Skydive. Upper wire engagement remained unverified and may belong to the first globe. Set the second on stone and rotated the empty wrist about half a turn. At estimated tip height 11 mm the globe stayed behind on a test lift. At 4 mm with six further closing counts, gripper load reached 40. The stripe followed the fingers through lifts to 10 and 36 mm with load 32 at the latter. Tracking stops interrupted the lifts. Powered holds recovered. Paired feed then went offline before the next preview. Recheck the grip and wire from fresh images before travel. No new hanging verified.
