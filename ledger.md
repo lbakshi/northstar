@@ -17,7 +17,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
-| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex holding silver. Verified twine pin. Testing Sequence hold recheck. |
+| Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Codex backed out with silver. Powered stop after independent elbow tracking failure. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
 | [Fixed wrist framing](https://github.com/lbakshi/northstar/blob/09b8723686f41b4207e0eefc9eee241acfd65f39/docs/Implementation-Plan.md) | Codex 07d8, detached → main | [Attended hold](#fixed-wrist-physical-check) | Verify the fixed camera mounting, lighting and separation at the jaw. Historical projection changed at unchanged encoder readings. No retry pending. |
@@ -2398,3 +2398,7 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 ### Sequence hold recheck
 
 2026-12-26 · Codex · Release 51 verified local and Cloudflare. Physical move 2 identified an automatic cancellation on Checking. Controller can enter Checking when encoder quietness changes after settlement. Allow up to one second for a settled, matching, idle endpoint with fresh powered feedback to reverify. No move until Holding with all original advancement checks. Chrome tests confirmed no advancement during Checking, cancellation on timeout and thermal cancellation. Rehearsal and 65 tests passed. Twine landmark (390,-30,50) mm, third ray missed by 0.8 mm. This is not a verified hook.
+
+### Silver retreat and elbow tracking
+
+2026-12-26 08:39 UTC · Codex via Skydive. Release 52 verified local and Cloudflare. Two-step retreat settled at tool 359/47/49 mm. Shorter return settled at 366/34/52 mm. Planned elevated camera route avoided mapped overlap but J3 moved +2 while J4 moved +29 before automatic cancellation. Independent J3 request -40 measured +1. No lift. Stopped with torque on, grip load 40, silver visible. No release. Resolve lift tracking before transport. Paired feed intermittently unavailable.
