@@ -20,7 +20,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
 | [Northstar pilot handoff](#northstar-pilot-handoff) | Codex on main | Release 59 live | Password takeover verified in two public sessions. Left stopped in Observe. |
 | Compact Skydive | Codex on main | Compact wrist and six-row table in release checks | Local pilot gateway http://127.0.0.1:8765/#agent on its own host. Pi observer remains separate. |
-| [Astra Resident](adapters/skydive/resident/README.md) | Pi Astra | Camera recovery verified, goal blocked | Repeated serial write timeouts. Keep stop latched pending resolution. |
+| [Astra Resident](adapters/skydive/resident/README.md) | Mac Codex + Pi Astra | Controller timing recovery | Mac verifying scheduling. Pi Astra alone pilots through Northstar. |
 | Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe regripped from opposite side. Codex verified a new pickup through 34 mm of lift. Release 55 recovery verified. Second stripe slipped. Codex verified loose wire miss, jaws reopened at 12 mm. Resolve stationary controller gaps before bend test. Main pilot retains control. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
@@ -2542,3 +2542,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-27 06:24 UTC · Codex · Added Take over and Release control for authenticated public pilot sessions. Simulated transfer, stale credentials, moving stop, explicit retry and guest isolation passed.
 
 2026-12-27 06:26 UTC · Codex · Release 59 supersedes the password view-only rule from release 58. Two independent public sign-ins verified Take over, transfer to the second tab, demotion of the first and Release control to Observe. Five arbitration tests passed on Mac and Pi. Twelve fresh stationary pairs before and after gateway restart matched all six targets, positions, torque and drive settings with one serial owner. No motion or resume requested.
+
+2026-12-27 06:30 UTC · Pi controller scheduling investigation. Normal scheduling gave 13 write timeouts in 30 s. Affinity and nice alone still gave 10. With all controller threads at RR 1, worst observed sweep dropped from 32.5 to 13.6 ms in short samples. No write timeout logged 06:28:32–06:30:35 UTC. Restored Astra ownership after Observe. No torque, target or interlock changes.
