@@ -128,14 +128,15 @@ retried on another transport. Reconnection never replays a command.
 
 ### Computer use
 
-Open [Agent](https://skydive.northstar-bench.workers.dev/#agent) directly on
-the live portal for the compact SO-101 cockpit. The fragment stays in the
+Use [local Agent](http://127.0.0.1:8765/#agent) on the host running the pilot
+gateway to avoid a Cloudflare round trip. [Remote Agent](https://skydive.northstar-bench.workers.dev/#agent)
+uses the same compact SO-101 cockpit. The fragment stays in the
 browser. Agent starts without WebGL, model downloads or splat rendering.
 **Human** restores the 3D view. Switch when stationary. Switching clears the
 illustration but keeps the connection, landmarks and draft without sending it.
 
-Start with the wrist and controls. Select **Joints** for measured and goal
-counts, load, current, temperatures and paired timestamps. **Map** exposes
+The wrist and controls share a screen with **Joints** showing measured and goal
+counts, load, current, temperatures and paired timestamps. Uncheck it for a larger image. **Map** exposes
 history, pin and mapping tools. Start or stop matching there independently
 of panel visibility. **Auto preview** computes nominal XYZ endpoints and
 camera overlap estimates after edits. It never sends a move. Unknown space

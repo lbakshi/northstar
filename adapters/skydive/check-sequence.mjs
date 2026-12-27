@@ -99,9 +99,12 @@ try{
   assert.match(await camera.textContent(),/Arducam now/)
   await page.setViewportSize({width:920,height:720})
   assert.ok(await page.isHidden('#servos'))
-  await page.check('#agent-details')
-  assert.ok(await page.isVisible('#stats'))
+  await page.waitForSelector('#joint-readings tbody tr')
+  assert.equal(await page.locator('#joint-readings tbody tr').count(),6)
+  const small=(await page.locator('#photo').boundingBox()).height
   await page.uncheck('#agent-details')
+  assert.ok((await page.locator('#photo').boundingBox()).height>small)
+  await page.check('#agent-details')
   await page.check('#agent-map')
   await page.setInputFiles('#history-file',{name:'sample.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({schema:'skydive-map-v1',device_id:id,frame:'nominal_arm_base_mm',
@@ -112,8 +115,8 @@ try{
   assert.match(await camera.textContent(),/possible overlap · Move 2 at [1-9]\d?%/)
   await page.uncheck('#agent-map')
   if(process.env.AGENT_SHOT) await page.screenshot({path:process.env.AGENT_SHOT})
-  assert.match(await page.textContent('#stats'),/1778 ct → 1778/)
-  assert.ok((await page.locator('#photo').boundingBox()).width>600)
+  assert.deepEqual((await page.locator('#joint-readings tbody tr').first().locator('td').allTextContents()).slice(0,2),['1778','1778'])
+  assert.ok((await page.locator('#photo').boundingBox()).width>480)
   assert.ok(await camera.isVisible())
   await page.check('#auto-path')
   await fields.first().fill('49')

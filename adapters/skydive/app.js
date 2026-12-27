@@ -2264,7 +2264,10 @@ function show(sample,message='No fresh paired sample'){
     sample?($('mode').value==='Replay'?'RECORDED POSE':'MEASURED POSE'):'PRACTICE POSE'
   $('feedback').classList.toggle('danger',sample?.state==='Stopped'||sample?.state==='Stop requested')
   $('alerts').classList.toggle('fatal',!!sample?.faults?.some(Boolean))
-  if(!sample) $('timing-detail').textContent=''
+  if(!sample){
+    $('timing-detail').textContent=''
+    $('joint-readings').tBodies[0].replaceChildren()
+  }
   $('photo').hidden=!sample
   $('empty').hidden=!!sample
   $('empty').textContent=message
@@ -2301,19 +2304,37 @@ function show(sample,message='No fresh paired sample'){
     if(sample.faults?.[i]) flags.push('fault')
     if(temp[i]<5 || sample.ms-hotSince[i]>=5000) flags.push('temperature')
     if(load>=120) flags.push('load')
-    const card=stats.children[i] || document.createElement('article')
-    card.className=''
+    let severity=''
     if(flags.length){
       const fault=sample.faults?.[i]
       if(motors[i]) motors[i].userData.signal=fault?'#b31d35':'#af5000'
       if(motors[i]) motors[i].uniforms.kind.value=fault?1:.7
-      card.className=fault?'hot fault':'hot'
+      severity=fault?'hot fault':'hot'
       warnings.push('J'+(i+1)+' '+flags.join(' + '))
     }
+    if(agent){
+      const body=$('joint-readings').tBodies[0]
+      const row=body.rows[i] || body.insertRow()
+      if(row.className!==severity) row.className=severity
+      if(!row.cells.length){
+        const title=document.createElement('th')
+        title.scope='row'
+        title.textContent=name.replaceAll('_',' ')
+        row.append(title)
+      }
+      const values=[counts[i],goals[i],goals[i]-counts[i],load,temp[i],current[i]]
+      values.forEach((v,k)=>{
+        const cell=row.cells[k+1] || row.insertCell()
+        if(cell.textContent!==String(v)) cell.textContent=v
+      })
+      return
+    }
+    const card=stats.children[i] || document.createElement('article')
+    card.className=severity
     const markup=`<small>J${i+1}</small>　${name.replace('_',' ')}<br>
       <b>${temp[i]}°C</b>　Load ${load}
       <div class="bar"><div style="width:${Math.min(load/1.5,100)}%"></div></div>
-      <small>${counts[i]} ct${agent?' → '+goals[i]:''}　Δ ${goals[i]-counts[i]}　I ${current[i]}</small>`
+      <small>${counts[i]} ct　Δ ${goals[i]-counts[i]}　I ${current[i]}</small>`
     if(card.dataset.reading!==markup){
       card.innerHTML=markup
       card.dataset.reading=markup
@@ -2836,7 +2857,10 @@ if(practice_only){
 const switcher=$('view-switch')
 let switching=false
 function displayMode(){
+  $('stats').replaceChildren()
   document.body.classList.toggle('agent',agent)
+  document.body.classList.toggle('details',$('agent-details').checked)
+  $('joint-readings').tBodies[0].replaceChildren()
   $('agent-view').setAttribute('aria-pressed',String(agent))
   $('human-view').setAttribute('aria-pressed',String(!agent))
   $('agent-options').hidden=!agent
