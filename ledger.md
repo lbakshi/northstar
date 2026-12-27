@@ -21,6 +21,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Northstar pilot handoff](#northstar-pilot-handoff) | Codex on main | Release 59 live | Password takeover verified in two public sessions. Left stopped in Observe. |
 | Compact Skydive | Codex on main | Compact wrist and six-row table in release checks | Local pilot gateway http://127.0.0.1:8765/#agent on its own host. Pi observer remains separate. |
 | [Astra Resident](adapters/skydive/resident/README.md) | Pi Astra | Serial scheduling installed | Resume succeeded. Continue ornament goal and monitor timing during travel. |
+| Native cockpit | Mac Codex | In progress | Benchmark Rust beside Chromium, verify controls and stationary handoff to Pi Astra. |
 | Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe regripped from opposite side. Codex verified a new pickup through 34 mm of lift. Release 55 recovery verified. Second stripe slipped. Codex verified loose wire miss, jaws reopened at 12 mm. Resolve stationary controller gaps before bend test. Main pilot retains control. |
 | Skydive permanent connection | Codex on main | [Live](#named-connector-cutover) | Keep Mac awake and portal running. |
 | [Tree framing · #4](https://github.com/lbakshi/northstar/issues/4) | Codex 07d8, detached → main | [Practice passed twice](#autonomous-practice-tree-result) · Physical goal stopped | [Lakshya’s handoff](#skydive-handoff-for-lakshya) · Check the fixed camera and jaw gap at rest, then verify the Live map relay. |
@@ -2548,3 +2549,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-27 06:32 UTC · Installed timing changes on Pi, reloaded units without restarting the powered controller. Browser and camera off CPU 3, controller loop pinned there. Live PID had no logged write error for over three minutes. Tested startup helper separately on Pi with two threads and verified child reset to normal scheduling. Five ownership tests passed. Full cold start and physical travel not exercised by Mac.
 
 2026-12-27 06:34 UTC · Pi Astra clicked Resume through Northstar. Observed Holding at 06:33:54 and 06:34:08 UTC with unchanged targets and drives, six powered joints and 3–4 ms frame skew. No further controller write timeout logged from 06:28:32 through 06:34:07. Frame age fluctuated, with controls waiting for fresh data during an older sample. Goal active. Travel remains to be verified by Pi pilot.
+
+2026-12-27 06:36 UTC · Staging native computer-use view alongside Chromium. Pi Astra retains exclusive control. Preserve the human website and authenticated spectator transport.
