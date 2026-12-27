@@ -128,6 +128,19 @@ retried on another transport. Reconnection never replays a command.
 
 ### Computer use
 
+Open [Agent](https://skydive.northstar-bench.workers.dev/#agent) directly on
+the live portal for the compact SO-101 cockpit. The fragment stays in the
+browser. Agent starts without WebGL, model downloads or splat rendering.
+**Human** restores the 3D view. Switch when stationary. Switching clears the
+illustration but keeps the connection, landmarks and draft without sending it.
+
+Start with the wrist and controls. Select **Joints** for measured and goal
+counts, load, current, temperatures and paired timestamps. **Map** exposes
+history, pin and mapping tools. Start or stop matching there independently
+of panel visibility. **Auto preview** computes nominal XYZ endpoints and
+camera overlap estimates after edits. It never sends a move. Unknown space
+and gaps still require observation. Stop and fault indicators stay visible.
+
 1. Select SO-101 and Live. Inspect the wrist view, all six torque indicators,
    measured counts, goal errors, temperature, current and load. Establish the
    full clear path and support independently where the wrist view is incomplete.

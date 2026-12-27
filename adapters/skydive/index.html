@@ -263,8 +263,8 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 .swarm .airbar #air-toggle{font-size:12px}
 .swarm #feedback{font-size:11px}
 /* Only physical Live uses the viewport budget. Keep the camera and Stop in sight. */
-@media(min-width:1051px) and (min-height:640px){
- body:not(.swarm):has(#arm-body:not([hidden]) #pilot:not([hidden])){
+@media(min-width:760px) and (min-height:640px){
+ body:not(.swarm):is(.agent,.wide):has(#arm-body:not([hidden]) #pilot:not([hidden])){
   --mono:clamp(11px,.83vw,12px) ui-monospace,SFMono-Regular,monospace;
   display:flex;flex-direction:column;height:100dvh;
   header{padding:0 1.5%;gap:24px}
@@ -363,12 +363,56 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 #step-status[aria-invalid=true]{color:var(--fault)}
 #pilot #group-mode{grid-row:3}
 @media(min-width:1051px){#move-list{max-height:none}}
+#view-switch{display:flex;gap:2px;margin:0;padding:2px;border:1px solid #7a998e;border-radius:6px}
+#view-switch button{background:transparent;color:white;border:0;padding:4px 10px;font-size:12px}
+#view-switch [aria-pressed=true]{color:var(--ink);background:white}
+#view-error{color:var(--fault)}
+#agent-options{display:flex;gap:14px}
+#agent-options label{gap:4px;color:white}
+@media(max-width:900px){body.agent header{flex-wrap:wrap}}
+#path-text,#timing-detail{display:none}
+body.agent{
+ nav,#arm-grid section:first-child>.row,#scene,#arm-grid section:first-child>footer,
+ .map-tools label,#live-map-surface,#live-map-key .dot,#live-map-key span:last-child{display:none}
+ #arm-grid{display:flex;flex-direction:column;gap:5px;min-height:0}
+ #arm-grid section:first-child{order:2;flex:none;max-height:23vh;overflow:auto}
+ #arm-grid section:first-child:not(:has(#live-map-display:not([hidden]))){display:none}
+ #arm-grid section:nth-child(2){flex:1;min-width:0}
+ #live-map-display{border:0}
+ #live-map-display .end{margin:0}
+ #path-text,#timing-detail{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 10px;font:var(--mono)}
+ #timing-detail:empty,#path-text:empty{display:none}
+ #path-text{border-top:1px solid var(--line);background:#f6faf7}
+ #path-text #tool{margin:0}
+ #path-text #route-label{position:static;pointer-events:auto;overflow:auto;max-height:8vh;width:100%;max-width:none}
+ #camera-path{display:block;font-weight:600}
+ #stats article small{letter-spacing:-.4px}
+ &:not(.details) #servos,&:not(.details) #timing-detail,
+ &:not(.map-open) #arm-grid section:first-child{display:none!important}
+ #alerts:not(:empty){display:block;width:100%;color:var(--fault);font-weight:bold}
+ #status{margin:0}
+ #move-list fieldset{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #access{font-size:10px}
+ #agent-options{gap:10px}
+ main{max-width:1160px;margin-inline:auto}
+ &:not(.details) main{max-width:940px}
+}
+@media(min-width:760px) and (min-height:640px){
+ body.agent:not(.swarm):has(#arm-body:not([hidden]) #pilot:not([hidden])){
+  #arm-body{grid-template-columns:minmax(0,1fr) 244px}
+  &.details #arm-body{grid-template-columns:minmax(0,1fr) 244px 204px}
+  #feedback{left:36%;right:16%}
+ }
+ body.agent:not(.swarm):has(#arm-body:not([hidden]) #pilot:not([hidden])) #arm-grid{display:flex}
+}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
-<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
+<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><fieldset id="view-switch" disabled aria-label="Cockpit view"><button id="human-view" aria-pressed="true">Human</button><button id="agent-view" aria-pressed="false">Agent</button></fieldset>
+<div id="agent-options" hidden><label><input type="checkbox" id="agent-details">Joints</label><label><input type="checkbox" id="agent-map">Map</label><label><input type="checkbox" id="auto-path">Auto preview</label></div><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
 <main>
 <div class="row"><h1 id="title">Loading model…</h1><small id="identity"></small><a id="workspace-link" href="/workspace" hidden>Active perception · synthetic tabletop</a>
-<select aria-label="Data source" id="mode" class="end"><option>Replay</option><option>Live</option><option>Practice</option></select></div>
+<span id="view-error" role="alert"></span>
+<select aria-label="Data source" id="mode" disabled class="end"><option>Replay</option><option>Live</option><option>Practice</option></select></div>
 <section id="local-practice" hidden aria-label="Local SO-101 simulator">
 <div class="row"><div><b>SO-101 simulator</b>
 <p>Check paths, collisions and simulated wrist views on this computer. No hardware connection.</p></div>
@@ -479,7 +523,7 @@ button:disabled,#send:disabled,input[type=number]:disabled{cursor:default;color:
 <footer><span id="turn" hidden></span><span id="hint">Drag to orbit · Scroll to zoom · Grid 50 mm</span><span id="tool" class="end" hidden></span></footer></section>
 <section><div class="row"><h2 data-id="02" id="sensor">Wrist camera</h2><button hidden id="decision" aria-pressed="false">Astra image</button><button hidden id="pin-reset" title="Clear wrist landmark">Clear pin</button><small class="end" id="stamp"></small></div>
 <div class="view" id="monitor"><span id="pin-dot" hidden></span><output id="pin-note"></output><div id="signal">No image</div><canvas hidden id="wrist" aria-label="Simulated wrist camera"></canvas><img hidden id="photo" alt="Wrist observation"><div id="empty">Waiting for observation</div></div>
-<footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer>
+<div id="timing-detail"></div><div id="path-text"></div><footer id="source">Camera · 800 × 600</footer><footer id="timeline"><button id="play">Play</button><input type="range" aria-label="Observation" id="seek" min="0"><span id="index"></span></footer>
 <footer id="scan-controls" hidden>
 <span><b>Slow scan</b> · Base only · 5.6° per turn · Target rate 1.4°/s</span>
 <button id="scan-left" disabled>Turn base −64</button>

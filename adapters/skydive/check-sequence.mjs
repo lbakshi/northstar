@@ -1,6 +1,21 @@
 // Run against an offline Skydive server. All pilot and observation traffic is mocked.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const source=name=>readFileSync(new URL(name,import.meta.url),'utf8')
+const packed=Buffer.from(source('index.html').match(/<template id="b0033-v3">([^<]+)/)[1],'base64')
+let offset=0
+for(const [,min,max] of JSON.parse(source('app.js').match(/const kitBoxes=(.*)\.map/)[1])){
+  const vertices=packed.readUInt16LE(offset), triangles=packed.readUInt16LE(offset+2)
+  offset+=4
+  for(let axis=0;axis<3;axis++){
+    const values=Array.from({length:vertices},(_,i)=>packed.readInt16LE(offset+6*i+2*axis))
+    assert.equal(Math.min(...values),min[axis])
+    assert.equal(Math.max(...values),max[axis])
+  }
+  offset+=6*(vertices+triangles)
+}
+assert.equal(offset,packed.length)
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:900},serviceWorkers:'block'})
@@ -36,7 +51,17 @@ try{
     if(cmd.action!=='watch') commands.push(cmd)
     return r.fulfill({body:'ok'})
   })
-  await page.goto('http://127.0.0.1:'+(process.env.SKYDIVE_TEST_PORT||8765))
+  const requests=[]
+  page.on('request',r=>requests.push(new URL(r.url()).pathname))
+  await page.addInitScript(()=>{
+    const original=HTMLCanvasElement.prototype.getContext
+    window.glCalls=0
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      if(type.includes('webgl')) window.glCalls++
+      return original.call(this,type,...args)
+    }
+  })
+  await page.goto('http://127.0.0.1:'+(process.env.SKYDIVE_TEST_PORT||8765)+'#agent')
   await page.waitForFunction(()=>document.getElementById('mode').onchange!==null)
   await page.selectOption('#mode','Live')
   const run=page.locator('#run-steps'), fields=page.locator('#move-list input')
@@ -72,6 +97,12 @@ try{
   const xyz=(await camera.textContent()).match(/sequence \(2\) ([-\d/]+) mm/)[1].split('/').map(Number)
   await page.click('#preview-steps')
   assert.match(await camera.textContent(),/Arducam now/)
+  await page.setViewportSize({width:920,height:720})
+  assert.ok(await page.isHidden('#servos'))
+  await page.check('#agent-details')
+  assert.ok(await page.isVisible('#stats'))
+  await page.uncheck('#agent-details')
+  await page.check('#agent-map')
   await page.setInputFiles('#history-file',{name:'sample.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({schema:'skydive-map-v1',device_id:id,frame:'nominal_arm_base_mm',
       motion_permitted:false,capture_ms:1,points:[[...xyz,1]]}))})
@@ -79,6 +110,29 @@ try{
   await paste('50 0 0 0 0 0\n500 0 0 0 0 0\n0 0 0 0 0 20')
   await page.click('#preview-steps')
   assert.match(await camera.textContent(),/possible overlap · Move 2 at [1-9]\d?%/)
+  await page.uncheck('#agent-map')
+  if(process.env.AGENT_SHOT) await page.screenshot({path:process.env.AGENT_SHOT})
+  assert.match(await page.textContent('#stats'),/1778 ct → 1778/)
+  assert.ok((await page.locator('#photo').boundingBox()).width>600)
+  assert.ok(await camera.isVisible())
+  await page.check('#auto-path')
+  await fields.first().fill('49')
+  await page.waitForSelector('#route-label:text("Move 3")')
+  await page.uncheck('#auto-path')
+  assert.match(await page.textContent('#route-label'),/Move 3/)
+  assert.equal(await page.evaluate(()=>window.glCalls),0)
+  assert.deepEqual(requests.filter(x=>/three.module|OrbitControls|STLLoader|\.stl/i.test(x)),[])
+  await page.setViewportSize({width:1280,height:900})
+  await page.click('#human-view')
+  await page.waitForSelector('#scene canvas')
+  assert.equal(await fields.nth(6).inputValue(),'500')
+  await page.click('#preview-steps')
+  assert.match(await camera.textContent(),/possible overlap · Move 2/)
+  await page.click('#agent-view')
+  await page.waitForSelector('body.agent')
+  assert.equal(await page.locator('#scene canvas').count(),0)
+  await page.click('#human-view')
+  await page.waitForSelector('#scene canvas')
   assert.equal(commands.length,0)
   await paste('230 -160 0 0 0 0\n180 -220 215 -90 80 80\n130 0 -230 0 0 0')
   assert.match(await camera.textContent(),/Arducam now/)
@@ -112,6 +166,7 @@ try{
   await page.getByRole('button',{name:'Remove Move 3'}).click()
   assert.equal(await fields.count(),12)
   await paste('10 -10 0 0 0 0\n0 0 10 0 0 0')
+  await page.click('#agent-view')
   await run.click()
   await page.waitForTimeout(300)
   assert.equal(commands.length,1)

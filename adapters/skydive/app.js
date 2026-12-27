@@ -1,112 +1,16 @@
-import * as T from 'three'
-import { OrbitControls } from './orbit.js'
-import { STLLoader } from './loader.js'
-
+// Agent uses only transforms and spatial arithmetic. Load the display stack on demand.
+import * as core from '/three.core.js'
+let T=core, OrbitControls
 const $ = id => document.getElementById(id)
 const {profile:p, links, frames, scout, air65, radioBench, pi, physical, peer, streaming, practice, practice_only, scene_v1} =
   await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
-const scene = new T.Scene(), renderer = new T.WebGLRenderer({antialias:true, alpha:true})
-$('scene').append(renderer.domElement)
-renderer.setPixelRatio(Math.min(devicePixelRatio,2))
-const camera = new T.PerspectiveCamera(38,1,.002,8)
-camera.up.set(0,0,1)
-const controls = new OrbitControls(camera,renderer.domElement)
+let agent=location.hash==='#agent' && !practice_only && !(practice && !pi && !peer && !physical)
+let scene,renderer,camera,controls,grid,faces,paper,pen,surface,renderOutlines,surroundings
+let trace,contact,routeLine,routeMarker,routeScene={visible:false},endpoints=[],viewKey='',disposeDisplay
 const mapLayer=1
-renderer.domElement.tabIndex=0
-renderer.domElement.setAttribute('aria-label','SO-101 twin. Drag or Shift + arrows to orbit. Scroll or pinch to zoom.')
-controls.listenToKeyEvents(renderer.domElement)
-const grid = new T.GridHelper(2,40,0x92afa2,0xc6d9d0)
-grid.material.transparent=true
-grid.material.opacity=.35
-grid.rotation.x = Math.PI/2
-// Encode visible face normals and the alarm class offscreen. The final pass
-// draws silhouettes, depth breaks and hard creases only, with no surface fill.
-const faces=new T.WebGLRenderTarget(1,1,{
-  depthTexture:new T.DepthTexture(1,1),
-  minFilter:T.NearestFilter,magFilter:T.NearestFilter
-})
-function surface(){
-  return new T.ShaderMaterial({
-    uniforms:{kind:{value:.25}},
-    vertexShader:`
-      varying vec3 n;
-      void main(){
-        n=normalize(normalMatrix*normal);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      uniform float kind;
-      varying vec3 n;
-      void main(){gl_FragColor=vec4(normalize(n)*.5+.5,kind);}`
-  })
-}
-const sheet=new T.Scene(), flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
-const pen=new T.ShaderMaterial({
-  uniforms:{
-    faces:{value:faces.texture},depthMap:{value:faces.depthTexture},
-    pixel:{value:new T.Vector2()},clip:{value:new T.Vector2(camera.near,camera.far)}
-  },
-  transparent:true,depthWrite:false,depthTest:false,
-  vertexShader:`
-    varying vec2 at;
-    void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-  fragmentShader:`
-    varying vec2 at;
-    uniform sampler2D faces,depthMap;
-    uniform vec2 pixel,clip;
-    float distanceAt(vec2 p){
-      return clip.x*clip.y/(clip.y-texture2D(depthMap,p).x*(clip.y-clip.x));
-    }
-    void main(){
-      vec4 center=texture2D(faces,at);
-      if(center.a<.1) discard;
-      float z=distanceAt(at);
-      float ink=0.;
-      for(int i=0;i<4;i++){
-        vec2 dir=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);
-        vec2 q=at+pixel*dir;
-        vec4 adj=texture2D(faces,q);
-        if(adj.a<.1 || distanceAt(q)-z>z*pixel.y*7.) ink=1.;
-        else if(i%2==0 && distance(center.rgb,adj.rgb)>.66) ink=max(ink,.53);
-      }
-      if(ink==0.) discard;
-      vec3 color=center.a>.85?vec3(.78,.05,.14):
-                 center.a>.6?vec3(.88,.39,.01):
-                 center.a>.4?vec3(.02,.40,.50):vec3(.025,.24,.19);
-      gl_FragColor=vec4(color,ink);
-    }`
-})
-sheet.add(new T.Mesh(new T.PlaneGeometry(2,2),pen))
-const paper=new T.Scene()
-paper.add(grid)
-function renderOutlines(){
-  renderer.setRenderTarget(faces)
-  renderer.render(scene,camera)
-  renderer.setRenderTarget(null)
-  renderer.render(paper,camera)
-  renderer.autoClear=false
-  if(surroundings.group.visible || contact.visible || trace.visible){
-    // Render the same scene in color, excluding the normal-encoded arm.
-    // The grid is a scale reference and must never hide evidence.
-    renderer.clearDepth()
-    camera.layers.set(mapLayer)
-    renderer.render(scene,camera)
-    camera.layers.set(0)
-  }
-  if(routeScene.visible){
-    drawShadows()
-    renderer.clearDepth()
-    renderer.render(routeScene,camera)
-  }
-  renderer.render(sheet,flat)
-  renderer.autoClear=true
-}
-const routeScene=new T.Scene()
-routeScene.visible=false
 const arm = new T.Group()
-scene.add(arm)
-const loader = new STLLoader(), assets = new Map(), joints = [], motors = []
+const joints=[], motors=[], nodes=[]
 function mount(parent, node, child){
   const [w,x,y,z] = node.quat.split(' ').map(Number)
   child.quaternion.set(x,y,z,w).normalize()
@@ -119,15 +23,9 @@ let parent = arm
 for(const [i,link] of links.entries()){
   parent = mount(parent,link,new T.Group())
   parent.name=link.name
+  nodes.push(parent)
   if(i) joints.push([parent,parent.quaternion.clone()])
-  for(const part of link.parts){
-    const motor = part.mesh.startsWith('sts')
-    const material = surface()
-    if(motor) motors[i] = material
-    if(!assets.has(part.mesh)) assets.set(part.mesh,loader.loadAsync('/'+part.mesh+'.stl'))
-    const container = parent
-    assets.get(part.mesh).then(g=>mount(container,part,new T.Mesh(g,material)))
-  }
+
 }
 // The V3 mount bolts to the wrist roll follower, upstream of the moving jaw.
 const gripper=joints[4][0]
@@ -155,11 +53,11 @@ function attachCamera(){
     wristKit.add(mesh)
   }
 }
-attachCamera()
-await Promise.all(assets.values())
+
 
 let swarm=false, isScout=false, timer, epoch=0, last=null, demo
 const draw = ()=>{
+  if(agent || !renderer) return
   renderOutlines()
   const overlay=$('leaders')
   if(isScout || !arm.visible){
@@ -211,11 +109,8 @@ $('leaders').onpointerdown=e=>{
 }
 
 let inspecting=false
-controls.addEventListener('start',()=>{inspecting=true})
-renderer.domElement.addEventListener('keydown',e=>{
-  if(e.key.startsWith('Arrow')) inspecting=true
-})
 function fit(){
+  if(agent || !renderer) return
   inspecting=false
   const box = new T.Box3().setFromObject(arm)
   if(surroundings.group.visible) box.expandByObject(surroundings.group)
@@ -245,19 +140,6 @@ $('wrist-detail').onclick=()=>{
   controls.update()
   draw()
 }
-controls.addEventListener('change',draw)
-new ResizeObserver(()=>{
-  const {clientWidth:w,clientHeight:h}=$('scene')
-  if(!w || !h) return
-  renderer.setSize(w,h,false)
-  const buffer=renderer.getDrawingBufferSize(new T.Vector2())
-  faces.setSize(buffer.x,buffer.y)
-  pen.uniforms.pixel.value.set(1/w,1/h)
-  camera.aspect=w/h
-  camera.updateProjectionMatrix()
-  fit()
-}).observe($('scene'))
-
 const tool=links[5].tool_m
 function degreesFromCounts(counts){
   const a=p.assumptions
@@ -596,7 +478,7 @@ function createSurroundings(){
   }
   return {group,replace,labels}
 }
-const surroundings=createSurroundings()
+
 
 // Local comparisons use the paired Live image and measured encoder pose.
 // The B0033 V3 transform and 53.5° lens are nominal. Neither local points
@@ -651,7 +533,7 @@ function createLiveMap(){
     saved.hidden=true
     savedSurface=null;savedSignature='';savedPreview=false
     imported=[];$('history-result').textContent=''
-    contact.visible=trace.visible=false
+    if(trace) contact.visible=trace.visible=false
     previousCloud=null
     scans=[];imageScans=[];liveMesh=null;survey.checked=false;lastComparison=0
     cloud=sessionCloud();sceneData=null;pairs=0;matchTime=0
@@ -668,7 +550,7 @@ function createLiveMap(){
     panel.hidden=!show
     if(!show){stopScan();enabled=false;button.setAttribute('aria-pressed','false');button.textContent='Start map';clear();remoteStamp=0}
     else {
-      if(physical && !enabled) start(true)
+      if(physical && !agent && !enabled) start(true)
       if(scene_v1) readScene(epoch)
       if(physical && peer && window.opener && location.origin==='https://skydive.northstar-bench.workers.dev'){
         requestHistory(epoch)
@@ -906,7 +788,7 @@ function createLiveMap(){
   }
   $('fit-surface').onclick=()=>{
     const surface=visibleSurface()
-    if(!surface || !surroundings.group.visible) return
+    if(agent || !surface || !surroundings.group.visible) return
     const box=new T.Box3()
     if(surface.images){
       for(const scan of surface.images) for(const sample of scan.samples) box.expandByPoint(sample.xyz)
@@ -1135,7 +1017,7 @@ function createLiveMap(){
     $('survey-control').hidden=!imageScans.length
     $('map-archive-control').hidden=!(imageScans.length && savedSurface)
     if(!savedSurface) archive.checked=false
-    surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,visibleSurface())
+    if(!agent) surroundings.replace(sceneData,sceneData && history.hidden?matchTime:null,visibleSurface())
   }
   // A hand-picked landmark uses the same paired poses and ray checks as the cloud.
   // Keep it local and separate from automatic matches and pilot commands.
@@ -1263,6 +1145,7 @@ function createLiveMap(){
           return Math.floor(v.dot(current.cam.right)*10)+','+Math.floor(v.dot(current.cam.down)*10)
         }))
         if(cells.size<3){setStatus('Detail too concentrated');return}
+        if(agent){accept(estimates,current,baseline*1000);return}
         const mesh=wristSurface(previous,current,estimates)
         for(const point of estimates) delete point.one
         // Sparse matches retain texture even if no triangle survives.
@@ -1272,7 +1155,7 @@ function createLiveMap(){
       }catch{noFeed('Image comparison unavailable')}
     },0)
   }
-  return {offer,activate,noFeed,obstacles:()=>obstacles,active:()=>enabled && !panel.hidden,paired:measured,
+  return {paint,offer,activate,noFeed,obstacles:()=>obstacles,active:()=>enabled && !panel.hidden,paired:measured,
     stale(){if(lastFresh && Date.now()-lastFresh>=2000) noFeed();else updateAge()}}
 }
 const liveMap=createLiveMap()
@@ -1303,9 +1186,10 @@ function cameraSweep(start,end,frameAt,boxes,points){
   }
   return {path,hit}
 }
-const kitBoxes=wristKit.children.map(({geometry,name})=>{
-  geometry.computeBoundingBox()
-  return {box:geometry.boundingBox.clone(),name}
+// B0033 V3 local bounds in 0.01 mm, checked against every packed vertex in check-sequence.
+const kitBoxes=[["V3 mount", [-1500, 2200, -2805], [2000, 8969, 1454]], ["Fasteners", [-1060, 1800, -2605], [1560, 8118, 1531]], ["B0033 board and lens", [-1000, 6061, -596], [1500, 8278, 509]]].map(([name,min,max])=>{
+  const corner=v=>new T.Vector3(...v.map(x=>Math.fround(x/100000)))
+  return {name,box:new T.Box3(corner(min),corner(max))}
 })
 function kitFrame(angles){
   const frame=new T.Matrix4(),rotation=new T.Matrix4()
@@ -1318,14 +1202,6 @@ function kitFrame(angles){
   })
   return frame
 }
-const trace=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({depthTest:false}))
-const contact=new T.Mesh(new T.SphereGeometry(.006,12,8),new T.MeshBasicMaterial({depthTest:false}))
-for(const part of [trace,contact]){
-  part.visible=false
-  part.layers.set(mapLayer)
-  part.renderOrder=10
-  scene.add(part)
-}
 let previousPath='',previousCloud=null,routePoses=null
 function previewKit(){
   const output=$('camera-path'),points=liveMap.obstacles()
@@ -1336,7 +1212,7 @@ function previewKit(){
     [last.row[0],last.row[1],delta,last.state].join('|'):''
   if(previousPath===key && previousCloud===points) return
   previousPath=key;previousCloud=points
-  trace.visible=contact.visible=false
+  if(trace) trace.visible=contact.visible=false
   output.style.color=''
   output.hidden=!last?.pilot
   if(!key){
@@ -1354,18 +1230,18 @@ function previewKit(){
     if(sweep.hit && (!hit || sweep.hit.gap<hit.gap)) hit={...sweep.hit,move:i}
   }
   const color=hit?.gap<=.02?0xb52727:0xa76919
-  if(staged && path.length>1){
+  if(!agent && staged && path.length>1){
     trace.geometry.dispose()
     trace.geometry=new T.BufferGeometry().setFromPoints(path)
     trace.material.color.setHex(color)
     trace.visible=true
   }
-  if(hit){
+  if(hit && !agent){
     contact.position.copy(hit.point)
     contact.material.color.setHex(color)
     contact.visible=true
-    if(hit.gap<=.02) output.style.color='#b52727'
   }
+  if(hit?.gap<=.02) output.style.color='#b52727'
   const position=path.at(-1).toArray().map(x=>Math.round(x*1000)).join('/')
   const label=routePoses?'sequence ('+(poses.length-1)+')':staged?'plan':'now'
   output.textContent='Arducam '+label+' '+position+' mm'+' · '+(hit?
@@ -1653,6 +1529,7 @@ function zero(){
 }
 $('zero').onclick=zero
 function buttons(){
+  $('view-switch').disabled=switching || !!dragStart || !!plan || scanning() || !!last?.busy?.length
   const passive=last?.state==='Passive'
   $('send').textContent=passive?'Engage measured hold':overlapping()?'Add joints':'Send group'
   offsets.forEach((input,i)=>{
@@ -1683,79 +1560,242 @@ let plan=null
 const moveList=$('move-list'), playRoute=$('preview-steps')
 // Render each endpoint once into a depth-tested silhouette. Composite the
 // silhouettes at uniform opacity so overlapping internal parts stay invisible.
-const ghostScene=new T.Scene(), ghostArm=arm.clone()
-const ghostAxes=joints.map(([joint])=>ghostArm.getObjectByName(joint.name))
-ghostArm.visible=true
-ghostArm.traverse(node=>{if(node.isMesh) node.visible=false})
-ghostAxes[0].traverse(node=>{if(node.isMesh) node.visible=node.name!=='Fasteners'})
-ghostScene.add(ghostArm)
-ghostScene.overrideMaterial=new T.ShaderMaterial({
-  vertexShader:`
-    varying vec3 n;
-    void main(){
-      n=normalMatrix*normal;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    }`,
-  fragmentShader:`
-    varying vec3 n;
-    void main(){
-      float light=.5+.5*dot(normalize(n),normalize(vec3(.3,.8,.45)));
-      gl_FragColor=vec4(vec3(.006,.13,.67)*(.65+.55*light),1.);
-    }`
-})
-const silhouette=new T.WebGLRenderTarget(1,1)
-const trail=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
-// The cached layer stores premultiplied RGB. Undo that before sRGB output.
-const trailScene=new T.Scene()
-trailScene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-  uniforms:{layer:{value:trail.texture}},
-  transparent:true,depthWrite:false,depthTest:false,
-  vertexShader:`
-    varying vec2 at;
-    void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-  fragmentShader:`
-    uniform sampler2D layer;
-    varying vec2 at;
-    void main(){
-      vec4 c=texture2D(layer,at);
-      if(c.a<.001) discard;
-      gl_FragColor=vec4(c.rgb/c.a,c.a);
-      #include <colorspace_fragment>
-    }`
-})))
-const overlayScene=new T.Scene()
-const overlayMaterial=new T.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false})
-overlayScene.add(new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial))
-let endpoints=[],viewKey=''
-function drawShadows(){
-  const key=[faces.width,faces.height,...camera.matrixWorld.elements,...camera.projectionMatrix.elements].join()
-  if(key!==viewKey){
-    silhouette.setSize(faces.width,faces.height)
-    trail.setSize(faces.width,faces.height)
-    renderer.setRenderTarget(trail)
-    renderer.clear()
-    overlayMaterial.map=silhouette.texture
-    endpoints.forEach((angles,index)=>{
-      angles.forEach((angle,i)=>{
-        ghostAxes[i].quaternion.copy(joints[i][1])
-        ghostAxes[i].rotateZ(T.MathUtils.degToRad(angle))
-      })
-      renderer.setRenderTarget(silhouette)
-      renderer.clear()
-      renderer.render(ghostScene,camera)
-      renderer.setRenderTarget(trail)
-      overlayMaterial.opacity=index===endpoints.length-1 ? .30 : .06+.12*(index+1)/endpoints.length
-      renderer.render(overlayScene,flat)
-    })
-    renderer.setRenderTarget(null)
-    viewKey=key
+async function startDisplay(){
+  const [three,orbit,{STLLoader}]=await Promise.all([import('three'),import('./orbit.js'),import('./loader.js')])
+  T=three
+  OrbitControls=orbit.OrbitControls
+  const loader=new STLLoader(), assets=new Map()
+  for(const link of links) for(const {mesh} of link.parts){
+    if(!assets.has(mesh)) assets.set(mesh,loader.loadAsync('/'+mesh+'.stl'))
   }
-  renderer.render(trailScene,flat)
+  await Promise.all(assets.values())
+  scene = new T.Scene()
+  renderer = new T.WebGLRenderer({antialias:true, alpha:true})
+  $('scene').append(renderer.domElement)
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+  camera = new T.PerspectiveCamera(38,1,.002,8)
+  camera.up.set(0,0,1)
+  controls = new OrbitControls(camera,renderer.domElement)
+
+  renderer.domElement.tabIndex=0
+  renderer.domElement.setAttribute('aria-label','SO-101 twin. Drag or Shift + arrows to orbit. Scroll or pinch to zoom.')
+  controls.listenToKeyEvents(renderer.domElement)
+  grid = new T.GridHelper(2,40,0x92afa2,0xc6d9d0)
+  grid.material.transparent=true
+  grid.material.opacity=.35
+  grid.rotation.x = Math.PI/2
+  // Encode visible face normals and the alarm class offscreen. The final pass
+  // draws silhouettes, depth breaks and hard creases only, with no surface fill.
+  faces=new T.WebGLRenderTarget(1,1,{
+    depthTexture:new T.DepthTexture(1,1),
+    minFilter:T.NearestFilter,magFilter:T.NearestFilter
+  })
+  surface=function(){
+    return new T.ShaderMaterial({
+      uniforms:{kind:{value:.25}},
+      vertexShader:`
+        varying vec3 n;
+        void main(){
+          n=normalize(normalMatrix*normal);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`
+        uniform float kind;
+        varying vec3 n;
+        void main(){gl_FragColor=vec4(normalize(n)*.5+.5,kind);}`
+    })
+  }
+  const sheet=new T.Scene(), flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  pen=new T.ShaderMaterial({
+    uniforms:{
+      faces:{value:faces.texture},depthMap:{value:faces.depthTexture},
+      pixel:{value:new T.Vector2()},clip:{value:new T.Vector2(camera.near,camera.far)}
+    },
+    transparent:true,depthWrite:false,depthTest:false,
+    vertexShader:`
+      varying vec2 at;
+      void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      varying vec2 at;
+      uniform sampler2D faces,depthMap;
+      uniform vec2 pixel,clip;
+      float distanceAt(vec2 p){
+        return clip.x*clip.y/(clip.y-texture2D(depthMap,p).x*(clip.y-clip.x));
+      }
+      void main(){
+        vec4 center=texture2D(faces,at);
+        if(center.a<.1) discard;
+        float z=distanceAt(at);
+        float ink=0.;
+        for(int i=0;i<4;i++){
+          vec2 dir=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);
+          vec2 q=at+pixel*dir;
+          vec4 adj=texture2D(faces,q);
+          if(adj.a<.1 || distanceAt(q)-z>z*pixel.y*7.) ink=1.;
+          else if(i%2==0 && distance(center.rgb,adj.rgb)>.66) ink=max(ink,.53);
+        }
+        if(ink==0.) discard;
+        vec3 color=center.a>.85?vec3(.78,.05,.14):
+                   center.a>.6?vec3(.88,.39,.01):
+                   center.a>.4?vec3(.02,.40,.50):vec3(.025,.24,.19);
+        gl_FragColor=vec4(color,ink);
+      }`
+  })
+  sheet.add(new T.Mesh(new T.PlaneGeometry(2,2),pen))
+  paper=new T.Scene()
+  paper.add(grid)
+  renderOutlines=function(){
+    renderer.setRenderTarget(faces)
+    renderer.render(scene,camera)
+    renderer.setRenderTarget(null)
+    renderer.render(paper,camera)
+    renderer.autoClear=false
+    if(surroundings.group.visible || contact.visible || trace.visible){
+      // Render the same scene in color, excluding the normal-encoded arm.
+      // The grid is a scale reference and must never hide evidence.
+      renderer.clearDepth()
+      camera.layers.set(mapLayer)
+      renderer.render(scene,camera)
+      camera.layers.set(0)
+    }
+    if(routeScene.visible){
+      drawShadows()
+      renderer.clearDepth()
+      renderer.render(routeScene,camera)
+    }
+    renderer.render(sheet,flat)
+    renderer.autoClear=true
+  }
+  routeScene=new T.Scene()
+  routeScene.visible=false
+  scene.add(arm)
+  for(const [i,link] of links.entries()){
+    const parent=nodes[i]
+    for(const part of link.parts){
+      const motor = part.mesh.startsWith('sts')
+      const material = surface()
+      if(motor) motors[i] = material
+      mount(parent,part,new T.Mesh(await assets.get(part.mesh),material))
+    }
+  }
+  attachCamera()
+  surroundings=createSurroundings()
+  trace=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({depthTest:false}))
+  contact=new T.Mesh(new T.SphereGeometry(.006,12,8),new T.MeshBasicMaterial({depthTest:false}))
+  for(const part of [trace,contact]){
+    part.visible=false
+    part.layers.set(mapLayer)
+    part.renderOrder=10
+    scene.add(part)
+  }
+  const ghostScene=new T.Scene(), ghostArm=arm.clone()
+  const ghostAxes=joints.map(([joint])=>ghostArm.getObjectByName(joint.name))
+  ghostArm.visible=true
+  ghostArm.traverse(node=>{if(node.isMesh) node.visible=false})
+  ghostAxes[0].traverse(node=>{if(node.isMesh) node.visible=node.name!=='Fasteners'})
+  ghostScene.add(ghostArm)
+  ghostScene.overrideMaterial=new T.ShaderMaterial({
+    vertexShader:`
+      varying vec3 n;
+      void main(){
+        n=normalMatrix*normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 n;
+      void main(){
+        float light=.5+.5*dot(normalize(n),normalize(vec3(.3,.8,.45)));
+        gl_FragColor=vec4(vec3(.006,.13,.67)*(.65+.55*light),1.);
+      }`
+  })
+  const silhouette=new T.WebGLRenderTarget(1,1)
+  const trail=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+  // The cached layer stores premultiplied RGB. Undo that before sRGB output.
+  const trailScene=new T.Scene()
+  trailScene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{layer:{value:trail.texture}},
+    transparent:true,depthWrite:false,depthTest:false,
+    vertexShader:`
+      varying vec2 at;
+      void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      uniform sampler2D layer;
+      varying vec2 at;
+      void main(){
+        vec4 c=texture2D(layer,at);
+        if(c.a<.001) discard;
+        gl_FragColor=vec4(c.rgb/c.a,c.a);
+        #include <colorspace_fragment>
+      }`
+  })))
+  const overlayScene=new T.Scene()
+  const overlayMaterial=new T.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false})
+  overlayScene.add(new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial))
+
+  function drawShadows(){
+    const key=[faces.width,faces.height,...camera.matrixWorld.elements,...camera.projectionMatrix.elements].join()
+    if(key!==viewKey){
+      silhouette.setSize(faces.width,faces.height)
+      trail.setSize(faces.width,faces.height)
+      renderer.setRenderTarget(trail)
+      renderer.clear()
+      overlayMaterial.map=silhouette.texture
+      endpoints.forEach((angles,index)=>{
+        angles.forEach((angle,i)=>{
+          ghostAxes[i].quaternion.copy(joints[i][1])
+          ghostAxes[i].rotateZ(T.MathUtils.degToRad(angle))
+        })
+        renderer.setRenderTarget(silhouette)
+        renderer.clear()
+        renderer.render(ghostScene,camera)
+        renderer.setRenderTarget(trail)
+        overlayMaterial.opacity=index===endpoints.length-1 ? .30 : .06+.12*(index+1)/endpoints.length
+        renderer.render(overlayScene,flat)
+      })
+      renderer.setRenderTarget(null)
+      viewKey=key
+    }
+    renderer.render(trailScene,flat)
+  }
+  routeLine=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x0069bf,depthTest:false,transparent:true}))
+  routeLine.renderOrder=9
+  routeMarker=new T.Mesh(new T.SphereGeometry(.004,12,8),new T.MeshBasicMaterial({color:0x094aaf,depthTest:false}))
+  routeScene.add(routeLine,routeMarker)
+  controls.addEventListener('start',()=>{inspecting=true})
+  renderer.domElement.addEventListener('keydown',e=>{
+    if(e.key.startsWith('Arrow')) inspecting=true
+  })
+  controls.addEventListener('change',draw)
+  const observer=new ResizeObserver(()=>{
+    const {clientWidth:w,clientHeight:h}=$('scene')
+    if(!w || !h) return
+    renderer.setSize(w,h,false)
+    const buffer=renderer.getDrawingBufferSize(new T.Vector2())
+    faces.setSize(buffer.x,buffer.y)
+    pen.uniforms.pixel.value.set(1/w,1/h)
+    camera.aspect=w/h
+    camera.updateProjectionMatrix()
+    fit()
+  })
+  observer.observe($('scene'))
+
+  disposeDisplay=()=>{
+    observer.disconnect()
+    controls.dispose()
+    renderer.dispose()
+    renderer.forceContextLoss()
+    renderer.domElement.remove()
+    for(const node of [...nodes,wristKit]) for(const child of [...node.children]) if(child.isMesh) node.remove(child)
+    scene.remove(arm)
+    motors.length=0
+    for(const id of ['live-map-visibility','live-map-landmarks','splats']) $(id).onchange=null
+    $('live-map-opacity').oninput=null
+    scene=renderer=camera=controls=grid=faces=paper=pen=surface=renderOutlines=surroundings=null
+    trace=contact=routeLine=routeMarker=disposeDisplay=null
+    routeScene={visible:false}
+  }
 }
-const routeLine=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x0069bf,depthTest:false,transparent:true}))
-routeLine.renderOrder=9
-const routeMarker=new T.Mesh(new T.SphereGeometry(.004,12,8),new T.MeshBasicMaterial({color:0x094aaf,depthTest:false}))
-routeScene.add(routeLine,routeMarker)
+
 let animation=0, previewGeneration, pasteError
 function clearRoute(){
   if(!routeScene.visible) return
@@ -1779,13 +1819,15 @@ playRoute.onclick=()=>{
     const from=poses.at(-1)
     const to=delta.map((d,i)=>d?(goals[i]+=d):from[i])
     poses.push(to)
-    for(let k=0;k<=24;k++){
+    for(let k=agent?24:0;k<=24;k++){
       const angles=degreesFromCounts(to.map((v,i)=>from[i]+(v-from[i])*k/24))
       points.push(new T.Vector3(...(tool||[0,0,0])).applyMatrix4(kitFrame(angles.slice(0,5))))
     }
   }
-  routeLine.geometry.dispose()
-  routeLine.geometry=new T.BufferGeometry().setFromPoints(points)
+  if(!agent){
+    routeLine.geometry.dispose()
+    routeLine.geometry=new T.BufferGeometry().setFromPoints(points)
+  }
   routePoses=poses
   previewKit()
   previewGeneration=generation
@@ -1796,6 +1838,11 @@ playRoute.onclick=()=>{
   viewKey=''
   $('route-label').dataset.poses=String(endpoints.length)
   const xyz=points.at(-1).toArray().map(v=>Math.round(v*1000)).join(' / ')
+  if(agent){
+    $('route-label').textContent=poses.slice(1).map((_,i)=>
+      'Move '+(i+1)+' ≈ '+points[i].toArray().map(v=>Math.round(v*1000)).join('/')).join(' · ')+' mm'
+    return
+  }
   const start=performance.now()
   function tick(now){
     if(!routeScene.visible) return
@@ -1863,7 +1910,16 @@ $('add-move').onclick=()=>{
   moveList.scrollTop=moveList.scrollHeight
   reviewSteps()
 }
-moveList.oninput=()=>{pasteError=null;clearRoute();reviewSteps()}
+let previewTimer
+function schedulePreview(){
+  clearTimeout(previewTimer)
+  if(!agent || !$('auto-path').checked) return
+  previewTimer=setTimeout(()=>{
+    if(agent && !plan && !routeScene.visible && !$('steps').hidden && !playRoute.disabled) playRoute.click()
+  },200)
+}
+$('auto-path').onchange=schedulePreview
+moveList.oninput=()=>{pasteError=null;clearRoute();reviewSteps();schedulePreview()}
 moveList.onpaste=e=>{
   const text=e.clipboardData.getData('text').trim()
   if(!/[\s,]/.test(text)) return
@@ -1876,6 +1932,7 @@ moveList.onpaste=e=>{
     moveList.replaceChildren()
     rows.forEach(addMove)
     reviewSteps()
+    schedulePreview()
   }catch(err){pasteError=err;reviewSteps()}
 }
 function lockSteps(lock){
@@ -2207,6 +2264,7 @@ function show(sample,message='No fresh paired sample'){
     sample?($('mode').value==='Replay'?'RECORDED POSE':'MEASURED POSE'):'PRACTICE POSE'
   $('feedback').classList.toggle('danger',sample?.state==='Stopped'||sample?.state==='Stop requested')
   $('alerts').classList.toggle('fatal',!!sample?.faults?.some(Boolean))
+  if(!sample) $('timing-detail').textContent=''
   $('photo').hidden=!sample
   $('empty').hidden=!!sample
   $('empty').textContent=message
@@ -2230,9 +2288,10 @@ function show(sample,message='No fresh paired sample'){
   }
   if(sample.image) $('photo').src=sample.image
   if(sample.capture) $('stamp').textContent+=' · '+Math.round(Date.now()-sample.capture)+' ms'
-  if(sample.capture && !sample.image){
-    $('source').textContent='WebSocket · Pi frame / pose skew '+Math.abs(sample.capture-sample.ms)+' ms · Sweep '+(sample.sweep_us/1000).toFixed(1)+' ms'
+  if(sample.capture && (!sample.image || agent)){
+    $('source').textContent=(sample.image?'Paired':'WebSocket')+' · Pi frame / pose skew '+Math.abs(sample.capture-sample.ms)+' ms'+(Number.isFinite(sample.sweep_us)?' · Sweep '+(sample.sweep_us/1000).toFixed(1)+' ms':'')
   }
+  $('timing-detail').textContent=sample.capture && Number.isFinite(sample.ms)?'Frame '+new Date(sample.capture).toISOString().slice(11,23)+' · Pose '+new Date(sample.ms).toISOString().slice(11,23)+' UTC':''
   const [counts,goals,raw,temp,current]=sample.row
   pose(counts)
   const warnings=[]
@@ -2246,15 +2305,15 @@ function show(sample,message='No fresh paired sample'){
     card.className=''
     if(flags.length){
       const fault=sample.faults?.[i]
-      motors[i].userData.signal=fault?'#b31d35':'#af5000'
-      motors[i].uniforms.kind.value=fault?1:.7
+      if(motors[i]) motors[i].userData.signal=fault?'#b31d35':'#af5000'
+      if(motors[i]) motors[i].uniforms.kind.value=fault?1:.7
       card.className=fault?'hot fault':'hot'
       warnings.push('J'+(i+1)+' '+flags.join(' + '))
     }
     const markup=`<small>J${i+1}</small>　${name.replace('_',' ')}<br>
       <b>${temp[i]}°C</b>　Load ${load}
       <div class="bar"><div style="width:${Math.min(load/1.5,100)}%"></div></div>
-      <small>${counts[i]} ct　Δ ${goals[i]-counts[i]}　I ${current[i]}</small>`
+      <small>${counts[i]} ct${agent?' → '+goals[i]:''}　Δ ${goals[i]-counts[i]}　I ${current[i]}</small>`
     if(card.dataset.reading!==markup){
       card.innerHTML=markup
       card.dataset.reading=markup
@@ -2302,6 +2361,14 @@ preview.onclick=()=>{
   else {pose(sliders.map(s=>Number(s.value)));fit()}
 }
 $('axes').append(preview)
+if(!agent){
+  try{await startDisplay()}
+  catch(error){
+    if(!pi && !physical && !peer) throw error
+    console.warn('3D unavailable',error)
+    agent=true
+  }
+}
 if(practice && !pi && !peer && !physical){
   const {createPractice}=await import('./practice.js')
   if(practice_only) $('scenario').value='wrist'
@@ -2500,7 +2567,13 @@ function airModel(host,rotors=4){
     view.setSize(w,h,false);draw()
   })
   resize.observe(host);fit()
-  return {fit,pose(t){
+  return {fit,dispose(){
+    resize.disconnect()
+    orbit.dispose()
+    view.dispose()
+    view.forceContextLoss()
+    view.domElement.remove()
+  },pose(t){
     const rad=Math.PI/180
     body.rotation.set((t?.roll_deg||0)*rad,-(t?.pitch_deg||0)*rad,-(t?.yaw_deg||0)*rad,'ZYX')
     draw()
@@ -2532,7 +2605,7 @@ $('fleet').ontoggle=()=>{
     }
     const choose=card.querySelector('input')
     choose.onchange=()=>{$('fleet-center').disabled=![...previews.values()].some(item=>item.choose.checked)}
-    previews.set(id,{choose,center(){
+    previews.set(id,{model,choose,center(){
       for(const slider of card.querySelectorAll('input[type=range]')){
         slider.value=0;slider.oninput()
       }
@@ -2702,6 +2775,7 @@ function select(scoutMode,combined=false){
   $('fleet').hidden=!swarm
   document.body.classList.toggle('swarm',swarm)
   $('swarm').setAttribute('aria-pressed',swarm)
+  $('view-switch').hidden=swarm || scoutMode || practice_only || !!demo
   if(scoutMode||swarm) airView??=airModel($('airframe'))
   demo?.leave()
   pilotSession=''
@@ -2728,7 +2802,7 @@ function select(scoutMode,combined=false){
   $('model').textContent=mode==='Live'?'Digital twin':'Joint schematic'
   $('sensor').textContent='Wrist camera'
   $('hint').textContent='Drag to orbit · Scroll to zoom'+' · Grid 50 mm'
-  grid.visible=!isScout
+  if(grid) grid.visible=!isScout
   arm.visible=!isScout && mode!=='Live'
   if(isScout){
     last=null
@@ -2752,9 +2826,71 @@ if(!frames.length){
   $('mode').options[0].disabled=true
   $('mode').value='Practice'
 }
-if(pi) $('mode').value='Live'
+if(pi || (agent && physical)) $('mode').value='Live'
 if(practice_only){
   $('mode').options[1].disabled=true
   document.title='Skydive · Local simulator'
 }
-select(location.hash==="#air65",location.hash==="#swarm")
+// Switching the presentation must not restart the socket, change the goals or
+// synthesize a command. Sequence drafts and any loaded landmarks stay in memory.
+const switcher=$('view-switch')
+let switching=false
+function displayMode(){
+  document.body.classList.toggle('agent',agent)
+  $('agent-view').setAttribute('aria-pressed',String(agent))
+  $('human-view').setAttribute('aria-pressed',String(!agent))
+  $('agent-options').hidden=!agent
+  $('view-error').textContent=''
+  const host=agent?$('path-text'):$('scene')
+  host.prepend($('route-label'))
+  if(agent) $('path-text').append($('tool'),$('camera-path'),$('alerts'),$('status'))
+  else {
+    $('servo-title').after($('alerts'),$('status'))
+    $('hint').after($('tool'))
+    $('history-result').before($('camera-path'))
+  }
+  previousPath=null
+  liveMap.paint()
+  previewKit()
+  fit()
+}
+async function switchDisplay(next){
+  if(agent===next || switching || dragStart || plan || scanning() || last?.busy?.length) return
+  switching=true
+  switcher.disabled=true
+  clearRoute()
+  selectedJoint=null
+  hideDial()
+  try{
+    if(next){
+      disposeDisplay()
+      airView?.dispose()
+      airView=null
+      for(const item of previews.values()) item.model.dispose()
+      previews.clear()
+      $('fleet-cards').replaceChildren()
+      $('fleet').open=false
+    }
+    else await startDisplay()
+    agent=next
+    history.replaceState(null,'',agent?'#agent':location.pathname)
+    displayMode()
+  }catch(error){
+    console.error(error)
+    $('view-error').textContent='View unavailable · '+error.message
+  }finally{
+    switching=false
+    switcher.disabled=false
+  }
+}
+$('agent-view').onclick=()=>switchDisplay(true)
+$('human-view').onclick=()=>switchDisplay(false)
+const wide=matchMedia('(min-width:1051px)')
+function sizeCockpit(){document.body.classList.toggle('wide',wide.matches)}
+wide.addEventListener('change',sizeCockpit)
+sizeCockpit()
+$('agent-details').onchange=()=>document.body.classList.toggle('details',$('agent-details').checked)
+$('agent-map').onchange=()=>document.body.classList.toggle('map-open',$('agent-map').checked)
+displayMode()
+$('mode').disabled=switcher.disabled=false
+select(location.hash==='#air65',location.hash==='#swarm')
