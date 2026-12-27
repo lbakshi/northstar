@@ -305,6 +305,7 @@ class PilotTests(unittest.TestCase):
     def test_operator_stop_and_faults_are_not_self_recovered(self):
         self.ready()
         self.pilot.stop("Pilot stop")
+        self.assertIn("Stop request received", self.pilot.events[-1]["text"])
         later = self.now + 5_000_000_000
         self.assertFalse(self.pilot.recover(self.stopped_row(), later, True))
         row = self.stopped_row()

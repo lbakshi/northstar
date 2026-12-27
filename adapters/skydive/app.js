@@ -1380,7 +1380,7 @@ function scanning(){return !!scanGeneration || !!last?.slow_scan?.active}
 function stopScan(){
   if(!scanGeneration || scanStopRequested) return
   scanStopRequested=true
-  post({action:'stop'}).catch(()=>{$('receipt').textContent='Stop unconfirmed · check local controller'})
+  requestStop('Automatic scan stop').catch(()=>{$('receipt').textContent='Stop unconfirmed · check local controller'})
   updateScan()
 }
 function updateScan(){
@@ -1942,7 +1942,7 @@ function abortSteps(reason='Live view changed'){
   $('sequence-stop').textContent='Sequence requested stop · Move '+(plan.index+1)+' · '+why
   $('sequence-stop').hidden=false
   finishSteps('Sequence cancelled')
-  $('stop').click()
+  stopPilot($('sequence-stop').textContent)
 }
 function advanceSteps(){
   const q=plan,s=last
@@ -2042,12 +2042,25 @@ async function post(body){
   if(!response.ok) throw Error(message)
   return message
 }
-$('stop').onclick=async()=>{
+// Older controllers use the same Pilot stop event for every stop request.
+// Keep the initiating cause in this tab. Never use attribution to authorize motion.
+let stopCause='',sawHalt=false
+async function requestStop(cause){
+  sawHalt=false
+  stopCause=cause
+  const receipt=await post({action:'stop'})
+  return cause+' · '+receipt
+}
+$('stop').onclick=()=>{
+  $('sequence-stop').hidden=true
+  return stopPilot('Stop button pressed')
+}
+async function stopPilot(cause){
   clearRoute()
   finishSteps('Sequence stopped')
   if(scanGeneration) scanStopRequested=true
   zero()
-  try{ $('receipt').textContent=await post({action:'stop'}) }
+  try{ $('receipt').textContent=await requestStop(cause) }
   catch{ $('receipt').textContent='Stop unconfirmed · check local controller' }
 }
 $('match-hold').onclick=async()=>{
@@ -2114,7 +2127,9 @@ function toasts(sample){
     card.dataset.tone=e.tone
     const title=document.createElement('b')
     title.textContent=toastTitles[e.tone] || 'Controller'
-    card.append(title,document.createTextNode(e.text.replaceAll('_',' ')))
+    const message=e.text.startsWith('Stopped by operator') ?
+      'Stop request received · verify hold before resuming' : e.text
+    card.append(title,document.createTextNode(message.replaceAll('_',' ')))
     $('toasts').append(card)
     while($('toasts').childElementCount>4) $('toasts').firstElementChild.remove()
     setTimeout(()=>card.remove(),e.tone==='operator'?20000:8000)
@@ -2149,7 +2164,14 @@ function pilot(sample){
     pilotSession=enabled?sample.generation:''
   }
   $('drive').textContent=enabled?sample.state:'Offline'
-  const result=sample?.result?.startsWith(thermalCancel) && !halted
+  if(halted) sawHalt=true
+  if(sawHalt && enabled && sample.state==='Holding' && sample.generation && fresh(sample)){
+    sawHalt=false
+    stopCause=''
+    $('sequence-stop').hidden=true
+  }
+  const result=halted && stopCause ? stopCause+' · '+sample.result :
+    sample?.result?.startsWith(thermalCancel) && !halted
     ? 'Motion cancelled · controller temperature check' : sample?.result
   $('feedback').textContent=enabled?result:'Command link unavailable'
   if(enabled && sample.state==='Moving') $('feedback').textContent=sample.remaining+' counts to target · measured'

@@ -143,6 +143,7 @@ try{
   await run.click()
   await page.click('#stop')
   assert.ok(await page.isHidden('#sequence-stop'))
+  await page.waitForSelector('#receipt:text("Stop button pressed")')
   settle('e',commands[0].delta)
   await page.waitForTimeout(400)
   assert.deepEqual(commands.map(c=>c.action),['move','move','move','stop'])
@@ -151,6 +152,17 @@ try{
   await page.waitForTimeout(500)
   assert.equal(commands.at(-1).action,'stop')
   assert.match(await page.innerText('#sequence-stop'),/Move 1 · Unexpected goal/)
+  s.state='Stopped'
+  s.result='Pilot stop'
+  s.events=[{id:1,ms:Date.now(),tone:'stop',text:'Stopped by operator · press Resume when ready'}]
+  await page.waitForSelector('#feedback:text("Sequence requested stop")')
+  await page.waitForSelector('#toasts:has-text("Stop request received")')
+  assert.doesNotMatch(await page.innerText('#toasts'),/by operator/)
+  assert.equal(commands.at(-1).action,'stop')
+  s.state='Holding'
+  s.result='Ready'
+  s.generation='recovered'
+  await page.waitForSelector('#sequence-stop',{state:'hidden'})
   await run.click()
   delay=1000
   await page.waitForTimeout(1100)

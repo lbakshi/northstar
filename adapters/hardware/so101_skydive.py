@@ -198,7 +198,7 @@ class Pilot:
         if not self.reason:
             self.stopped_ns = clock()
             self.note(
-                "Stopped by operator · press Resume when ready"
+                "Stop request received · verify hold before resuming"
                 if reason == "Pilot stop"
                 else f"Stopped: {reason}",
                 "stop",
