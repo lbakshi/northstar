@@ -28,6 +28,11 @@ def relay(stream, shared, startup=25, silence=5):
 
 
 def camera_loop(shared):
+    if os.getenv("ASTRA_PI_TIMING") == "1":
+        try:
+            os.sched_setaffinity(0, {0, 1, 2})
+        except OSError as error:
+            print(f"Camera affinity unavailable: {error}", file=sys.stderr)
     while True:
         try:
             with subprocess.Popen(

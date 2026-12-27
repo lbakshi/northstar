@@ -1,6 +1,7 @@
 [Unit]
 Description=Skydive Pi loopback bridge
 [Service]
+Environment=ASTRA_PI_TIMING=1
 WorkingDirectory=%h/astra-resident
 ExecStart=%h/astra-resident/env/bin/python -Bu gateway.py
 UMask=0077

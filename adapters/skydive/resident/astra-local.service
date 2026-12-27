@@ -1,6 +1,7 @@
 [Unit]
 Description=Northstar local Agent cockpit
 [Service]
+CPUAffinity=0 1 2
 WorkingDirectory=%h/astra-resident
 ExecStart=%h/astra-resident/env/bin/python -Bu resident.py local
 Restart=on-failure
