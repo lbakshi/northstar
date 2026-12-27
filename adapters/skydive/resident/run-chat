@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+umask 077
+export CODEX_HOME="$HOME/astra-resident/chat"
+cd "$HOME/astra-resident/workspace"
+exec "$HOME/astra-resident/bin/codex" --disable shell_tool --disable apps --search -s read-only --no-alt-screen

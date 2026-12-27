@@ -1,0 +1,15 @@
+[Unit]
+Description=Astra private Skydive session
+After=astra-view.service
+Requires=astra-view.service
+[Service]
+Type=forking
+WorkingDirectory=%h/astra-resident
+UMask=0077
+ExecStart=%h/astra-resident/private/usr/bin/tmux -S %h/astra-resident/chat.sock new-session -d -x 88 -y 26 -s astra %h/astra-resident/run-chat
+ExecStop=%h/astra-resident/private/usr/bin/tmux -S %h/astra-resident/chat.sock kill-server
+MemoryHigh=540M
+MemoryMax=700M
+Nice=8
+[Install]
+WantedBy=default.target

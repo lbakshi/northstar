@@ -1,0 +1,10 @@
+[Unit]
+Description=Skydive Pi loopback bridge
+[Service]
+WorkingDirectory=%h/astra-resident
+ExecStart=%h/astra-resident/env/bin/python -Bu gateway.py
+UMask=0077
+KillMode=mixed
+TimeoutStopSec=12
+[Install]
+WantedBy=default.target

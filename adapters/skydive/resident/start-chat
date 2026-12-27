@@ -1,6 +1,5 @@
 #!/bin/sh
 set -eu
-umask 077
-export CODEX_HOME="$HOME/astra-resident/chat"
-cd "$HOME/astra-resident/workspace"
-exec "$HOME/astra-resident/bin/codex" --disable shell_tool -s read-only --no-alt-screen resume --last
+cd "$HOME/astra-resident"
+systemctl --user start astra-chat
+exec private/usr/bin/tmux -S "$PWD/chat.sock" attach -t astra

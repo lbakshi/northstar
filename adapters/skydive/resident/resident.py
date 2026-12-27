@@ -100,7 +100,25 @@ def interact(page, session, op):
         x, y = op["x"], op["y"]
         if not (0 <= x < 1200 and 0 <= y < 820):
             raise ValueError()
+        if page.url.endswith("/#agent"):
+            # Do not let the dedicated tab leave its single permitted route.
+            if not page.evaluate("(p)=>!document.elementFromPoint(p.x,p.y)?.closest('#human-view')",dict(x=x,y=y)):
+                raise ValueError("Use Human on a separate browser")
         page.mouse.click(x, y)
+    elif op["action"] == "draft" and page.url.endswith("/#agent"):
+        rows = op["rows"]
+        if not 1 <= len(rows) <= 24 or not all(
+            len(row) == 6 and all(type(x) is int for x in row) for row in rows
+        ):
+            raise ValueError("Expected six offsets per row")
+        # Paste into the same UI that validates operator drafts. No Send.
+        field = page.locator("#move-list input").first
+        draft_text = "\n".join(" ".join(map(str,row)) for row in rows)
+        field.evaluate("""(field,text)=>{
+            const data=new DataTransfer()
+            data.setData('text/plain',text)
+            field.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
+        }""",draft_text)
     elif op["action"] != "observe":
         raise ValueError()
     return dict(
@@ -109,7 +127,7 @@ def interact(page, session, op):
     )
 
 
-def serve():
+def serve(local=False):
     from playwright.sync_api import sync_playwright
 
     SOCK.unlink(missing_ok=True)
@@ -138,13 +156,23 @@ def serve():
             service_workers="block",
         )
         page.on("pageerror", lambda e: print("page error", str(e)[:140]))
-        page.context.route("**/*", mirror)
-        page.goto(ORIGIN + "/", timeout=60000)
+        if local:
+            origin = "http://127.0.0.1:18765"
+            def allow(route):
+                if route.request.url.startswith(origin + "/"):
+                    return route.continue_()
+                return route.abort()
+            page.context.route("**/*", allow)
+            target = origin + "/#agent"
+        else:
+            page.context.route("**/*", mirror)
+            target = ORIGIN + "/"
+        page.goto(target, timeout=60000)
         session = page.context.new_cdp_session(page)
         print("observer ready", page.title())
         next_frame = 0
         upload = None
-        while page.url == ORIGIN + "/":
+        while page.url == target:
             page.wait_for_timeout(100)
             try:
                 client, _ = server.accept()
@@ -161,7 +189,7 @@ def serve():
             if time.monotonic() >= next_frame and (upload is None or upload.done()):
                 stamp = int(time.time() * 1000)
                 data = base64.b64decode(capture(session))
-                if page.url != ORIGIN + "/":
+                if page.url != target:
                     break
                 upload = pool.submit(publish, data, stamp)
                 next_frame = time.monotonic() + 2
@@ -171,5 +199,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     if sys.argv[1:] == ["receive"]:
         receive()
+    elif sys.argv[1:] == ["local"]:
+        serve(local=True)
     elif sys.argv[1:] == ["serve"]:
         serve()
