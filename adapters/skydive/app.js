@@ -2,7 +2,7 @@
 import * as core from '/three.core.js'
 let T=core, OrbitControls
 const $ = id => document.getElementById(id)
-const {profile:p, links, frames, scout, air65, radioBench, pi, physical, peer, streaming, practice, practice_only, scene_v1} =
+const {profile:p, links, frames, scout, air65, radioBench, pi, physical, peer, streaming, ownership, practice, practice_only, scene_v1} =
   await (await fetch('/config')).json()
 const names = Object.keys(p.saved)
 let agent=location.hash==='#agent' && !practice_only && !(practice && !pi && !peer && !physical)
@@ -2072,6 +2072,81 @@ window.addEventListener('pagehide',abortSteps)
 document.addEventListener('visibilitychange',()=>{if(document.hidden) abortSteps()})
 // End sequence editor
 const pilotWindow=crypto.randomUUID()
+let authority=null,accessRequest=0
+function applyOwnership(info){
+  const old=authority
+  authority=info
+  if(old?.lease && old.lease!==info?.lease){
+    finishSteps('Pilot changed · sequence cleared')
+    clearRoute()
+    selectedJoint=null
+    hideDial()
+    zero()
+    moveList.replaceChildren()
+    addMove()
+    if(last) last.pilot=false
+    buttons()
+  }
+  $('pilot-menu').hidden=false
+  $('owner-actions').hidden=!info?.admin
+  if(info?.mode!=='Invite' || info.token){
+    $('pilot-link').value=info?.token?'https://skydive.northstar-bench.workers.dev/invite#'+info.token:''
+    $('invite-box').hidden=!info?.token
+    $('copy-pilot').textContent='Copy link'
+  }
+  const title=info?info.mode+(info.mine?' · You':' · View only'):'Link unavailable'
+  $('pilot-menu').textContent='Pilot · '+title
+  $('pilot-state').textContent=title+(info?.remaining!=null?' · '+Math.ceil(info.remaining/60)+' min remaining':'')
+  for(const b of $('owner-actions').querySelectorAll('[data-op]')){
+    b.setAttribute('aria-pressed',String(b.dataset.op===info?.mode))
+  }
+  $('pilot-help').textContent=info?.mine?
+    'Keep Live visible. A missing heartbeat ends control after 10 seconds. Switching pilots never resumes a stopped arm.':
+    info?.admin?'If the arm is moving, Take back stops it first. Select Manual when stationary.':'The Mac owner manages pilot access. Stop remains available while connected.'
+}
+async function ownershipRequest(op='status'){
+  const id=++accessRequest
+  try{
+    const response=await fetch('/ownership',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({op,window:pilotWindow,visible:!document.hidden && $('mode').value==='Live' && !isScout}),
+      signal:AbortSignal.timeout(3000)})
+    const data=await response.json()
+    if(id!==accessRequest) return
+    if(!response.ok) throw Error(data.error || 'Access unavailable')
+    if(op!=='status' || !authority) $('handoff-error').textContent=''
+    applyOwnership(data)
+  }catch(error){
+    if(id!==accessRequest) return
+    if(op==='status') applyOwnership(null)
+    $('handoff-error').textContent=error.message
+  }
+}
+function setupOwnership(){
+  let changing=false
+  for(const b of $('owner-actions').querySelectorAll('[data-op]')){
+    b.onclick=async()=>{
+      if(changing) return
+      changing=true
+      try{await ownershipRequest(b.dataset.op)}finally{changing=false}
+    }
+  }
+  $('copy-pilot').onclick=async()=>{
+    try{await navigator.clipboard.writeText($('pilot-link').value);$('copy-pilot').textContent='Copied'}
+    catch{$('pilot-link').select()}
+  }
+  $('export-notes').onclick=()=>{
+    const link=document.createElement('a')
+    link.download='northstar-experiment.txt'
+    link.href=URL.createObjectURL(new Blob([$('pilot-notes').value],{type:'text/plain'}))
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  }
+  async function pollAccess(){
+    if(!changing) await ownershipRequest()
+    setTimeout(pollAccess,1800)
+  }
+  pollAccess()
+}
 const receipts=new Map()
 let sequence=0
 function socketCommand(ws,body){
@@ -2091,6 +2166,10 @@ function socketCommand(ws,body){
   })
 }
 async function post(body){
+  if(ownership && body.action!=='stop'){
+    if(!authority?.mine) throw Error('View only · pilot changed')
+    body={...body,lease:authority.lease}
+  }
   // Never replay a motion through a second transport on failure.
   if(last?.pilot_socket && !['stop','resume','match_hold'].includes(body.action)) return socketCommand(socket,body)
   const response=await fetch('/pilot',{method:'POST',headers:{'Content-Type':'application/json',
@@ -2212,7 +2291,7 @@ function pilot(sample){
   $('match-hold').disabled=!match || !fresh(sample) || !!sample.faults?.some(Boolean)
   if(match) $('match-hold').textContent='Hold '+names[axis].replaceAll('_',' ')+
     ' here · '+sample.row[1][axis]+' → '+sample.row[0][axis]
-  $('resume').hidden=!halted
+  $('resume').hidden=!halted || !!authority?.guest
   $('resume').disabled=!halted || !!sample.faults?.some(Boolean)
   $('access').textContent=enabled?'ASTRA　 /　 PHYSICAL PILOT':radioBench && (isScout||swarm)?'ASTRA　 /　 DISARMED CHECKS':'ASTRA　 /　 READ ONLY'
   if(!enabled || sample.generation!==pilotSession){
@@ -2220,7 +2299,7 @@ function pilot(sample){
     zero()
     pilotSession=enabled?sample.generation:''
   }
-  $('drive').textContent=enabled?sample.state:'Offline'
+  $('drive').textContent=sample?.state || 'Offline'
   if(halted) sawHalt=true
   if(sawHalt && enabled && sample.state==='Holding' && sample.generation && fresh(sample)){
     sawHalt=false
@@ -2230,7 +2309,7 @@ function pilot(sample){
   const result=halted && stopCause ? stopCause+' · '+sample.result :
     sample?.result?.startsWith(thermalCancel) && !halted
     ? 'Motion cancelled · controller temperature check' : sample?.result
-  $('feedback').textContent=enabled?result:'Command link unavailable'
+  $('feedback').textContent=enabled?result:ownership && sample?'View only · '+result:'Command link unavailable'
   if(enabled && sample.state==='Moving') $('feedback').textContent=sample.remaining+' counts to target · measured'
   if(enabled && !plan && (sample.state==='Stopped' || sentGeneration && sentGeneration!==sample.generation)){
     $('receipt').textContent=sample.state+' · '+result
@@ -2246,6 +2325,7 @@ function pilot(sample){
   followPointer()
 }
 function show(sample,message='No fresh paired sample'){
+  if(ownership && sample?.pilot && !authority?.mine) sample={...sample,pilot:false}
   if(scanning() && (!sample?.pilot || !fresh(sample))) stopScan()
   last=sample
   temperatureHistory(sample)
@@ -2850,7 +2930,7 @@ if(!frames.length){
 if(pi || (agent && physical)) $('mode').value='Live'
 if(practice_only){
   $('mode').options[1].disabled=true
-  document.title='Skydive · Local simulator'
+  document.title='Northstar · Local simulator'
 }
 // Switching the presentation must not restart the socket, change the goals or
 // synthesize a command. Sequence drafts and any loaded landmarks stay in memory.
@@ -2918,3 +2998,4 @@ $('agent-map').onchange=()=>document.body.classList.toggle('map-open',$('agent-m
 displayMode()
 $('mode').disabled=switcher.disabled=false
 select(location.hash==='#air65',location.hash==='#swarm')
+if(ownership) setupOwnership()

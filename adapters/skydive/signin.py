@@ -11,7 +11,7 @@ COOKIE = "__Host-skydive"
 WEEK = 7 * 24 * 60 * 60
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Skydive · Peer access</title>
+<title>Northstar · Peer access</title>
 <style>
 body{margin:0;background:#f4f5f2;color:#173c33;display:grid;min-height:100dvh;
 place-items:center;font:16px system-ui}main{width:min(340px,80vw)}
@@ -20,7 +20,7 @@ label{display:block;margin:18px 0}input:not([type=checkbox]),button{display:bloc
 box-sizing:border-box;width:100%;padding:12px;margin-top:6px;border:1px solid #aabbb6;
 border-radius:6px;font:inherit}button{background:#173c33;color:white;cursor:pointer}
 p{font-size:14px;color:#546961}strong{color:#963a32}</style>
-<main><small>ASTRA / PEER ACCESS</small><h1>Skydive</h1>"""
+<main><small>ASTRA / PEER ACCESS</small><h1>Northstar</h1>"""
 LOGIN = """<form method="post" action="/login">
 <label>Username<input name="username" autocomplete="username" value="peer" required></label>
 <label>Password<input name="password" autocomplete="current-password" type="password" required></label>

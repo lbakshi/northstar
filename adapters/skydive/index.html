@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Skydive · Astra</title>
+<title>Northstar · Astra</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--ink:#103e34;--slate:#4e655f;--line:#cddbd2;--paper:#f5f6f0;--warning:#9e4b00;--fault:#ba1830;--mono:12px ui-monospace,SFMono-Regular,monospace}
@@ -411,10 +411,40 @@ body.agent{
  }
  body.agent:not(.swarm):has(#arm-body:not([hidden]) #pilot:not([hidden])) #arm-grid{display:flex}
 }
+#pilot-menu{margin-left:auto;border:1px solid #89a99e;background:#184c41;color:white;white-space:nowrap}
+#pilot-menu:not([hidden])~#access{display:none}
+#handoff{position:fixed;inset:48px auto auto 2vw;margin:0;box-sizing:border-box;width:min(390px,96vw);max-height:80vh;overflow:auto;padding:18px;color:#173b32;border:1px solid #abc1b9;border-radius:10px;box-shadow:0 8px 30px #123c3430;background:white}
+#handoff h2{font-size:18px;margin:0}
+#handoff h2:before{display:none}
+#handoff p{font-size:13px;line-height:1.4;margin:10px 0}
+#handoff .row{border:none;padding:0;gap:8px}
+#handoff [aria-pressed=true],#handoff [data-op="Take back"]{background:#103e34;color:white}
+#handoff input,#handoff textarea{width:100%;font:12px monospace;resize:vertical;padding:7px;margin:6px 0}
+#handoff details{border-top:1px solid #d7e2de;margin-top:12px;padding-top:10px;font-size:13px}
+#handoff summary{cursor:pointer;font-weight:600}
+#handoff-error{color:#99243a}
+#handoff-error:empty{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
-<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Skydive</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><fieldset id="view-switch" disabled aria-label="Cockpit view"><button id="human-view" aria-pressed="true">Human</button><button id="agent-view" aria-pressed="false">Agent</button></fieldset>
-<div id="agent-options" hidden><label><input type="checkbox" id="agent-details" checked>Joints</label><label><input type="checkbox" id="agent-map">Map</label><label><input type="checkbox" id="auto-path">Auto preview</label></div><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
+<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Northstar</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><fieldset id="view-switch" disabled aria-label="Cockpit view"><button id="human-view" aria-pressed="true">Human</button><button id="agent-view" aria-pressed="false">Agent</button></fieldset>
+<div id="agent-options" hidden><label><input type="checkbox" id="agent-details" checked>Joints</label><label><input type="checkbox" id="agent-map">Map</label><label><input type="checkbox" id="auto-path">Auto preview</label></div><button id="pilot-menu" hidden popovertarget="handoff">Pilot · Connecting</button><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
+<aside popover id="handoff" aria-label="Pilot ownership">
+<div class="row"><h2>Pilot ownership</h2><button class="end" popovertarget="handoff" popovertargetaction="hide">Close</button></div>
+<p id="pilot-state" role="status"></p>
+<div id="owner-actions" hidden>
+<div class="row"><button data-op="Manual">Manual</button><button data-op="Astra">Astra</button><button data-op="Observe">Observe</button></div>
+<p>Manual gives this tab control. Astra gives control to the Pi. Observe revokes the pilot and stops any motion.</p>
+<div class="row"><button data-op="Invite">Invite pilot</button><button data-op="Take back">Take back control</button></div>
+<p>Inviting releases the current pilot. Share the one-use link privately within 5 minutes. Guest control lasts up to 30 minutes.</p>
+<div id="invite-box" hidden><input id="pilot-link" aria-label="One-use pilot link" readonly><button id="copy-pilot">Copy link</button></div>
+</div>
+<p id="pilot-help">Keep this tab visible. If the pilot disconnects, control expires after 10 seconds.</p>
+<p id="handoff-error" role="alert"></p>
+<details><summary>Experiment notebook</summary>
+<p>Record a hypothesis, measured result and next step. Notes stay in this tab until exported. Share the file with the owner for review.</p>
+<textarea id="pilot-notes" aria-label="Experiment notes" rows="5" maxlength="24000"></textarea>
+<button id="export-notes">Export notes</button></details>
+</aside>
 <main>
 <div class="row"><h1 id="title">Loading model…</h1><small id="identity"></small><a id="workspace-link" href="/workspace" hidden>Active perception · synthetic tabletop</a>
 <span id="view-error" role="alert"></span>
@@ -511,7 +541,7 @@ body.agent{
 <label id="live-map-landmarks-control" hidden><input type="checkbox" id="live-map-landmarks">Show landmarks</label>
 <div class="end"><button id="live-map-toggle" aria-pressed="false">Start map</button>
 <button id="live-map-clear" title="Clear this tab’s map. Astra’s saved map is unchanged." disabled>Clear map</button>
-<button id="load-history" title="Load saved Skydive landmarks locally for camera proximity only">Load history</button><input type="file" id="history-file" accept=".json" hidden>
+<button id="load-history" title="Load saved Northstar landmarks locally for camera proximity only">Load history</button><input type="file" id="history-file" accept=".json" hidden>
 <button id="live-map-save" hidden title="Download sparse landmarks for Astra. The display surface stays separate.">Save for Astra</button></div>
 </div>
 <div class="map-readout">

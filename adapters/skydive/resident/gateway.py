@@ -6,6 +6,7 @@ import socketserver
 import subprocess
 import sys
 import threading
+from ownership import Ownership, access_post
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "site"
@@ -26,7 +27,10 @@ class Portal(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(3)
         link = self.server.link
-        request = json.loads(self.rfile.readline(4096))
+        line = self.rfile.readline(4096)
+        if not line:
+            return
+        request = json.loads(line)
         if request == "feed":
             previous = None
             while True:
@@ -37,11 +41,20 @@ class Portal(socketserver.StreamRequestHandler):
                 if previous:
                     self.wfile.write(json.dumps(previous).encode() + b"\n")
         elif isinstance(request, dict):
-            scope, window = request["client"]
-            if scope not in ("local", "peer") or not isinstance(window, str):
+            # The private forward supplies role and session separately from browser input.
+            role = request.get("role")
+            if role not in ("admin", "peer", "guest"):
                 return
+            session = request.get("session")
             try:
-                result = link.command(request["message"], ("peer" if scope=="peer" else "local", "mac-"+window if window else ""))
+                if "access" in request:
+                    result = self.server.gate.access(role, session, request["access"])
+                else:
+                    window = request["client"][1]
+                    if not isinstance(window, str) or len(window) > 64:
+                        return
+                    client = ("local" if role=="admin" else "peer", window)
+                    result = self.server.gate.command(request["message"], client, role=role, session=session)
                 response = {"result": result}
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 response = {"error": str(exc)}
@@ -56,19 +69,30 @@ def main():
 
     config = json.loads((SITE / "config").read_text())
     assert config["profile"] == server.PROFILE and config["physical"]
-    server.CONFIG = dict(config, streaming=True, peer=False, pi=True)
+    server.CONFIG = dict(config, ownership=True, streaming=True, peer=False, pi=True)
     server.FILES = {"/": SITE / "index.html", "/app.js": SITE / "app.js",
                     "/three.core.js": SITE / "three.core.js"}
     server.bridge.connect = controller
     os.environ["SKYDIVE_ADDRESSES"] = "loopback"
     server.LINK = server.bridge.Bridge(True, server.valid, server.PROFILE["arm_id"])
-    with server.ThreadingHTTPServer(("127.0.0.1", 18765), server.Handler) as http:
+    gate = Ownership(server.LINK)
+    server.LINK.command = gate.command
+
+    class Local(server.Handler):
+        def do_POST(self):
+            if self.path == "/ownership":
+                return access_post(self, lambda data: gate.access("astra", None, data))
+            super().do_POST()
+
+    with server.ThreadingHTTPServer(("127.0.0.1", 18765), Local) as http:
         if sys.argv[1:] == ["--check"]:
             return
         if sys.argv[1:]:
             raise SystemExit("unexpected arguments")
         SOCKET.unlink(missing_ok=True)
         with socketserver.ThreadingUnixStreamServer(str(SOCKET), Portal) as remote:
+            remote.gate = gate
+            threading.Thread(target=gate.monitor, daemon=True).start()
             remote.link = server.LINK
             threading.Thread(target=remote.serve_forever, daemon=True).start()
             threading.Thread(target=server.LINK.run, daemon=True).start()

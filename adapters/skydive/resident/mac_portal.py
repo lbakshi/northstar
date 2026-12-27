@@ -21,6 +21,7 @@ def connect():
 
 class Remote:
     def __init__(self, enabled, validate, identity):
+        server.CONFIG["ownership"] = True
         self.updated = threading.Condition()
         self.sample = None
         self.validate = validate
@@ -48,21 +49,47 @@ class Remote:
             time.sleep(1)
 
     def command(self, msg, client=None):
-        # One connection per request. Never replay a command after a disconnect.
-        try:
-            with connect() as sock, sock.makefile("rb") as incoming:
-                sock.sendall(json.dumps(dict(message=msg,client=client)).encode()+b"\n")
-                reply = json.loads(incoming.readline(4096))
-        except (OSError, ValueError) as exc:
-            raise ValueError("Pi reply unavailable · recheck measured state") from exc
-        if "error" in reply:
-            raise ValueError(reply["error"])
-        return reply["result"]
+        if not client or client[0] not in ("local", "peer"):
+            raise ValueError("Missing client")
+        return rpc(message=msg, client=client, **identity(client[0]=="peer"))
+
+
+def identity(remote):
+    if not remote:
+        return dict(role="admin")
+    token = getattr(context, "session", None)
+    return dict(role="guest", session=token) if token else dict(role="peer")
+
+
+def rpc(**request):
+    # One connection per request. Never replay a command after a disconnect.
+    try:
+        with connect() as sock, sock.makefile("rb") as incoming:
+            sock.sendall(json.dumps(request).encode()+b"\n")
+            reply = json.loads(incoming.readline(4096))
+    except (OSError, ValueError) as exc:
+        raise ValueError("Pi reply unavailable · recheck measured state") from exc
+    if "error" in reply:
+        raise ValueError(reply["error"])
+    return reply["result"]
 
 
 if __name__ == "__main__":
     os.umask(0o077)
     sys.path.insert(0, str(HOME / "runtime/adapters/skydive"))
-    import bridge
+    sys.path.insert(0, str(HOME))
+    import bridge, server, peer
+    from guest import context, gateway
+    from ownership import access_post
+    original = peer.gateway_handler
+
+    class Console(server.Handler):
+        def do_POST(self):
+            if self.path == "/ownership":
+                return access_post(self, lambda data: rpc(access=data, **identity(self.remote)))
+            super().do_POST()
+
+    server.Handler = Console
+    peer.gateway_handler = lambda *args: gateway(original(*args), rpc)
     bridge.Bridge = Remote
     runpy.run_path(str(HOME / "serve.py"), run_name="__main__")
