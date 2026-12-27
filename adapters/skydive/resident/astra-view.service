@@ -1,0 +1,13 @@
+[Unit]
+Description=Northstar read-only Chromium spectator
+[Service]
+WorkingDirectory=%h/astra-resident
+ExecStart=%h/astra-resident/env/bin/python -Bu resident.py serve
+Restart=on-failure
+RestartSec=15
+Nice=10
+CPUQuota=110%
+MemoryMax=510M
+UMask=0077
+[Install]
+WantedBy=default.target

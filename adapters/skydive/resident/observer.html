@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8">
+<title>Skydive · Northstar observer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182e40;background:#eef3f6;font:17px system-ui}
+header{padding:19px 24px;background:#173644;color:white;display:flex;justify-content:space-between}
+main{display:grid;grid-template-columns:780px 1fr;gap:16px;padding:16px}
+section{background:white;border:1px solid #cad6df;border-radius:10px;padding:16px}
+h2{font-size:20px;margin:0 0 14px}img{width:100%;height:558px;background:#152732;object-fit:contain}
+small,p{font:15px monospace;line-height:1.5}table{border-collapse:collapse;width:100%;font:15px monospace}
+td,th{padding:14px 3px;border-bottom:1px solid #d1dde5;text-align:right}
+td:first-child,th:first-child{text-align:left}output{display:block;background:#eef3f6;padding:12px;margin:12px 0}
+.warn{color:#9e242c;background:#fff0e8}button{font:inherit;padding:6px 13px}#detail{overflow-wrap:anywhere;max-height:124px;overflow:auto}
+</style>
+<header><b>Northstar　/　Skydive　·　SO-101</b><strong>PI OBSERVER　 /　 READ ONLY</strong></header>
+<main><section><h2>Wrist camera</h2><img id="image" alt="No paired image"><p id="stamp">Waiting for paired feed</p></section>
+<section><h2>Servo diagnostics</h2><output id="state" class="warn">Offline</output>
+<table><thead><tr><th>Axis</th><th>Now</th><th>Goal</th><th>Load</th><th>°C</th></tr></thead><tbody></tbody></table>
+<p id="drive"></p><button id="more">Show details</button><p hidden id="detail"></p></section></main>
+<script>
+const $=s=>document.getElementById(s),names=['Pan','Lift','Elbow','Flex','Roll','Grip']
+let last
+$('more').onclick=()=>{$('detail').hidden=!$('detail').hidden;$('more').textContent=$('detail').hidden?'Show details':'Hide details'}
+function clear(){
+ last=null
+ $('image').removeAttribute('src')
+ $('stamp').textContent='No fresh paired feed'
+ $('state').textContent='Offline'
+ $('state').className='warn'
+ document.querySelector('tbody').replaceChildren()
+ $('drive').textContent=$('detail').textContent=''
+}
+function age(){
+ if(!last)return
+ const ms=Math.max(Date.now()-last.ms,Date.now()-last.capture)
+ if(ms>2000||ms<0)return clear()
+ $('stamp').textContent=new Date(last.capture).toISOString()+' · '+ms+' ms at display · skew '+Math.abs(last.ms-last.capture)+' ms'
+}
+async function refresh(){
+ try{
+ const s=await (await fetch('/live',{signal:AbortSignal.timeout(1300)})).json()
+ if(!s||!s.image.startsWith('data:image/jpeg;base64,'))throw Error()
+ const frame=new Image();frame.src=s.image;await frame.decode()
+ const rows=names.map((n,i)=>{
+ const tr=document.createElement('tr')
+ for(const v of [n,s.row[0][i],s.row[1][i],s.row[2][i]&1023,s.row[3][i]]){
+ const td=document.createElement('td');td.textContent=v;tr.append(td)}
+ return tr})
+ $('state').textContent=s.state
+ $('state').className=s.state==='Holding'?'':'warn'
+ $('drive').textContent='Torque · '+s.torque.map(x=>x?'ON':'OFF').join(' / ')
+ $('detail').textContent='Raw loads '+s.row[2].join(' / ')+' · Drive '+s.drive.join(' / ')
+ document.querySelector('tbody').replaceChildren(...rows)
+ $('image').src=s.image;last=s;age()
+ }catch{clear()}
+ setTimeout(refresh,320)
+}
+setInterval(age,200);refresh()
+</script>
