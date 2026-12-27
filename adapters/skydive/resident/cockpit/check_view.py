@@ -10,7 +10,7 @@ def check():
     c = Cockpit(False)
     try:
         sample = c.request("/live")
-        assert sample and sample["state"] == "Holding"
+        assert sample and sample["state"] in ("Holding", "Stopped")
 
         def fake(path, data=None):
             assert path == "/live" and data is None
@@ -27,6 +27,14 @@ def check():
             x, y, w, h = c.buttons[k]
             return c.interact(dict(action="click", x=x + w // 2, y=y + h // 2))
 
+        sample.update(state="Stopped", generation="", busy=[2])
+        c.interact(dict(action="observe"))
+        assert "resume" in c.buttons and "send" not in c.buttons
+        sample["faults"][0] = True
+        c.interact(dict(action="observe"))
+        assert "resume" not in c.buttons
+        sample["faults"][0] = False
+        sample.update(state="Holding", generation="mock", busy=[])
         r = c.interact(dict(action="observe"))
         assert len(base64.b64decode(r["image"])) < 600000
         assert "send" not in c.buttons

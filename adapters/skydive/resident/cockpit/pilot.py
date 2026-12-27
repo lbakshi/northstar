@@ -174,7 +174,6 @@ def fresh(s, profile, now):
         return (
             s["id"] == profile["arm_id"]
             and s["pilot"] is True
-            and bool(s["generation"])
             and all(
                 type(t) is int and 0 <= now - t < 700 for t in (s["ms"], s["capture"])
             )
@@ -230,6 +229,7 @@ class Pilot:
         return (
             self.lease
             and self.paired()
+            and bool(self.s.get("generation"))
             and self.clear()
             and self.s.get("dragging") is None
             and not (self.s.get("slow_scan") or {}).get("active")
@@ -359,6 +359,8 @@ class Pilot:
         if lease != q["lease"]:
             # The gateway owns stop-on-transfer. Do not stop a new owner.
             return self.reset("Pilot changed. Sequence cleared.")
+        if self.s.get("state") == "Stopped":
+            return self.reset("Controller stopped. Sequence cleared.")
         if not self.feed():
             return self.stop("Sequence stopped. Lost ownership or paired feedback.")
         now = time.monotonic()

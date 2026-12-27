@@ -68,7 +68,6 @@ class Controls(unittest.TestCase):
             dict(busy=[0]),
             dict(capture=1),
             dict(ms=1),
-            dict(state="Stopped"),
             dict(result="Resume"),
             dict(result="Settled · measured Δ No measured change"),
             dict(dragging=1),
@@ -99,6 +98,18 @@ class Controls(unittest.TestCase):
         self.assertEqual(self.actions(), ["move"])
         self.p.draft([D])
         self.assertFalse(self.p.rows)
+
+    def test_stop_has_feedback_without_generation(self):
+        self.start()
+        self.p.update(sample("", state="Stopped", busy=[2]), "A")
+        self.assertTrue(self.p.paired())
+        self.assertFalse(self.p.pending)
+        self.assertFalse(self.p.ready())
+        self.assertEqual(self.actions(), ["move"])
+        self.p.click("resume", self.p.key())
+        self.assertEqual(self.actions(), ["move", "resume"])
+        self.p.update(sample(""), "A")
+        self.assertFalse(self.p.ready())
 
     def test_bounds(self):
         for rows in [[D, D], [[True] * 6], [[1]], [[0] * 6], []]:

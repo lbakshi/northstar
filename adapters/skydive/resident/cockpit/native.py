@@ -208,16 +208,28 @@ class Cockpit:
             "Click the same static feature in two different held views to pin XYZ. Approximate optics. "
             + ("First pin set." if self.first else "")
         )
+        result = s.get("result") or "No feedback"
+        events = s.get("events") or []
+        if events:
+            event = events[-1]
+            lines.append(
+                f"Latest event {event['id']} at {stamp(event['ms'])} UTC: {event['text']}"
+            )
+            if (
+                state == "Holding"
+                and result.startswith("Self-recovering")
+                and event["tone"] == "ok"
+            ):
+                result = event["text"]
+        if s:
+            lines.append(f"Controller busy indices (zero based): {s.get('busy')}")
         lines += [
             "Unmapped gaps unknown. Check wrist and map before contact.",
-            str(s.get("result", "")),
+            result,
             p.notice,
             "Sequence offsets in counts: " + str(rows),
         ]
-        notes = (
-            textwrap.wrap(p.notice, 44)[:3]
-            + textwrap.wrap(s.get("result") or "No feedback", 44)[:3]
-        )
+        notes = textwrap.wrap(p.notice, 44)[:3] + textwrap.wrap(result, 44)[:3]
         data = dict(
             image=s.get("image", ""),
             owner=lines[1],
