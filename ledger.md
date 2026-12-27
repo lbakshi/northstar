@@ -18,6 +18,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
 | Single-screen Live cockpit | Codex on main | Deployed a6fe8d2 | Verified in Chrome with the physical feed. |
+| Northstar pilot handoff | Codex on main | Building Pi-enforced ownership, guest invites and Northstar branding | Verify both gateways and document the transfer. |
 | Compact Skydive | Codex on main | Compact wrist and six-row table in release checks | Local pilot gateway http://127.0.0.1:8765/#agent on its own host. Pi observer remains separate. |
 | [Astra Resident](adapters/skydive/resident/README.md) | Pi Astra | Camera recovery verified, goal blocked | Repeated serial write timeouts. Keep stop latched pending resolution. |
 | Physical ornament hanging | Codex on main | Tree reset by operator | One verified on upper wire. Silver slipped. Second stripe regripped from opposite side. Codex verified a new pickup through 34 mm of lift. Release 55 recovery verified. Second stripe slipped. Codex verified loose wire miss, jaws reopened at 12 mm. Resolve stationary controller gaps before bend test. Main pilot retains control. |
@@ -2521,3 +2522,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-27 05:52 UTC · Codex · Paired server showed a blocked ornament goal and idle thread. Stopped empty duplicate CLI session under memory pressure. Resumed offline validation only. Mac paired thread confirmed an active turn and new pilot commentary. No physical control changes.
 
 2026-12-27 06:00 UTC · Codex · Pi camera output stopped while serial traffic continued. Added a resident JPEG worker watchdog. Partial frame timeout and EOF passed offline. After gateway startup and again after terminating only the camera child, 12 paired samples each showed identical measured positions, prior goals, drive, all torque on and no faults. Camera child changed and sole serial owner stayed the same in the recovery trial. Serial write timeouts still logged under load. No motion. Revision 15 replay saved and Pi goal blocked.
+
+2026-12-27 06:14 UTC · Codex · Claiming the shared control plane and visible Northstar name. No changes to the resident goal.
