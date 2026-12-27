@@ -73,6 +73,23 @@ class Ownership:
                 self.deadline, self.end = now + HEARTBEAT, now + SESSION
             elif op == "valid":
                 return {"valid": bool(self.guest and session == self.guest)}
+            elif op in ("Take over", "Release"):
+                if role != "peer" or not window:
+                    raise ValueError("Sign in to take control")
+                if op == "Release":
+                    if self.owner != (role, window) or data.get("lease") != self.epoch:
+                        raise ValueError("Pilot ownership changed")
+                    self.revoke()
+                else:
+                    if data.get("visible") is not True:
+                        raise ValueError("Open the Live arm view to take control")
+                    self.revoke()
+                    if self.settled():
+                        self.mode = "Manual"
+                        self.owner = (role, window)
+                        self.end, self.deadline = float("inf"), now + HEARTBEAT
+                    else:
+                        secret["notice"] = "Control released. Wait for fresh stationary feedback, then take over again."
             elif op in ("Manual", "Astra", "Invite", "Observe", "Take back"):
                 if role != "admin" or not window:
                     raise ValueError("Use the local Mac console")
@@ -104,7 +121,7 @@ class Ownership:
             mine = bool(window and self.owner == (role, window))
             if mine and data.get("visible") is True:
                 self.deadline = now + HEARTBEAT
-            return dict(mode=self.mode, mine=mine, admin=role=="admin", guest=role=="guest",
+            return dict(mode=self.mode, mine=mine, admin=role=="admin", peer=role=="peer", guest=role=="guest",
                         remaining=max(0, int(self.end-now)) if self.mode in ("Remote","Invite") else None,
                         lease=self.epoch if mine else None, **secret)
 

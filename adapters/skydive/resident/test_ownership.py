@@ -50,6 +50,34 @@ class LeaseTests(unittest.TestCase):
             gate.command(msg, ("peer","one"),role="guest",session=session)
         self.assertFalse(gate.access("guest",session,dict(op="valid"))["valid"])
 
+    def test_password_takeover(self):
+        def take(window):
+            return self.gate.access("peer", None, dict(op="Take over", window=window, visible=True))
+        session = self.claim(self.admin("Invite")["token"])
+        with self.assertRaises(ValueError):
+            self.gate.access("guest", session, dict(op="Take over", window="g", visible=True))
+        a = take("one")
+        self.assertTrue(a["mine"] and a["peer"] and not a["admin"])
+        self.assertFalse(self.gate.access("guest",session,dict(op="valid"))["valid"])
+        b = take("two")
+        self.assertNotEqual(a["lease"], b["lease"])
+        self.assertFalse(self.sent)
+        with self.assertRaises(ValueError):
+            self.gate.command(dict(action="move",lease=a["lease"]),("peer","one"),role="peer")
+        with self.assertRaises(ValueError):
+            self.gate.access("peer",None,dict(op="Release",window="one",lease=a["lease"]))
+        self.gate.command(dict(action="move",lease=b["lease"]),("peer","two"),role="peer")
+        self.link.sample.update(state="Moving",busy=[0])
+        self.assertFalse(take("one")["mine"])
+        self.assertEqual(self.sent[-1][0],{"action":"stop"})
+        self.now += 2
+        self.link.sample.update(state="Stopped",busy=[])
+        new = take("one")
+        self.assertTrue(new["mine"])
+        self.assertEqual(len(self.sent),2)
+        self.gate.access("peer",None,dict(op="Release",window="one",lease=new["lease"]))
+        self.assertEqual(self.gate.mode,"Observe")
+
     def test_disconnect(self):
         self.admin("Astra")
         access = self.gate.access("astra",None,dict(op="status",window="pi"))

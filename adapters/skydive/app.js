@@ -2089,6 +2089,9 @@ function applyOwnership(info){
   }
   $('pilot-menu').hidden=false
   $('owner-actions').hidden=!info?.admin
+  $('takeover').hidden=!info?.peer
+  $('takeover').textContent=info?.mine?'Release control':'Take over'
+  $('takeover').dataset.release=String(!!info?.mine)
   if(info?.mode!=='Invite' || info.token){
     $('pilot-link').value=info?.token?'https://skydive.northstar-bench.workers.dev/invite#'+info.token:''
     $('invite-box').hidden=!info?.token
@@ -2102,27 +2105,40 @@ function applyOwnership(info){
   }
   $('pilot-help').textContent=info?.mine?
     'Keep Live visible. A missing heartbeat ends control after 10 seconds. Switching pilots never resumes a stopped arm.':
+    info?.peer?'Take over gives this tab exclusive control. If moving, the arm is asked to stop first. Anyone signed in can take over from you.':
     info?.admin?'If the arm is moving, Take back stops it first. Select Manual when stationary.':'The Mac owner manages pilot access. Stop remains available while connected.'
 }
 async function ownershipRequest(op='status'){
   const id=++accessRequest
   try{
     const response=await fetch('/ownership',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({op,window:pilotWindow,visible:!document.hidden && $('mode').value==='Live' && !isScout}),
+      body:JSON.stringify({op,window:pilotWindow,lease:op==='Release'?authority?.lease:undefined,visible:!document.hidden && $('mode').value==='Live' && !isScout}),
       signal:AbortSignal.timeout(3000)})
     const data=await response.json()
     if(id!==accessRequest) return
     if(!response.ok) throw Error(data.error || 'Access unavailable')
     if(op!=='status' || !authority) $('handoff-error').textContent=''
     applyOwnership(data)
+    if(data.notice){
+      $('handoff-error').textContent=data.notice
+      $('handoff').showPopover()
+    }
   }catch(error){
     if(id!==accessRequest) return
     if(op==='status') applyOwnership(null)
     $('handoff-error').textContent=error.message
+    if(op==='Take over'||op==='Release') $('handoff').showPopover()
   }
 }
 function setupOwnership(){
   let changing=false
+  $('takeover').onclick=async()=>{
+    if(changing || !authority?.peer) return
+    changing=true
+    $('takeover').disabled=true
+    try{await ownershipRequest(authority.mine?'Release':'Take over')}
+    finally{changing=false;$('takeover').disabled=false}
+  }
   for(const b of $('owner-actions').querySelectorAll('[data-op]')){
     b.onclick=async()=>{
       if(changing) return

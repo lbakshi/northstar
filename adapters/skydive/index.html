@@ -412,6 +412,8 @@ body.agent{
  body.agent:not(.swarm):has(#arm-body:not([hidden]) #pilot:not([hidden])) #arm-grid{display:flex}
 }
 #pilot-menu{margin-left:auto;border:1px solid #89a99e;background:#184c41;color:white;white-space:nowrap}
+#takeover{background:#ffdf94;color:#173b32;border:1px solid #ffdf94;white-space:nowrap;font-weight:650}
+#takeover[data-release=true]{background:transparent;color:white;border-color:#89a99e}
 #pilot-menu:not([hidden])~#access{display:none}
 #handoff{position:fixed;inset:48px auto auto 2vw;margin:0;box-sizing:border-box;width:min(390px,96vw);max-height:80vh;overflow:auto;padding:18px;color:#173b32;border:1px solid #abc1b9;border-radius:10px;box-shadow:0 8px 30px #123c3430;background:white}
 #handoff h2{font-size:18px;margin:0}
@@ -427,7 +429,7 @@ body.agent{
 </style>
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f0cb80" d="M1 6h30L16 17zM4 14l12 8 12-8-12 14z"/></svg> Northstar</strong><nav><button id="arm">SO-101</button><button id="scout">AIR65 R</button><button id="swarm">Swarm</button></nav><fieldset id="view-switch" disabled aria-label="Cockpit view"><button id="human-view" aria-pressed="true">Human</button><button id="agent-view" aria-pressed="false">Agent</button></fieldset>
-<div id="agent-options" hidden><label><input type="checkbox" id="agent-details" checked>Joints</label><label><input type="checkbox" id="agent-map">Map</label><label><input type="checkbox" id="auto-path">Auto preview</label></div><button id="pilot-menu" hidden popovertarget="handoff">Pilot · Connecting</button><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
+<div id="agent-options" hidden><label><input type="checkbox" id="agent-details" checked>Joints</label><label><input type="checkbox" id="agent-map">Map</label><label><input type="checkbox" id="auto-path">Auto preview</label></div><button id="pilot-menu" hidden popovertarget="handoff">Pilot · Connecting</button><button id="takeover" hidden>Take over</button><small id="access" class="end">ASTRA　 /　 READ ONLY</small></header>
 <aside popover id="handoff" aria-label="Pilot ownership">
 <div class="row"><h2>Pilot ownership</h2><button class="end" popovertarget="handoff" popovertargetaction="hide">Close</button></div>
 <p id="pilot-state" role="status"></p>
