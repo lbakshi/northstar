@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Shoulder fixes deployed | Await clearance for physical verification |
+| Guarded exploration | Codex main | Stationary halt replay checked | Verify bench clearance |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2594,3 +2594,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Event 17 replay. Old guard tripped after 78 ms of confirmed new target because it counted the support offset before acknowledgment. New guard starts at first matching readback. An isolated stalled shoulder lift with no observed movement retains the original powered support target on cancellation. Moving axes still brake at measured position. No torque or effort limits changed. 80 controller and 13 cockpit tests passed locally, 16 targeted tests on the Pi. Pi driver and cockpit restarted with a single serial owner and unchanged goals, drive, torque and measured pose. No physical lift claim yet.
 
 2026-12-28 UTC · Guarded exploration · Astra reverified hold after handoff. Elbow feedback discontinuity at rest recovered automatically in 1.35 s. Targets, measured counts, drive and torque unchanged. Pi cockpit tests passed again. Coordinated unloading model permits a leading wrist to lower the pad. No motion issued after restart, zero physical turns. Need physical clearance confirmation to distinguish tracking delay from load or obstruction in a guarded test.
+
+2026-12-28 UTC · Guarded exploration · Pi offline bus replay exercised the explicit cockpit halt path with event 17 shoulder positions before cancellation. Zero speed restored 2718. A simulated nonzero speed correctly kept measured-position braking at 2724. Actual speed was absent from that trace, so physical behavior remains unverified. Recorded J2 drift began 269 ms after first stopped sample. Fresh paired view still obscures pad undersides. Hold verified, zero task travel.
