@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Shoulder timer and support fixes live | Verify physical response |
+| Guarded exploration | Codex main | Shoulder fixes deployed | Await clearance for physical verification |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2592,3 +2592,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · New pilot independently tried a shoulder lift. J2 measured 2724 while goal changed from 2718 to 2710. Raw load rose from 56 to 120. Cockpit guard reported stalled tracking at event 17. After freeze J2 settled to 2730 and J3 to 1411. Event 18 verified powered hold with no fault or queued travel. Estimated two-view baseline 2.26 mm, insufficient for jaw clearance. No task gain, zero qualifying turns. Check pad, ribbon and linkage clearance before selecting a recovery.
 
 2026-12-28 UTC · Guarded exploration · Event 17 replay. Old guard tripped after 78 ms of confirmed new target because it counted the support offset before acknowledgment. New guard starts at first matching readback. An isolated stalled shoulder lift with no observed movement retains the original powered support target on cancellation. Moving axes still brake at measured position. No torque or effort limits changed. 80 controller and 13 cockpit tests passed locally, 16 targeted tests on the Pi. Pi driver and cockpit restarted with a single serial owner and unchanged goals, drive, torque and measured pose. No physical lift claim yet.
+
+2026-12-28 UTC · Guarded exploration · Astra reverified hold after handoff. Elbow feedback discontinuity at rest recovered automatically in 1.35 s. Targets, measured counts, drive and torque unchanged. Pi cockpit tests passed again. Coordinated unloading model permits a leading wrist to lower the pad. No motion issued after restart, zero physical turns. Need physical clearance confirmation to distinguish tracking delay from load or obstruction in a guarded test.
