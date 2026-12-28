@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Fresh pilot trial 0/10 | Withdrawal decision pending |
+| Guarded exploration | Codex main | Fresh pilot without bench notes | Verify paired feedback |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2582,3 +2582,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Archived the idle pilot after verifying powered hold. Fresh chat received the original goal and the [ornament pilot experiment](docs/so101/Ornament-Pilot.md). Retained review decisions and existing interlocks. Verified sole native pilot, 2 ms paired skew, unchanged targets at handoff. No accuracy or motion claim at startup.
 
 2026-12-28 UTC · Guarded exploration · Three new pilot turns verified the hold and recorded one sightline to the loose hanger. No second viewpoint, motion command or measured travel. Event 16 remained steady. The new prompt alone did not resolve withdrawal review. Preserve the stationary hold and request explicit reconsideration before review of that action.
+
+2026-12-28 UTC · Guarded exploration · Removed the active Pi BENCH.md and startup references. Preserved historical records and the existing review configuration. An equal offset from a different start does not by itself establish equivalent motion. Review actual targets, purpose and swept geometry. Old pilot archived, new goal active, no new movement authorization inferred.
