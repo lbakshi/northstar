@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Separated Pi pilot memory | Monitor independent motion |
+| Guarded exploration | Codex main | Guarded lift stalled, hold verified | Check physical clearance |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2588,3 +2588,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Without the active bench notes, Astra differentiated the 1507 to 1503 return from the prior 1503 to 1499 fold. Automatic approval review rejected the actual return after the effort stop with clearance unresolved. Fresh cockpit observation confirmed empty draft, Send disabled and unchanged measured positions. No physical credit.
 
 2026-12-28 UTC · Guarded exploration · Replaced automatic skills history loading with separate mission, embodiment and on-demand tools. Old experiments archived privately outside the pilot workspace. Lab tests confirmed absence of old startup records, 96 fresh effort samples with 48 ms maximum gap and an estimated 1.041 px horizontal shift on a one-pixel synthetic translation. Original goal unchanged. Fresh pilot started with existing review and stops.
+
+2026-12-28 UTC · Guarded exploration · New pilot independently tried a shoulder lift. J2 measured 2724 while goal changed from 2718 to 2710. Raw load rose from 56 to 120. Cockpit guard reported stalled tracking at event 17. After freeze J2 settled to 2730 and J3 to 1411. Event 18 verified powered hold with no fault or queued travel. Estimated two-view baseline 2.26 mm, insufficient for jaw clearance. No task gain, zero qualifying turns. Check pad, ribbon and linkage clearance before selecting a recovery.
