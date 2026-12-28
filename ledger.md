@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Fresh Pi trial with signed load | Verify 11 physical turns |
+| Guarded exploration | Codex main | Pi Observe, lighting monitor active | Recheck when visible |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2606,3 +2606,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Installed read-only per-sweep lift diagnostics. Both J2 and J3 report register 16 maximum 1000, register 48 limits 140 and 150, acceleration 1, deadbands 1/1 and 12.7 V at rest. The [Feetech register table](https://github.com/ftservo/ftservo-wiki/blob/main/docs/en/reference/parameter/memory-sts.md) distinguishes motor duty from shaft torque. Captured duty peaks 104 and 84 do not demonstrate saturation. Earlier software caps documented Dec 24 predate current driver. No drive changes. 367 offline tests and two Pi simulation tests passed. Handoff retained one serial owner, measured pose, targets, torque and drive. Event 2 verified hold. No physical progress claimed.
 
 2026-12-28 UTC · Guarded exploration · Reproduced a false effort trip from STS direction bit 10. A synthetic change from zero to raw 1048 now reports signed duty −24, while reversal from +48 to −48 still trips. 14 cockpit tests passed locally and on Pi. No claim that this explains an earlier physical stop. Updated native cockpit without controller restart, unchanged powered hold. Archived prior run logs outside the active workspace, retained measurement tools and current safety decisions. One new pilot with normal review.
+
+2026-12-28 UTC · Guarded exploration · Fresh pilot encountered unusable wrist visibility. Four private stationary frames at 499980 microseconds and gain 8 lacked identifiable jaw and target edges. Restored normal camera worker and confirmed unchanged drives, targets and powered hold. Passive monitor checks frame contrast and telemetry every 20 seconds. No actuation.
