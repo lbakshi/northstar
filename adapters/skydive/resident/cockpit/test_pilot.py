@@ -162,6 +162,21 @@ class Exploration(unittest.TestCase):
             self.assertFalse(p.rows)
             self.assertIn("Guard", p.notice)
 
+    def test_effort_notice_captures_trigger_sample(self):
+        case = Controls()
+        case.setUp()
+        case.start()
+        s = sample("b", 4, state="Moving")
+        s["row"][2][5] = 36
+        s["row"][4][5] = 6
+        case.p.update(s, "A")
+        self.assertEqual(case.actions(), ["move", "stop"])
+        self.assertEqual(
+            case.p.notice,
+            f"Guard: J6 effort excursion at {s['ms']} ms "
+            "load 0->36 current 0->6 position 0 goal 0",
+        )
+
     def test_stalled_axis_despite_other_progress(self):
         from exploration import Guard
 

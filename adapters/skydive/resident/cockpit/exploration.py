@@ -23,7 +23,12 @@ class Guard:
             self.peak = max(self.peak, rise)
             axis = f"J{i + 1} "
             if rise >= 96 or abs(currents[i] - self.current[i]) >= 6:
-                return axis + "effort excursion"
+                return (
+                    f"{axis}effort excursion at {stamp} ms "
+                    f"load {self.load[i]}->{loads[i]} "
+                    f"current {self.current[i]}->{currents[i]} "
+                    f"position {p} goal {goals[i]}"
+                )
             travel = p - self.pose[i]
             if not d:
                 if abs(travel) > 4:
