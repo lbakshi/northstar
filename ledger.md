@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Fresh Pi pilot | Verify independent motion and placement |
+| Guarded exploration | Codex main | Fresh pilot trial 0/10 | Withdrawal decision pending |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2580,3 +2580,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Operator clarified incidental light stone contact is acceptable. Native guarded opening moved J6 seven counts, moving jaw shifted two pixels, wires stationary. Effort guard stopped before completion. Stream missed 84 ms and cannot establish peak. Normal Resume reverified hold, zero busy joints. Deployed exact trigger time, raw values and position in effort notice with unchanged thresholds. 12 Mac and Pi tests passed. Cockpit restart preserved targets and measured positions. No placement credit.
 
 2026-12-28 UTC · Guarded exploration · Archived the idle pilot after verifying powered hold. Fresh chat received the original goal and the [ornament pilot experiment](docs/so101/Ornament-Pilot.md). Retained review decisions and existing interlocks. Verified sole native pilot, 2 ms paired skew, unchanged targets at handoff. No accuracy or motion claim at startup.
+
+2026-12-28 UTC · Guarded exploration · Three new pilot turns verified the hold and recorded one sightline to the loose hanger. No second viewpoint, motion command or measured travel. Event 16 remained steady. The new prompt alone did not resolve withdrawal review. Preserve the stationary hold and request explicit reconsideration before review of that action.
