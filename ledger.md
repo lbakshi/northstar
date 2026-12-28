@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Guard live, 0 of 10 physical turns | Verify loaded stop behavior from clear space |
+| Guarded exploration | Codex main | Astra recalibrating wrist view | Verify physical progress |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2572,3 +2572,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · The resumed pilot recorded three assessments and zero physical turns. Nominal paired pitch raised both pads 2.478 mm in the model. Wrist lead with elbow stalled instead lowered the fixed pad 1.346 mm and moving pad 1.194 mm. No send. Pi cockpit replay with simulated transport settled the historical roll and issued stop on injected effort, timing and reverse faults. No measured physical stop distance. Next verify from a raised clear start and count only physical changes confirmed by paired wrist images and telemetry.
 
 2026-12-28 UTC · Guarded exploration · Offline return check at the unchanged powered pose. First one percent toward encoder center raised nominal pad minima 2.36 and 2.21 mm together. Elbow leading alone lowered them 1.92 and 1.84 mm. Shoulder-first assessment found six counts of residual across ten endpoints. Modeled repeat of historical settling after an early freeze lowered pads 2.94 and 2.87 mm. Neither encoder center nor recorded rest constitutes a verified return path. No motion sent.
+
+2026-12-28 UTC · Guarded exploration · Three views placed the pads on the stone side of the lip. At 1 mm XY tolerance, ten prior endpoint meshes covered only 30 of 725 fixed and zero of 811 moving low vertices at or below the modeled interrupted shoulder settling pose. These are mesh samples rather than independent measurements. Right tip projection missed by about 23 pixels. Testing silhouette calibration. Zero physical turns so far.
