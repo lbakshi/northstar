@@ -177,6 +177,24 @@ class Exploration(unittest.TestCase):
             "load 0->36 current 0->6 position 0 goal 0",
         )
 
+    def test_shoulder_support_offset_before_ack(self):
+        from exploration import Guard
+
+        s = sample()
+        s["row"][0][1] = 2724
+        s["row"][1] = [0, 2718, 0, 0, 0, 0]
+        g = Guard(s, [0, -8, 0, 0, 0, 0])
+        s["ms"] += 100
+        self.assertIsNone(g.check(s, 0))
+        s["row"][1][1] = 2710
+        s["ms"] += 40
+        self.assertIsNone(g.check(s, 0))
+        s["row"][2][1] = 44
+        s["ms"] += 119
+        self.assertIsNone(g.check(s, 0))
+        s["ms"] += 1
+        self.assertEqual(g.check(s, 0), "J2 tracking stalled")
+
     def test_stalled_axis_despite_other_progress(self):
         from exploration import Guard
 
@@ -185,6 +203,7 @@ class Exploration(unittest.TestCase):
             g = Guard(s, [10, 10, 0, 0, 0, 0])
             s["row"][1] = g.target
             s["row"][2] = [0, rise, 0, 0, 0, 0]
+            self.assertIsNone(g.check(s, 0))
             for elapsed in range(40, delay + 1, 40):
                 s["ms"] += 40
                 s["row"][0][0] += 1

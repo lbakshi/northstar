@@ -115,6 +115,32 @@ class PilotTests(unittest.TestCase):
                 self.tick()
         self.assertEqual(self.writes, [("wrist_roll", 2147), ("wrist_roll", 2047)])
 
+    def supported_lift(self):
+        motor = self.bus.images[2]
+        _set_word(motor, 56, 2724)
+        _set_word(motor, 42, 2718)
+        req = self.ready()
+        req["pose"][1] = 2724
+        req["goals"][1] = 2718
+        self.tick(dict(req, delta=[0, -8, 0, 0, 0, 0]))
+        self.tick()
+        _set_word(motor, 56, 2724)
+        return motor
+
+    def test_stationary_lift_stop_preserves_support(self):
+        self.supported_lift()
+        with self.assertRaisesRegex(ValueError, "Tracking stalled"):
+            for _ in range(50):
+                self.tick()
+        self.assertEqual(self.writes, [("shoulder_lift", 2710), ("shoulder_lift", 2718)])
+
+    def test_lift_after_travel_still_freezes_at_encoder(self):
+        motor = self.supported_lift()
+        _set_word(motor, 56, 2722)
+        with self.assertRaisesRegex(ValueError, "Pilot link expired"):
+            self.tick(permit=False)
+        self.assertEqual(self.writes[-1], ("shoulder_lift", 2722))
+
     def test_disconnect_during_full_goal(self):
         self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 120, 0]))
         self.tick()

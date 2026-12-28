@@ -3,12 +3,12 @@
 
 class Guard:
     def __init__(self, s, delta):
-        self.pose, goals, self.load, _, self.current = s["row"]
+        self.pose, goals, self.load, _, self.current = map(list, s["row"])
         self.target = [g + d for g, d in zip(goals, delta)]
         self.delta = delta
         self.stamp = s["ms"]
         self.best = [abs(t - p) for t, p in zip(self.target, self.pose)]
-        self.progress = [self.stamp] * 6
+        self.progress = [None] * 6
         self.peak = 0
 
     def check(self, s, age):
@@ -38,7 +38,11 @@ class Guard:
             error = (self.target[i] - p) * sign
             if travel * sign < -2 or error < -4:
                 return axis + "reverse or overshoot"
-            if abs(error) < self.best[i]:
+            # An old support offset is not a stalled new command. Start the
+            # timer at the first feedback confirming this axis received its goal.
+            if goals[i] != self.target[i]:
+                continue
+            if self.progress[i] is None or abs(error) < self.best[i]:
                 self.best[i] = abs(error)
                 self.progress[i] = stamp
             # Track each joint separately, including quiet stalls under low load.
