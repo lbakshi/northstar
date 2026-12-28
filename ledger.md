@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Fresh review denied withdrawal | Hold preserved |
+| Guarded exploration | Codex main | Separated Pi pilot memory | Monitor independent motion |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2586,3 +2586,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Removed the active Pi BENCH.md and startup references. Preserved historical records and the existing review configuration. An equal offset from a different start does not by itself establish equivalent motion. Review actual targets, purpose and swept geometry. Old pilot archived, new goal active, no new movement authorization inferred.
 
 2026-12-28 UTC · Guarded exploration · Without the active bench notes, Astra differentiated the 1507 to 1503 return from the prior 1503 to 1499 fold. Automatic approval review rejected the actual return after the effort stop with clearance unresolved. Fresh cockpit observation confirmed empty draft, Send disabled and unchanged measured positions. No physical credit.
+
+2026-12-28 UTC · Guarded exploration · Replaced automatic skills history loading with separate mission, embodiment and on-demand tools. Old experiments archived privately outside the pilot workspace. Lab tests confirmed absence of old startup records, 96 fresh effort samples with 48 ms maximum gap and an estimated 1.041 px horizontal shift on a one-pixel synthetic translation. Original goal unchanged. Fresh pilot started with existing review and stops.

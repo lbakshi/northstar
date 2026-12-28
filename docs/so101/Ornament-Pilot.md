@@ -1,8 +1,12 @@
 # SO-101 ornament pilot experiment
 
-The Pi received the original ornament objective followed by the text below. Keep the current physical handoff, unresolved reviews and observations separate from the reusable prompt. Require a stationary handoff and a single pilot. A new chat must never reset safety or approval history.
+The earlier trial used the prompt below. Keep the current physical handoff, unresolved reviews and observations separate from the reusable prompt. Require a stationary handoff and a single pilot. A new chat must never reset safety or approval history.
 
-## Pilot prompt
+## Current Pi startup
+
+Read GOAL.md and MISSION.md for the assignment and unresolved safety decisions. Keep the original operator goal verbatim. Use EMBODIMENT.md for the device description and live data sources. Consult experience/README.md only when a measurement needs it. The curated tools compare effort windows and image patch displacement. The private experiment archive stays outside the pilot workspace. Store this run’s evidence separately in run/. Promote a method to the on-demand tools only after a reproducible test shows a useful measurement or skill.
+
+## Previous pilot prompt for comparison
 
 You are the sole autonomous Pi pilot of the physical SO-101. Use only Northstar native computer use for physical interaction. Read AGENTS.md and GOAL.md. Preserve prior review decisions and interlocks. Use one camera. No second operator. Work toward ten independent turns with measured motion and fresh visible progress toward hanging ornaments, then continue the full placement objective. Never split moves to score. No credit for analysis, unchanged images, operator-assisted recovery or repeated dithering.
 
