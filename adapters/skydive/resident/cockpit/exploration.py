@@ -1,0 +1,44 @@
+"""Supervise a bounded cockpit row. Raw effort thresholds are diagnostic only."""
+
+
+class Guard:
+    def __init__(self, s, delta):
+        self.pose, goals, self.load, _, self.current = s["row"]
+        self.target = [g + d for g, d in zip(goals, delta)]
+        self.delta = delta
+        self.stamp = s["ms"]
+        self.best = [abs(t - p) for t, p in zip(self.target, self.pose)]
+        self.progress = [self.stamp] * 6
+        self.peak = 0
+
+    def check(self, s, age):
+        stamp = s["ms"]
+        if not 0 <= stamp - self.stamp <= 180 or not 0 <= age <= 180:
+            return "feedback gap"
+        self.stamp = stamp
+        pose, goals, loads, _, currents = s["row"]
+        for i, d in enumerate(self.delta):
+            p = pose[i]
+            rise = abs(loads[i] - self.load[i])
+            self.peak = max(self.peak, rise)
+            axis = f"J{i + 1} "
+            if rise >= 96 or abs(currents[i] - self.current[i]) >= 6:
+                return axis + "effort excursion"
+            travel = p - self.pose[i]
+            if not d:
+                if abs(travel) > 4:
+                    return axis + "unexpected displacement"
+                continue
+            sign = 1 if d > 0 else -1
+            error = (self.target[i] - p) * sign
+            if travel * sign < -2 or error < -4:
+                return axis + "reverse or overshoot"
+            if abs(error) < self.best[i]:
+                self.best[i] = abs(error)
+                self.progress[i] = stamp
+            # Track each joint separately, including quiet stalls under low load.
+            if (goals[i] - p) * sign > 2 and error > 2:
+                if stamp - self.progress[i] >= (120 if rise >= 40 else 240):
+                    return axis + "tracking stalled"
+            else:
+                self.progress[i] = stamp

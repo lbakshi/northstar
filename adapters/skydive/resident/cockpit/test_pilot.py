@@ -137,5 +137,47 @@ class Controls(unittest.TestCase):
         )
 
 
+class Exploration(unittest.TestCase):
+    def test_stop_clears_queue_before_watch_or_next_move(self):
+        for fault in ("load", "current", "reverse", "drift", "overshoot", "gap"):
+            case = Controls()
+            case.setUp()
+            case.start()
+            p = case.p
+            s = sample("b", 3, state="Moving")
+            if fault == "gap":
+                p.pending["guard"].stamp -= 200
+            else:
+                row, joint, value = dict(
+                    load=(2, 0, 96),
+                    current=(4, 2, 6),
+                    reverse=(0, 0, -3),
+                    drift=(0, 1, 5),
+                    overshoot=(0, 0, 15),
+                )[fault]
+                s["row"][row][joint] = value
+            p.update(s, "A")
+            p.update(s, "A")
+            self.assertEqual(case.actions(), ["move", "stop"])
+            self.assertFalse(p.rows)
+            self.assertIn("Guard", p.notice)
+
+    def test_stalled_axis_despite_other_progress(self):
+        from exploration import Guard
+
+        for rise, delay in [(40, 120), (0, 240)]:
+            s = sample()
+            g = Guard(s, [10, 10, 0, 0, 0, 0])
+            s["row"][1] = g.target
+            s["row"][2] = [0, rise, 0, 0, 0, 0]
+            for elapsed in range(40, delay + 1, 40):
+                s["ms"] += 40
+                s["row"][0][0] += 1
+                result = g.check(s, 0)
+                if elapsed < delay:
+                    self.assertIsNone(result)
+            self.assertEqual(result, "J2 tracking stalled")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,7 @@
 """Local-only cockpit state machine. No device access or motion retries."""
 
+from exploration import Guard
+
 import math
 import time
 
@@ -268,7 +270,7 @@ class Pilot:
             self.notice = str(e)
             return
         self.rows = rows
-        self.notice = "Draft only. Preview before Send."
+        self.notice = "Guard active. Preview before Send."
 
     def click(self, action, shown):
         if action == "stop":
@@ -324,8 +326,15 @@ class Pilot:
         except ValueError:
             return self.stop("Travel bounds changed during sequence")
         pose, goals = s["row"][:2]
+        guard = Guard(s, d)
+        problem = guard.check(s, time.time() * 1000 - s["ms"])
+        if problem:
+            if self.pending:
+                return self.stop("Guard: " + problem)
+            return self.reset("Guard refused: " + problem)
         self.sent = s["generation"]
         self.pending = dict(
+            guard=guard,
             i=i,
             pose=pose,
             goal=[a + b for a, b in zip(goals, d)],
@@ -364,6 +373,9 @@ class Pilot:
         if not self.feed():
             return self.stop("Sequence stopped. Lost ownership or paired feedback.")
         now = time.monotonic()
+        problem = q["guard"].check(s, time.time() * 1000 - s["ms"])
+        if problem:
+            return self.stop("Guard: " + problem)
         changed = s["generation"] != self.sent
         settled = (
             changed
@@ -394,5 +406,5 @@ class Pilot:
         ):
             return self.stop("Unexpected goal or measured progress")
         if i + 1 == len(self.rows):
-            return self.reset("Sequence settled. Inspect wrist view.")
+            return self.reset(f"Sequence settled. Last peak load change {q['guard'].peak}. Inspect wrist view.")
         self.issue(i + 1)
