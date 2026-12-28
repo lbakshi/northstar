@@ -107,7 +107,7 @@ class Pilot:
         self.goals = self.drive = self.previous = self.hold = None
         self.groups = []
         self.tracking = {}
-        self.shoulder_hold = None
+        self.lift_hold = None
         self.braking = {}
         self.timeout = 4_000_000_000
         self.reason = ""
@@ -152,13 +152,13 @@ class Pilot:
             ):
                 raise ValueError("Cannot confirm powered stop")
             target = pos
-            # A stationary loaded shoulder already had a verified support goal.
+            # A stationary loaded lift axis already had a verified support goal.
             # Replacing it by its encoder reading lets gravity lower the arm.
-            if i == 1 and self.shoulder_hold is not None:
-                start, goal = self.shoulder_hold
+            if self.lift_hold is not None and self.lift_hold[2] == i:
+                start, goal, _ = self.lift_hold
                 if vector(row, "position_counts") == start and not any(vector(row, "speed_raw")):
                     target = goal
-                self.shoulder_hold = None
+                self.lift_hold = None
             if target != self.goals[i]:
                 self.write(n, target, False)
                 self.goals[i] = target
@@ -273,7 +273,7 @@ class Pilot:
         self.groups.clear()
         self.drag = None
         self.braking.clear()
-        self.shoulder_hold = None
+        self.lift_hold = None
         self.hold_ticket = self.hold_probe = None
         self.previous = self.hold = self.move_start = None
         self.started = self.quiet = 0
@@ -448,9 +448,9 @@ class Pilot:
         # During travel the encoder should be moving. Only admission and
         # settling need quiet sweeps. Thermal pauses inhibit further travel.
         self.thermal_pause = pending
-        if self.shoulder_hold is not None:
-            if vector(row, "position_counts") != self.shoulder_hold[0] or any(vector(row, "speed_raw")):
-                self.shoulder_hold = None
+        if self.lift_hold is not None:
+            if vector(row, "position_counts") != self.lift_hold[0] or any(vector(row, "speed_raw")):
+                self.lift_hold = None
         self.previous = row
         if not self.quiet or not steady or pending:
             self.quiet_since = now
@@ -632,17 +632,17 @@ class Pilot:
                 for i, value in g.items():
                     if value == self.goals[i]:
                         continue
-                    if i == 1:
-                        self.shoulder_hold = None
+                    if i in (1, 2):
+                        self.lift_hold = None
                         # Only an isolated lift extending an existing support bias.
                         if (not self.tracking and not self.braking and self.drag is None
                                 and len(active) == len(g) == 1
                                 and value < self.goals[i] < pos[i]
                                 and pos[i] - self.goals[i] <= LEAD[NAMES[i]]
                                 and not any(vector(row, "speed_raw"))):
-                            self.shoulder_hold = (pos.copy(), self.goals[i])
-                    elif self.shoulder_hold is not None:
-                        self.shoulder_hold = None
+                            self.lift_hold = (pos.copy(), self.goals[i], i)
+                    elif self.lift_hold is not None:
+                        self.lift_hold = None
                     self.send(NAMES[i], value, row, permit, motion=True)
                     self.goals[i] = value
                     self.speeds[i] = 0
@@ -660,8 +660,8 @@ class Pilot:
                     and not row[NAMES[i]]["speed_raw"]
                 ):
                     del self.tracking[i]
-                    if i == 1:
-                        self.shoulder_hold = None
+                    if i in (1, 2):
+                        self.lift_hold = None
                 elif gap < best:
                     self.tracking[i] = (gap, now)
                 elif now - stamp > 400_000_000:

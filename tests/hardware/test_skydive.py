@@ -141,6 +141,29 @@ class PilotTests(unittest.TestCase):
             self.tick(permit=False)
         self.assertEqual(self.writes[-1], ("shoulder_lift", 2722))
 
+    def test_elbow_guard_stop(self):
+        for travel in (0, -2):
+            with self.subTest(travel=travel):
+                case = PilotTests()
+                case.setUp()
+                try:
+                    motor = case.bus.images[3]
+                    _set_word(motor, 56, 1411)
+                    _set_word(motor, 42, 1408)
+                    req = case.ready()
+                    req["pose"][2] = 1411
+                    req["goals"][2] = 1408
+                    case.tick(dict(req, delta=[0, 0, -6, 0, 0, 0]))
+                    case.tick()
+                    _set_word(motor, 56, 1411 + travel)
+                    case.tick()
+                    case.pilot.freeze(case.pilot.previous, list(case.pilot.tracking))
+                    self.assertEqual(case.writes, [
+                        ("elbow_flex", 1402), ("elbow_flex", 1409 if travel else 1408)
+                    ])
+                finally:
+                    case.doCleanups()
+
     def test_disconnect_during_full_goal(self):
         self.tick(dict(self.ready(), delta=[0, 0, 0, 0, 120, 0]))
         self.tick()
