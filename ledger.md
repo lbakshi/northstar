@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | J3 support patch deployed | Verify powered hold |
+| Guarded exploration | Codex main | Verified hold after both stalls | Need a less extended pose |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2600,3 +2600,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Following operator clearance, Astra tested isolated J2 from a fresh six-count support offset. Target moved from 2724 to 2718. Sampled load 56 to 104, current peak 5. Stop restored 2724, with unchanged encoders across 500 samples and no visible drift. Previous trial had six counts downward settling. Requests differed in size and starting pose. New target readback to observed stop request was 194 ms vs 110 ms previously. No physical lift or placement credit. Hold verified at event 7.
 
 2026-12-28 UTC · Guarded exploration · Elbow-only test passed review. No encoder displacement with J3 goal 1402 before stall. After stop reset goal from 1402 to 1411, measured position moved 1411 to 1413. No task progress. Extended isolated stationary support preservation to J3 using the same criteria as J2. 81 local tests and three Pi bus tests passed. Sole bus owner, unchanged six positions, goals, drive and torque across gateway handoff. Physical J3 cancellation behavior untested.
+
+2026-12-28 UTC · Guarded exploration · After J3 deployment event 2 confirmed six unchanged powered holds, no busy joint or fault. Comparing the two six-count attempts, new goal to stop request sampled at 194 and 195 ms. Raw effort plateaued around 104 on shoulder and 80 on elbow, with zero encoder travel before cancellation. Both targets fall well within recorded encoder ranges. These traces do not distinguish resistance from static loading. No further lift attempts. Compare tracking once the arm is safely raised and less extended.
