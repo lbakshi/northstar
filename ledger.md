@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Stationary halt replay checked | Verify bench clearance |
+| Guarded exploration | Codex main | Physical support fix verified | Shoulder lift still stalled |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2596,3 +2596,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Astra reverified hold after handoff. Elbow feedback discontinuity at rest recovered automatically in 1.35 s. Targets, measured counts, drive and torque unchanged. Pi cockpit tests passed again. Coordinated unloading model permits a leading wrist to lower the pad. No motion issued after restart, zero physical turns. Need physical clearance confirmation to distinguish tracking delay from load or obstruction in a guarded test.
 
 2026-12-28 UTC · Guarded exploration · Pi offline bus replay exercised the explicit cockpit halt path with event 17 shoulder positions before cancellation. Zero speed restored 2718. A simulated nonzero speed correctly kept measured-position braking at 2724. Actual speed was absent from that trace, so physical behavior remains unverified. Recorded J2 drift began 269 ms after first stopped sample. Fresh paired view still obscures pad undersides. Hold verified, zero task travel.
+
+2026-12-28 UTC · Guarded exploration · Following operator clearance, Astra tested isolated J2 from a fresh six-count support offset. Target moved from 2724 to 2718. Sampled load 56 to 104, current peak 5. Stop restored 2724, with unchanged encoders across 500 samples and no visible drift. Previous trial had six counts downward settling. Requests differed in size and starting pose. New target readback to observed stop request was 194 ms vs 110 ms previously. No physical lift or placement credit. Hold verified at event 7.
