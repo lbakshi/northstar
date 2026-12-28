@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Guard live, physical verification blocked | Recheck after clear start |
+| Guarded exploration | Codex main | Guard live, 0 of 10 physical turns | Verify loaded stop behavior from clear space |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2570,3 +2570,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · 11 tests passed on Mac and Pi. Replayed a 39-count measured roll with peak raw load change 68 and a 118 ms gap. Guard accepted that trace and stopped synthetic reverse, drift, overshoot, stale feedback, effort and stalled tracking cases. Observed matching stationary targets and positions across cockpit restart, all drives powered. Existing controller remained running. Astra resumed. Supervisory sampling cannot certify clearance or braking. Physical results pending.
 
 2026-12-28 UTC · Guarded exploration · The resumed pilot recorded three assessments and zero physical turns. Nominal paired pitch raised both pads 2.478 mm in the model. Wrist lead with elbow stalled instead lowered the fixed pad 1.346 mm and moving pad 1.194 mm. No send. Pi cockpit replay with simulated transport settled the historical roll and issued stop on injected effort, timing and reverse faults. No measured physical stop distance. Next verify from a raised clear start and count only physical changes confirmed by paired wrist images and telemetry.
+
+2026-12-28 UTC · Guarded exploration · Offline return check at the unchanged powered pose. First one percent toward encoder center raised nominal pad minima 2.36 and 2.21 mm together. Elbow leading alone lowered them 1.92 and 1.84 mm. Shoulder-first assessment found six counts of residual across ten endpoints. Modeled repeat of historical settling after an early freeze lowered pads 2.94 and 2.87 mm. Neither encoder center nor recorded rest constitutes a verified return path. No motion sent.
