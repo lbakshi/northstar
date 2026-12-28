@@ -1,6 +1,12 @@
 """Supervise a bounded cockpit row. Raw effort thresholds are diagnostic only."""
 
 
+def signed_duty(raw):
+    """STS register 60 uses bit 10 for direction, not magnitude."""
+    magnitude = raw & 1023
+    return -magnitude if raw & 1024 else magnitude
+
+
 class Guard:
     def __init__(self, s, delta):
         self.pose, goals, self.load, _, self.current = map(list, s["row"])
@@ -19,13 +25,18 @@ class Guard:
         pose, goals, loads, _, currents = s["row"]
         for i, d in enumerate(self.delta):
             p = pose[i]
-            rise = abs(loads[i] - self.load[i])
+            if any(
+                type(v) is not int or not 0 <= v <= 2047 or (v & 1023) > 1000
+                for v in (loads[i], self.load[i])
+            ):
+                return f"J{i + 1} invalid load"
+            rise = abs(signed_duty(loads[i]) - signed_duty(self.load[i]))
             self.peak = max(self.peak, rise)
             axis = f"J{i + 1} "
             if rise >= 96 or abs(currents[i] - self.current[i]) >= 6:
                 return (
                     f"{axis}effort excursion at {stamp} ms "
-                    f"load {self.load[i]}->{loads[i]} "
+                    f"load {signed_duty(self.load[i])}->{signed_duty(loads[i])} "
                     f"current {self.current[i]}->{currents[i]} "
                     f"position {p} goal {goals[i]}"
                 )

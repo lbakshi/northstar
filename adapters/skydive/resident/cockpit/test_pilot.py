@@ -177,6 +177,29 @@ class Exploration(unittest.TestCase):
             "load 0->36 current 0->6 position 0 goal 0",
         )
 
+    def test_load_direction_bit(self):
+        from exploration import Guard
+
+        for before, after, peak in [
+            (0, 1048, 24),
+            (1048, 0, 24),
+            (24, 1048, 48),
+            (48, 1072, 96),
+            (1024, 1120, 96),
+            (1024, 0, 0),
+        ]:
+            s = sample()
+            s["row"][2][5] = before
+            g = Guard(s, [0, 0, 0, 0, 0, 12])
+            s["row"][2][5] = after
+            self.assertEqual(bool(g.check(s, 0)), peak >= 96)
+            self.assertEqual(g.peak, peak)
+        for bad in (-1, 1001, 2048, None):
+            s = sample()
+            g = Guard(s, D)
+            s["row"][2][1] = bad
+            self.assertEqual(g.check(s, 0), "J2 invalid load")
+
     def test_shoulder_support_offset_before_ack(self):
         from exploration import Guard
 
