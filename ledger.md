@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Pi native guard deployed | Verify physical exploration |
+| Guarded exploration | Codex main | Guard live, physical verification blocked | Recheck after clear start |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2568,3 +2568,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-27 08:34 UTC · Pi hanger-view revision 30 audited 303 historical closures. Four zero-load examples within ten counts of this opening shared the −1 bias. None were small requests of eight counts or less. The exact gripper match used four other moving axes and a paced ramp. No comparable transient travel bound. Seven counts of observed travel in a loaded trial began before the new goal appeared. At 08:34:16 UTC the six reference patches on jaws, cable, edge and wire matched the 08:24 image with zero whole-pixel shift, correlation ≥0.996 rounded. Current hold, all drives powered, faults clear, no queued moves. No evidence resolving clearance or cable routing. No physical retry.
 
 2026-12-28 UTC · Guarded exploration · 11 tests passed on Mac and Pi. Replayed a 39-count measured roll with peak raw load change 68 and a 118 ms gap. Guard accepted that trace and stopped synthetic reverse, drift, overshoot, stale feedback, effort and stalled tracking cases. Observed matching stationary targets and positions across cockpit restart, all drives powered. Existing controller remained running. Astra resumed. Supervisory sampling cannot certify clearance or braking. Physical results pending.
+
+2026-12-28 UTC · Guarded exploration · The resumed pilot recorded three assessments and zero physical turns. Nominal paired pitch raised both pads 2.478 mm in the model. Wrist lead with elbow stalled instead lowered the fixed pad 1.346 mm and moving pad 1.194 mm. No send. Pi cockpit replay with simulated transport settled the historical roll and issued stop on injected effort, timing and reverse faults. No measured physical stop distance. Next verify from a raised clear start and count only physical changes confirmed by paired wrist images and telemetry.
