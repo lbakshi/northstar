@@ -69,6 +69,8 @@ def measured(port, arm, clock, *, limits=None):
     for n in so101.JOINTS:
         raw = so101_read.read_servo(port, arm["joints"][n]["id"])
         rows[n] = dict(so101.decode(raw), received_ns=clock(),
+                       maximum_raw=int.from_bytes(raw[16:18], "little"),
+                       deadband=list(raw[26:28]),
                        load_raw=int.from_bytes(raw[60:62], "little"))
         if limits is not None:
             limits[n] = so101_limits.configured(raw)

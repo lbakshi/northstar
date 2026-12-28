@@ -98,6 +98,38 @@ def vector(row, key):
     return [row[n][key] for n in NAMES]
 
 
+class LiftDiagnostics:
+    """Read-only J2/J3 measurements from the existing serial sweep."""
+
+    def __init__(self):
+        self.active = set()
+        self.peak = {}
+        self.samples = {}
+
+    def sample(self, row, tracking):
+        result = {}
+        for i in (1, 2):
+            v = row[NAMES[i]]
+            if i in tracking:
+                if i not in self.active:
+                    self.samples[i] = self.peak[i] = 0
+                self.samples[i] += 1
+                self.peak[i] = max(self.peak[i], v["load_raw"] & 1023)
+            result[NAMES[i]] = dict(
+                tracking=i in tracking,
+                samples=self.samples.get(i, 0),
+                peak_duty_raw=self.peak.get(i),
+                limit_raw=v["torque_limit_raw"],
+                maximum_raw=v.get("maximum_raw"),
+                acceleration=v["acceleration"],
+                deadband=v.get("deadband"),
+                speed_raw=v["speed_raw"],
+                voltage_dv=v["voltage_decivolts"],
+            )
+        self.active = set(tracking)
+        return result
+
+
 class Pilot:
     def __init__(self, write):
         self.arm = so101.reference()
@@ -950,6 +982,7 @@ def serve(port, camera):
     shared = {"history": deque(maxlen=128), "new_frame": threading.Event(),
               "paired": deque(maxlen=24)}
     stop = threading.Event()
+    diagnostics = LiftDiagnostics()
     pilot = Pilot(lambda name, value, motion: write_goal(port, name, value, motion))
     for fn, args in [
         (camera, (shared,)),
@@ -980,6 +1013,7 @@ def serve(port, camera):
             start = clock()
             row = measured(port, pilot.arm, clock, limits=limits)
             span = clock() - start
+            lift = diagnostics.sample(row, pilot.tracking)
             ms = time.time_ns() // 1_000_000
             if pilot.recover(row, clock(), shared.get("halt") or stop.is_set()):
                 print("Self-recovering:", pilot.result, file=sys.stderr, flush=True)
@@ -1059,6 +1093,7 @@ def serve(port, camera):
                     busy=pilot.busy(),
                     dragging=pilot.drag,
                     drive=pilot.drive,
+                    lift_diagnostics=lift,
                     row=[vector(row, k) for k in KEYS],
                     faults=list(map(bool, vector(row, "fault"))),
                     torque=vector(row, "torque"),

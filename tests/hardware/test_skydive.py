@@ -78,6 +78,25 @@ class PilotTests(unittest.TestCase):
             goals=[2047] * 6,
         )
 
+    def test_lift_diagnostics(self):
+        rows = sky.measured(self.bus, self.pilot.arm, lambda: self.now)
+        diag = sky.LiftDiagnostics()
+        name = "shoulder_lift"
+        original = diag.sample(rows, {})[name]
+        self.assertEqual(original["maximum_raw"], 1000)
+        self.assertEqual(original["deadband"], [1, 1])
+        self.assertIsNone(original["peak_duty_raw"])
+        rows[name]["load_raw"] = 1024 + 104
+        first = diag.sample(rows, {1: True})
+        rows[name]["load_raw"] = 56
+        diag.sample(rows, {1: True})
+        stopped = diag.sample(rows, {})
+        self.assertEqual(first[name]["samples"], 1)
+        self.assertEqual(stopped[name]["samples"], 2)
+        self.assertEqual(stopped[name]["peak_duty_raw"], 104)
+        self.assertIsNone(stopped["elbow_flex"]["peak_duty_raw"])
+        self.assertEqual(diag.sample(rows, {1: True})[name]["peak_duty_raw"], 56)
+
     def test_first_sweep(self):
         self.tick(self.ready())
         self.tick()
