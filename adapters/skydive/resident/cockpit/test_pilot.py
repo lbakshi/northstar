@@ -138,6 +138,16 @@ class Controls(unittest.TestCase):
 
 
 class Exploration(unittest.TestCase):
+    def test_gap_reports_sample_interval_and_age_separately(self):
+        from exploration import Guard
+        s = sample("a", 0)
+        g = Guard(s, D)
+        self.assertIsNone(g.check(s, 180))
+        self.assertIn("interval 0 ms, age 181 ms", g.check(s, 181))
+        self.assertIn("interval 181 ms, age 2 ms", g.check(dict(s, ms=s["ms"] + 181), 2))
+        self.assertIn("interval -1 ms", g.check(dict(s, ms=s["ms"] - 1), 2))
+
+
     def test_stop_clears_queue_before_watch_or_next_move(self):
         for fault in ("load", "current", "reverse", "drift", "overshoot", "gap"):
             case = Controls()

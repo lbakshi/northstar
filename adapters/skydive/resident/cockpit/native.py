@@ -358,6 +358,9 @@ class Cockpit:
                     )
             except (OSError, ValueError, http.client.HTTPException):
                 self.p.reset("Control refused or unconfirmed. Reobserve.")
+        # A command round trip may already span several telemetry samples.
+        if self.p.pending:
+            self.poll()
         return self.frame(True)
 
 
@@ -372,14 +375,18 @@ def serve(live):
         upload = None
         next_frame = 0
         while True:
+            started = time.monotonic()
             c.poll()
-            if time.monotonic() >= next_frame and (not upload or upload.done()):
+            # Avoid an extra spectator render while supervising a physical row.
+            if not c.p.pending and time.monotonic() >= next_frame and (not upload or upload.done()):
                 stamp_ms = int(time.time() * 1000)
                 data = base64.b64decode(c.frame(False)["image"])
                 if live:
                     upload = pool.submit(publish, data, stamp_ms)
                 next_frame = time.monotonic() + 2
-            if not select.select([server], [], [], 0.04 if c.p.pending else 0.22)[0]:
+            # Include the request time in the pending poll period.
+            wait = max(0, started + 0.04 - time.monotonic()) if c.p.pending else 0.22
+            if not select.select([server], [], [], wait)[0]:
                 continue
             client, _ = server.accept()
             with client:

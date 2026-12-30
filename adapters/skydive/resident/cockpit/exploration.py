@@ -20,7 +20,7 @@ class Guard:
     def check(self, s, age):
         stamp = s["ms"]
         if not 0 <= stamp - self.stamp <= 180 or not 0 <= age <= 180:
-            return "feedback gap"
+            return f"feedback gap: interval {stamp - self.stamp:.0f} ms, age {age:.0f} ms"
         self.stamp = stamp
         pose, goals, loads, _, currents = s["row"]
         for i, d in enumerate(self.delta):

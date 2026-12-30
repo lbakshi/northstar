@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Pi reconnected, Astra pilot | Verify learning and movement |
+| Guarded exploration | Codex main | Cockpit timing deployed | Astra testing paired feedback |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2612,3 +2612,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-28 UTC · Guarded exploration · Last verified sample at 02:56 Pacific showed unchanged powered hold, maximum 32 C and unusable wrist contrast. Tailscale last saw the Pi at 03:01 Pacific. SSH retries through 08:00 failed and local name did not resolve. No physical progress verified in the new pilot. Check power, network, exclusive ownership, targets, interlocks and visibility before resuming.
 
 2026-12-30 UTC · Guarded exploration · Tailscale and native cockpit restored. Exclusive serial ownership verified. Positions, targets and drives match the Dec 28 hold. Fresh wrist view resolves two hooks and the stone lip. Startup stop traced to HeldPilot. Delegated Observe to Astra after matching the stationary state. Testing scene measurement before physical exploration.
+
+2026-12-30 UTC · Guarded exploration · Five frames measured 97 px jaw gap versus 71 predicted. Alternate calibration gave 58. Guarded J6 opened six measured counts, right edge shifted 1.6 px. Guard issued a feedback gap stop, generic operator label. Excluded interrupted trial. 145 subsequent stationary samples had median age 70 ms, peak 142. Added post-command poll, scheduled pending polls from start and deferred spectator renders during movement. Kept 180 ms check and separated interval from age in diagnostics. 15 tests passed locally and on Pi. Restarted only cockpit, unchanged serial owner and all targets. Physical timing retest pending.
