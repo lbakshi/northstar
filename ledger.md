@@ -14,7 +14,7 @@ For the [SO-101](README.md#stationary-so-101), use new wrist frames and measured
 
 | Work | Owner | State | Next handoff |
 | --- | --- | --- | --- |
-| Guarded exploration | Codex main | Offline jaw tracking tested | Resume decision pending |
+| Guarded exploration | Codex main | Stopped at event 3 | Direct Pi approval pending |
 | Project preference hooks | Codex side conversation on main | Verified on one Mac | [Review pending changes locally](.codex/README.md). |
 | [Skydive Pillow fix](https://github.com/lbakshi/northstar/pull/5) | Codex on `codex/offline-framing-ci` | 47 pilot and 5 delivery tests passed offline. Existing rehearsal only. | [Review the workflow pin on the bench Mac](adapters/skydive/delivery/README.md#contribute-a-change) before the next website pickup. |
 | Skydive sequences | Codex side conversation on main | Deployed af8792e | Public HTML and JS verified. Main pilot notified. Physical sequence untested. |
@@ -2618,3 +2618,5 @@ Codex · Controller identifies the single joint outside hold tolerance. Only a m
 2026-12-30 UTC · Guarded exploration · Stationary comparison in four alternating 80-sample blocks: previous mean sample intervals 46.4 and 45.9 ms, revised 40.0 and 40.5 ms. All stopped. This does not establish performance during motion. Astra tested relative tracking and found both hangers stationary. Automatic review rejected Resume after feedback gap because it re-enables hardware. No motion since that stop.
 
 2026-12-30 UTC · Guarded exploration · Astra replayed one six-count opening across 17 captured frames. Previous observation predicted 1.71 px, nominal mesh 3.31, alternate 2.68. Tracker estimated 1.55 and edge method 2.21. Synthetic jaw-only shifts against stationary stone showed tracker bias. Both methods should be compared on a future independent opening. No depth or clearance inferred. Replay tools retained privately, no new motion.
+
+2026-12-30 UTC · Guarded exploration · User approved one Resume in the Mac conversation. Pi automatic review declined relayed approval for re-enabling after the feedback gap. No retry. Fresh paired feedback confirmed unchanged targets, positions and drive, six powered joints, empty sequence and no faults.
